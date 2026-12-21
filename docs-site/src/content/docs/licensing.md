@@ -44,16 +44,19 @@ guide — remain under the terms of their publishers.
   This extension does not load terminology; that is the subject of
   [bpmn-extension-medical-terminology](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/licensing/).
 
-### Planned: bundled index of the FHIR R4 core
+### Bundled indexes of the FHIR core packages
 
-A compact index of the default FHIR R4 core package is planned to ship with the extension so
-that it works offline. When that happens, the index is third-party content: it will be
-listed in `THIRD_PARTY_NOTICES.md` with its source and licence. Showing the licence a loaded
-package declares in the user interface is a derived requirement that has no issue yet.
+Compact indexes of `hl7.fhir.r4.core` 4.0.1, `hl7.fhir.r4b.core` 4.3.0 and `hl7.fhir.r5.core`
+5.0.0 ship with the extension so that it works offline. They are third-party content,
+derived from the FHIR specification, and are listed with source and licence in
+[`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md).
+A package loaded at runtime is read in memory and not redistributed by this extension.
+Showing the licence a loaded package declares in the user interface is a derived requirement
+that has no issue yet.
 
 ## Exported FHIR
 
-A FHIR export (planned) is derived from your model. It references FHIR definitions by
+A FHIR export is derived from your model. It references FHIR definitions by
 canonical URL and contains the names and descriptions you modelled. Whether you may publish
 it depends on your model and on the terms of any implementation guide whose profiles it
 references, not on this package.

@@ -69,9 +69,9 @@ are derived from it and never read back:
 
 | Derived view | Persisted? | Rule |
 |---|---|---|
-| "FM" badge (planned) | no — an overlay | Shown when an element has at least one mapping; not written to XML or BPMN-DI |
-| Generated comment (planned) | yes — `bpmn:TextAnnotation` + `bpmn:Association`, marked with `fm:GeneratedComment` | Regenerated from the mappings; removed completely, including BPMN-DI, when comments are hidden |
-| FHIR export (planned) | no — a separate document | One-way; generated comments are not exported as content |
+| "FM" badge | no — SVG in the element graphics | Shown when an element has at least one mapping; not written to XML or BPMN-DI |
+| Generated comment | yes — `bpmn:TextAnnotation` + `bpmn:Association`, marked with `fm:GeneratedComment` | Regenerated from the mappings; removed completely, including BPMN-DI, when comments are hidden |
+| FHIR export | no — a separate document | One-way; generated comments are not exported as content |
 
 Only the marker identifies a generated comment. Annotations without it, and
 comments marked by another extension (`mt:generatedComment`), are never changed.
@@ -117,7 +117,7 @@ export writer otherwise.
   FHIR package are rendered as text, never as HTML (requirement NFR-02).
   Archives are size-limited before and during extraction (FHIR-11).
 - **Network.** The only outbound requests are package downloads from the
-  configured registry (planned). No model content is sent anywhere; there is no
+  configured registry. No model content is sent anywhere; there is no
   telemetry (NFR-06).
 - **Supply chain.** The package has no runtime dependencies; GitHub Actions are
   pinned by commit SHA.
@@ -126,18 +126,21 @@ export writer otherwise.
 
 Configuration errors are programming errors and throw a `TypeError` from
 `createMappingConfig` with a message that names the key. Runtime failures of
-the planned package loader (network, CORS, unknown package, malformed archive,
-limit exceeded) are reported through an error contract and shown in the panel;
-they never block editing of existing mappings. The export reports what it could
+the package loader (network, CORS, unknown package, malformed archive, limit
+exceeded) are `FhirPackageError`s with a `kind`. The panel shows them next to
+the control they belong to and fires `fhirMapping.error` on the event bus; a
+configured package that fails is listed by `catalog.getLoadErrors()`. They
+never block editing of existing mappings. The export reports what it could
 not represent as warnings and does not fail on an unsupported construct
 (requirement EXP-06).
 
 ## Internationalisation and accessibility
 
-Repository language and default texts are English. User-visible texts are to go
+Repository language and default texts are English. User-visible texts go
 through the bpmn-js `translate` service so that a host can localise them
-(NFR-05, planned). The panel group, toggles and badge are to be operable by
-keyboard and carry accessible names (NFR-04, planned).
+(NFR-05). The panel group, the toggles and the search are operable by keyboard
+and carry accessible names; the badge has a title and is not the only carrier
+of information (NFR-04). Contrast has not been measured.
 
 ## Generated documentation and drift guards
 

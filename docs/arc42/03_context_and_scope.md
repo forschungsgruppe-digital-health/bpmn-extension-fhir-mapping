@@ -33,12 +33,12 @@ graph TB
     MODDLE -->|generates| XSD
     EXT -->|"moddleExtensions: fm"| MODEL
     EXT -->|additionalModules| MODEL
-    EXT -->|"properties-panel provider (planned)"| PANEL
+    EXT -->|"properties-panel provider"| PANEL
     APP --> EXT
     DEMO --> MODEL
-    EXT -.->|"load packages (planned)"| REG
+    EXT -.->|"load packages"| REG
     EXT -.->|"annotationRef to mt:Annotation"| MT
-    EXT -.->|"FHIR XML export (planned)"| FHIRSYS
+    EXT -.->|"FHIR XML export"| FHIRSYS
     TOOLS --> FIX
     LINT --> FIX
 ```
@@ -48,10 +48,10 @@ graph TB
 | Interface | Direction | Format | State |
 |---|---|---|---|
 | BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available; format proposed |
-| bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | descriptor available; modules planned |
-| FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition` JSON) | planned |
-| FHIR XML export | outbound | FHIR XML | planned |
-| `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | data model available |
+| bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | available; composition root `createDefaultFhirMappingModule` (`…/modeler`) |
+| FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition` JSON) | available; optional, the core packages are bundled |
+| FHIR XML export | outbound | FHIR XML | available (R4, R4B; R5 experimental) |
+| `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | available (panel binding, export) |
 
 ## Neighbouring work
 

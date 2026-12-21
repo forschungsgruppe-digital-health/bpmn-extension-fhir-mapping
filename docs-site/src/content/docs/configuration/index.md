@@ -63,8 +63,10 @@ createMappingConfig({
 });
 ```
 
-The configuration is the list of packages an application **intends** to load. Loading them
-is the job of the FHIR package module, which is planned; see [FHIR packages](/fhir-packages/).
+The configuration lists the packages a catalog loads when it is created. A FHIR core
+package of R4, R4B or R5 comes from the index bundled with the extension; any other package
+is fetched from the `registry` in the background. Further packages can be added later, in
+the properties panel or with `catalog.loadPackage()`; see [FHIR packages](/fhir-packages/).
 
 Every mapping records the FHIR version and the package it was selected from
 (`fhirVersion`, `packageName`, `packageVersion`). A diagram therefore stays interpretable
@@ -77,6 +79,62 @@ when the configured default changes later.
 | `resource` | A concrete FHIR resource type, such as `Observation` | on |
 | `profile` | A `StructureDefinition` that constrains a resource type, usually from an implementation guide | off |
 | `extension` | An extension definition, including cross-version extensions (R5 elements in R4) | off |
+
+## Where the configuration goes
+
+The same configuration drives the catalog, the properties panel and the diagram. With the
+one-call setup you pass the overrides once:
+
+```js
+import { createDefaultFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+
+createDefaultFhirMappingModule(
+  { fhirVersion: '4.3.0', kinds: ['resource', 'profile'] },   // createMappingConfig() overrides
+  { showBadges: true, showComments: false }                    // display and catalog options
+);
+```
+
+| Option (second argument) | Default | Effect |
+| --- | --- | --- |
+| `showBadges` | `true` | Draw the "FM" badge initially |
+| `showComments` | `false` | Generate BPMN comments after import when the diagram has none |
+| `showMappings` | `true` | Show the mapping list in the properties panel |
+| `showPackages` | `true` | Show the FHIR version and the package list, with the form that loads a package |
+| `searchDebounceMs` | `200` | Milliseconds the search waits after the last keystroke |
+| `searchLimit` | `50` | Maximum number of search results requested |
+| `catalog` | — | A catalog to use instead of the default one |
+| `fetch`, `autoLoad`, `indexes`, `onError` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
+
+When you compose the parts yourself, pass the same configuration to both:
+`createFhirCatalog({ config })` and `createFhirMappingModule({ catalog, config })`.
+
+## Switch the FHIR version at runtime
+
+A catalog serves one configuration. To offer another FHIR release, the catalog is replaced.
+The default module provides this as a method of its service:
+
+```js
+const fhirMapping = modeler.get('fhirMappingServices');
+
+fhirMapping.config.fhirVersion;                  // '4.0.1'
+await fhirMapping.setFhirVersion('5.0.0');       // or 'R5'; resolves when the catalog is loaded
+fhirMapping.catalog;                             // the new catalog, hl7.fhir.r5.core@5.0.0
+
+await fhirMapping.setConfig({ fhirVersion: '4.0.1', kinds: ['resource', 'profile'] });
+```
+
+- `setFhirVersion(version)` keeps the registry, the kinds and the annotatable BPMN types and
+  selects the core package of the new release. Packages that were loaded for the previous
+  release are dropped; load the ones for the new release again.
+- `setConfig(config, { catalog })` replaces the whole configuration, optionally with a
+  catalog you created.
+- An open properties panel follows: version, package list and search results.
+- **Mappings already in the diagram are not changed.** Each records the FHIR version and
+  the package it was created with.
+
+`SUPPORTED_FHIR_VERSIONS` (`4.0.1`, `4.3.0`, `5.0.0`) lists the versions with a bundled index.
+With `createFhirMappingModule({ catalog, config })` the service is a plain value; to switch
+there, create the modeler again with another catalog.
 
 ## Annotatable BPMN element types
 

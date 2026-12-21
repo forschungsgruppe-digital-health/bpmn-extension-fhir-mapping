@@ -20,7 +20,7 @@ graph LR
     REPO -->|"main → pages.yml"| PAGES
     REPO -->|"dev → docs-preview.yml"| PAGES
     PKG -->|npm install| HOST
-    HOST -.->|"load packages (planned)"| REG
+    HOST -.->|"load packages (optional)"| REG
 ```
 
 | Artefact | Built from | Published to | Trigger |
@@ -55,9 +55,14 @@ that links to the preview. What a maintainer has to enable is described in
 ## Runtime environment of the package
 
 The package runs in the browser of the integrator's application, inside
-bpmn-js. It needs no server. The planned package loader contacts the configured
-FHIR package registry directly from the browser; with the bundled R4 core index
-(planned) the default configuration needs no network at all.
+bpmn-js. It needs no server. The package loader contacts the configured FHIR
+package registry directly from the browser, and only for packages that are not
+bundled; with the bundled indexes of the R4, R4B and R5 core packages the
+default configuration needs no network at all. The loader relies on
+`fetch`, `DecompressionStream` and `AbortSignal`, which current browsers and
+Node.js 22 provide. The entry points `…/modeler` and `…/properties-panel` need a
+bundler in the host's build; the on-demand indexes are JavaScript modules that
+import JSON statically, which bundlers and Vite's dev server handle.
 
 ## Development environment
 

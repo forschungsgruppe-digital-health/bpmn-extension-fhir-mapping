@@ -19,7 +19,8 @@ _Lists technically observable risks and debt. Likelihood, impact, and prioritiza
 | R-13 | Content of FHIR packages is untrusted and can be large | Markup injection in the panel; a frozen editor; excessive memory use | Text-only rendering, size limits, compact index (NFR-02, NFR-03, FHIR-11) |
 | R-14 | A bundled index of FHIR core content adds third-party content to the package | Larger package; licence notice needed | Measure and budget the size; update `THIRD_PARTY_NOTICES.md` |
 | R-15 | Four ADRs (0002, 0003, 0004, 0006) are proposed, not accepted | Building blocks are implemented on decisions that can still change | Maintainer sign-off before the first release |
-| R-16 | Building blocks are developed in parallel against type contracts | Documentation of planned blocks describes intent and can diverge from what is built | Revise chapters 5, 6 and 8 when each block lands; the API reference and the generated pages cannot diverge |
+| R-16 | Building blocks were developed in parallel against type contracts | Seams can fail although each block passes its own tests | Integration tests with the real bundled catalog (`extension/test/integration/`, `extension/test/modeler/`) and a manual browser check of the demo; the browser check is not automated |
+| R-18 | bpmn-extension-medical-terminology is not installed in this repository (GitHub Packages only) | Coexistence is tested against a copy of its moddle descriptor; the two extensions' modules have not run together in one modeler here | Run both in one application before the first release; keep the descriptor copy in step |
 | R-17 | The research rests on a limited search (14 of 38 sources read in full; several indexes not queried directly) | Relevant prior work may be missing | Treat negative findings as provisional; re-check before publication |
 
 ## Technical debt

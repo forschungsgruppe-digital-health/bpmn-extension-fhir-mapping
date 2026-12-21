@@ -52,18 +52,26 @@ in the repository. All codes in it are synthetic.
   not a moddle reference, so the `fm:` descriptor does not import the `mt:` descriptor.
 - Code that edits `fm:` data never modifies or removes foreign extension elements. The
   repository's tests and its roundtrip gate check that `mt:` and `fm:` data survive together.
-- A reference can dangle when the `mt:annotation` is deleted later. Detecting that is an
-  open follow-up (a lint rule or a hint in the panel).
+- A reference can dangle when the `mt:annotation` is deleted later. The properties panel
+  marks such a mapping, and the export reports it (`annotation-not-found`). There is no lint
+  rule for it yet.
 
 ## Register both in bpmn-js
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+import {
+  createDefaultFhirMappingModule,
+  fhirMappingModdle
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import { TerminologyModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-medical-terminology';
 
 const modeler = new BpmnModeler({
   container: '#canvas',
+  additionalModules: [
+    /* properties panel modules, the modules of the terminology extension, */
+    createDefaultFhirMappingModule()
+  ],
   moddleExtensions: { fm: fhirMappingModdle, mt: TerminologyModdleDescriptor }
 });
 ```
@@ -71,18 +79,29 @@ const modeler = new BpmnModeler({
 `TerminologyModdleDescriptor` is the export name on the `dev` branch of
 bpmn-extension-medical-terminology at the time of writing; check its
 [documentation](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/)
-for the version you install.
+for the modules and names of the version you install.
 
-## Planned
+## What works together
 
 | Feature | State |
 | --- | --- |
 | Both namespaces on one element, round trip | available, tested |
 | `annotationRef` in the data model and the programmatic API | available |
-| Panel offers the element's existing `mt:` annotations for binding | planned |
-| "FM" and "MT" badges side by side without overlap | planned |
-| Generated comments of both extensions coexist | planned |
-| Export turns a bound coding into a `CodeableConcept` or a code filter | planned |
+| Panel offers the element's existing `mt:` annotations for binding, and marks a dangling reference | available |
+| "FM" badge top-left, "MT" badge top-right, no overlap on shapes | available |
+| Generated comments of both extensions carry their own marker and leave each other alone | available |
+| Export turns a bound coding into a code filter or the `code` of an `ActivityDefinition`; `includeTerminology` writes annotations to `action.code` | available, see [FHIR export](/export/) |
+
+### How this is verified
+
+bpmn-extension-medical-terminology is published to GitHub Packages only, which needs an
+authenticated registry. It is therefore **not installed** in this repository. The tests and
+the [demo](/demo/) register a verbatim copy of its moddle descriptor and use pre-annotated,
+synthetic diagrams. That checks the data format: round trip, `annotationRef`, the panel's
+binding, the export. The demo does not contain the terminology editor, and the two
+extensions' modules have **not been run together in one modeler** by this project's
+automated checks; badge and comment coexistence rest on the documented geometry and markers
+of the other extension.
 
 ## Peer dependency ranges
 

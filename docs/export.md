@@ -66,6 +66,28 @@ built-in table. The built-in table follows the resource lists of the
 R5 renames or adds. `Task` follows both the Request and the Event pattern; the
 table lists it as Request.
 
+#### Workflow pattern of a target
+
+The catalog of `createFhirCatalog()` reads the pattern from the
+`StructureDefinition` of the FHIR package; the built-in table follows the
+Workflow page. The two sources differ for a few resource types, so an export
+**with** a catalog can translate a mapping to one of these types differently
+from an export without one. With a catalog, the catalog wins. For FHIR R4:
+
+| Resource type | Built-in table | Catalog (package) |
+|---|---|---|
+| `EventDefinition`, `Evidence`, `EvidenceVariable`, `EffectEvidenceSynthesis`, `RiskEvidenceSynthesis`, `ResearchDefinition`, `ResearchElementDefinition` | none → `action.output` | Definition → `action.definitionCanonical` |
+| `ObservationDefinition` | Definition | none → `action.output` |
+| `AuditEvent`, `DetectedIssue`, `ImmunizationEvaluation`, `Provenance` | none | Event (same result: `action.output`) |
+
+R4 and R4B agree on every Request type. In R5 the one difference that
+involves the Request pattern is `Contract` (Request in the table, Event in the
+package, so no `ActivityDefinition` is written for it); other R5 types differ
+in the same way as the R4 rows above. The diagrams in `examples/valid/` export to the same bytes with and
+without the catalog; `extension/test/integration/catalog-export.test.js` pins
+both the equality and this list. Pass `getWorkflowPattern` to decide a type
+yourself.
+
 ## Correspondence rules
 
 Sources: Helm et al. 2022, FHIR2BPMN (doi:10.3233/SHTI220311); MSBPMN
