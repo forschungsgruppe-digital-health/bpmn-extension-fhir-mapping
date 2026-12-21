@@ -587,6 +587,72 @@ describe('FHIR mapping properties panel', () => {
       expect(mappingsOf(context)[0].extensions).toEqual([]);
     });
 
+    it('keeps the keyboard focus in the panel when a control removes itself', async () => {
+      const { context } = await renderWithMapping({
+        extensions: [ { url: 'https://example.invalid/fhir/StructureDefinition/one' }, { url: 'https://example.invalid/fhir/StructureDefinition/two' } ],
+        elements: [ { path: 'Observation.status', value: 'final' } ]
+      });
+      addMapping(context.element, { resourceType: 'Task' }, context.ctx);
+      cleanup();
+      render(h(MappingListEntry, { element: context.element }));
+      openEditor();
+      const focused = () => document.activeElement;
+      const button = (name) => screen.getByRole('button', { name });
+
+      // extension search: Escape, the Close button and a selection
+      const addExtension = () => button('+ Add extension from catalog');
+      fireEvent.click(addExtension());
+      await waitFor(() => expect(options().length).toBe(2));
+      expect(focused()).toBe(searchInput());
+      fireEvent.keyDown(searchInput(), { key: 'Escape' });
+      await waitFor(() => expect(focused()).toBe(addExtension()));
+
+      fireEvent.click(addExtension());
+      await waitFor(() => expect(options().length).toBe(2));
+      button('Close').focus();
+      fireEvent.click(button('Close'));
+      await waitFor(() => expect(focused()).toBe(addExtension()));
+
+      fireEvent.click(addExtension());
+      await waitFor(() => expect(options().length).toBe(2));
+      fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+      fireEvent.keyDown(searchInput(), { key: 'Enter' });
+      await waitFor(() => expect(mappingsOf(context)[0].extensions).toHaveLength(3));
+      await waitFor(() => expect(focused()).toBe(addExtension()));
+
+      // remove buttons: on to the next row, then to the last, then to the add control
+      const removeExtensions = () => screen.getAllByRole('button', { name: /^Remove extension / });
+      removeExtensions()[0].focus();
+      fireEvent.click(removeExtensions()[0]);
+      await waitFor(() => expect(removeExtensions()).toHaveLength(2));
+      await waitFor(() => expect(focused()).toBe(removeExtensions()[0]));
+      removeExtensions()[1].focus();
+      fireEvent.click(removeExtensions()[1]);
+      await waitFor(() => expect(focused()).toBe(removeExtensions()[0]));
+      fireEvent.click(removeExtensions()[0]);
+      await waitFor(() => expect(focused()).toBe(addExtension()));
+
+      const removeElement = button('Remove element mapping Observation.status');
+      removeElement.focus();
+      fireEvent.click(removeElement);
+      await waitFor(() => expect(focused()).toBe(button('+ Add element mapping')));
+
+      // the element form
+      fireEvent.click(button('+ Add element mapping'));
+      button('Cancel').focus();
+      fireEvent.click(button('Cancel'));
+      await waitFor(() => expect(focused()).toBe(button('+ Add element mapping')));
+
+      // mappings
+      const removeFirst = button('Remove mapping Observation');
+      removeFirst.focus();
+      fireEvent.click(removeFirst);
+      await waitFor(() => expect(focused()).toBe(button('Remove mapping Task')));
+      fireEvent.click(button('Remove mapping Task'));
+      await waitFor(() => expect(focused()).toBe(button('+ Add mapping')));
+      expect(focused()).not.toBe(document.body);
+    });
+
     it('hides the extension search when the configuration loads no extensions', async () => {
       await renderWithMapping({}, { config: createMappingConfig() });
       openEditor();

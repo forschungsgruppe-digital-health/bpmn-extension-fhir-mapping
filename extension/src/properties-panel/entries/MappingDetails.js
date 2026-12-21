@@ -5,6 +5,7 @@ import { toMappingData } from '../../services/MappingHelper.js';
 import { MAPPING_ROLES } from '../../core/roles.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { CatalogSearch } from './CatalogSearch.js';
+import { useFocusRestore } from './useFocusRestore.js';
 
 const ROLE_SUGGESTIONS = MAPPING_ROLES;
 const VALUE_TYPE_SUGGESTIONS = [
@@ -83,6 +84,22 @@ export function MappingDetails(props) {
   const [ extensionUrl, setExtensionUrl ] = useState('');
   const [ elementForm, setElementForm ] = useState(null);
   const [ localError, setLocalError ] = useState('');
+  // Controls that remove themselves hand the focus on; see useFocusRestore.
+  const rootRef = useRef(null);
+  const focusAfterRender = useFocusRestore(rootRef);
+  const ADD_EXTENSION = '[data-fm-focus="add-extension"]';
+  const EXTENSION_URL = '[data-fm-focus="extension-url"]';
+  const ADD_ELEMENT = '[data-fm-focus="add-element"]';
+
+  function closeExtensionSearch() {
+    focusAfterRender([ ADD_EXTENSION, EXTENSION_URL ]);
+    setExtensionSearch(false);
+  }
+
+  function closeElementForm() {
+    focusAfterRender(ADD_ELEMENT);
+    setElementForm(null);
+  }
 
   const annotationIds = annotations.map(annotation => annotation.id);
   const release = getFhirReleaseLabel(data.fhirVersion);
@@ -101,6 +118,7 @@ export function MappingDetails(props) {
   }
 
   function removeExtension(index) {
+    focusAfterRender([ '.fm-row--extension .fm-icon-button', ADD_EXTENSION, EXTENSION_URL ], index);
     setLocalError('');
     apply({ extensions: data.extensions.filter((_, position) => position !== index) });
   }
@@ -138,17 +156,18 @@ export function MappingDetails(props) {
     }
     setLocalError('');
     if (apply({ elements: [ ...data.elements, statement ] }) !== false) {
-      setElementForm(null);
+      closeElementForm();
     }
   }
 
   function removeElement(index) {
+    focusAfterRender([ '.fm-row--element .fm-icon-button', ADD_ELEMENT ], index);
     setLocalError('');
     apply({ elements: data.elements.filter((_, position) => position !== index) });
   }
 
   return html`
-    <div class="fm-details">
+    <div class="fm-details" ref=${rootRef}>
       <${CommitInput}
         id=${`${id}-label`}
         label=${translate('Label')}
@@ -222,7 +241,12 @@ export function MappingDetails(props) {
           </ul>
         `}
         ${canSearchExtensions && !extensionSearch && html`
-          <button type="button" class="fm-button fm-button--link" onClick=${() => setExtensionSearch(true)}>
+          <button
+            type="button"
+            class="fm-button fm-button--link"
+            data-fm-focus="add-extension"
+            onClick=${() => setExtensionSearch(true)}
+          >
             ${translate('+ Add extension from catalog')}
           </button>
         `}
@@ -240,7 +264,7 @@ export function MappingDetails(props) {
               eventBus=${eventBus}
               element=${element}
               onError=${setLocalError}
-              onCancel=${() => setExtensionSearch(false)}
+              onCancel=${closeExtensionSearch}
               onSelect=${(entry) => {
                 let extension;
                 try {
@@ -250,11 +274,11 @@ export function MappingDetails(props) {
                   return;
                 }
                 if (addExtension(extension) !== false) {
-                  setExtensionSearch(false);
+                  closeExtensionSearch();
                 }
               }}
             />
-            <button type="button" class="fm-button" onClick=${() => setExtensionSearch(false)}>
+            <button type="button" class="fm-button" onClick=${closeExtensionSearch}>
               ${translate('Close')}
             </button>
           </div>
@@ -272,6 +296,7 @@ export function MappingDetails(props) {
             <label class="bio-properties-panel-label" for=${`${id}-extension-url`}>${translate('Extension URL')}</label>
             <input
               id=${`${id}-extension-url`}
+              data-fm-focus="extension-url"
               class="bio-properties-panel-input"
               type="text"
               autocomplete="off"
@@ -329,7 +354,7 @@ export function MappingDetails(props) {
           </ul>
         `}
         ${!elementForm && html`
-          <button type="button" class="fm-button fm-button--link" onClick=${openElementForm}>
+          <button type="button" class="fm-button fm-button--link" data-fm-focus="add-element" onClick=${openElementForm}>
             ${translate('+ Add element mapping')}
           </button>
         `}
@@ -412,7 +437,7 @@ export function MappingDetails(props) {
             `}
             <div class="fm-actions">
               <button type="submit" class="fm-button">${translate('Add element mapping')}</button>
-              <button type="button" class="fm-button" onClick=${() => { setElementForm(null); setLocalError(''); }}>
+              <button type="button" class="fm-button" onClick=${() => { closeElementForm(); setLocalError(''); }}>
                 ${translate('Cancel')}
               </button>
             </div>

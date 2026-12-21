@@ -17,6 +17,7 @@ import {
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
 import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
 import { CatalogSearch } from './CatalogSearch.js';
+import { useFocusRestore } from './useFocusRestore.js';
 import { MappingDetails } from './MappingDetails.js';
 import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
 
@@ -73,6 +74,8 @@ export function MappingListEntry(props) {
   const [ , setRefresh ] = useState(0);
   const addButtonRef = useRef(null);
   const restoreFocus = useRef(false);
+  const rootRef = useRef(null);
+  const focusAfterRender = useFocusRestore(rootRef);
 
   const bo = element.businessObject;
   const ctx = { moddle, modeling };
@@ -174,11 +177,16 @@ export function MappingListEntry(props) {
   }
 
   function handleRemove(mapping) {
+    // the remove button disappears with its mapping: on to the next one
+    focusAfterRender(
+      [ '.fm-mapping__header > .fm-icon-button', '.fm-add-button', '.fm-search input' ],
+      mappings.indexOf(mapping)
+    );
     run('remove', () => removeMapping(element, mapping, ctx));
   }
 
   return html`
-    <div class="fhir-mapping" data-entry-id=${id}>
+    <div class="fhir-mapping" data-entry-id=${id} ref=${rootRef}>
       ${mappings.length > 0 && html`
         <ul class="fm-mapping-list" aria-label=${translate('FHIR mappings')}>
           ${mappings.map((mapping, index) => {
