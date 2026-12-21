@@ -12,7 +12,8 @@
     </bpmn:startEvent>
     <bpmn:task id="Task_1" name="Mapping without identifier">
       <bpmn:extensionElements>
-        <!-- NEGATIVE TEST: every fm:Mapping must have a valid id. -->
+        <!-- NEGATIVE TEST: every fm:Mapping must have a valid id.
+             expect-lint: fhir-mapping/mapping-requires-id -->
         <fm:mappings>
           <fm:mapping resourceType="Observation" />
         </fm:mappings>

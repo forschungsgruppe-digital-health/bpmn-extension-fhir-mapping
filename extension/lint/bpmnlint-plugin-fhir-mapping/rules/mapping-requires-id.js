@@ -1,4 +1,4 @@
-const { is } = require('bpmnlint-utils');
+const { getMappings, text } = require('../lib/mappings');
 
 const MAPPING_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
@@ -9,44 +9,22 @@ const MAPPING_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
  */
 module.exports = function () {
   function check(node, reporter) {
-    const extensionElements = node.extensionElements;
-
-    if (!extensionElements?.values) {
-      return;
-    }
-
     const seenIds = new Set();
 
-    extensionElements.values.forEach(value => {
-      if (!is(value, 'fm:Mappings') || !value.values) {
+    getMappings(node).forEach(mapping => {
+      const id = text(mapping.id);
+
+      if (!MAPPING_ID_PATTERN.test(id)) {
+        reporter.report(node.id, 'fm:Mapping requires a non-empty valid "id" attribute');
         return;
       }
 
-      value.values.forEach(mapping => {
-        if (!is(mapping, 'fm:Mapping')) {
-          return;
-        }
+      if (seenIds.has(id)) {
+        reporter.report(node.id, `Duplicate fm:Mapping "id" attribute "${id}" on this element`);
+        return;
+      }
 
-        const id = typeof mapping.id === 'string' ? mapping.id.trim() : '';
-
-        if (!MAPPING_ID_PATTERN.test(id)) {
-          reporter.report(
-            node.id,
-            'fm:Mapping requires a non-empty valid "id" attribute'
-          );
-          return;
-        }
-
-        if (seenIds.has(id)) {
-          reporter.report(
-            node.id,
-            `Duplicate fm:Mapping "id" attribute "${id}" on this element`
-          );
-          return;
-        }
-
-        seenIds.add(id);
-      });
+      seenIds.add(id);
     });
   }
 

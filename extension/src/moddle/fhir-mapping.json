@@ -21,6 +21,12 @@
       ]
     },
     {
+      "name": "GeneratedComment",
+      "superClass": [
+        "Element"
+      ]
+    },
+    {
       "name": "Mapping",
       "superClass": [
         "Element"
@@ -33,6 +39,107 @@
         },
         {
           "name": "resourceType",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "profile",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "kind",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "fhirVersion",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "packageName",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "packageVersion",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "label",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "role",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "extensions",
+          "isMany": true,
+          "type": "FhirExtension"
+        },
+        {
+          "name": "elements",
+          "isMany": true,
+          "type": "ElementMapping"
+        }
+      ]
+    },
+    {
+      "name": "FhirExtension",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "url",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "label",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "packageName",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "packageVersion",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "ElementMapping",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "value",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "valueType",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "annotationRef",
           "isAttr": true,
           "type": "String"
         }

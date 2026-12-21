@@ -12,12 +12,14 @@
  *   2. serialize (toXML, formatted)        -> A
  *   3. re-parse A and re-serialize          -> B
  *   4. assert A === B                        (stable / idempotent serialization)
- *   5. compare extension-element count input vs A (detect dropped elements)
+ *   5. compare extension-element count input vs A (detect dropped elements),
+ *      for `fm:` and for foreign namespaces such as `mt:`
  *   6. surface bpmn-moddle parse warnings    (unknown/unparsable extension content)
  *
  * Severity:
  *   FAIL (exit 1) always : serialization is not stable (A !== B)
  *   FAIL (exit 1) always : a registered extension element was dropped on parse
+ *   FAIL (exit 1) always : a foreign extension element was dropped
  *   WARN (exit 0) default : bpmn-moddle parse warnings  ->  with `--strict`, these FAIL
  *
  * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
@@ -46,6 +48,15 @@ if (!files.length) {
 /** Count `<fm:*>` element openings in a serialized document. */
 const extCount = (xml) => (xml.match(/<fm:[A-Za-z]/g) || []).length;
 
+/**
+ * Count element openings of foreign namespaces (anything that is neither BPMN
+ * core nor `fm:`), for example `<mt:…>` of bpmn-extension-medical-terminology.
+ * Their descriptors are not registered here, which is the situation of a tool
+ * that knows only `fm:` — the content still has to survive.
+ */
+const foreignCount = (xml) =>
+  (xml.match(/<(?!(?:bpmn|bpmn2|bpmndi|dc|di|fm|xsi):)[A-Za-z_][\w.-]*:[A-Za-z]/g) || []).length;
+
 let failures = 0;
 let warningsTotal = 0;
 
@@ -73,20 +84,29 @@ for (const file of files) {
   const inCount = extCount(xml);
   const outCount = extCount(a);
   const droppedKnown = inCount > outCount; // an extension element vanished on parse
+  const foreignIn = foreignCount(xml);
+  const foreignOut = foreignCount(a);
+  const droppedForeign = foreignIn > foreignOut; // foreign extension data was lost
 
-  const hardFail = !stable || droppedKnown;
+  const hardFail = !stable || droppedKnown || droppedForeign;
   const lossy = warnings.length > 0;
   warningsTotal += warnings.length;
 
   const status = hardFail || (strict && lossy) ? '✖' : lossy ? '⚠' : '✓';
   console.log(`${status} ${file}`);
-  console.log(`    stable=${stable}  extension-elements ${inCount} -> ${outCount}`);
+  console.log(
+    `    stable=${stable}  extension-elements ${inCount} -> ${outCount}` +
+      (foreignIn ? `  foreign-elements ${foreignIn} -> ${foreignOut}` : '')
+  );
 
   if (!stable) {
     console.log('    serialization is NOT idempotent (re-serializing changed the output)');
   }
   if (droppedKnown) {
     console.log(`    registered extension element(s) were dropped on parse (${inCount} -> ${outCount})`);
+  }
+  if (droppedForeign) {
+    console.log(`    foreign extension element(s) were dropped (${foreignIn} -> ${foreignOut})`);
   }
   if (warnings.length) {
     for (const w of warnings) {
