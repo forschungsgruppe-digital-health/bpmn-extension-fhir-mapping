@@ -74,7 +74,8 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     if (typeof target !== 'string') {
       expect(() => readFileSync(new URL(`../${target.types}`, import.meta.url), 'utf8')).not.toThrow();
     }
-  });
+    // the first import of the properties panel transforms the bpmn.io libraries
+  }, 60000);
 
   it('keeps the main entry point loadable in plain Node.js, without the bundler-only UI libraries', () => {
     const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
