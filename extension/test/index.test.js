@@ -72,13 +72,43 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     }
   });
 
-  it('ships a valid placeholder bpmn-js module for properties-panel', async () => {
-    const { default: module } = await import('../src/properties-panel/index.js');
-    expect(module.__init__).toEqual([]);
+  it('keeps the main entry point loadable in plain Node.js, without the bundler-only UI libraries', () => {
+    const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from '\.\/(properties-panel|diagram)\//);
+    expect(source).not.toMatch(/FhirMappingServices/);
   });
 
-  it('ships the diagram module', async () => {
-    const { default: module } = await import('../src/diagram/index.js');
-    expect(module.__init__).toEqual([ 'fhirMappingBadgeRenderer', 'fhirMappingCommentVisibility' ]);
+  it('exports the bpmn-js modules from the properties-panel and diagram subpaths', async () => {
+    const panel = await import('../src/properties-panel/index.js');
+    expect(Object.keys(panel).sort()).toEqual([
+      'DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG',
+      'FHIR_MAPPING_ENTRY_ID',
+      'FHIR_MAPPING_ERROR_EVENT',
+      'FHIR_MAPPING_GROUP_ID',
+      'FHIR_MAPPING_PACKAGES_CHANGED_EVENT',
+      'FHIR_MAPPING_PACKAGES_ENTRY_ID',
+      'FHIR_MAPPING_SEARCH_ENTRY_ID',
+      'SHOW_AS_COMMENT_ENTRY_ID',
+      'SHOW_BADGES_ENTRY_ID',
+      'createFhirMappingModule',
+      'createFhirMappingPropertiesPanelModule',
+      'createFhirMappingServices',
+      'default',
+      'getTerminologyAnnotations',
+      'resolveFhirMappingPropertiesConfig'
+    ]);
+    expect(panel.default.__init__).toEqual([ 'fhirMappingPropertiesProvider' ]);
+
+    const diagram = await import('../src/diagram/index.js');
+    expect(Object.keys(diagram).sort()).toEqual([
+      'BADGES_CHANGED_EVENT',
+      'COMMENTS_CHANGED_EVENT',
+      'GENERATED_COMMENT_TYPE',
+      'default',
+      'getFhirReleaseLabel',
+      'getGeneratedCommentLines',
+      'isGeneratedComment'
+    ]);
+    expect(diagram.default.__init__).toEqual([ 'fhirMappingBadgeRenderer', 'fhirMappingCommentVisibility' ]);
   });
 });
