@@ -129,8 +129,9 @@ export interface FhirCatalogQuery {
 
 /** A searchable collection of FHIR resource types, profiles and extensions. */
 export interface FhirCatalog {
-  search(query: FhirCatalogQuery): Promise<{ entries: FhirCatalogEntry[]; total: number }>;
-  get(url: string): Promise<FhirCatalogEntry | undefined>;
+  /** A caller that no longer needs the result aborts `options.signal`; a catalog may ignore it. */
+  search(query: FhirCatalogQuery, options?: { signal?: AbortSignal }): Promise<{ entries: FhirCatalogEntry[]; total: number }>;
+  get(url: string, options?: { signal?: AbortSignal }): Promise<FhirCatalogEntry | undefined>;
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
 }
 

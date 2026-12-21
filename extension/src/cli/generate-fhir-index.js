@@ -105,6 +105,9 @@ export function run(argv, { log = console.log } = {}) {
   for (const index of indexes) {
     log(`${index.name}@${index.version} (FHIR ${index.fhirVersion || 'unknown'}): ${index.definitions.length} definitions`);
   }
+  if (!indexes.length) {
+    log(`Warning: no FHIR package is installed in the node_modules folders of ${options.root} or its parent directories.`);
+  }
   log(`Wrote ${indexes.length} package index(es) to ${options.out}`);
   return indexes.length;
 }

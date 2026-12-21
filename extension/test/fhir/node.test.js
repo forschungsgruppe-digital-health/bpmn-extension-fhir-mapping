@@ -176,3 +176,42 @@ describe('fhirMappingVitePlugin', () => {
     expect(plugin.load(plugin.resolveId('virtual:fdh-fhir-packages'))).toContain('example.synthetic.ig');
   });
 });
+
+describe('fhir/node – review regressions', () => {
+  it('finds packages hoisted to a parent node_modules folder; the nearest installation wins', () => {
+    const workspace = createProject();
+    const app = join(workspace, 'packages', 'app');
+    mkdirSync(app, { recursive: true });
+    expect(discoverFhirPackages({ root: app }).map(pkg => pkg.name)).toEqual(['@example/scoped-fhir', 'example.synthetic.ig']);
+    expect(buildFhirPackageIndexes({ root: app, packages: ['example.synthetic.ig'] })).toHaveLength(1);
+
+    writePackage(join(app, 'node_modules', 'example.synthetic.ig'), { ...SYNTHETIC_IG, version: '9.0.0' });
+    expect(discoverFhirPackages({ root: app }).map(pkg => [pkg.name, pkg.version])).toEqual([
+      ['@example/scoped-fhir', '0.1.0'],
+      ['example.synthetic.ig', '9.0.0']
+    ]);
+    expect(() => discoverFhirPackages({ root: app, packages: ['example.absent'] })).toThrow(/or a parent node_modules folder: example.absent/);
+  });
+
+  it('warns when the Vite plugin or the CLI ends up without any package', () => {
+    const root = createRoot();
+    const warnings = [];
+    const plugin = fhirMappingVitePlugin({ root });
+    const code = plugin.load.call({ warn: message => warnings.push(message) }, plugin.resolveId('virtual:fdh-fhir-packages'));
+    expect(code).toBe('export default [];\n');
+    expect(warnings).toEqual([expect.stringContaining('No FHIR package is installed')]);
+
+    const lines = [];
+    expect(run(['--root', root, '--out', join(root, 'out.json')], { log: line => lines.push(line) })).toBe(0);
+    expect(lines.join('\n')).toMatch(/Warning: no FHIR package is installed/);
+  });
+
+  it('reads a StructureDefinition whose resourceType comes after a contained resource', () => {
+    const root = createRoot();
+    const { resourceType, ...rest } = structureDefinition({ id: 'sorted', name: 'Sorted' });
+    writePackage(join(root, 'pkg'), SYNTHETIC_IG, [], {
+      'StructureDefinition-sorted.json': JSON.stringify({ contained: [{ resourceType: 'ValueSet', id: 'vs' }], ...rest, resourceType })
+    });
+    expect(readFhirPackageDirectory(join(root, 'pkg')).definitions.map(definition => definition.name)).toEqual(['Sorted']);
+  });
+});

@@ -17,9 +17,9 @@
  */
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { summarizeStructureDefinition } from './definitions.js';
-import { buildIndex } from './package.js';
+import { buildIndex, sniffResourceType } from './package.js';
 import { getFhirVersionOfCorePackage } from './versions.js';
 
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
@@ -107,8 +107,8 @@ export function readFhirPackageDirectory(directory, options = {}) {
     if (!fileName.endsWith('.json') || fileName === 'package.json' || fileName === '.index.json') continue;
     const file = join(content, fileName);
     if (!statSync(file).isFile()) continue;
-    const sniffed = /"resourceType"\s*:\s*"([^"]*)"/.exec(readHead(file));
-    if (sniffed && sniffed[1] !== 'StructureDefinition') continue;
+    const sniffed = sniffResourceType(readHead(file));
+    if (sniffed !== undefined && sniffed !== 'StructureDefinition') continue;
     const resource = readJson(file);
     // Summarise at once so that the snapshot can be garbage-collected.
     const definition = resource && summarizeStructureDefinition(resource, {
@@ -145,8 +145,20 @@ function listPackageDirectories(nodeModules) {
   return directories;
 }
 
+/** The `node_modules` folders Node.js would search from a directory, nearest first. */
+function listNodeModules(root) {
+  const folders = [];
+  for (let directory = resolve(root); ; directory = dirname(directory)) {
+    folders.push(join(directory, 'node_modules'));
+    if (dirname(directory) === directory) break;
+  }
+  return folders;
+}
+
 /**
- * Find the FHIR packages installed in the `node_modules` folder of a project.
+ * Find the FHIR packages installed for a project: in its `node_modules`
+ * folder and in the `node_modules` folders of its parent directories, where a
+ * workspace hoists dependencies. The nearest installation of a package wins.
  *
  * @param {object} [options] - Options.
  * @param {string} [options.root] - Project root; the current working directory when omitted.
@@ -157,17 +169,20 @@ function listPackageDirectories(nodeModules) {
  * @category FHIR packages
  */
 export function discoverFhirPackages({ root = process.cwd(), packages, exclude = [] } = {}) {
-  const nodeModules = join(resolve(root), 'node_modules');
+  const folders = listNodeModules(root);
   const found = [];
-  for (const directory of listPackageDirectories(nodeModules)) {
-    const manifest = readJson(join(directory, 'package.json'));
-    if (!isFhirPackageManifest(manifest) || typeof manifest.version !== 'string') continue;
-    if (exclude.includes(manifest.name) || (packages && !packages.includes(manifest.name))) continue;
-    found.push({ name: manifest.name, version: manifest.version, directory });
+  for (const nodeModules of folders) {
+    for (const directory of listPackageDirectories(nodeModules)) {
+      const manifest = readJson(join(directory, 'package.json'));
+      if (!isFhirPackageManifest(manifest) || typeof manifest.version !== 'string') continue;
+      if (exclude.includes(manifest.name) || (packages && !packages.includes(manifest.name))) continue;
+      if (found.some(pkg => pkg.name === manifest.name)) continue; // a nearer installation wins
+      found.push({ name: manifest.name, version: manifest.version, directory });
+    }
   }
   const missing = (packages || []).filter(name => !found.some(pkg => pkg.name === name));
   if (missing.length) {
-    throw new Error(`FHIR package(s) not installed in ${nodeModules}: ${missing.join(', ')}.`);
+    throw new Error(`FHIR package(s) not installed in ${folders[0]} or a parent node_modules folder: ${missing.join(', ')}.`);
   }
   return found.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

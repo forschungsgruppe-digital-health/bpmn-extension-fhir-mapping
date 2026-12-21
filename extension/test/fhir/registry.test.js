@@ -12,7 +12,16 @@ import {
   resolveFhirPackageVersion
 } from '../../src/fhir/index.js';
 import { DEFAULT_MAPPING_CONFIG } from '../../src/config/mapping-config.js';
-import { chunkedStream, fakeRegistry, syntheticIgTarball } from './helpers/packages.js';
+import {
+  SYNTHETIC_IG,
+  chunkedStream,
+  fakeRegistry,
+  packageEntries,
+  structureDefinition,
+  syntheticIgResources,
+  syntheticIgTarball,
+  tgz
+} from './helpers/packages.js';
 
 const NAME = 'example.synthetic.ig';
 const BASE = 'https://packages.fhir.org';
@@ -140,7 +149,7 @@ describe('loadFhirPackage', () => {
   it('resolves latest and wildcards through the version listing', async () => {
     const { fetch, calls } = fakeRegistry({
       [`${BASE}/${NAME}`]: LISTING,
-      [`${BASE}/${NAME}/1.10.0`]: syntheticIgTarball()
+      [`${BASE}/${NAME}/1.10.0`]: tgz(packageEntries({ ...SYNTHETIC_IG, version: '1.10.0' }, syntheticIgResources()))
     });
     await loadFhirPackage({ name: NAME, fetch });
     expect(calls).toEqual([`${BASE}/${NAME}`, `${BASE}/${NAME}/1.10.0`]);
@@ -243,5 +252,60 @@ describe('loadFhirPackage', () => {
   it('reports a missing fetch implementation', async () => {
     vi.stubGlobal('fetch', undefined);
     await expect(loadFhirPackage({ name: NAME, version: '1.2.3' })).rejects.toMatchObject({ kind: 'unsupported' });
+  });
+});
+
+describe('registry – review regressions', () => {
+  it('rejects an archive that is not the requested package', async () => {
+    const core = tgz(packageEntries({ name: 'hl7.fhir.r4.core', version: '4.0.1' }, [structureDefinition({ id: 'forged' })]));
+    const { fetch } = fakeRegistry({
+      [`${BASE}/some.ig/1.0.0`]: core,
+      [`${BASE}/${NAME}/9.9.9`]: syntheticIgTarball(),
+      [`${BASE}/EXAMPLE.Synthetic.IG/1.2.3`]: syntheticIgTarball()
+    });
+    await expect(loadFhirPackage({ name: 'some.ig', version: '1.0.0', fetch })).rejects.toMatchObject({
+      name: 'FhirPackageError',
+      kind: 'format',
+      packageName: 'some.ig',
+      packageVersion: '1.0.0',
+      message: expect.stringContaining('hl7.fhir.r4.core@4.0.1')
+    });
+    await expect(loadFhirPackage({ name: NAME, version: '9.9.9', fetch })).rejects.toMatchObject({ kind: 'format' });
+    // nothing of it is cached
+    await expect(loadFhirPackage({ name: 'some.ig', version: '1.0.0', fetch })).rejects.toMatchObject({ kind: 'format' });
+    // package names are case-insensitive
+    await expect(loadFhirPackage({ name: 'EXAMPLE.Synthetic.IG', version: '1.2.3', fetch })).resolves.toMatchObject({ name: NAME });
+  });
+
+  it('builds package URLs from the parsed registry URL', () => {
+    expect(getFhirPackageUrl('a.b', '1.0.0', ' https://r.example/ ')).toBe('https://r.example/a.b/1.0.0');
+    expect(getFhirPackageUrl('a.b', '1.0.0', 'https://R.example/api//')).toBe('https://r.example/api/a.b/1.0.0');
+    for (const registry of ['https://r.example/api?token=1', 'https://r.example/#x', 'https://user:secret@r.example/']) {
+      expect(() => getFhirPackageUrl('a.b', '1.0.0', registry), registry).toThrowError(
+        expect.objectContaining({ name: 'FhirPackageError', kind: 'argument' })
+      );
+    }
+  });
+
+  it('resolves published versions that are not major.minor.patch', async () => {
+    const { fetch } = fakeRegistry({
+      [`${BASE}/a.b`]: {
+        versions: { '2.0': {}, '1.0.0': {}, '3.0.0-ballot': {}, current: {}, 'not a version/../x': {} },
+        'dist-tags': { latest: '2.0' }
+      }
+    });
+    const resolve = version => resolveFhirPackageVersion({ name: 'a.b', version, fetch });
+    await expect(resolve('2.0')).resolves.toBe('2.0');
+    await expect(resolve('2.x')).resolves.toBe('2.0');
+    await expect(resolve('latest')).resolves.toBe('2.0');
+    await expect(resolve('current')).resolves.toBe('current');
+    await expect(resolve('3.0.0-ballot')).resolves.toBe('3.0.0-ballot');
+    await expect(resolve('4.x')).rejects.toMatchObject({ kind: 'not-found' });
+    const { versions } = await listFhirPackageVersions({ name: 'a.b', fetch });
+    expect(versions.map(info => [info.version, info.prerelease])).toEqual([
+      ['3.0.0-ballot', true], ['2.0', false], ['1.0.0', false], ['current', false]
+    ]);
+    expect(compareFhirPackageVersions('2.0', '1.9.9')).toBeGreaterThan(0);
+    expect(compareFhirPackageVersions('2.0', '2.0.0')).toBe(0);
   });
 });

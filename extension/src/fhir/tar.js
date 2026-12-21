@@ -268,6 +268,8 @@ export async function readTarArchive(source, options) {
   const bytes = new ByteReader(reader, state);
   let files = 0;
   let unpackedBytes = 0;
+  // Metadata entries count towards the size guard, not towards the result.
+  let metadataBytes = 0;
   let pendingName;
   let pendingSize;
 
@@ -290,12 +292,23 @@ export async function readTarArchive(source, options) {
 
       if (type === 'x' || type === 'L' || type === 'g') {
         if (size > MAX_META_BYTES) throw fail('format', 'The FHIR package archive has an oversized metadata entry.');
+        metadataBytes += padded;
+        if (maxUnpackedBytes > 0 && unpackedBytes + metadataBytes > maxUnpackedBytes) {
+          throw fail('too-large', `The unpacked FHIR package exceeds the limit of ${maxUnpackedBytes} bytes.`);
+        }
         const data = await bytes.read(padded);
         if (!data) throw fail('format', 'The FHIR package archive is truncated.');
         if (type === 'x') {
           const pax = parsePax(data.subarray(0, size));
           if (pax.path) pendingName = pax.path;
-          if (pax.size !== undefined && Number.isFinite(Number(pax.size))) pendingSize = Number(pax.size);
+          if (pax.size !== undefined) {
+            // only a plain decimal number; a negative size would lower the unpacked total
+            const paxSize = /^\d+$/.test(pax.size) ? Number(pax.size) : NaN;
+            if (!Number.isSafeInteger(paxSize)) {
+              throw fail('format', 'The FHIR package archive has a damaged entry header.');
+            }
+            pendingSize = paxSize;
+          }
         } else if (type === 'L') {
           pendingName = text(data, 0, size);
         }
@@ -316,7 +329,7 @@ export async function readTarArchive(source, options) {
       const paddedSize = Math.ceil(size / BLOCK) * BLOCK;
       files += 1;
       unpackedBytes += size;
-      if (maxUnpackedBytes > 0 && unpackedBytes > maxUnpackedBytes) {
+      if (maxUnpackedBytes > 0 && unpackedBytes + metadataBytes > maxUnpackedBytes) {
         throw fail('too-large', `The unpacked FHIR package exceeds the limit of ${maxUnpackedBytes} bytes.`);
       }
 

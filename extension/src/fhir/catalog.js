@@ -11,7 +11,7 @@ import { classifyResourceType, getModulesOfResourceType, resolveWorkflowPatterns
 import { parseCrossVersionExtensionUrl } from './extensions.js';
 import { isFhirPackageIndex } from './package.js';
 import { loadFhirPackage } from './registry.js';
-import { getFhirReleaseLabel, normalizeFhirVersion } from './versions.js';
+import { FHIR_RELEASES, getFhirReleaseLabel, normalizeFhirVersion } from './versions.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
@@ -65,10 +65,14 @@ import { getFhirReleaseLabel, normalizeFhirVersion } from './versions.js';
  * @typedef {object} FhirPackageCatalog - A `FhirCatalog` whose packages can change at runtime.
  * @property {string} fhirVersion - FHIR version the catalog was created for.
  * @property {ReadonlyArray<FhirCatalogKind>} kinds - Entry kinds the catalog holds.
- * @property {(query?: FhirCatalogQuery) => Promise<{ entries: FhirCatalogEntryWithDetails[], total: number }>} search
- *   Finds entries; waits for the initial packages. `total` counts the matches before `limit`.
- * @property {(url: string) => Promise<FhirCatalogEntryWithDetails | undefined>} get
- *   Looks up one entry by canonical URL; a `|version` suffix is ignored.
+ * @property {(query?: FhirCatalogQuery, options?: { signal?: AbortSignal }) => Promise<{ entries: FhirCatalogEntryWithDetails[], total: number }>} search
+ *   Finds entries; waits for the initial packages, at most until `signal` aborts
+ *   (the promise then rejects with a `FhirPackageError` of kind `aborted`).
+ *   `total` counts the matches before `limit`.
+ * @property {(url: string, options?: { signal?: AbortSignal }) => Promise<FhirCatalogEntryWithDetails | undefined>} get
+ *   Looks up one entry by canonical URL; a `|version` suffix is ignored. When
+ *   packages of several FHIR releases define the URL, the definition of the
+ *   catalog's own release is preferred.
  * @property {() => FhirCatalogPackage[]} listPackages
  *   Lists the packages loaded so far, in loading order.
  * @property {() => Promise<void>} ready
@@ -95,6 +99,36 @@ function parseReference(reference) {
       : { name: reference, version: undefined };
   }
   return { name: reference?.name, version: reference?.version };
+}
+
+/** Default time limit for one initial package load from the registry. */
+const DEFAULT_LOAD_TIMEOUT = 60000;
+
+/**
+ * The version a package's FHIR version is shown as: the version of the
+ * supported release it belongs to (`4.0.0` → `4.0.1`), otherwise unchanged.
+ */
+function releaseVersion(fhirVersion) {
+  const label = getFhirReleaseLabel(fhirVersion);
+  return FHIR_RELEASES.find(release => release.release === label)?.fhirVersion || fhirVersion;
+}
+
+function releaseKey(fhirVersion) {
+  return getFhirReleaseLabel(fhirVersion) || fhirVersion || '';
+}
+
+/** Settle with `promise`, or reject as soon as `signal` aborts. */
+function untilAborted(promise, signal, createError) {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(createError(signal.reason));
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 function sameRelease(a, b) {
@@ -141,13 +175,16 @@ function scoreToken(record, token) {
  * available synchronously. Any other configured package is fetched from the
  * configured registry in the background (disable with `autoLoad: false`);
  * `search()` and `get()` wait for these initial packages, and a package that
- * fails to load is reported by `getLoadErrors()` instead of breaking the
- * catalog. Further packages — implementation guides with profiles, extension
+ * fails to load — or does not arrive within `loadTimeout` — is reported by
+ * `getLoadErrors()` instead of breaking the catalog. Further packages — implementation guides with profiles, extension
  * packs — are added at runtime with `loadPackage()` or `addPackage()`.
  *
- * When two packages define the same canonical URL, the catalog shows the
- * definition of the package that comes first: configured packages in
- * configuration order, then the others in the order they were added.
+ * When two packages of the same FHIR release define the same canonical URL,
+ * the catalog shows the definition of the package that comes first:
+ * configured packages in configuration order, then the others in the order
+ * they were added. Definitions of different FHIR releases stay apart (the core
+ * resource types have the same URL in every release); `search()` separates
+ * them with `fhirVersion`, and `get()` prefers the catalog's own release.
  *
  * The configuration's `kinds` decide which entries the catalog holds:
  * `['resource']` by default, optionally `profile` and `extension`.
@@ -166,6 +203,9 @@ function scoreToken(record, token) {
  *   Indexes of packages that are not configured are added as well.
  * @param {(error: Error, reference: FhirPackageRef) => void} [options.onError] - Called
  *   when an initial package fails to load.
+ * @param {number} [options.loadTimeout] - Time limit in milliseconds for one initial
+ *   package load from the registry; a package that exceeds it is reported as a load
+ *   error of kind `timeout`. Default 60000; `0` waits without limit.
  * @returns {FhirPackageCatalog} The catalog.
  * @throws {TypeError} When the configuration is malformed.
  * @example
@@ -188,6 +228,9 @@ function scoreToken(record, token) {
  */
 export function createFhirCatalog(options = {}) {
   const { fetch: fetchImpl, autoLoad = true, indexes = [], onError } = options;
+  const loadTimeout = Number.isFinite(options.loadTimeout) && options.loadTimeout >= 0
+    ? options.loadTimeout
+    : DEFAULT_LOAD_TIMEOUT;
   const config = /** @type {FhirMappingConfig} */ (options.config === undefined
     ? DEFAULT_MAPPING_CONFIG
     : (Object.isFrozen(options.config) && Array.isArray(options.config.targetTypes) && Array.isArray(options.config.packages)
@@ -234,7 +277,7 @@ export function createFhirCatalog(options = {}) {
   }
 
   function toRecord(definition, index) {
-    const fhirVersion = definition.fhirVersion || index.fhirVersion || config.fhirVersion;
+    const fhirVersion = releaseVersion(definition.fhirVersion || index.fhirVersion || config.fhirVersion);
     const target = classifiedType(definition, fhirVersion);
     const type = target?.type;
     const facts = type && target.fhirVersion === fhirVersion ? typeFacts.get(type) : undefined;
@@ -314,7 +357,7 @@ export function createFhirCatalog(options = {}) {
       info: /** @type {FhirCatalogPackage} */ ({
         name: index.name,
         version: index.version,
-        fhirVersion: index.fhirVersion || config.fhirVersion,
+        fhirVersion: releaseVersion(index.fhirVersion || config.fhirVersion),
         entries: 0,
         source
       }),
@@ -371,8 +414,19 @@ export function createFhirCatalog(options = {}) {
     if (isFhirPackageIndex(index) && !config.packages.some(reference => reference.name === index.name)) add(index);
   }
 
+  /** A bundled index needs no network; a registry load gets a time limit. */
+  function obtainInitial(reference) {
+    if (!loadTimeout || hasBundledFhirIndex(reference)
+      || indexes.some(index => index?.name === reference.name)) return obtain(reference);
+    const signal = AbortSignal.timeout(loadTimeout);
+    return untilAborted(obtain(reference, { signal }), signal, cause => new FhirPackageError(
+      `${reference.name}@${reference.version}: the FHIR package was not loaded within ${loadTimeout} ms.`,
+      { kind: 'timeout', packageName: reference.name, packageVersion: reference.version, cause }
+    ));
+  }
+
   const initial = deferred.length
-    ? Promise.all(deferred.map(reference => obtain(reference).then(
+    ? Promise.all(deferred.map(reference => obtainInitial(reference).then(
       result => ({ reference, result }),
       error => ({ reference, error })
     ))).then(outcomes => {
@@ -408,13 +462,22 @@ export function createFhirCatalog(options = {}) {
       visible = [];
       for (const stored of packages.values()) {
         for (const record of stored.records) {
-          if (seen.has(record.entry.url)) continue; // the first package wins
-          seen.add(record.entry.url);
+          // the first package wins, within one FHIR release
+          const key = `${record.entry.url}\n${releaseKey(record.entry.fhirVersion)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
           visible.push(record);
         }
       }
     }
     return visible;
+  }
+
+  /** Wait for the initial packages, but no longer than the caller does. */
+  function waitForInitial(signal) {
+    return untilAborted(initial, signal, cause => new FhirPackageError(
+      'The FHIR catalog query was cancelled.', { kind: 'aborted', cause }
+    ));
   }
 
   return {
@@ -425,8 +488,8 @@ export function createFhirCatalog(options = {}) {
       await initial;
     },
 
-    async search(query = {}) {
-      await initial;
+    async search(query = {}, { signal } = {}) {
+      await waitForInitial(signal);
       const kinds = Array.isArray(query.kinds) ? new Set(query.kinds) : null;
       const levels = Array.isArray(query.levels) ? new Set(query.levels.map(Number)) : null;
       const patterns = Array.isArray(query.workflowPatterns) ? new Set(query.workflowPatterns) : null;
@@ -475,11 +538,12 @@ export function createFhirCatalog(options = {}) {
       };
     },
 
-    async get(url) {
-      await initial;
+    async get(url, { signal } = {}) {
+      await waitForInitial(signal);
       if (typeof url !== 'string') return undefined;
       const canonical = url.split('|')[0].trim();
-      return getVisible().find(record => record.entry.url === canonical)?.entry;
+      const found = getVisible().filter(record => record.entry.url === canonical);
+      return (found.find(record => sameRelease(record.entry.fhirVersion, config.fhirVersion)) || found[0])?.entry;
     },
 
     listPackages() {

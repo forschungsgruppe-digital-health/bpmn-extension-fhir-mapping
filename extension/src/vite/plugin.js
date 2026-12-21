@@ -58,6 +58,11 @@ export function fhirMappingVitePlugin(options = {}) {
         exclude: options.exclude,
         kinds: options.kinds
       });
+      if (!indexes.length) {
+        const message = `No FHIR package is installed for ${root || process.cwd()}; ${VIRTUAL_MODULE_ID} is empty.`;
+        if (typeof this?.warn === 'function') this.warn(message);
+        else console.warn(message);
+      }
       return `export default ${JSON.stringify(indexes)};\n`;
     }
   };
