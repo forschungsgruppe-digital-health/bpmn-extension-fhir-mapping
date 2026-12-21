@@ -12,6 +12,7 @@ import {
 import { toFhirExtensionData } from '../../src/fhir/extensions.js';
 import { toFhirMappingData } from '../../src/fhir/mapping-data.js';
 import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
+import { readTerminologyAnnotations } from '../../src/export/bpmn-reader.js';
 import { createModdle, FM_NS, MT_NS } from '../helpers/moddle.js';
 import { STUB_ENTRIES } from '../helpers/stub-catalog.js';
 
@@ -165,6 +166,22 @@ describe('terminology annotations of bpmn-extension-medical-terminology', () => 
     const { rootElement } = await createModdle().fromXML(XML, 'bpmn:Task');
     expect(rootElement.extensionElements.values[0].$type).toBe('mt:annotations');
     expect(getTerminologyAnnotations(rootElement)).toEqual(expected);
+  });
+
+  it('reads the annotations under another prefix, like the FHIR export does', async () => {
+    const renamed = XML.replace('xmlns:mt=', 'xmlns:term=').replace(/(<\/?)mt:/g, '$1term:');
+    expect(renamed).toContain('<term:annotations>');
+    for (const withTerminology of [ false, true ]) {
+      const { rootElement } = await createModdle({ withTerminology }).fromXML(renamed, 'bpmn:Task');
+      expect(getTerminologyAnnotations(rootElement), `mt descriptor: ${withTerminology}`).toEqual(expected);
+      expect(readTerminologyAnnotations(rootElement).map(annotation => annotation.id))
+        .toEqual([ 'mt-ann-1', 'mt-ann-2', undefined ]);
+    }
+    // a foreign namespace with the same local names is not terminology
+    const foreign = XML.replace(/xmlns:mt="[^"]*"/, 'xmlns:mt="https://example.invalid/other"');
+    const { rootElement } = await createModdle().fromXML(foreign, 'bpmn:Task');
+    expect(getTerminologyAnnotations(rootElement)).toEqual([]);
+    expect(readTerminologyAnnotations(rootElement)).toEqual([]);
   });
 
   it('yields nothing for elements without annotations', () => {

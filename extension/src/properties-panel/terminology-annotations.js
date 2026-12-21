@@ -2,28 +2,20 @@
  * Read-only access to the annotations of bpmn-extension-medical-terminology
  * (`mt:Annotations`) on a BPMN element.
  *
- * That package is not a dependency. The annotations are detected by their
- * moddle type, and also when the `mt:` descriptor is not registered and
- * bpmn-moddle keeps them as generic elements. Nothing here modifies them.
+ * That package is not a dependency. The annotations are detected the way the
+ * FHIR export detects them (`core/terminology.js`): by the namespace URI,
+ * whatever prefix the diagram uses, and also when the `mt:` descriptor is not
+ * registered and bpmn-moddle keeps them as generic elements. Nothing here
+ * modifies them.
  *
  * @module terminology-annotations
  */
 
+import { getTerminologyAnnotationElements, terminologyChildren } from '../core/terminology.js';
+
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').DiagramElement} DiagramElement */
 
-const ANNOTATIONS_TYPE = 'mt:annotations';
-const ANNOTATION_TYPE = 'mt:annotation';
-const CODING_TYPE = 'mt:coding';
-
-function typeOf(node) {
-  return typeof node?.$type === 'string' ? node.$type.toLowerCase() : '';
-}
-
-function children(node, typed) {
-  const list = node?.[typed] || node?.$children || [];
-  return Array.isArray(list) ? list : [];
-}
 
 /**
  * List the terminology annotations of a BPMN element.
@@ -36,14 +28,10 @@ function children(node, typed) {
  */
 export function getTerminologyAnnotations(element) {
   const bo = element?.businessObject || element;
-  const containers = (bo?.extensionElements?.values || [])
-    .filter(value => typeOf(value) === ANNOTATIONS_TYPE);
-
-  return containers
-    .flatMap(container => children(container, 'values'))
-    .filter(annotation => typeOf(annotation) === ANNOTATION_TYPE && typeof annotation.id === 'string' && annotation.id)
+  return getTerminologyAnnotationElements(bo)
+    .filter(annotation => typeof annotation.id === 'string' && annotation.id)
     .map(annotation => {
-      const coding = children(annotation, 'codings').find(child => typeOf(child) === CODING_TYPE);
+      const [ coding ] = terminologyChildren(annotation, 'codings', 'coding');
       return {
         id: annotation.id,
         text: annotation.text || coding?.display || coding?.code || ''

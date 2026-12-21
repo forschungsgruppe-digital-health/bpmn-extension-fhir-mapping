@@ -10,11 +10,10 @@
  */
 
 import { FM_TYPES, getMappings, toMappingData } from '../services/MappingHelper.js';
+import { getTerminologyAnnotationElements, localName, terminologyChildren } from '../core/terminology.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
-
-const MT_NAMESPACE_HINT = 'bpmn-extension-medical-terminology';
 
 /**
  * Test a moddle element against a BPMN type, honouring inheritance.
@@ -94,29 +93,6 @@ export function isGeneratedComment(element) {
   );
 }
 
-function localName(type) {
-  const text = typeof type === 'string' ? type : '';
-  return text.includes(':') ? text.slice(text.indexOf(':') + 1) : text;
-}
-
-function prefixOf(type) {
-  const text = typeof type === 'string' ? type : '';
-  return text.includes(':') ? text.slice(0, text.indexOf(':')) : '';
-}
-
-function isTerminologyContainer(value) {
-  if (localName(value?.$type).toLowerCase() !== 'annotations') return false;
-  const uri = value.$descriptor?.ns?.uri || value.$model?.getPackage?.(prefixOf(value.$type))?.uri;
-  if (typeof uri === 'string') return uri.includes(MT_NAMESPACE_HINT);
-  return prefixOf(value.$type) === 'mt';
-}
-
-function childrenOf(element, typedProperty, childLocalName) {
-  const typed = element?.[typedProperty];
-  const children = Array.isArray(typed) ? typed : element?.$children || [];
-  return children.filter(child => localName(child?.$type).toLowerCase() === childLocalName);
-}
-
 /**
  * One terminology annotation of a BPMN element.
  *
@@ -135,24 +111,21 @@ function childrenOf(element, typedProperty, childLocalName) {
  */
 export function readTerminologyAnnotations(element) {
   const annotations = [];
-  for (const container of element?.extensionElements?.values || []) {
-    if (!isTerminologyContainer(container)) continue;
-    for (const annotation of childrenOf(container, 'values', 'annotation')) {
-      annotations.push({
-        id: clean(annotation.id),
-        text: clean(annotation.text),
-        codings: childrenOf(annotation, 'codings', 'coding')
-          .map(coding => {
-            const result = {};
-            for (const key of ['system', 'version', 'code', 'display']) {
-              const value = clean(coding[key]);
-              if (value) result[key] = value;
-            }
-            return result;
-          })
-          .filter(coding => coding.code)
-      });
-    }
+  for (const annotation of getTerminologyAnnotationElements(element)) {
+    annotations.push({
+      id: clean(annotation.id),
+      text: clean(annotation.text),
+      codings: terminologyChildren(annotation, 'codings', 'coding')
+        .map(coding => {
+          const result = {};
+          for (const key of ['system', 'version', 'code', 'display']) {
+            const value = clean(coding[key]);
+            if (value) result[key] = value;
+          }
+          return result;
+        })
+        .filter(coding => coding.code)
+    });
   }
   return annotations;
 }
