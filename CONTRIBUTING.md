@@ -62,7 +62,13 @@ removed completely when hidden. Examples and tests must use clearly synthetic
 data.
 
 The moddle descriptor is `extension/src/moddle/fhir-mapping.json`. After
-changing it, run `npm run xsd:gen` and commit the regenerated schema.
+changing it, run `npm run xsd:gen` and commit the regenerated schema, and keep
+`extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+
+The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
+live in `extension/src/config/mapping-config.json`; consumers override them
+with `createMappingConfig()`. A new lint rule needs a fixture under
+`examples/invalid/` with an `expect-lint:` comment naming the rule.
 
 Ask a maintainer before you
 

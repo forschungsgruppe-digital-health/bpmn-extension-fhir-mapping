@@ -19,10 +19,10 @@ _Shows the static decomposition into packages, modules, and key runtime componen
 
 | Directory | Responsibility | State |
 |---|---|---|
-| `moddle/` | `fm:` descriptor | in progress |
-| `core/` | shared type definitions | planned |
-| `services/` | reading and writing mappings on BPMN elements | planned |
-| `config/` | defaults and configuration merging | planned |
+| `moddle/` | `fm:` descriptor | available (format proposed, ADR-0002) |
+| `core/` | shared type definitions, including the `FhirCatalog` contract | available |
+| `services/` | `MappingHelper` (read) and `MappingModeling` (undoable edits) | available |
+| `config/` | defaults (`mapping-config.json`) and `createMappingConfig()` | available |
 | `properties-panel/` | properties-panel provider and entries | placeholder |
 | `diagram/` | generated BPMN comments | placeholder |
 | `fhir/` | FHIR package loading and catalog | placeholder |

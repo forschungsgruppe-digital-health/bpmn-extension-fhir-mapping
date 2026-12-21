@@ -11,14 +11,14 @@ import {
 } from 'bpmn-js-properties-panel';
 
 // The extension under test, wired the way a consumer wires it. For now only the
-// moddle descriptor carries behaviour: `fm:` data in a diagram is parsed into
-// typed objects and written back unchanged. The properties-panel and diagram
-// modules are placeholders until those features land.
+// moddle descriptor carries behaviour in the modeler: `fm:` data in a diagram is
+// parsed into typed objects and written back unchanged. The properties-panel
+// and diagram modules are placeholders until those features land.
 import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle';
 import FhirMappingPropertiesPanelModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
-import diagramXML from '../../examples/valid/minimal-valid.bpmn?raw';
+import diagramXML from '../../examples/valid/lab-order.bpmn?raw';
 
 const modeler = new BpmnModeler({
   container: '#canvas',

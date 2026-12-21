@@ -26,10 +26,11 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Capability | State |
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
-| `fm:` moddle descriptor and generated XML Schema | minimal placeholder; full model in progress |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | first rule (`mapping-requires-id`) |
-| Programmatic read/write helpers with undo/redo | planned |
-| Configuration: FHIR version, packages, annotatable BPMN element types | planned |
+| `fm:` moddle descriptor and generated XML Schema | available ([proposed format](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (four rules) |
+| Programmatic read/write helpers with undo/redo | available |
+| Configuration: FHIR version, packages, annotatable BPMN element types | available |
+| FHIR extensions on a mapping, including cross-version backports | data model available |
 | Properties panel with search over loaded FHIR packages | planned |
 | Loading FHIR packages from an npm-compatible FHIR registry | planned |
 | Filtering by maturity level and by workflow pattern (definition, request, event) | planned |
@@ -69,8 +70,48 @@ const modeler = new BpmnModeler({
 });
 ```
 
-The editing experience is **planned**. The intended wiring, with the planned
-public names, is:
+Mappings can be read and edited programmatically. Edits go through the bpmn-js
+command stack, so they can be undone:
+
+```js
+import {
+  addMapping, updateMapping, removeMapping, getMappings, toMappingData
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
+const element = modeler.get('elementRegistry').get('Task_1');
+
+const mapping = addMapping(element, {
+  resourceType: 'Observation',
+  fhirVersion: '4.0.1',
+  packageName: 'hl7.fhir.r4.core',
+  packageVersion: '4.0.1',
+  role: 'output',
+  elements: [{ path: 'Observation.status', value: 'final', valueType: 'code' }]
+}, ctx);
+
+updateMapping(element, mapping, { label: 'Blood pressure' }, ctx);
+getMappings(element).map(toMappingData);
+removeMapping(element, mapping.id, ctx);
+```
+
+The defaults are FHIR R4 (`4.0.1`, package `hl7.fhir.r4.core`), resource types
+only, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
+`createMappingConfig()` merges your settings into them:
+
+```js
+import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const config = createMappingConfig({
+  fhirVersion: '5.0.0',                 // selects hl7.fhir.r5.core
+  kinds: ['resource', 'profile'],       // also offer profiles from the packages
+  includeTypes: ['bpmn:MessageFlow'],
+  excludeTypes: ['bpmn:SequenceFlow']
+});
+```
+
+The editing experience in the modeler is **planned**. The intended wiring,
+with the planned public names, is:
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -107,14 +148,36 @@ Planned public API (names are reserved, not implemented):
 ## XML format
 
 ```xml
-<bpmn:task id="Task_1" name="Record synthetic observation">
+<bpmn:serviceTask id="Task_Analyse" name="Analyse specimen">
   <bpmn:extensionElements>
     <fm:mappings>
-      <fm:mapping id="fm-map-1" resourceType="Observation" />
+      <fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="resource"
+                  fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1"
+                  role="input" />
+      <fm:mapping id="fm-map-2" resourceType="Observation" kind="profile"
+                  profile="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation"
+                  fhirVersion="4.0.1" packageName="example.synthetic.lab" packageVersion="0.0.1"
+                  label="Synthetic laboratory observation" role="output">
+        <fm:fhirExtension url="https://example.invalid/fhir/StructureDefinition/synthetic-extension" />
+        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
+        <fm:elementMapping path="Observation.code" annotationRef="mt-ann-1" />
+      </fm:mapping>
     </fm:mappings>
   </bpmn:extensionElements>
-</bpmn:task>
+</bpmn:serviceTask>
 ```
+
+| Element | Meaning |
+|---|---|
+| `fm:mappings` | Container, at most one per BPMN element |
+| `fm:mapping` | One mapping target: a FHIR `resourceType`, a `profile` (canonical URL), or both |
+| `fm:fhirExtension` | A FHIR extension that applies to the target, including cross-version extensions (R5 elements in R4) |
+| `fm:elementMapping` | A statement about one element of the target: a fixed `value`, or an `annotationRef` |
+| `fm:generatedComment` | Marker on a generated `bpmn:TextAnnotation` |
+
+The lint plugin checks what the XML Schema cannot: every mapping has a valid,
+per-element unique `id` and a target; every element mapping has a `path`;
+every FHIR extension has a `url`.
 
 Namespace: `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
 (prefix `fm`). The moddle descriptor
@@ -129,9 +192,12 @@ This extension is designed to be used together with
 [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
 (`mt:` namespace). Both store their data side by side in the same
 `bpmn:extensionElements`, and neither depends on the other. An element-level
-mapping can point at an `mt:Annotation` on the same BPMN element, so that a
-FHIR resource used as a mapping target can be typed semantically, for example
-an `Observation` with a particular code.
+mapping can point at an `mt:Annotation` on the same BPMN element
+(`annotationRef`), so that a FHIR resource used as a mapping target can be
+typed semantically, for example an `Observation` with a particular code. See
+[`examples/valid/terminology-and-fhir-mapping.bpmn`](examples/valid/terminology-and-fhir-mapping.bpmn).
+Editing `fm:` data never changes `mt:` data; the tests and the roundtrip gate
+check that both survive together.
 
 ## Repository layout
 

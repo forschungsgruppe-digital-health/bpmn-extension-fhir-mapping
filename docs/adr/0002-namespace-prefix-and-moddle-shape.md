@@ -76,7 +76,7 @@ repetition. No type uses body text.
 - `profile` — canonical URL of a `StructureDefinition`.
   At least one of `resourceType` and `profile` is required (lint rule
   `mapping-requires-target`).
-- `kind` — `resource` or `profile`.
+- `kind` — `resource` or `profile`; kind `profile` requires `profile`.
 - `fhirVersion` — FHIR version of the target, for example `4.0.1`.
 - `packageName`, `packageVersion` — FHIR package the target was selected from,
   for example `hl7.fhir.r4.core` / `4.0.1`.
@@ -87,7 +87,8 @@ repetition. No type uses body text.
 
 `fm:FhirExtension`:
 
-- `url` — canonical URL of the extension's `StructureDefinition`. This covers
+- `url` — canonical URL of the extension's `StructureDefinition` (required by
+  lint rule `fhir-extension-requires-url`). This covers
   ordinary extensions and cross-version extensions
   (`http://hl7.org/fhir/5.0/StructureDefinition/extension-…`).
 - `label`, `packageName`, `packageVersion` — as above.

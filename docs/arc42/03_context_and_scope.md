@@ -47,11 +47,11 @@ graph TB
 
 | Interface | Direction | Format | State |
 |---|---|---|---|
-| BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | in progress |
+| BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available; format proposed |
 | bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | descriptor available; modules planned |
 | FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition` JSON) | planned |
 | FHIR XML export | outbound | FHIR XML | planned |
-| `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | data model in progress |
+| `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | data model available |
 
 ## In scope
 
