@@ -1,0 +1,148 @@
+name: docs-preview
+
+# Publishes a preview of the documentation site and the built demo.
+#
+#   push to `dev`   deployed to GitHub Pages below /preview/dev/
+#   pull request    not deployed; the built site is attached to the run as the
+#                   artifact `site-preview`
+#
+# GitHub Pages serves one site per repository and each deployment replaces the
+# whole site. The preview therefore lives in a sub-path of the same site as the
+# release documentation, and a deployment for `dev` carries the release tree of
+# `main` along (tools/assemble-pages-site.sh), exactly as pages.yml carries the
+# preview along. The release site at the root stays what `main` says it is.
+#
+# A pull request cannot be given a URL this way without deploying unreviewed
+# content to the public site, so it gets a downloadable artifact instead:
+#
+#   gh run download <run-id> --name site-preview --dir preview
+#   npx serve preview          (or any static server)
+#
+# One-time setup by a maintainer (see CONTRIBUTING.md, "Documentation site and
+# GitHub Pages"): Settings -> Pages -> Source "GitHub Actions", and allow the
+# `dev` branch in the `github-pages` environment, which by default accepts
+# deployments from the default branch only.
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    paths:
+      - 'docs-site/**'
+      - 'docs/**'
+      - 'extension/src/**'
+      - 'schema/**'
+      - 'demo/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'extension/package.json'
+      - 'tools/generate-config-defaults.mjs'
+      - 'tools/generate-version-matrix.mjs'
+      - 'tools/generate-namespace-docs.mjs'
+      - 'tools/check-api-docs.mjs'
+      - 'tools/check-doc-types.mjs'
+      - 'tools/check-site-links.mjs'
+      - 'tools/build-site-tree.sh'
+      - 'tools/assemble-pages-site.sh'
+      - 'tools/api-docs-baseline.json'
+      - 'typedoc.json'
+      - 'tsconfig.docs.json'
+      - '.github/workflows/docs-preview.yml'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deployments share the `pages` group with pages.yml so that two deployments
+# never overlap. Pull-request builds get a group of their own: they must not
+# cancel a deployment.
+concurrency:
+  group: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/dev') && 'pages' || format('docs-preview-{0}', github.ref) }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          fetch-depth: 0
+
+      # Only for a deployment: the release tree has to be redeployed together
+      # with the preview. It gets a directory of its own and is built there by
+      # its own scripts.
+      - name: Checkout main (release tree)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: main
+          path: _release-src
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Installs dependencies, runs the documentation type gate and the API
+      # coverage gate, stages the namespace artifacts, generates the version
+      # matrix, builds site and demo, and checks internal links — once per
+      # tree. The preview tree must build; the release tree is best-effort and
+      # is replaced by a placeholder page while `main` has no documentation
+      # site.
+      - name: Build and assemble dev preview and release site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        run: >
+          bash tools/assemble-pages-site.sh
+          --release _release-src
+          --preview .
+          --required preview
+          --out _site
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: _site
+
+      # Pull requests and manual runs on other branches: one tree, built for
+      # the release base path, uploaded as an ordinary artifact.
+      - name: Build site and demo
+        if: ${{ !(github.event_name != 'pull_request' && github.ref == 'refs/heads/dev') }}
+        run: |
+          bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site
+          {
+            echo "### Documentation preview"
+            echo ""
+            echo "- Pages: $(find _site -name '*.html' | wc -l)"
+            echo "- Files: $(find _site -type f | wc -l)"
+            echo "- Size: $(du -sh _site | cut -f1)"
+            echo ""
+            echo 'Download it with `gh run download ${{ github.run_id }} --name site-preview --dir preview`, then serve the `preview` directory.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload preview
+        if: ${{ !(github.event_name != 'pull_request' && github.ref == 'refs/heads/dev') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 14
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}preview/dev/
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

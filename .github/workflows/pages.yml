@@ -1,56 +1,134 @@
-name: deploy-demo
+name: deploy-site
 
-# Build the demo/ modeler playground and publish it to GitHub Pages.
-# Enable once under Settings -> Pages -> Source: "GitHub Actions".
-# Independent of validate.yml and release-please.yml — a demo deploy is not a
-# package gate and is not coupled to releases.
+# Publishes the one GitHub Pages site of this repository on every push to
+# `main`. The site holds two trees that are built separately and assembled
+# into a single directory:
+#
+#   /                the release site, built from `main`
+#     /api/            API reference, generated from the source by TypeDoc
+#     /demo/           the interactive bpmn-js demo
+#     /ns/fhir-mapping/v1/   namespace page, moddle descriptor and XSD
+#   /preview/dev/    the preview site, built from `dev` (same layout)
+#
+# GitHub Pages accepts exactly one artifact per deployment and each deployment
+# replaces the whole site, so the assembly is not an optimisation: a deployment
+# for `main` that left out the `dev` tree would delete the preview. The
+# counterpart for pushes to `dev` is docs-preview.yml; both call
+# tools/assemble-pages-site.sh.
+#
+# One-time setup by a maintainer (see CONTRIBUTING.md, "Documentation site and
+# GitHub Pages"): Settings -> Pages -> Source "GitHub Actions", and allow the
+# `dev` branch in the `github-pages` environment.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_ref:
+        description: 'Branch or commit to build as the release site (empty uses the workflow branch)'
+        required: false
+        default: ''
 
-# Least-privilege token scopes required by actions/deploy-pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Never run two Pages deploys at once; let an in-progress run finish.
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
-          node-version: '22'
+          ref: ${{ inputs.build_ref || github.ref }}
+          fetch-depth: 0
 
-      - name: Install dependencies (workspaces incl. demo)
-        run: npm install --no-audit --no-fund
-
-      - name: Build demo
-        # Project Pages serve from https://<owner>.github.io/<repo>/, so assets
-        # must be requested from that sub-path.
-        run: npm --prefix demo run build
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-
-      - uses: actions/upload-pages-artifact@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          path: demo/dist
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Ensure xmllint is available (for XSD core validation)
+        run: |
+          if command -v xmllint >/dev/null 2>&1; then
+            xmllint --version
+            exit 0
+          fi
+
+          # Keep this in sync with validate.yml: refresh only Ubuntu sources so
+          # an unrelated stale third-party mirror cannot block the deployment.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+            -o Dir::Etc::sourceparts=/dev/null \
+            -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends libxml2-utils
+
+      - name: Run repository verification
+        run: npm run verify
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository (release tree)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: ${{ inputs.build_ref || github.ref }}
+          fetch-depth: 0
+
+      # The preview tree has to be redeployed together with the release tree.
+      # It gets a directory of its own and is built there by its own scripts.
+      - name: Checkout dev (preview tree)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: dev
+          path: _preview-src
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Installs dependencies, runs the documentation type gate and the API
+      # coverage gate, stages the namespace artifacts, generates the version
+      # matrix, builds site and demo, and checks internal links — once per
+      # tree. The release tree must build; the preview tree is best-effort and
+      # is replaced by a placeholder page if it does not.
+      - name: Build and assemble release site and dev preview
+        run: >
+          bash tools/assemble-pages-site.sh
+          --release .
+          --preview _preview-src
+          --required release
+          --out _site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: _site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
