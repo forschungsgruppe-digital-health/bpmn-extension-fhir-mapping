@@ -60,18 +60,26 @@ rendered as a BPMN text annotation connected to the element by an association.
 - **Hiding comments removes them completely**: the annotation, its association and their
   BPMN-DI shapes and edges. The XML is then identical to the XML before they were shown.
 - Showing or hiding is one step on the command stack. While comments are shown, an edit of
-  the mappings updates the comment in the same step, so one undo reverts both.
+  the mappings updates the comment in the same step, so one undo reverts both. The comment
+  is updated in place: it keeps its position — also one you gave it — and its id.
+- An element that arrives with mappings while comments are shown, for example by copy and
+  paste, gets its comment in the same step.
+- A generated comment belongs to its association. Deleting the association deletes the
+  comment, and deleting an element deletes its comment.
 - Text annotations a modeller wrote by hand carry no marker and are never touched.
 - Generated comments of bpmn-extension-medical-terminology carry that extension's own
   marker (`mt:generatedComment`) and are left alone.
 - Generated comments are a view. The [FHIR export](/export/) does not treat them as content.
 - A diagram saved with generated comments restores the switch when it is opened again.
+  Mapped elements that have no comment in the file get one on opening.
 
 ### Placement
 
 A comment is placed next to its element, at a position that overlaps no other element and
-from which the association crosses none. Other elements are never moved or resized, and a
-pool keeps its size. The pool or sub-process of the element and the lanes of the pool are
+from which the association crosses none. Other elements are never moved or resized, a
+pool keeps its size, and the label of an event or gateway stays where it is. A comment is
+created on the plane of its element — for the content of a collapsed sub-process that is
+the plane of the sub-process — whichever plane is displayed. The pool or sub-process of the element and the lanes of the pool are
 background, not obstacles. When the pool has no free position the comment is placed outside
 of it; when a crowded diagram has none at all, the comment is placed next to the element
 and may overlap. Layout sets BPMN-DI bounds; that is layout, not meaning.

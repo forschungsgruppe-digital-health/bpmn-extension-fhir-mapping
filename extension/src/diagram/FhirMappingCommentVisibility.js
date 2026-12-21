@@ -14,6 +14,8 @@ import {
 export const COMMENTS_CHANGED_EVENT = 'fhirMapping.comments.changed';
 
 const SET_VISIBLE_COMMAND = 'fhirMapping.comments.setVisible';
+const COMPLETE_COMMAND = 'fhirMapping.comments.complete';
+const SET_TEXT_COMMAND = 'fhirMapping.comments.setText';
 
 /**
  * Global switch for the BPMN comments generated from `fm:` data.
@@ -23,16 +25,21 @@ const SET_VISIBLE_COMMAND = 'fhirMapping.comments.setVisible';
  * `bpmn:Association` to it. The annotation carries an `fm:GeneratedComment`
  * marker. Hiding the comments removes annotation, association and their
  * BPMN-DI completely; user-authored annotations and the comments of other
- * extensions are never touched, and no other element is moved.
+ * extensions are never touched, and no other element is moved — the external
+ * label of a target stays where it is, although bpmn-js would move it out of
+ * the way of the new association.
  *
  * Undo and redo:
  *
  * - Showing or hiding is one command-stack step; undoing it restores the
  *   previous state including the switch.
- * - While comments are visible, an edit of the mappings regenerates the
- *   comment of that element within the same command, so one undo reverts
- *   both.
- * - Deleting an element also deletes its generated comment in the same step.
+ * - While comments are visible, an edit of the mappings updates the comment
+ *   of that element within the same command, so one undo reverts both. The
+ *   comment keeps its position, also one the user gave it.
+ * - An element that arrives with mappings (paste, creation with a prepared
+ *   business object) gets its comment in the same step.
+ * - Deleting an element also deletes its generated comment in the same step,
+ *   and so does deleting the association of a generated comment.
  *
  * @param {object} eventBus - The `eventBus` service.
  * @param {object} elementRegistry - The `elementRegistry` service.
@@ -54,6 +61,10 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
   this._showByDefault = Boolean(injector.get('fhirMappingPropertiesConfig', false)?.showComments);
   this._visible = false;
   this._syncing = false;
+  // nesting depth of the running command, and what it created so far
+  this._commandDepth = 0;
+  this._created = new Set();
+  this._deleting = new Set();
 
   if (this._commandStack && this._modeling) {
     this._commandStack.register(SET_VISIBLE_COMMAND, {
@@ -75,14 +86,47 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
         return [];
       }
     });
+    this._commandStack.register(SET_TEXT_COMMAND, {
+      execute: (context) => {
+        context.previous = context.comment.businessObject.text;
+        context.comment.businessObject.text = context.text;
+        return [ context.comment ];
+      },
+      revert: (context) => {
+        context.comment.businessObject.text = context.previous;
+        return [ context.comment ];
+      }
+    });
+    this._commandStack.register(COMPLETE_COMMAND, {
+      preExecute: () => {
+        this._withoutSync(() => {
+          for (const target of this._getCommentTargets()) {
+            if (!this._getGeneratedCommentsOf(target).length) {
+              this._createGeneratedComment(target);
+            }
+          }
+        });
+      }
+    });
   }
 
   eventBus.on('import.done', () => {
+    this._commandDepth = 0;
+    this._created.clear();
+    this._deleting.clear();
     this._visible = this._getGeneratedComments().length > 0;
-    if (!this._visible && this._showByDefault && this._canToggle() && this._getCommentTargets().length) {
-      // Part of loading the diagram, not an edit: do not leave an undo step.
-      const pristine = !this._commandStack.canUndo();
+    const targets = this._canToggle() ? this._getCommentTargets() : [];
+    // Part of loading the diagram, not an edit: do not leave an undo step.
+    const pristine = this._commandStack ? !this._commandStack.canUndo() : false;
+    if (!this._visible && this._showByDefault && targets.length) {
       this.setVisible(true);
+      if (pristine) {
+        this._commandStack.clear();
+      }
+    } else if (this._visible && targets.some(target => !this._getGeneratedCommentsOf(target).length)) {
+      // The diagram was saved with comments for some of its mappings only,
+      // for example after an edit in a host without this module.
+      this._commandStack.execute(COMPLETE_COMMAND, {});
       if (pristine) {
         this._commandStack.clear();
       }
@@ -98,11 +142,64 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
     this._syncGeneratedCommentFor(context.element);
   });
 
+  // Elements that arrive with mappings (paste, creation with a prepared
+  // business object) get their comment when the outermost command is done:
+  // only then a pasted comment and its association are there as well.
+  eventBus.on('commandStack.preExecute', () => {
+    this._commandDepth += 1;
+  });
+  eventBus.on([
+    'commandStack.shape.create.postExecuted',
+    'commandStack.connection.create.postExecuted'
+  ], ({ context }) => {
+    if (!this._syncing && this._visible) {
+      this._created.add(context.shape || context.connection);
+    }
+  });
+  eventBus.on('commandStack.postExecuted', () => {
+    this._commandDepth = Math.max(0, this._commandDepth - 1);
+    if (this._commandDepth > 0 || !this._created.size) {
+      return;
+    }
+    const created = [ ...this._created ];
+    this._created.clear();
+    for (const element of created) {
+      if (this._elementRegistry.get(element.id) === element) {
+        this._syncGeneratedCommentFor(element);
+      }
+    }
+  });
+
   eventBus.on([
     'commandStack.shape.delete.preExecute',
     'commandStack.connection.delete.preExecute'
   ], ({ context }) => {
-    this._removeGeneratedCommentsOf(context.shape || context.connection);
+    const element = context.shape || context.connection;
+    this._deleting.add(element);
+    if (context.connection) {
+      // deleting the connection clears its ends
+      context.fhirMappingEnds = [ context.connection.source, context.connection.target ];
+    }
+    this._removeGeneratedCommentsOf(element);
+  });
+
+  // A generated comment is found through its association. Without it the
+  // comment would stay behind as an orphan, so it goes with the association.
+  eventBus.on('commandStack.connection.delete.postExecute', ({ context }) => {
+    if (this._syncing || !this._modeling) {
+      return;
+    }
+    const comment = (context.fhirMappingEnds || []).find(end => isGeneratedComment(end?.businessObject));
+    if (comment && !this._deleting.has(comment) && this._elementRegistry.get(comment.id) === comment) {
+      this._withoutSync(() => this._modeling.removeShape(comment));
+    }
+  });
+
+  eventBus.on([
+    'commandStack.shape.delete.postExecuted',
+    'commandStack.connection.delete.postExecuted'
+  ], ({ context }) => {
+    this._deleting.delete(context.shape || context.connection);
   });
 }
 
@@ -235,20 +332,61 @@ FhirMappingCommentVisibility.prototype._createGeneratedComment = function(target
     ...dimensions
   });
   const { position, parent } = placeGeneratedComment(target, shape, this._elementRegistry, this._canvas);
+  // Bounds instead of a centre: a centre is rounded to half pixels for odd dimensions.
+  const bounds = {
+    x: Math.round(position.x - dimensions.width / 2),
+    y: Math.round(position.y - dimensions.height / 2),
+    ...dimensions
+  };
 
   // `autoResize: false` keeps pools and sub-processes at their size, so that
   // hiding the comments restores the diagram exactly.
-  const comment = this._modeling.createShape(shape, position, parent, { autoResize: false });
-  const association = this._modeling.connect(target, comment, { type: 'bpmn:Association' });
-  if (!association) {
-    throw new Error('Failed to create the association for a generated FHIR mapping comment.');
-  }
+  const comment = this._modeling.createShape(shape, bounds, parent, { autoResize: false });
+  this._withFixedLabels(target, () => {
+    const association = this._modeling.connect(target, comment, { type: 'bpmn:Association' });
+    if (!association) {
+      throw new Error('Failed to create the association for a generated FHIR mapping comment.');
+    }
 
-  const waypoints = getGeneratedCommentAssociationWaypoints(target, comment);
-  this._modeling.updateWaypoints(
-    association,
-    association.source === comment ? [ ...waypoints ].reverse() : waypoints
-  );
+    const waypoints = getGeneratedCommentAssociationWaypoints(target, comment);
+    this._modeling.updateWaypoints(
+      association,
+      association.source === comment ? [ ...waypoints ].reverse() : waypoints
+    );
+  });
+};
+
+/**
+ * Run `fn` while the external labels of `target` are detached from it.
+ *
+ * bpmn-js moves the external label of an element out of the way whenever a
+ * connection of the element is created or laid out
+ * (`AdaptiveLabelPositioningBehavior`). For the association of a generated
+ * comment that would move a label that hiding the comments cannot move back.
+ * The behaviour looks the label up through `element.label`, so it finds none
+ * while the label is detached.
+ */
+FhirMappingCommentVisibility.prototype._withFixedLabels = function(target, fn) {
+  const labels = target.labels && typeof target.labels.remove === 'function' ? [ ...target.labels ] : [];
+  labels.forEach(label => target.labels.remove(label));
+  try {
+    return fn();
+  } finally {
+    labels.forEach((label, index) => target.labels.add(label, index));
+  }
+};
+
+/** Give an existing generated comment a new text; position and association stay. */
+FhirMappingCommentVisibility.prototype._updateGeneratedComment = function(target, comment, text) {
+  const dimensions = getGeneratedCommentDimensions(text, this._textRenderer);
+  // Not `updateProperties`: for a text it runs the label editing of bpmn-js,
+  // which resizes the annotation itself and leaves an empty BPMNLabel on undo.
+  this._commandStack.execute(SET_TEXT_COMMAND, { comment, text });
+  if (dimensions.width !== comment.width || dimensions.height !== comment.height) {
+    this._withFixedLabels(target, () => {
+      this._modeling.resizeShape(comment, { x: comment.x, y: comment.y, ...dimensions });
+    });
+  }
 };
 
 FhirMappingCommentVisibility.prototype._syncGeneratedCommentFor = function(element) {
@@ -269,6 +407,11 @@ FhirMappingCommentVisibility.prototype._syncGeneratedCommentFor = function(eleme
   }
 
   this._withoutSync(() => {
+    if (mappings.length && generatedComments.length === 1) {
+      // keep the comment, and with it a position the user gave it
+      this._updateGeneratedComment(element, generatedComments[0], expectedText);
+      return;
+    }
     if (generatedComments.length) {
       this._modeling.removeElements(generatedComments);
     }

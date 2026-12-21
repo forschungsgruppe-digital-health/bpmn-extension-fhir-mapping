@@ -113,9 +113,13 @@ export function getGeneratedCommentAssociationWaypoints(target, comment) {
  * The search prefers a collision-free position to the right of the target
  * inside the target's container (pool or expanded sub-process). When the
  * container has no free position the comment is placed outside of it on the
- * canvas root; when the diagram has none at all, the preferred position next
- * to the target is used and overlaps are accepted. Other elements are never
- * moved.
+ * root of the target's own plane — not on the plane that happens to be
+ * displayed; when the plane has none at all, the preferred position next to
+ * the target is used and overlaps are accepted. Only elements of the target's
+ * plane are obstacles. Other elements are never moved.
+ *
+ * The position is the centre of a comment whose top-left corner has integer
+ * coordinates.
  *
  * @param {object} target - Shape or connection the comment belongs to.
  * @param {{ width: number, height: number }} comment - Comment dimensions.
@@ -125,17 +129,17 @@ export function getGeneratedCommentAssociationWaypoints(target, comment) {
  *   position of the comment and the diagram parent to create it in.
  */
 export function placeGeneratedComment(target, comment, elementRegistry, canvas) {
-  const root = canvas.getRootElement();
+  const root = getRootOf(target) || canvas.getRootElement();
   const targetParent = target.parent || root;
   const containerBounds = getContainerBounds(target);
 
-  const inContainer = findFreePosition(target, comment, elementRegistry, containerBounds);
+  const inContainer = findFreePosition(target, comment, elementRegistry, containerBounds, root);
   if (inContainer) {
     return { position: inContainer, parent: targetParent };
   }
 
   if (containerBounds) {
-    const onCanvas = findFreePosition(target, comment, elementRegistry, undefined);
+    const onCanvas = findFreePosition(target, comment, elementRegistry, undefined, root);
     if (onCanvas) {
       return { position: onCanvas, parent: root };
     }
@@ -148,19 +152,33 @@ export function placeGeneratedComment(target, comment, elementRegistry, canvas) 
   };
 }
 
+/** The root (plane) an element belongs to: its topmost ancestor. */
+function getRootOf(element) {
+  let root = element?.labelTarget || element;
+  if (!root?.parent) {
+    return undefined;
+  }
+  while (root.parent) {
+    root = root.parent;
+  }
+  return root;
+}
+
 function getPreferredPosition(target, comment) {
   const anchor = getCommentTargetAnchor(target);
+  // Whole pixels for the top-left corner, also for odd dimensions.
   return {
-    x: anchor.x + COMMENT_GAP + comment.width / 2,
-    y: anchor.y
+    x: Math.round(anchor.x) + COMMENT_GAP + comment.width / 2,
+    y: Math.round(anchor.y - comment.height / 2) + comment.height / 2
   };
 }
 
-function findFreePosition(target, comment, elementRegistry, containerBounds) {
+function findFreePosition(target, comment, elementRegistry, containerBounds, root) {
   const isConnectionTarget = isConnection(target);
   const anchor = getCommentTargetAnchor(target);
   const obstacles = elementRegistry.getAll().filter(element =>
     (isConnectionTarget || element !== target)
+      && (!root || getRootOf(element) === root)
       && (element.waypoints || (element.width > 0 && element.height > 0))
       && !isAncestor(element, target)
       && !isLane(element)
