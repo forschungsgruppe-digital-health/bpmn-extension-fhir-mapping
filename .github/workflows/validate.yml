@@ -2,48 +2,93 @@ name: validate
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
 
 jobs:
-  validate:
+  build-and-test:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+    strategy:
+      matrix:
+        node-version: [22, 24]
 
-      - uses: actions/setup-node@v6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --legacy-peer-deps
 
-      - name: Install xmllint
-        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Lint BPMN and FHIR mapping rules
+        run: npm run lint:bpmn
 
-      - name: Lint valid examples (must pass)
-        run: npm run lint:valid
-
-      - name: Lint invalid examples (negative test, must fail)
+      - name: Reject invalid BPMN fixtures
         run: |
           if npm run lint:invalid; then
-            echo "::error::invalid examples unexpectedly passed lint — a rule is not firing"
+            echo "::error::invalid examples unexpectedly passed lint"
             exit 1
-          else
-            echo "invalid examples correctly rejected"
           fi
 
-      - name: Moddle round-trip
-        run: npm run roundtrip
+      - name: Run tests
+        run: npm test
 
-      - name: XSD core conformance
-        run: npm run xsd
+      - name: Build demo app
+        run: npm run build
 
-      - name: Extension XSD up to date (drift guard)
-        run: npm run xsd:gen:check
+  conformance:
+    name: BPMN conformance & conventions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
 
-      - name: XSD extension conformance (BPMN core + extension)
-        run: npm run xsd:ext
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Package conventions
-        run: npm run conventions
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Ensure xmllint is available (for XSD validation)
+        run: |
+          if command -v xmllint >/dev/null 2>&1; then
+            xmllint --version
+            exit 0
+          fi
+
+          # GitHub-hosted images can contain third-party APT repositories with
+          # stale indexes. Refresh only Ubuntu sources so an unrelated mirror
+          # cannot prevent installing the XSD validator.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+            -o Dir::Etc::sourceparts=/dev/null \
+            -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends libxml2-utils
+
+      # Blocking gate: the same `npm run verify` that the pre-push hook runs —
+      # package conventions, release version consistency, BPMN lint, negative
+      # fixtures, moddle roundtrip, generated-XSD drift guard, extension XSD
+      # validation, namespace consistency and the Vitest suite. (BPMN-core XSD
+      # validation inside it is informational by design — the standard
+      # BPMN20.xsd cannot validate extension content; see the tools.)
+      - name: Verify (packages + versions + conformance + tests)
+        run: npm run verify
+
+      # Blocking gate: no high/critical CVEs in *production* (shipped)
+      # dependencies. The published package has no runtime dependencies, so
+      # this covers the private demo's dependency tree. Dev-only advisories
+      # are tracked separately and do not block here.
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=high

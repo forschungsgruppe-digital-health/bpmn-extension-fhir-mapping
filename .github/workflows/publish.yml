@@ -1,0 +1,86 @@
+name: publish
+
+# Decoupled publish: a published GitHub Release pushes the extension package to
+# GitHub Packages. This is independent of release-please's release-creation step —
+# a release, manual or automated, is the trigger. Prereleases (versions with a
+# `-suffix`) are published under the `rc` dist-tag, everything else under `latest`.
+# This publish is idempotent: an already-published version is skipped, so re-runs
+# and multiple release events do not fail.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to publish (fhir-mapping-vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write # publish to GitHub Packages
+
+jobs:
+  publish:
+    # Manual runs are intentionally limited to the trusted main branch and
+    # remain available there for targeted recovery.
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          # Package-name scope == owning org, as GitHub Packages requires.
+          scope: "@forschungsgruppe-digital-health"
+
+      - run: npm ci --legacy-peer-deps
+
+      - name: Ensure XSD validator is available
+        run: |
+          if ! command -v xmllint >/dev/null 2>&1; then
+            sudo apt-get update \
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+              -o Dir::Etc::sourceparts=/dev/null \
+              -o Acquire::Retries=3
+            sudo apt-get install -y --no-install-recommends libxml2-utils
+          fi
+
+      - name: Verify release artifacts before publishing
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          npm run check:versions -- --tag "$RELEASE_TAG"
+          npm run verify
+
+      # Publish each workspace. Raw-src publish (no build step). Already-published
+      # versions return a conflict and are skipped; any other failure fails the job.
+      - name: Publish packages to GitHub Packages
+        env:
+          # Prefer an explicit PAT for package publishing (write:packages), because
+          # org/package ACLs may block publishing with GITHUB_TOKEN.
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          for pkg in extension; do
+            version=$(node -p 'require("./extension/package.json").version')
+            tag=latest
+            if [[ "$version" == *-* ]]; then tag=rc; fi
+            echo "::group::publish @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"
+            if npm publish --workspace="$pkg" --tag="$tag" 2>publish-err.log; then
+              echo "published $pkg"
+            elif grep -qiE "cannot publish over|already exists|EPUBLISHCONFLICT|409|conflict" publish-err.log; then
+              echo "skip $pkg — this version is already published"
+            else
+              cat publish-err.log
+              if grep -qiE "permission_denied: write_package|403 Forbidden" publish-err.log; then
+                echo "::error::missing package publish permission; configure GH_PACKAGES_TOKEN or PACKAGES_TOKEN with write:packages"
+              fi
+              echo "::error::publish failed for $pkg"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
