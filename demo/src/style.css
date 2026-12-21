@@ -1,8 +1,38 @@
+/* The demo toggles parts with the hidden attribute; keep it authoritative. */
+[hidden] {
+  display: none !important;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:root {
+  /* bpmn.io design tokens (diagram-js palette, properties panel). */
+  --surface: hsl(225, 10%, 97%);
+  --border: hsl(225, 10%, 75%);
+  --divider: hsl(225, 10%, 85%);
+  --text: hsl(225, 10%, 15%);
+  --text-dim: hsl(225, 10%, 35%);
+  --accent: hsl(205, 100%, 35%);
+  --accent-hover: hsl(205, 100%, 28%);
+  --accent-tint: hsl(205, 100%, 97%);
+  --focus: hsl(205, 100%, 50%);
+  --danger: hsl(360, 70%, 40%);
+  --header: hsl(225, 18%, 16%);
+  --header-text: hsl(225, 10%, 92%);
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text);
+  background: #fff;
 }
 
 body {
@@ -10,44 +40,191 @@ body {
   flex-direction: column;
 }
 
-.toolbar {
+.app-header select,
+.toolbar button,
+.export-dialog button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ─── Header ───────────────────────────────────────────── */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 16px;
+  background: var(--header);
+  color: var(--header-text);
+}
+
+.app-header__title {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-bottom: 1px solid #ccc;
-  background: #fafafa;
-  font-size: 13px;
+  gap: 10px;
 }
 
-.toolbar .hint {
-  color: #555;
+.app-header__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--header-text);
+  color: var(--header);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.toolbar code {
-  background: #eee;
-  padding: 1px 4px;
+.app-header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.app-header__subtitle {
+  margin: 0;
+  flex: 1 1 200px;
+  color: hsl(225, 10%, 72%);
+}
+
+.app-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.field,
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.field select {
+  max-width: 260px;
+  padding: 3px 6px;
+  border: 1px solid hsl(225, 10%, 45%);
   border-radius: 3px;
+  background: hsl(225, 18%, 22%);
+  color: var(--header-text);
 }
 
-.toolbar .spacer {
-  flex: 1;
+/* ─── Toolbar ──────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface);
 }
 
-.toolbar button {
-  padding: 5px 12px;
-  border: 1px solid #1a5dab;
-  background: #1a5dab;
-  color: #fff;
-  border-radius: 4px;
+.toolbar__separator {
+  width: 1px;
+  height: 20px;
+  background: var(--divider);
+}
+
+.toolbar__status {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--text-dim);
+}
+
+.toolbar__status--error {
+  color: var(--danger);
+}
+
+.toolbar button,
+.export-dialog button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
   cursor: pointer;
-  font-size: 13px;
 }
 
-.toolbar button:hover {
-  background: #154a89;
+.toolbar button:hover,
+.export-dialog button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
+.toolbar button.primary,
+.export-dialog button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.toolbar button.primary:hover,
+.export-dialog button.primary:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.export-dialog button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  text-decoration: underline;
+}
+
+/* ─── Notice ───────────────────────────────────────────── */
+.demo-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--accent-tint);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.demo-notice__badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.demo-notice__text {
+  margin: 0;
+}
+
+.demo-notice code,
+.export-dialog code {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: hsla(225, 10%, 15%, 0.07);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+/* ─── Modeler ──────────────────────────────────────────── */
 .content {
   flex: 1;
   display: flex;
@@ -60,8 +237,106 @@ body {
 }
 
 #properties {
-  width: 320px;
-  border-left: 1px solid #ccc;
+  flex: none;
+  width: 360px;
+  border-left: 1px solid var(--divider);
   overflow: auto;
   background: #fff;
+}
+
+/* ─── Export dialog ────────────────────────────────────── */
+.export-dialog {
+  width: min(900px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.export-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.export-dialog::backdrop {
+  background: hsla(225, 18%, 16%, 0.45);
+}
+
+.export-dialog__header,
+.export-dialog__warnings,
+.export-dialog__preview,
+.export-dialog__actions {
+  padding: 10px 16px;
+}
+
+.export-dialog__header {
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface);
+}
+
+.export-dialog h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+
+.export-dialog h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.export-dialog__summary,
+.export-dialog__empty {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.export-dialog__warnings {
+  flex: none;
+  max-height: 30vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--divider);
+}
+
+.export-dialog__warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.export-dialog__warnings li {
+  margin: 3px 0;
+  line-height: 1.45;
+}
+
+.export-dialog__preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  overflow: hidden;
+}
+
+.export-dialog__preview pre {
+  flex: 1;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--divider);
+  border-radius: 3px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.export-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface);
 }
