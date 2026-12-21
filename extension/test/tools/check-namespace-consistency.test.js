@@ -60,6 +60,16 @@ describe('namespace consistency check', () => {
     expect(checkNamespaceConsistency(root).errors[0]).toContain('minimal-valid.bpmn');
   });
 
+  it('checks diagrams under docs/, which lint and roundtrip cover too', () => {
+    mkdirSync(join(root, 'docs/diagrams'), { recursive: true });
+    cpSync(join(root, 'examples/valid/minimal-valid.bpmn'), join(root, 'docs/diagrams/synthetic.bpmn'));
+    expect(checkNamespaceConsistency(root).errors).toEqual([]);
+    rewrite('docs/diagrams/synthetic.bpmn', '/ns/fhir-mapping/v1', '/ns/fhir-mapping/typo');
+    expect(checkNamespaceConsistency(root).errors).toEqual([
+      expect.stringContaining('docs/diagrams/synthetic.bpmn: xmlns:fm must equal')
+    ]);
+  });
+
   it('rejects current documentation that omits the canonical URI', () => {
     rewrite('README.md', /https:\/\/forschungsgruppe-digital-health[^\s"<)]+\/ns\/fhir-mapping\/v1/g, 'namespace-v1');
     expect(checkNamespaceConsistency(root).errors[0]).toContain('README.md');
