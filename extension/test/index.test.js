@@ -72,8 +72,13 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     }
   });
 
-  it.each(['properties-panel', 'diagram'])('ships a valid placeholder bpmn-js module for %s', async (name) => {
-    const { default: module } = await import(`../src/${name}/index.js`);
+  it('ships a valid placeholder bpmn-js module for properties-panel', async () => {
+    const { default: module } = await import('../src/properties-panel/index.js');
     expect(module.__init__).toEqual([]);
+  });
+
+  it('ships the diagram module', async () => {
+    const { default: module } = await import('../src/diagram/index.js');
+    expect(module.__init__).toEqual([ 'fhirMappingBadgeRenderer', 'fhirMappingCommentVisibility' ]);
   });
 });
