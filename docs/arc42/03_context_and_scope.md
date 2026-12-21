@@ -53,17 +53,26 @@ graph TB
 | FHIR XML export | outbound | FHIR XML | planned |
 | `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | data model available |
 
+## Neighbouring work
+
+Published approaches either transform a whole BPMN model to or from a FHIR
+`PlanDefinition`, or bind BPMN execution to FHIR inside a process engine. None
+of the surveyed works offers reusable, typed, element-level FHIR targets in a
+schema-backed BPMN extension; that is the position of this package. See the
+[related-work survey](../research/related-work-bpmn-fhir.md).
+
 ## In scope
 
 - The `fm:` data model, its XML Schema and its lint rules.
 - Reading and editing mappings in bpmn-js, including undo and redo.
 - Loading FHIR packages and searching their resource types, profiles and
   extensions.
-- Generated BPMN comments and FHIR XML export.
+- The "FM" badge, generated BPMN comments and a definition-level FHIR XML export.
 
 ## Out of scope
 
-- Executing BPMN processes or FHIR workflows.
+- Executing BPMN processes or FHIR workflows, and creating FHIR resources for patients.
+- Transforming FHIR `PlanDefinition` back into BPMN.
 - Validating FHIR instances against profiles (left to FHIR validators).
 - Terminology search and coding; that is the job of
   bpmn-extension-medical-terminology.

@@ -2,14 +2,143 @@
 
 _Describes important runtime interactions in the host bpmn-js application and in the conformance tools._
 
-> **Stub.** This chapter is completed as the corresponding parts of the
-> extension are implemented.
-
 The package has no server or long-running process. It runs inside a
 consumer's bpmn-js modeler; the repository tools run as short-lived Node.js
 processes.
 
-Scenarios to document: loading an annotated diagram; adding, editing and
-removing a mapping with undo and redo; loading a FHIR package and searching
-the catalog; toggling generated comments; exporting FHIR XML; the conformance
-pipeline (`npm run verify`).
+The first scenario describes code that exists. Scenarios marked **planned**
+describe the intended interaction of building blocks that are not built yet.
+
+## 6.1 Annotate an element
+
+The programmatic path is available today; the panel in front of it is planned.
+
+```mermaid
+sequenceDiagram
+    actor M as Modeller
+    participant P as Properties panel group (planned)
+    participant C as FhirCatalog (planned)
+    participant MM as MappingModeling
+    participant CS as bpmn-js command stack
+    participant BO as Business object
+
+    M->>P: select element, type "obs"
+    P->>C: search({ text, kinds, levels, workflowPatterns })
+    C-->>P: entries, total
+    M->>P: choose "Observation"
+    P->>MM: addMapping(element, data, { moddle, modeling })
+    MM->>MM: mint id fm-map-n, create fm:Mapping
+    MM->>CS: modeling.updateModdleProperties (one step)
+    CS->>BO: extensionElements gets fm:Mappings with the new value
+    CS-->>P: elements.changed
+    P-->>M: mapping listed
+    M->>CS: undo
+    CS->>BO: previous extensionElements restored
+```
+
+Points that hold today:
+
+- `addMapping`, `updateMapping` and `removeMapping` each perform exactly one
+  `modeling.updateModdleProperties` call. New arrays are assigned; existing
+  ones are not mutated, because the command stack keeps them for undo.
+- Removing the last mapping removes the empty `fm:Mappings` container and, if
+  nothing else is left, the `bpmn:extensionElements`.
+- Extension elements of other namespaces on the same element are never
+  touched.
+- The chosen entry's FHIR version, package name and package version are stored
+  in the mapping.
+
+## 6.2 Load a FHIR package (planned)
+
+```mermaid
+sequenceDiagram
+    participant H as Host application
+    participant L as Package loader
+    participant R as FHIR package registry
+    participant X as Classifier
+    participant C as FhirCatalog
+
+    H->>L: load packages of createMappingConfig()
+    alt default R4 core
+        L->>C: add entries from the bundled index (no network)
+    else other package
+        L->>R: GET {registry}/{name}/{version}
+        R-->>L: tarball (gzip)
+        L->>L: gunzip, untar, enforce limits
+        L->>L: read package.json, .index.json, StructureDefinition files
+        loop each StructureDefinition
+            L->>X: classify
+            X-->>L: kind, level, module, workflow pattern, maturity
+        end
+        L->>C: add compact entries
+    end
+    C-->>H: listPackages()
+    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is reported through the error contract, existing mappings stay editable
+```
+
+Design points from [ADR-0006](../adr/0006-fhir-package-loading.md): simple
+`GET` requests without custom headers; fall back to scanning when the package
+index is missing or empty; resolve wildcards and `latest` in the loader;
+packages are untrusted input.
+
+## 6.3 Export FHIR XML (planned)
+
+```mermaid
+sequenceDiagram
+    participant H as Host application
+    participant E as exportFhirXml
+    participant W as Model walker
+    participant T as Translator
+    participant S as XML serialiser
+
+    H->>E: exportFhirXml(definitions, options)
+    E->>W: walk processes, flow nodes, flows
+    W-->>E: elements with their fm:Mapping data (generated comments skipped)
+    E->>T: build PlanDefinition per process
+    T->>T: sequence flow → relatedAction, gateways → selectionBehavior
+    T->>T: mapping by workflow pattern → ActivityDefinition or data requirement
+    T->>T: unsupported construct → warning
+    T-->>E: resources, warnings
+    E->>S: serialise Bundle for the target FHIR version
+    S-->>E: FHIR XML (deterministic)
+    E-->>H: { xml, warnings }
+```
+
+The shape of the result (`{ xml, warnings }`) is illustrative; the public
+signature is fixed with the implementation. Target structure and non-goals:
+[ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md).
+
+## 6.4 Toggle generated comments (planned)
+
+1. The modeller switches comments on. For every element with mappings the
+   diagram module creates a `bpmn:TextAnnotation` with an
+   `<fm:generatedComment/>` marker and a `bpmn:Association`, through the
+   command stack.
+2. When a mapping changes, the comment text is regenerated from the `fm:` data.
+   The text is never read back.
+3. The modeller switches comments off. Every marked annotation is removed with
+   its association and its BPMN-DI. Annotations without the marker, and
+   comments generated by other extensions, are left alone.
+
+## 6.5 Conformance pipeline
+
+```mermaid
+graph LR
+    V["npm run verify"] --> P["check:packages"]
+    V --> VS["check:versions"]
+    V --> CF["check:conformance"]
+    V --> T["npm test (Vitest)"]
+    CF --> L["lint:bpmn"]
+    CF --> I["check:invalid"]
+    CF --> RT["check:roundtrip"]
+    CF --> XG["xsd:gen:check"]
+    CF --> XE["xsd:ext"]
+    CF --> XC["check:xsd (informational)"]
+    CF --> DD["docs:defaults:check"]
+    CF --> DN["docs:namespace:check"]
+    CF --> NS["check:namespace"]
+```
+
+The same command runs in the pre-push hook and in CI. The documentation site
+build (`npm run docs:build`) is not part of `verify`; it runs in the Pages
+workflows.
