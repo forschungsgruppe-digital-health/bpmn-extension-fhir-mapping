@@ -49,3 +49,26 @@ export {
   isSupportedFhirVersion,
   normalizeFhirVersion
 } from './versions.js';
+export { FhirPackageError, isFhirPackageError } from './FhirPackageError.js';
+export {
+  DEFAULT_FHIR_REGISTRY,
+  FHIR_REGISTRIES,
+  clearFhirPackageCache,
+  compareFhirPackageVersions,
+  getFhirPackageUrl,
+  listFhirPackageVersions,
+  loadFhirPackage,
+  resolveFhirPackageVersion
+} from './registry.js';
+export {
+  DEFAULT_PACKAGE_LIMITS,
+  createFhirPackageIndex,
+  getPackageFhirVersion,
+  isFhirPackageIndex,
+  readFhirPackageArchive
+} from './package.js';
+export {
+  DEFAULT_DESCRIPTION_LENGTH,
+  getStructureDefinitionKind,
+  summarizeStructureDefinition
+} from './definitions.js';
