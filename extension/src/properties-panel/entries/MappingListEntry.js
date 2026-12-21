@@ -5,11 +5,13 @@ import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
 import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
-import { entryToExtensionData, entryToMappingData } from '../catalog-utils.js';
+import { toFhirExtensionData } from '../../fhir/extensions.js';
+import { toFhirMappingData } from '../../fhir/mapping-data.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
 import {
   FHIR_MAPPING_ENTRY_ID,
   FHIR_MAPPING_ERROR_EVENT,
+  FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
   FHIR_MAPPING_SEARCH_ENTRY_ID
 } from '../error-contract.js';
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
@@ -54,7 +56,11 @@ export function MappingListEntry(props) {
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
   const canSearch = typeof catalog?.search === 'function';
-  const availableKinds = config.kinds;
+  // The catalog knows which kinds it holds; the configuration is the fallback
+  // for catalogs that do not say.
+  const availableKinds = Array.isArray(catalog?.kinds) && catalog.kinds.length
+    ? config.kinds.filter(kind => catalog.kinds.includes(kind))
+    : config.kinds;
   const searchOptions = {
     debounceMs: propertiesConfig.searchDebounceMs ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchDebounceMs,
     limit: propertiesConfig.searchLimit ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchLimit
@@ -90,8 +96,14 @@ export function MappingListEntry(props) {
         setRefresh(current => current + 1);
       }
     };
+    // A loaded package or a replaced catalog changes what can be searched.
+    const handleCatalogChanged = () => setRefresh(current => current + 1);
     eventBus.on('elements.changed', handleChanged);
-    return () => eventBus.off('elements.changed', handleChanged);
+    eventBus.on(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, handleCatalogChanged);
+    return () => {
+      eventBus.off('elements.changed', handleChanged);
+      eventBus.off(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, handleCatalogChanged);
+    };
   }, [ eventBus, element ]);
 
   useEffect(() => {
@@ -146,7 +158,7 @@ export function MappingListEntry(props) {
         return;
       }
       if (run('update', () => updateMapping(element, target, {
-        extensions: [ ...extensions, entryToExtensionData(entry) ]
+        extensions: [ ...extensions, toFhirExtensionData(entry) ]
       }, ctx)) !== false) {
         setExpandedId(keyOf(target, mappings.indexOf(target)));
         closeSearch();
@@ -154,7 +166,7 @@ export function MappingListEntry(props) {
       return;
     }
 
-    const created = run('add', () => addMapping(element, entryToMappingData(entry), ctx));
+    const created = run('add', () => addMapping(element, toFhirMappingData(entry), ctx));
     if (created !== false) {
       setExpandedId(created.id);
       closeSearch();

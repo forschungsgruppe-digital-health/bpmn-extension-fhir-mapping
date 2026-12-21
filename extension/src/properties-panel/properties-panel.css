@@ -208,6 +208,12 @@
   overflow-wrap: anywhere;
 }
 
+.fhir-mapping .fm-packages__errors {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
 .fhir-mapping .fm-packages__load {
   margin-top: 4px;
   padding-top: 2px;

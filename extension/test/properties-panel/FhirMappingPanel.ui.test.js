@@ -724,7 +724,7 @@ describe('FHIR mapping properties panel', () => {
 
       expect(screen.getByRole('form', { name: 'Load FHIR package' })).not.toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
-      expect((await screen.findByRole('alert')).textContent).toContain('Enter a package name and a version');
+      expect((await screen.findByRole('alert')).textContent).toContain('Enter a package name');
       expect(catalog.loadPackage).not.toHaveBeenCalled();
 
       fireEvent.input(screen.getByLabelText('Package name'), { target: { value: ' synthetic.second.ig ' } });
@@ -756,6 +756,62 @@ describe('FHIR mapping properties panel', () => {
       expect(context.errors[0]).toMatchObject({ element: context.element, error: failure, operation: 'loadPackage' });
       expect(screen.getByRole('button', { name: 'Load package' }).disabled).toBe(false);
       expect(screen.getByLabelText('Package name').value).toBe('synthetic.missing.ig');
+    });
+
+    it('loads the newest release without a version and reports what the catalog loaded', async () => {
+      const catalog = createStubCatalog({ loadable: true });
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.second.ig', version: '2.1.0', entries: 7 });
+      const context = createContext({ catalog });
+      const changed = [];
+      context.eventBus.on('fhirMapping.packages.changed', (event) => changed.push(event.package));
+      render(h(PackagesEntry, { element: context.element }));
+
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.second.ig' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+
+      await waitFor(() => expect(screen.getByRole('status').textContent)
+        .toBe('Loaded synthetic.second.ig@2.1.0: 7 definition(s).'));
+      expect(catalog.loadPackage).toHaveBeenCalledWith({ name: 'synthetic.second.ig', version: 'latest' });
+      expect(changed).toEqual([ { name: 'synthetic.second.ig', version: '2.1.0' } ]);
+
+      // A package without definitions of the configured kinds is not a silent success.
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.empty.ig', version: '1.0.0', entries: 0 });
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.empty.ig' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe(
+        'Loaded synthetic.empty.ig@1.0.0, but it has no definitions of the configured kinds (resource, profile, extension).'
+      ));
+    });
+
+    it('lists packages once the catalog is ready and shows the ones that failed', async () => {
+      const packages = [];
+      const catalog = createStubCatalog({ packages });
+      let resolveReady;
+      catalog.ready = vi.fn(() => new Promise(resolve => { resolveReady = resolve; }));
+      catalog.getLoadErrors = vi.fn(() => [
+        { package: { name: 'synthetic.missing.ig', version: '9.9.9' }, error: new Error('Synthetic registry failure') }
+      ]);
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+
+      expect(screen.getByText('No FHIR package is loaded.')).not.toBeNull();
+      packages.push({ name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1' });
+      await waitFor(() => expect(catalog.ready).toHaveBeenCalled());
+      await act(async () => resolveReady());
+      await waitFor(() => expect(view.container.querySelectorAll('.fm-packages__item')).toHaveLength(1));
+      expect(view.container.querySelector('.fm-packages__errors').textContent.trim())
+        .toBe('Could not load synthetic.missing.ig@9.9.9: Synthetic registry failure');
+    });
+
+    it('offers only the kinds the catalog holds', async () => {
+      const catalog = createStubCatalog();
+      catalog.kinds = [ 'resource' ];
+      const context = createContext({ catalog });
+      render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+
+      expect(screen.queryByRole('group', { name: 'Kind' })).toBeNull();
+      expect(catalog.search.mock.calls.at(-1)[0].kinds).toEqual([ 'resource' ]);
     });
 
     it('refreshes an open search after a package was loaded', async () => {
