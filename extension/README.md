@@ -40,6 +40,7 @@ getMappings(element).map(toMappingData);
 | Reading | `getMappings`, `getMapping`, `hasMappings`, `getMappingsContainer`, `getMappingsContainers`, `getUsedMappingIds`, `toMappingData`, `FM_TYPES` |
 | Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId` |
 | Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
+| FHIR catalog | `createFhirCatalog`, `loadFhirPackage`, `isFhirPackageError`, `SUPPORTED_FHIR_VERSIONS` |
 
 ## Entry points
 
@@ -50,7 +51,9 @@ getMappings(element).map(toMappingData);
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR XML export (placeholder) |
-| `./fhir` | FHIR package loading and catalog (placeholder) |
+| `./fhir` | FHIR catalog, package loading, module levels, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
+| `./fhir/node` | Node-only build-time helpers for installed FHIR packages |
+| `./vite` | Vite plugin exposing installed FHIR packages as `virtual:fdh-fhir-packages` |
 | `./properties-panel.css` | Stylesheet for the properties panel |
 | `./types` | TypeScript declarations, including the `FhirCatalog` contract |
 

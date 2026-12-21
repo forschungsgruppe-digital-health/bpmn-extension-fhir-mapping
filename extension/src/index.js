@@ -22,7 +22,7 @@
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — bpmn-js UI: `createFhirMappingModule()` and the properties-panel module
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — `FM` badge and generated-comment diagram module
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR export (`PlanDefinition` bundle as objects or FHIR XML)
- * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog (planned)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css` — stylesheet for the properties panel
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/types` — standalone TypeScript declarations
  *
@@ -45,6 +45,9 @@
  * @categoryDescription FHIR export
  * Export of the annotated model as FHIR `PlanDefinition` / `ActivityDefinition`
  * resources. The complete export API lives in the `…/export` entry point.
+ * @categoryDescription FHIR catalog
+ * The searchable catalog of FHIR resource types, profiles and extensions, and
+ * loading FHIR packages from a registry. Full API: the `…/fhir` entry point.
  *
  * @categoryDescription Core types
  * Shared data shapes and contracts, including the FHIR catalog contract.
@@ -193,3 +196,15 @@ export {
   exportConceptMap,
   toFhirXml
 } from './export/index.js';
+/**
+ * The most used names of the FHIR package layer; the full API is the
+ * `…/fhir` entry point.
+ *
+ * @category FHIR catalog
+ */
+export {
+  SUPPORTED_FHIR_VERSIONS,
+  createFhirCatalog,
+  isFhirPackageError,
+  loadFhirPackage
+} from './fhir/index.js';
