@@ -37,6 +37,8 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Generated BPMN comments that make mappings visible and printable | planned |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
 | Documentation site and GitHub Pages preview | planned |
+| FHIR XML export | planned |
+| Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
 
 ## Install
 
@@ -207,7 +209,8 @@ check that both survive together.
 | `demo/` | Private bpmn-js demo (npm workspace, not published) |
 | `examples/valid/`, `examples/invalid/` | Positive and negative BPMN fixtures |
 | `tools/` | Deterministic conformance and packaging checks |
-| `docs/` | Architecture, decisions, research, bpmn.io primer |
+| `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
+| `docs-site/` | Documentation site (Astro + Starlight) |
 | `skills/` | Agent skills that orchestrate the checks |
 
 ## Development
@@ -223,6 +226,21 @@ Node.js 22 or later. `xmllint` (libxml2) is needed for the XSD checks. See
 
 ## Documentation
 
+The documentation site is built from [`docs-site/`](docs-site/) and published
+to GitHub Pages once [Pages is enabled](CONTRIBUTING.md#documentation-site-and-github-pages):
+
+- Release site: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/>
+- Preview of `dev`: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/>
+
+It covers getting started, configuration, the properties panel, the diagram
+badge and comments, FHIR packages, the FHIR export, use with
+bpmn-extension-medical-terminology, the XML schema and namespace, and a
+generated API reference. Build it locally with `npm run docs:install` and
+`npm run docs:build`.
+
+In the repository:
+
+- [Requirements catalogue](docs/requirements.md)
 - [Architecture (arc42)](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr/)
 - [Research and related work](docs/research/README.md)
