@@ -106,6 +106,17 @@ describe('bundled FHIR core indexes', () => {
     const source = readFileSync(new URL('../../src/fhir/bundled-index.js', import.meta.url), 'utf8');
     const staticImports = [...source.matchAll(/^import .* from '(\.\/index-data\/[^']+)'/gm)].map(match => match[1]);
     expect(staticImports).toEqual(['./index-data/hl7.fhir.r4.core.json']);
-    expect(source.match(/import\('\.\/index-data\//g)).toHaveLength(4);
+    // Through JavaScript modules, never a dynamic import of a JSON file: that
+    // needs an import attribute, which Vite's dev server leaves in place while
+    // serving the JSON as JavaScript, and the browser rejects the mismatch.
+    expect(source).not.toMatch(/import\([^)]*\.json/);
+    const chunks = [...source.matchAll(/import\('\.\/index-chunks\/([^']+)\.js'\)/g)].map(match => match[1]);
+    expect(chunks.sort()).toEqual(
+      readdirSync(dataDir).map(name => name.replace(/\.json$/, '')).filter(name => name !== 'hl7.fhir.r4.core').sort()
+    );
+    for (const chunk of chunks) {
+      const wrapper = readFileSync(new URL(`../../src/fhir/index-chunks/${chunk}.js`, import.meta.url), 'utf8');
+      expect(wrapper).toContain(`import index from '../index-data/${chunk}.json' with { type: 'json' };`);
+    }
   });
 });
