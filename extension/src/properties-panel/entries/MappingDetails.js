@@ -2,10 +2,11 @@ import { html } from 'htm/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
 import { toMappingData } from '../../services/MappingHelper.js';
+import { MAPPING_ROLES } from '../../core/roles.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { CatalogSearch } from './CatalogSearch.js';
 
-const ROLE_SUGGESTIONS = [ 'input', 'output', 'performs', 'creates', 'updates', 'reads', 'subject' ];
+const ROLE_SUGGESTIONS = MAPPING_ROLES;
 const VALUE_TYPE_SUGGESTIONS = [
   'code', 'string', 'boolean', 'integer', 'decimal', 'uri', 'canonical', 'dateTime',
   'CodeableConcept', 'Coding', 'Reference', 'Quantity', 'Identifier'

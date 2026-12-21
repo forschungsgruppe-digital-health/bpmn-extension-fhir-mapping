@@ -199,6 +199,20 @@ async function prepare(definitions, options) {
   const registries = new Map();
   const mismatched = new Set();
 
+  // Elements without an id (the attribute is optional in BPMN) get a key from
+  // their type and position in the document, so that they stay apart.
+  const syntheticIds = new Map();
+  const typeCounts = new Map();
+  walkBpmn(definitions, element => {
+    if (clean(element.id) || typeof element.$type !== 'string') return;
+    const type = element.$type.slice(element.$type.indexOf(':') + 1);
+    const count = (typeCounts.get(type) || 0) + 1;
+    typeCounts.set(type, count);
+    // '#' cannot occur in a BPMN id, so the key never equals a real id
+    syntheticIds.set(element, `${type}#${count}`);
+  });
+  const reportedWithoutId = new Set();
+
   const env = {
     release,
     warn,
@@ -212,6 +226,19 @@ async function prepare(definitions, options) {
     processUrls: new Map(),
     participantNames: new Map(),
     patternOf: mapping => patterns.get(patternKey(mapping)) || { type: mapping.resourceType, pattern: null },
+    sourceId(element) {
+      const id = clean(element.id);
+      if (id) return id;
+      const synthetic = syntheticIds.get(element) || `${element.$type}#`;
+      if (!reportedWithoutId.has(element)) {
+        reportedWithoutId.add(element);
+        warn({
+          code: 'element-without-id',
+          message: `A ${element.$type}${clean(element.name) ? ` ("${clean(element.name)}")` : ''} has no id. The export derives the FHIR id from its type and position (${synthetic}); the id is not stable when the model changes, and no original id is written.`
+        });
+      }
+      return synthetic;
+    },
     resourceId(type, sourceId) {
       if (!registries.has(type)) registries.set(type, createIdRegistry());
       return registries.get(type)(sourceId);
@@ -299,8 +326,8 @@ export async function exportFhir(definitions, options = {}) {
   }
 
   for (const process of processes) {
-    const id = env.resourceId('PlanDefinition', process.id);
-    env.processUrls.set(process.id, env.canonical('PlanDefinition', id));
+    const id = env.resourceId('PlanDefinition', env.sourceId(process));
+    if (clean(process.id)) env.processUrls.set(process.id, env.canonical('PlanDefinition', id));
   }
 
   const resources = [];

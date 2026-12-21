@@ -55,8 +55,9 @@ level and pattern.
 
 **Edit** opens a mapping. Every change is one undoable step.
 
-- **Label**, **role** (a free token such as `input`, `output` or `performs`), **kind** and
-  **profile** (canonical URL).
+- **Label**, **role** (a free token; the panel suggests `input`, `output`, `performs`,
+  `creates`, `updates`, `reads` and `subject`, which the [export](/export/#mappings) reads as
+  input or output), **kind** and **profile** (canonical URL).
 - **FHIR extensions** that apply to the target: chosen from the catalog (when the
   configuration includes the kind `extension`) or entered as a URL, for example a
   cross-version extension. See [FHIR packages](/fhir-packages/#fhir-extensions-and-backports).
