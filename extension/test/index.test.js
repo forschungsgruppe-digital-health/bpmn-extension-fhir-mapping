@@ -78,11 +78,11 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
 
   it('keeps the main entry point loadable in plain Node.js, without the bundler-only UI libraries', () => {
     const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-    expect(source).not.toMatch(/from '\.\/(properties-panel|diagram)\//);
+    expect(source).not.toMatch(/from '\.\/(properties-panel|diagram|modeler)\//);
     expect(source).not.toMatch(/FhirMappingServices/);
   });
 
-  it('exports the bpmn-js modules from the properties-panel and diagram subpaths', async () => {
+  it('exports the bpmn-js modules from the properties-panel, modeler and diagram subpaths', async () => {
     const panel = await import('../src/properties-panel/index.js');
     expect(Object.keys(panel).sort()).toEqual([
       'DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG',
@@ -102,6 +102,16 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'resolveFhirMappingPropertiesConfig'
     ]);
     expect(panel.default.__init__).toEqual([ 'fhirMappingPropertiesProvider' ]);
+
+    const modelerEntry = await import('../src/modeler/index.js');
+    expect(Object.keys(modelerEntry).sort()).toEqual([ 'createDefaultFhirMappingModule', 'fhirMappingModdle' ]);
+    const main = await import('../src/index.js');
+    // The composition root needs a bundler; the main entry point must not pull it in.
+    expect(main.createDefaultFhirMappingModule).toBeUndefined();
+    const declarations = readFileSync(new URL('../src/modeler/index.d.ts', import.meta.url), 'utf8');
+    for (const name of Object.keys(modelerEntry)) {
+      expect(declarations, name).toMatch(new RegExp(`export declare (?:const|function) ${name}\\b`));
+    }
 
     const diagram = await import('../src/diagram/index.js');
     expect(Object.keys(diagram).sort()).toEqual([
