@@ -3,6 +3,8 @@ import {
   getMapping,
   getMappings,
   getMappingsContainer,
+  getMappingsContainers,
+  getUsedMappingIds,
   toMappingData
 } from '../../src/services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../src/services/MappingModeling.js';
@@ -328,5 +330,114 @@ describe('a full editing session', () => {
       commandStack.redo();
       expect(await xmlOf(moddle, bo)).toBe(states[index]);
     }
+  });
+});
+
+describe('several fm:Mappings containers on one element (hand-authored or merged XML)', () => {
+  const twoContainers = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:fm="${FM_NS}" xmlns:mt="${MT_NS}" id="Definitions_1" targetNamespace="https://example.invalid/bpmn">
+  <bpmn:process id="Process_1">
+    <bpmn:task id="Task_1">
+      <bpmn:extensionElements>
+        <fm:mappings><fm:mapping id="a" resourceType="Patient" /></fm:mappings>
+        <mt:annotations><mt:annotation id="mt-ann-1" /></mt:annotations>
+        <fm:mappings>
+          <fm:mapping id="b" resourceType="Observation" />
+          <fm:mapping id="fm-map-1" resourceType="Encounter" />
+        </fm:mappings>
+      </bpmn:extensionElements>
+    </bpmn:task>
+    <bpmn:task id="Task_2" />
+  </bpmn:process>
+</bpmn:definitions>`;
+
+  async function load() {
+    const { moddle, ctx, commandStack } = setup({ withTerminology: true });
+    const { rootElement, warnings } = await moddle.fromXML(twoContainers);
+    expect(warnings).toEqual([]);
+    const [task, other] = rootElement.rootElements[0].flowElements;
+    const wrap = bo => ({ id: bo.id, businessObject: bo });
+    return { moddle, ctx, commandStack, rootElement, task, element: wrap(task), otherElement: wrap(other) };
+  }
+
+  it('reads the mappings of every container', async () => {
+    const { task } = await load();
+    expect(getMappings(task).map(mapping => mapping.id)).toEqual(['a', 'b', 'fm-map-1']);
+    expect(getUsedMappingIds(task)).toEqual(['a', 'b', 'fm-map-1']);
+    expect(getMappingsContainers(task)).toHaveLength(2);
+    expect(getMappingsContainer(task)).toBe(getMappingsContainers(task)[0]);
+    expect(getMapping(task, 'fm-map-1').resourceType).toBe('Encounter');
+  });
+
+  it('rejects an id used in a later container and mints ids unused in the whole model', async () => {
+    const { element, otherElement, ctx } = await load();
+    expect(() => addMapping(element, { id: 'b', resourceType: 'Condition' }, ctx)).toThrow(/already used/);
+    expect(addMapping(otherElement, { resourceType: 'Condition' }, ctx).id).toBe('fm-map-2');
+  });
+
+  it('updates a mapping in a later container', async () => {
+    const { task, element, ctx } = await load();
+    updateMapping(element, 'b', { label: 'Synthetic' }, ctx);
+    expect(getMapping(task, 'b').label).toBe('Synthetic');
+    expect(() => updateMapping(element, 'b', { id: 'a' }, ctx)).toThrow(/already used/);
+  });
+
+  it('removes a mapping from the container that owns it, and only that container when it empties', async () => {
+    const { moddle, rootElement, task, element, ctx, commandStack } = await load();
+    const [first, second] = getMappingsContainers(task);
+
+    expect(removeMapping(element, 'b', ctx)).toBe(true);
+    expect(second.values.map(mapping => mapping.id)).toEqual(['fm-map-1']);
+    expect(first.values.map(mapping => mapping.id)).toEqual(['a']);
+
+    expect(removeMapping(element, getMapping(task, 'fm-map-1'), ctx)).toBe(true);
+    expect(getMappingsContainers(task)).toEqual([first]);
+    expect(task.extensionElements.values.map(value => value.$type)).toEqual(['fm:Mappings', 'mt:Annotations']);
+    expect(removeMapping(element, 'b', ctx)).toBe(false);
+
+    const { xml } = await moddle.toXML(rootElement);
+    expect(xml).not.toContain('id="b"');
+    expect(xml).not.toContain('Encounter');
+    expect(xml).toContain('mt:annotation');
+
+    commandStack.undo();
+    commandStack.undo();
+    expect(getMappings(task).map(mapping => mapping.id)).toEqual(['a', 'b', 'fm-map-1']);
+  });
+});
+
+describe('updateMapping on a mapping with a stored kind that is not a known kind', () => {
+  function withStoredKind(kind) {
+    const context = setup();
+    const mapping = addMapping(context.element, { id: 'a', resourceType: 'Patient' }, context.ctx);
+    mapping.kind = kind; // as loaded from XML, for example kind="Resource"
+    return { ...context, mapping };
+  }
+
+  it('lets unrelated patches through and keeps the stored kind', () => {
+    const { element, ctx, mapping } = withStoredKind('Resource');
+    updateMapping(element, 'a', { label: 'L', role: 'input' }, ctx);
+    expect(mapping.label).toBe('L');
+    expect(mapping.kind).toBe('Resource');
+    // a read-modify-write round trip works as well
+    updateMapping(element, 'a', { ...toMappingData(mapping), label: 'M' }, ctx);
+    expect(mapping.label).toBe('M');
+  });
+
+  it('still validates a kind the patch sets, and the target rule', () => {
+    const { element, ctx, mapping } = withStoredKind('Resource');
+    expect(() => updateMapping(element, 'a', { kind: 'extension' }, ctx)).toThrow(/kind must be one of/);
+    expect(() => updateMapping(element, 'a', { resourceType: '' }, ctx)).toThrow(/resourceType or a profile/);
+    updateMapping(element, 'a', { kind: 'resource' }, ctx);
+    expect(mapping.kind).toBe('resource');
+  });
+});
+
+describe('profile-only mappings', () => {
+  it('are created and read back without a resourceType', () => {
+    const { element, ctx } = setup();
+    const profile = 'https://example.invalid/fhir/StructureDefinition/synthetic';
+    const mapping = addMapping(element, { profile, kind: 'profile' }, ctx);
+    expect(toMappingData(mapping)).toEqual({ id: 'fm-map-1', profile, kind: 'profile', extensions: [], elements: [] });
   });
 });

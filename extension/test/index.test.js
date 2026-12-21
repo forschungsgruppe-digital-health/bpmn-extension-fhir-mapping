@@ -29,6 +29,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'getMapping',
       'getMappings',
       'getMappingsContainer',
+      'getMappingsContainers',
       'getUsedMappingIds',
       'hasMappings',
       'isMappingTarget',

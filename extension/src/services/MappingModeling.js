@@ -18,6 +18,7 @@ import {
   createMappingId,
   getBusinessObject,
   getMappingsContainer,
+  getMappingsContainers,
   getUsedMappingIds,
   isValidMappingId
 } from './MappingHelper.js';
@@ -52,20 +53,30 @@ function requireElement(element) {
   return bo;
 }
 
+/** Find a mapping and the `fm:Mappings` container that owns it. */
 function resolveMapping(element, mappingOrId) {
-  const container = getMappingsContainer(element);
-  const values = container?.values || [];
-  const mapping = typeof mappingOrId === 'string'
-    ? values.find(value => value.id === mappingOrId)
-    : values.find(value => value === mappingOrId);
-  return { container, mapping };
+  for (const container of getMappingsContainers(element)) {
+    const mapping = (container.values || []).find(value =>
+      typeof mappingOrId === 'string' ? value.id === mappingOrId : value === mappingOrId
+    );
+    if (mapping) return { container, mapping };
+  }
+  return { container: undefined, mapping: undefined };
 }
 
-function validateTarget(properties) {
+/**
+ * @param {object} properties - The attributes the mapping will have.
+ * @param {string} [storedKind] - The `kind` already stored on the mapping. A
+ *   stored value that the edit leaves unchanged is tolerated even when it is
+ *   not a known kind, so that a diagram loaded with such a value stays
+ *   editable; the lint rule `mapping-requires-target` reports it.
+ */
+function validateTarget(properties, storedKind) {
   if (!properties.resourceType && !properties.profile) {
     throw new TypeError('A mapping needs a resourceType or a profile.');
   }
-  if (properties.kind !== undefined && !KINDS.includes(properties.kind)) {
+  if (properties.kind !== undefined && !KINDS.includes(properties.kind)
+    && properties.kind !== storedKind) {
     throw new TypeError(`kind must be one of ${KINDS.join(', ')}.`);
   }
   if (properties.kind === 'profile' && !properties.profile) {
@@ -210,7 +221,8 @@ export function addMapping(element, data, ctx) {
  * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
  * @returns {ModdleElement} The updated `fm:Mapping` element.
  * @throws {TypeError} When the mapping is not attached to the element or the
- *   result would be invalid.
+ *   result would be invalid. A `kind` loaded from XML that is not a known
+ *   kind does not block patches that leave it unchanged.
  * @category Mappings
  */
 export function updateMapping(element, mappingOrId, data, ctx) {
@@ -240,7 +252,7 @@ export function updateMapping(element, mappingOrId, data, ctx) {
   for (const key of MAPPING_ATTRIBUTES) {
     merged[key] = Object.hasOwn(properties, key) ? properties[key] : mapping[key];
   }
-  validateTarget(merged);
+  validateTarget(merged, mapping.kind);
 
   ctx.modeling.updateModdleProperties(element, mapping, properties);
   return mapping;
@@ -249,9 +261,10 @@ export function updateMapping(element, mappingOrId, data, ctx) {
 /**
  * Remove a FHIR mapping from a BPMN element.
  *
- * Removing the last mapping also removes the then-empty `fm:Mappings`
- * container, and the `bpmn:extensionElements` if nothing else is left in it.
- * Other extension elements are kept.
+ * Removing the last mapping of an `fm:Mappings` container also removes that
+ * then-empty container, and the `bpmn:extensionElements` if nothing else is
+ * left in it. Other extension elements, including further `fm:Mappings`
+ * containers, are kept.
  *
  * @param {DiagramElement} element - bpmn-js diagram element that carries the mapping.
  * @param {ModdleElement | string} mappingOrId - The `fm:Mapping` element or its id.

@@ -92,8 +92,10 @@
  *
  * @typedef {object} FhirMappingData - Plain-data form of `fm:Mapping`.
  * @property {string} [id] - Identifier, unique among the mappings of one BPMN element.
- * @property {string} resourceType - FHIR type name, for example `Observation`.
+ * @property {string} [resourceType] - FHIR type name, for example `Observation`.
+ *   Optional when `profile` is set.
  * @property {string} [profile] - Canonical URL of a StructureDefinition.
+ *   Optional when `resourceType` is set.
  * @property {'resource'|'profile'} [kind] - Whether the target is a base resource type or a profile.
  * @property {string} [fhirVersion] - FHIR version of the target, for example `4.0.1`.
  * @property {string} [packageName] - FHIR package the target was selected from.
