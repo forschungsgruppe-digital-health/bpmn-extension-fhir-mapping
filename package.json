@@ -31,7 +31,6 @@
     "fhir:index": "node tools/generate-fhir-index.mjs",
     "fhir:index:check": "node tools/generate-fhir-index.mjs --check",
     "fhir:smoke": "node tools/fhir-registry-smoke.mjs",
-    "check:conformance": "npm run lint:bpmn && npm run check:invalid && npm run check:roundtrip && npm run xsd:gen:check && npm run xsd:ext && npm run check:xsd && npm run check:namespace",
     "docs:defaults": "node tools/generate-config-defaults.mjs",
     "docs:defaults:check": "node tools/generate-config-defaults.mjs --check",
     "docs:namespace": "node tools/generate-namespace-docs.mjs",

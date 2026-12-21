@@ -36,8 +36,6 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Filtering by maturity level and by workflow pattern (definition, request, event) | planned |
 | Generated BPMN comments that make mappings visible and printable | planned |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
-| Documentation site and GitHub Pages preview | planned |
-| FHIR XML export | planned |
 | Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
 
 ## Install
