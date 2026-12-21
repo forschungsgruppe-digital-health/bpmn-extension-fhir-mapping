@@ -14,24 +14,25 @@ vocabulary is deliberately closed — a `bpmn:task` means the same thing
 everywhere, which is what makes diagrams portable between tools.
 
 But real projects need to attach data the standard never anticipated: a review
-status, a clinical code, a cost estimate, an SLA. BPMN 2.0 plans for exactly
+status, a clinical code, a cost estimate, or — in this repository — the FHIR
+resource a task maps to. BPMN 2.0 plans for exactly
 this with an **extension mechanism**. Every BPMN element can carry a
 `<bpmn:extensionElements>` container, and inside it you may place **any
 well-formed XML in your own namespace**:
 
 ```xml
-<bpmn:task id="Task_1" name="Reviewed task">
+<bpmn:task id="Task_1" name="Record synthetic observation">
   <bpmn:extensionElements>
-    <myext:annotation category="quality" reviewed="true">
-      <myext:note author="example">Looks good.</myext:note>
-    </myext:annotation>
+    <fm:mappings>
+      <fm:mapping id="fm-map-1" resourceType="Observation" />
+    </fm:mappings>
   </bpmn:extensionElements>
 </bpmn:task>
 ```
 
 Two rules make this safe:
 
-- **Your data lives in your own namespace** (`myext:`, bound to a URI you own) —
+- **Your data lives in your own namespace** (`fm:`, bound to a URI you own) —
   never under `bpmn:`. A tool that doesn't know your extension simply ignores
   the foreign-namespace content and the rest of the diagram still works.
 - **The standard XSD does not police your data.** The schema declares
@@ -39,7 +40,7 @@ Two rules make this safe:
   "validate this child only if you happen to have its schema; otherwise accept
   it." So a stock BPMN validator will *never* reject — or check — your custom
   content. Establishing that your data is correct is *your* job, and that is
-  what this template automates.
+  what this repository automates.
 
 A "BPMN extension" in the bpmn.io sense is therefore the bundle of artifacts
 that **define, validate, and (optionally) edit** that namespaced data.
@@ -79,7 +80,7 @@ defaults to `false` — and an extension *must not contradict the semantics of a
 BPMN element*; it may add data, never redefine the standard. The OMG publishes
 the XSDs but **no normative conformance test suite or CLI** that validates
 extension content: establishing that correctness is the extension author's job.
-In this template that job is done by the **moddle round-trip** and the
+In this repository that job is done by the **moddle round-trip** and the
 **bpmnlint plugin**, exactly as Section 3 describes.
 
 ---
@@ -95,8 +96,8 @@ all of them, but it helps to know the layers:
 | **[bpmn-js](https://github.com/bpmn-io/bpmn-js)** | editor/viewer | The BPMN modeler/viewer built on diagram-js. Renders a `.bpmn` file as an editable diagram. | A `peerDependency`; your optional `extension/src/` modules plug into it via `additionalModules`. |
 | **[moddle](https://github.com/bpmn-io/moddle)** | meta-model | A library for describing a data model in JSON and mapping it to/from objects. The generic engine. | Indirect — the engine underneath bpmn-moddle. |
 | **[bpmn-moddle](https://github.com/bpmn-io/bpmn-moddle)** | meta-model (BPMN) | moddle pre-loaded with the BPMN 2.0 model. Reads BPMN XML into JS objects (`fromXML`) and writes them back (`toXML`). Accepts **extra descriptors** so it understands *your* namespace too. | `tools/moddle-roundtrip.mjs` registers your descriptor and round-trips every example. |
-| **[bpmnlint](https://github.com/bpmn-io/bpmnlint)** | linter | Rule engine that walks the parsed model and reports violations. Ships `recommended` rules; accepts custom **plugins** and **moddleExtensions**. | `extension/lint/bpmnlint-plugin-myext/` + `.bpmnlintrc`. |
-| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | **Optional** peer deps; the sample `extension/src/MyExtPropertiesProvider.js` uses them, exercised in `demo/`. |
+| **[bpmnlint](https://github.com/bpmn-io/bpmnlint)** | linter | Rule engine that walks the parsed model and reports violations. Ships `recommended` rules; accepts custom **plugins** and **moddleExtensions**. | `extension/lint/bpmnlint-plugin-fhir-mapping/` + `.bpmnlintrc`. |
+| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | Peer deps; the properties-panel module under `extension/src/properties-panel/` builds on them, exercised in `demo/`. |
 
 The key idea: **bpmn-moddle is the read/write layer, bpmn-js is the UI layer, and
 bpmnlint is the rules layer.** Your extension teaches each of them about your
@@ -111,10 +112,10 @@ The single most common point of confusion is the relationship between the
 cover *different parts of the file*:
 
 - **`BPMN20.xsd`** is the official XML Schema for the BPMN **core** — `bpmn:`
-  elements only. The template runs it via `xmllint` (`npm run xsd`) to prove
+  elements only. This repository runs it via `xmllint` (`npm run check:xsd`) to prove
   your example diagrams are structurally valid BPMN. Because of
   `processContents="lax"`, it stops at the boundary of `extensionElements`.
-- **The moddle descriptor** (`extension/model/myExtension.json`) is effectively
+- **The moddle descriptor** (`extension/src/moddle/fhir-mapping.json`) is effectively
   *the schema for your extension data*. It declares your namespace, prefix, and
   the typed shape of each custom element (which attributes, which child
   elements, which are repeatable). bpmn-moddle uses it to parse and serialise
@@ -127,7 +128,7 @@ So the two schemas are complementary, not competing:
 > never means "the extension is valid."
 
 What about *semantic* constraints the moddle descriptor can't express — e.g.
-"every annotation **must** have a category"? Shape is structural; "must" is a
+"every mapping **must** have an id and a target"? Shape is structural; "must" is a
 rule. Those go in the **bpmnlint plugin**. That is the whole reason the plugin
 exists.
 
@@ -145,8 +146,8 @@ you can generate one, and sometimes it's worth it:
   plus round-trip already cover them, and a second hand-maintained schema would
   just drift.
 
-This template takes the safe path: `npm run xsd:gen` **derives** the XSD from
-the moddle descriptor (`tools/moddle-to-xsd.mjs`), so the descriptor stays the
+This repository takes the safe path: `npm run xsd:gen` **derives** the XSD from
+the moddle descriptor into `schema/fhir-mapping.xsd` (`tools/moddle-to-xsd.mjs`), so the descriptor stays the
 single source of truth and the two cannot diverge (CI fails on drift). Then
 `npm run xsd:ext` validates the examples against `BPMN20.xsd` **and** the
 generated XSD together, using a small *driver schema* that imports both — the
@@ -179,7 +180,7 @@ flowchart LR
 ```
 
 - **bpmn-moddle** turns XML into objects and back. With your descriptor
-  registered, your `myext:` data survives the trip; without it, the data would
+  registered, your `fm:` data survives the trip; without it, the data would
   be dropped on save. The **round-trip tool** asserts exactly this.
 - **bpmn-js** (optional) lets a human render and edit those objects. Your
   `extension/src/` modules decide how your data is shown and changed.
@@ -195,21 +196,20 @@ call. See [`README.md`](../README.md) for the exact commands and the CI wiring.
 A consumer plugs your extension into a bpmn-js `Modeler` (or `Viewer`) through
 two separate slots, and the distinction *is* the mental model:
 
-- **`moddleExtensions: { myext: <descriptor> }`** — the **data layer**. Registers
-  your moddle descriptor so bpmn-moddle can read and write your `myext:` data.
+- **`moddleExtensions: { fm: <descriptor> }`** — the **data layer**. Registers
+  your moddle descriptor so bpmn-moddle can read and write your `fm:` data.
   **Required**: without it, your custom data is silently dropped the next time
   the diagram is saved.
-- **`additionalModules: [ myExtModule ]`** — the **UI layer**. Injects your
-  optional `extension/src/` bpmn-js module (the properties-panel group, a custom
-  renderer, palette entries, …). **Optional**: it only changes the editing
+- **`additionalModules: [ <module> ]`** — the **UI layer**. Injects your
+  optional bpmn-js modules from `extension/src/` (the properties-panel group, the
+  generated-comment module, …). **Optional**: it only changes the editing
   experience; the data is valid and round-trips with or without it.
 
-So the descriptor goes in one slot (so the data is *understood*) and
-`extension/src/index.js` in the other (so the data is *editable*). The
+So the descriptor goes in one slot (so the data is *understood*) and the
+bpmn-js modules in the other (so the data is *editable*). The
 [`demo/`](../demo/) playground is a runnable instance of the diagram above: it
 constructs a `Modeler` with **both** slots wired to the real `extension/`
 artifacts, so you can watch your data flow from XML → objects → editor and back.
-See [`demo/README.md`](../demo/README.md).
 
 ---
 
@@ -223,14 +223,14 @@ See [`demo/README.md`](../demo/README.md).
 | **bpmn-js** | The BPMN modeler/viewer — the thing that draws and edits the diagram. |
 | **moddle** | A library for defining a data model in JSON and binding it to objects. |
 | **bpmn-moddle** | moddle loaded with the BPMN model; reads/writes BPMN XML (`fromXML` / `toXML`) and accepts your extension descriptor. |
-| **moddle descriptor** | The JSON file (`extension/model/*.json`) that declares your namespace, prefix, and typed element shapes. The required core of an extension. |
-| **descriptor type** | One entry in the descriptor's `types` array — a custom element (e.g. `Annotation`) with its `properties`. |
+| **moddle descriptor** | The JSON file (`extension/src/moddle/*.json`) that declares your namespace, prefix, and typed element shapes. The required core of an extension. |
+| **descriptor type** | One entry in the descriptor's `types` array — a custom element (e.g. `Mapping`) with its `properties`. |
 | **`superClass: ["Element"]`** | Marks a descriptor type as something that can live under `extensionElements`. |
 | **`isAttr` / `isMany` / `isBody`** | Property flags: XML attribute / repeatable child element / element text content. |
 | **bpmnlint** | The BPMN linter; runs `recommended` plus your plugin's rules over the parsed model. |
 | **lint plugin** | A package (`bpmnlint-plugin-*`) of custom rules enforcing semantics the descriptor and XSD cannot express. |
 | **`extensionElements`** | The standard BPMN container under any element that holds foreign-namespace custom data. |
-| **namespace / prefix / URI** | Your data lives in its own XML namespace, identified by a stable URI you own and referenced via a short prefix (here `myext`). |
+| **namespace / prefix / URI** | Your data lives in its own XML namespace, identified by a stable URI you own and referenced via a short prefix (here `fm`). |
 | **`processContents="lax"`** | The XSD setting on `extensionElements` that makes a validator skip (rather than reject) content it has no schema for — why the XSD never checks your data. |
 | **round-trip** | Parsing XML to objects and serialising back; proves your data is understood and lossless. |
 | **XSD (BPMN20.xsd)** | The official XML Schema for the BPMN core; validates `bpmn:` structure only. |
@@ -243,9 +243,9 @@ See [`demo/README.md`](../demo/README.md).
 **Building a bpmn.io extension — the canonical examples:**
 
 - [bpmn-js-examples](https://github.com/bpmn-io/bpmn-js-examples) — the official
-  example collection. The ones that map directly onto this template:
+  example collection. The ones that map directly onto this repository:
   - [custom-meta-model](https://github.com/bpmn-io/bpmn-js-examples/tree/main/custom-meta-model) — defining a moddle model extension (the descriptor side).
-  - [properties-panel-extension](https://github.com/bpmn-io/bpmn-js-examples/tree/main/properties-panel-extension) — adding a custom properties-panel group (the pattern `extension/src/MyExtPropertiesProvider.js` follows).
+  - [properties-panel-extension](https://github.com/bpmn-io/bpmn-js-examples/tree/main/properties-panel-extension) — adding a custom properties-panel group (the pattern the properties-panel module follows).
   - [custom-elements](https://github.com/bpmn-io/bpmn-js-examples/tree/main/custom-elements) and [custom-modeling-rules](https://github.com/bpmn-io/bpmn-js-examples/tree/main/custom-modeling-rules) — custom rendering and modeling rules for `extension/src/`.
 - [bpmnlint-plugin-example](https://github.com/bpmn-io/bpmnlint-plugin-example) — how to define, test, and consume custom lint rules (scaffold one with `npm init bpmnlint-plugin`).
 
@@ -260,5 +260,5 @@ See [`demo/README.md`](../demo/README.md).
 
 ---
 
-New to the workflow next? Go back to [`README.md`](../README.md) →
-**Using the template**.
+Next: the root [`README.md`](../README.md) for the quick start and
+[`CONTRIBUTING.md`](../CONTRIBUTING.md) for the workflow.

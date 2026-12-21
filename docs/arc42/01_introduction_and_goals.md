@@ -1,0 +1,55 @@
+# 1. Introduction and Goals
+
+_Captures the purpose, driving forces, quality objectives, and stakeholder
+expectations that shape the architecture._
+
+## Motivation and background
+
+BPMN 2.0 gives clinical process models a portable notation, but a BPMN element
+does not say which data it produces or consumes in an interoperable form. A
+task labelled "Record blood pressure" is readable by a person; it does not say
+that the result is a FHIR `Observation`, or which profile that `Observation`
+has to conform to.
+
+This extension adds that statement as an optional layer. A BPMN element can
+carry `fm:Mapping` elements, each naming an HL7 FHIR resource type or a profile
+(`StructureDefinition`) as a *mapping target*, optionally with FHIR extensions
+and element-level details. The mappings can then be shown in the diagram,
+checked, and applied to produce FHIR XML.
+
+All extension data is persisted as standard BPMN 2.0 `extensionElements`.
+Applications that do not understand the `fm:` namespace still process the BPMN
+core; applications that register the descriptor read and edit typed objects.
+
+## Requirements overview
+
+| Area | Requirement | State |
+|---|---|---|
+| Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; own namespace, moddle descriptor and XML Schema generated from it | in progress |
+| FHIR versions | FHIR R4 by default; other versions and packages by configuration | planned |
+| FHIR packages | Load specification and implementation-guide packages from an npm-compatible FHIR registry; resources by default, profiles and extensions optionally | planned |
+| Editing | Properties-panel group with search over the loaded packages, filterable by maturity level and by workflow pattern (definition, request, event) | planned |
+| Visibility | Toggle that generates BPMN comments from the mappings and removes them completely when switched off | planned |
+| Export | FHIR XML derived from the mappings | planned |
+| Extensions | FHIR extensions on a mapping, including cross-version backports (R5 in R4) | data model in progress |
+| Coexistence | Usable together with bpmn-extension-medical-terminology on the same BPMN element | data model in progress |
+| Integration | Defined public package API for use with stock bpmn-js | in progress |
+
+## Quality goals
+
+| Priority | Goal | How it is checked |
+|---|---|---|
+| 1 | **Standard conformance** — diagrams stay valid BPMN 2.0; extension data lives only in `extensionElements` | `npm run lint:bpmn`, `npm run check:xsd`, `npm run xsd:ext` |
+| 2 | **Lossless persistence** — `fm:` data survives load and save unchanged, alongside foreign extension data | `npm run check:roundtrip`, Vitest |
+| 3 | **Stable data contract** — namespace, prefix, types and properties do not change by accident | `npm run xsd:gen:check`, `npm run check:namespace`, maintainer sign-off |
+| 4 | **Integrability** — a raw-ESM package with peer dependencies only, usable with stock bpmn-js | `npm run check:packages` |
+| 5 | **Reproducible releases** — one version across all release artifacts | `npm run check:versions`, Release Please |
+
+## Stakeholders
+
+| Role | Expectation |
+|---|---|
+| Process modellers in clinical and research settings | Annotate elements without knowing the XML; see and print the mappings |
+| Integrators embedding bpmn-js | A small, documented API; no bundled runtime dependencies; predictable versions |
+| Interoperability and FHIR specialists | Correct references to resource types, profiles and extensions; FHIR output they can validate |
+| Maintainers (TU Dresden, Forschungsgruppe Digital Health) | Deterministic checks, automated releases, alignment with the sibling extension |

@@ -1,90 +1,138 @@
 # Contributing
 
-Thanks for contributing. This project enforces conformance automatically, so
-most rules are checked for you — keep the pipeline green and follow the commit
-convention.
-
-## Development setup
+## Setup
 
 ```bash
-npm install        # Node 22+; sets up the workspaces (lint plugin + demo)
-npm run validate   # positive lint, round-trip, XSD core, conventions
-npm run demo       # optional: interactive modeler playground at http://localhost:5173
+git clone https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git
+cd bpmn-extension-fhir-mapping
+npm install --legacy-peer-deps
 ```
 
-`npm run validate` chains the **positive** lint, round-trip, XSD core, and
-conventions. The negative lint and the optional extension-XSD check run on their
-own (and in CI). Individual checks:
+Use Node.js 22 or later. The XSD checks need `xmllint` (libxml2; on
+Debian/Ubuntu `apt-get install libxml2-utils`). `npm install` points git at the
+committed hooks in `.githooks/` (pre-commit: conformance and package checks for
+the staged file types; pre-push: `npm run verify`).
 
-| Command | Purpose |
-|---------|---------|
-| `npm run lint:valid` | `examples/valid/` must pass lint |
-| `npm run lint:invalid` | `examples/invalid/` must fail lint (negative test) |
-| `npm run roundtrip` | extension data round-trips through `bpmn-moddle` |
-| `npm run xsd` | BPMN core validates against `BPMN20.xsd` |
-| `npm run xsd:gen` / `xsd:ext` | (optional) generate the extension XSD; validate examples against BPMN core + that XSD |
-| `npm run conventions` | `package.json` follows bpmn.io naming rules |
-| `npm run demo` | (optional) interactive modeler playground — not a pass/fail gate |
+`--legacy-peer-deps` mirrors the sibling repository
+bpmn-extension-medical-terminology and is what CI uses: npm then neither
+auto-installs peer dependencies nor fails on their ranges; the demo workspace
+supplies bpmn-js and the properties panel. A plain `npm install` currently
+resolves as well.
 
-For every lint rule you add, add a positive fixture in `examples/valid/` **and**
-a deliberately broken one in `examples/invalid/`.
+## Layout
 
-## Pull requests
+| Path | Purpose |
+|---|---|
+| `extension/` | Published `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package |
+| `extension/lint/bpmnlint-plugin-fhir-mapping/` | bpmnlint rules for `fm:` data (private workspace) |
+| `schema/` | XML Schema generated from the moddle descriptor |
+| `demo/` | Private bpmn-js integration demo |
+| `examples/valid/` | Synthetic BPMN fixtures that must pass |
+| `examples/invalid/` | Negative BPMN fixtures that must fail lint |
+| `tools/` | Conformance and publishing checks |
+| `docs/` | Architecture (arc42), ADRs, research, primer |
 
-- Branch from `main`; keep PRs focused.
-- `npm run validate` must pass locally before opening the PR.
-- CI (`.github/workflows/validate.yml`) re-runs every check on the PR.
-- Record non-obvious architectural decisions as an ADR under `docs/adr/`.
+## Commands
 
-## Commit messages — Conventional Commits
-
-Releases and version bumps are automated by
-[Release Please](https://github.com/googleapis/release-please), which reads
-[Conventional Commits](https://www.conventionalcommits.org/). Your commit
-**type** determines the next [SemVer](https://semver.org/) version.
-
-```
-<type>[optional scope][!]: <description>
-
-[optional body]
-
-[optional footer(s)]
+```bash
+npm run verify              # the quality gate (alias: npm run validate)
+npm test                    # Vitest suite (extension/test/)
+npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
+npm run check:packages      # publishing conventions
+npm run check:versions      # release metadata agrees on one version
+npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
+npm run dev                 # demo modeler
+npm run build               # build the demo
 ```
 
-| Commit | Example | Release effect |
-|--------|---------|----------------|
-| `fix:` | `fix: serialise empty notes` | PATCH (`0.1.0` → `0.1.1`) |
-| `feat:` | `feat: add severity attribute` | MINOR (`0.1.0` → `0.2.0`) |
-| `feat!:` or `BREAKING CHANGE:` footer | `feat!: rename prefix` | MAJOR after 1.0; MINOR while pre-1.0 |
-| `docs:` `chore:` `refactor:` `test:` `ci:` `build:` `style:` | `docs: clarify scope boundary` | no release |
+`npm run verify` is the required local quality gate and is what CI runs.
+BPMN-core XSD validation (`check:xsd`) is informational, because the standard
+schema does not validate foreign extension content; BPMN linting, the negative
+fixtures, moddle roundtrip stability, the generated-XSD drift guard and
+extension XSD validation are blocking. `npm run lint:invalid` is expected to
+exit non-zero; `npm run check:invalid` is the passing form of the same check.
 
-While the package is below `1.0.0`, breaking changes bump the **minor** and
-features bump the **patch** (configured via `bump-minor-pre-major` and
-`bump-patch-for-minor-pre-major` in `release-please-config.json`). Remove those
-flags once you cut `1.0.0`.
+## Extension rules
 
-Force a specific version when needed with a `Release-As:` footer:
+FHIR mapping data belongs only in `fm:` elements under
+`bpmn:extensionElements`. Do not change BPMN core structures, and do not store
+mapping meaning in BPMN-DI. Generated `bpmn:TextAnnotation` /
+`bpmn:Association` comments carry an `fm:GeneratedComment` marker and are
+removed completely when hidden. Examples and tests must use clearly synthetic
+data.
 
+The moddle descriptor is `extension/src/moddle/fhir-mapping.json`. After
+changing it, run `npm run xsd:gen` and commit the regenerated schema.
+
+Ask a maintainer before you
+
+- rename or remove a moddle type or property, or change the `uri` or `prefix`
+  (breaking: existing diagrams stop loading correctly),
+- add a runtime dependency to `extension/package.json`,
+- edit a fixture under `examples/invalid/`.
+
+## Branches and pull requests
+
+- `dev` is the integration branch. Branch from `dev` (`feat/…`, `fix/…`,
+  `docs/…`, `chore/…`) and open the pull request **into `dev`**.
+- **Stacked pull requests are welcome.** When a change builds on an open pull
+  request, branch from that branch, open the pull request against it and say
+  so in the description ("Stacked on #123"). Retarget to `dev` once the parent
+  is merged.
+- `main` holds released states. Promote a release through a separate `dev` to
+  `main` pull request. Do not push directly to `main`.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/). They drive
+the version and the changelog:
+
+| Prefix | Effect |
+|---|---|
+| `fix:` | patch release |
+| `feat:` | minor release |
+| `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major release (minor while the version is below 1.0.0) |
+| `docs:`, `chore:`, `test:`, `refactor:`, `ci:` | no release on their own |
+
+## Releases and publishing
+
+The published package is
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` on GitHub
+Packages (`https://npm.pkg.github.com`). Release Please maintains the release
+pull request on `main`, tags releases as `fhir-mapping-v<version>` and writes
+`extension/CHANGELOG.md`; `publish.yml` publishes when the GitHub Release is
+published. Do not publish manually.
+
+Check the prospective archive before a release:
+
+```bash
+cd extension
+npm pack --dry-run
 ```
-chore: release 1.0.0
 
-Release-As: 1.0.0
-```
+### Version consistency and release handoff
 
-## How a release happens
+`extension/package.json` is the version reference for each checkout. Release
+Please updates the coupled artifacts listed in
+[ADR-0001](docs/adr/0001-versioning-and-release-please.md): the lint plugin,
+the moddle descriptor's `version`, the XSD version line, `CITATION.cff`,
+`codemeta.json` and both workspace entries in the root lockfile. Never edit
+these versions by hand. `npm run check:versions` compares them; it is part of
+`npm run verify`, the pre-push hook, PR validation and the publish gate. The
+publish gate additionally checks that the release tag equals
+`fhir-mapping-v<package version>`.
 
-1. You merge Conventional Commits into `main`.
-2. Release Please opens (and keeps updating) a **release PR** that bumps the
-   version in `package.json` and `.release-please-manifest.json` and writes the
-   `CHANGELOG.md`.
-3. When you merge that release PR, Release Please tags the commit and creates a
-   GitHub Release.
-4. The same workflow then publishes to npm (gated on `release_created`).
+After every release:
 
-> Publishing runs inside `release-please.yml`, not on a tag trigger: a tag
-> pushed by `GITHUB_TOKEN` does not start a second workflow, so a tag-triggered
-> publish would never fire. Add an `NPM_TOKEN` repository secret to enable the
-> publish step.
+1. Check the release tag and the successful publish workflow on `main`.
+2. Open a pull request with **base `dev`, head `main`** to bring the release
+   manifest, package versions, lockfile, schema and changelog back to
+   development.
+3. Wait for validation and merge using a **merge commit**. Do not squash or
+   rebase the release handoff.
+4. Update the local `dev` checkout and run `npm run check:versions` before
+   starting the next release cycle.
 
-Never hand-edit the version in `package.json` or the manifest — let Release
-Please own it.
+The namespace URI, FHIR versions, FHIR package versions, dependency versions
+and the CFF schema version do not track the package version. The private demo
+has its own version.
