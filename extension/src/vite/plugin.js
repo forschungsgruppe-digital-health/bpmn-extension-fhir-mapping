@@ -33,6 +33,9 @@ const RESOLVED_VIRTUAL_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`;
  * const catalog = createFhirCatalog({ config: { kinds: ['resource', 'profile'] }, indexes });
  * ```
  *
+ * TypeScript: declare the virtual module once with
+ * `/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />`.
+ *
  * @param {FhirMappingVitePluginOptions} [options] - Plugin options.
  * @returns {object} A Vite plugin.
  */

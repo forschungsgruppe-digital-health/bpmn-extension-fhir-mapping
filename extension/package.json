@@ -23,13 +23,22 @@
       "default": "./src/index.js"
     },
     "./moddle": "./src/moddle/fhir-mapping.json",
-    "./properties-panel": "./src/properties-panel/index.js",
-    "./diagram": "./src/diagram/index.js",
+    "./properties-panel": {
+      "types": "./src/properties-panel/types.d.ts",
+      "default": "./src/properties-panel/index.js"
+    },
+    "./diagram": {
+      "types": "./src/diagram/types.d.ts",
+      "default": "./src/diagram/index.js"
+    },
     "./modeler": {
       "types": "./src/modeler/index.d.ts",
       "default": "./src/modeler/index.js"
     },
-    "./export": "./src/export/index.js",
+    "./export": {
+      "types": "./src/export/types.d.ts",
+      "default": "./src/export/index.js"
+    },
     "./fhir": {
       "types": "./src/fhir/index.d.ts",
       "default": "./src/fhir/index.js"
@@ -41,6 +50,9 @@
     "./vite": {
       "types": "./src/vite/types.d.ts",
       "default": "./src/vite/plugin.js"
+    },
+    "./vite/client": {
+      "types": "./src/vite/client.d.ts"
     },
     "./properties-panel.css": "./src/properties-panel/properties-panel.css",
     "./types": "./src/types.d.ts"

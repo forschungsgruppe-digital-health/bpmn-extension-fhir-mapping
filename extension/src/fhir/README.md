@@ -304,6 +304,13 @@ export default { plugins: [fhirMappingVitePlugin({ packages: ['de.basisprofil.r4
 import indexes from 'virtual:fdh-fhir-packages';
 ```
 
+TypeScript learns the virtual module from the `…/vite/client` declarations.
+Reference them once, for example in `src/vite-env.d.ts`:
+
+```ts
+/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />
+```
+
 `…/fhir/node` exports the underlying functions (`discoverFhirPackages`,
 `readFhirPackageDirectory`, `buildFhirPackageIndexes`). It imports `node:fs`
 and is not for the browser.

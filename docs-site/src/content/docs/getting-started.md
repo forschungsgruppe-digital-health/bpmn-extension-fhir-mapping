@@ -148,6 +148,7 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | `…/fhir` | FHIR catalog, package loading, classification, extensions — see [FHIR packages](/fhir-packages/) | yes |
 | `…/fhir/node` | Build-time helpers for FHIR packages installed with npm | yes (Node.js only) |
 | `…/vite` | Vite plugin that exposes installed FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
+| `…/vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript; add `/// <reference types="…/vite/client" />` | — |
 | `…/export` | FHIR export — see [FHIR export](/export/) | yes |
 | `…/moddle` | Raw JSON moddle descriptor | yes |
 | `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
