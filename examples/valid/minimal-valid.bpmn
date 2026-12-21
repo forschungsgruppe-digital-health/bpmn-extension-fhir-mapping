@@ -3,18 +3,18 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:myext="http://example.com/schema/my-extension/1.0"
+                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
                   id="Definitions_valid"
-                  targetNamespace="http://example.com/bpmn">
+                  targetNamespace="https://example.invalid/bpmn/Definitions_valid">
   <bpmn:process id="Process_1" isExecutable="false">
     <bpmn:startEvent id="Start_1" name="Start">
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:task id="Task_1" name="Reviewed task">
+    <bpmn:task id="Task_1" name="Record synthetic observation">
       <bpmn:extensionElements>
-        <myext:annotation category="quality" reviewed="true">
-          <myext:note author="example">Looks good.</myext:note>
-        </myext:annotation>
+        <fm:mappings>
+          <fm:mapping id="fm-map-1" resourceType="Observation" />
+        </fm:mappings>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

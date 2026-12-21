@@ -3,21 +3,19 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:myext="http://example.com/schema/my-extension/1.0"
-                  id="Definitions_invalid"
-                  targetNamespace="http://example.com/bpmn">
+                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
+                  id="Definitions_missing_id"
+                  targetNamespace="https://example.invalid/bpmn/Definitions_missing_id">
   <bpmn:process id="Process_1" isExecutable="false">
     <bpmn:startEvent id="Start_1" name="Start">
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:task id="Task_1" name="Unreviewed task">
+    <bpmn:task id="Task_1" name="Mapping without identifier">
       <bpmn:extensionElements>
-        <!-- NEGATIVE TEST: required "category" attribute is missing.
-             Well-formed and XSD-core-valid, parses cleanly in moddle, but
-             MUST be rejected by the custom bpmnlint rule. -->
-        <myext:annotation reviewed="false">
-          <myext:note author="example">Missing category on purpose.</myext:note>
-        </myext:annotation>
+        <!-- NEGATIVE TEST: every fm:Mapping must have a valid id. -->
+        <fm:mappings>
+          <fm:mapping resourceType="Observation" />
+        </fm:mappings>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

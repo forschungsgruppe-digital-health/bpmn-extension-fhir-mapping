@@ -10,12 +10,14 @@ import {
   BpmnPropertiesProviderModule
 } from 'bpmn-js-properties-panel';
 
-// The extension under test — wired exactly as a real consumer would:
-//   - moddleExtensions: the descriptor (read/write the custom data)
-//   - additionalModules: the optional editor module (the properties-panel group)
-// Both come straight from the repo, so the demo exercises the real artifacts.
-import myExtModule from '../../extension/src/index.js';
-import myExtModdle from '../../extension/model/myExtension.json';
+// The extension under test, wired the way a consumer wires it. For now only the
+// moddle descriptor carries behaviour: `fm:` data in a diagram is parsed into
+// typed objects and written back unchanged. The properties-panel and diagram
+// modules are placeholders until those features land.
+import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle';
+import FhirMappingPropertiesPanelModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
+import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 import diagramXML from '../../examples/valid/minimal-valid.bpmn?raw';
 
 const modeler = new BpmnModeler({
@@ -24,10 +26,11 @@ const modeler = new BpmnModeler({
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
-    myExtModule
+    FhirMappingPropertiesPanelModule,
+    FhirMappingDiagramModule
   ],
   moddleExtensions: {
-    myext: myExtModdle
+    fm: fhirMappingModdle
   }
 });
 

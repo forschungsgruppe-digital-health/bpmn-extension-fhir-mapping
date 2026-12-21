@@ -1,9 +1,10 @@
 {
   "extends": [
     "bpmnlint:recommended",
-    "plugin:myext/recommended"
+    "bpmnlint:correctness",
+    "plugin:fhir-mapping/recommended"
   ],
   "moddleExtensions": {
-    "myext": "./extension/model/myExtension.json"
+    "fm": "./extension/src/moddle/fhir-mapping.json"
   }
 }
