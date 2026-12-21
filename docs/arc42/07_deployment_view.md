@@ -6,7 +6,8 @@ _Describes distribution and execution environments. This repository publishes a 
 > extension are implemented.
 
 - **Package:** GitHub Packages (`https://npm.pkg.github.com`), published by
-  `publish.yml` when a GitHub Release created by Release Please is published.
+  `publish.yml`, which `release-please.yml` calls after Release Please has
+  created a release (see [CONTRIBUTING](../../CONTRIBUTING.md#releases-and-publishing)).
 - **Demo and documentation:** GitHub Pages (`pages.yml`); the documentation
   site and per-push previews are planned.
 - **Namespace documents:** the `fm:` namespace URI is intended to resolve on

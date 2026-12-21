@@ -84,7 +84,8 @@ Ask a maintainer before you
 - **Stacked pull requests are welcome.** When a change builds on an open pull
   request, branch from that branch, open the pull request against it and say
   so in the description ("Stacked on #123"). Retarget to `dev` once the parent
-  is merged.
+  is merged. The `validate` workflow runs for every pull request whatever its
+  base branch, and runs again when a pull request is retargeted.
 - `main` holds released states. Promote a release through a separate `dev` to
   `main` pull request. Do not push directly to `main`.
 
@@ -106,8 +107,29 @@ The published package is
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` on GitHub
 Packages (`https://npm.pkg.github.com`). Release Please maintains the release
 pull request on `main`, tags releases as `fhir-mapping-v<version>` and writes
-`extension/CHANGELOG.md`; `publish.yml` publishes when the GitHub Release is
-published. Do not publish manually.
+`extension/CHANGELOG.md`. Do not publish manually.
+
+Release Please runs with the built-in `GITHUB_TOKEN`. GitHub starts no
+workflows for events caused by that token, so `release-please.yml` starts the
+follow-up work itself:
+
+- **Publishing.** When Release Please has created a release,
+  `release-please.yml` calls `publish.yml` with the new tag. `publish.yml` also
+  runs when a person publishes a GitHub Release, and can be dispatched by hand
+  from `main` for an existing tag (recovery). Publishing an already published
+  version is skipped.
+- **Validating the release pull request.** `release-please.yml` dispatches the
+  `validate` workflow on the release branch each time it creates or updates
+  the release pull request; the checks appear on that pull request. Wait for
+  them before merging. If they are missing, run the workflow by hand: Actions,
+  `validate`, "Run workflow", and select the `release-please--…` branch.
+
+Secrets: none is required. `publish.yml` authenticates with `GITHUB_TOKEN`
+(`packages: write`). If the organisation's package permissions reject that
+token, a maintainer adds a repository secret `GH_PACKAGES_TOKEN` (or
+`PACKAGES_TOKEN`) holding a token with `write:packages`; the workflow prefers
+it when present and names the missing permission in its error when publishing
+is refused.
 
 Check the prospective archive before a release:
 
