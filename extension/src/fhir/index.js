@@ -32,6 +32,7 @@
  * Extension entries, cross-version extensions and R5 backports.
  */
 
+export { createFhirCatalog, toFhirMappingData } from './catalog.js';
 export { hasBundledFhirIndex, loadBundledFhirIndex } from './bundled-index.js';
 export {
   FHIR_LEVELS,
@@ -73,3 +74,12 @@ export {
   getStructureDefinitionKind,
   summarizeStructureDefinition
 } from './definitions.js';
+export {
+  FHIR_EXTENSION_PACKAGES,
+  buildCrossVersionExtensionUrl,
+  extensionAppliesTo,
+  getFhirExtensionPackages,
+  isCrossVersionExtensionUrl,
+  parseCrossVersionExtensionUrl,
+  toFhirExtensionData
+} from './extensions.js';
