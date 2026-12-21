@@ -69,8 +69,11 @@ without a proxy. Resource types, profiles and extensions can be told apart by
 Definition/Request/Event pattern is machine-readable in every resource
 definition. "Level 1–5" is not a per-resource property anywhere in the
 specification or the packages: the front page groups *modules* into five
-levels, and module pages list resources incompletely (40 of 146 R4 resource
-types are in no module index, 8 are in modules of different levels).
+levels, and module pages list resources incompletely (in the research data
+set, 40 of 146 R4 resource types are in no module index and 8 are in modules
+of different levels; the curated table of the implementation counts 38
+without a module, see the implementation note of
+[ADR-0005](../adr/0005-level-1-5-module-levels.md)).
 
 **Cross-version content.** HL7 publishes cross-version extension packages
 (`hl7.fhir.uv.xver-r5.r4`): a backported R5 element is an extension with a
@@ -83,7 +86,7 @@ BPMN logical model") rest on a limited number of searches and cannot be proven.
 
 ## Conclusions for the implementation
 
-Status values: **adopted** — part of the planned or existing implementation;
+Status values: **adopted** — part of the implementation;
 **deferred** — sensible, not in the current scope; **rejected** — deliberately
 not done. "Adopted (proposed)" means the recommendation is taken up in an ADR
 that still awaits maintainer sign-off. Issue numbers refer to
@@ -100,7 +103,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 3 | Never store patient data or patient-specific values in the model | #4 | adopted — hard rule in `AGENTS.md` and `SECURITY.md`; requirement NFR-01 |
 | 4 | Record the workflow pattern of the target, derived from the resource type | #11 | adopted with a change — the pattern is derived in the catalog and not persisted in the XML, so it cannot go stale |
 | 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` exists as a free token; a closed vocabulary is deferred (open point of ADR-0002) |
-| 6 | Make annotations composable with the terminology extension | #20 | adopted — `annotationRef`; panel and export support planned |
+| 6 | Make annotations composable with the terminology extension | #20 | adopted — implemented: `annotationRef`; the panel offers the annotations of the element for binding, the export writes the bound coding |
 | 7 | Export at Definition level: one `PlanDefinition` per process, one `action` per flow node | #17 | adopted (proposed) — [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
 | 8 | Translate annotations by workflow pattern (*extrapolation*) | #17 | adopted (proposed) — ADR-0003 |
 | 9 | Use the consensus control-flow encoding and nothing more | #17 | adopted (proposed) — ADR-0003 |
@@ -111,7 +114,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 14 | Emit only valid FHIR and validate it in CI | #17 | adopted for the FHIR XML Schema; validation with the HL7 validator is deferred (proposed new issue) |
 | 15 | Default to FHIR R4 | #8 | adopted — implemented |
 | 16 | Isolate version differences in the `PlanDefinition` writer | #17 | adopted (proposed) — ADR-0003 |
-| 17 | For R4, represent R5-only concepts with HL7 cross-version extensions (*extrapolation*) | #12, #17 | adopted in principle; which extensions are used for lanes and data flow is deferred until the export exists |
+| 17 | For R4, represent R5-only concepts with HL7 cross-version extensions (*extrapolation*) | #12, #17 | adopted — implemented in the R4 and R4B export (`action.linkId`, titles of inputs and outputs); how lanes are written per release is described in [export.md](../export.md#lanes) |
 | 18 | Pin package and version in every annotation | #5 | adopted — implemented (`fhirVersion`, `packageName`, `packageVersion`) |
 | 19 | No bidirectional or "lossless" BPMN ↔ `PlanDefinition` round trip | #17 | rejected as a feature — non-goal in ADR-0003 |
 | 20 | No execution semantics, no Request or Event instances for real patients | #17 | rejected as a feature — non-goal in ADR-0003 |
@@ -128,7 +131,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 |---|---|---|
 | BPMN extension elements remain the only persisted mapping | #5 | adopted |
 | FHIR XML export implemented directly in JavaScript, driven by `StructureDefinition`s | #17 | adopted (proposed) — ADR-0003, ADR-0004 |
-| Option B1: one-way export of a `ConceptMap` plus a small `CodeSystem` of BPMN element types, in the shape of the configured FHIR version | #18 | deferred — optional and experimental, after the core export; ADR-0004 |
+| Option B1: one-way export of a `ConceptMap` plus a small `CodeSystem` of BPMN element types, in the shape of the configured FHIR version | #18 | adopted — implemented as `exportConceptMap`, optional and experimental; ADR-0004 (proposed) |
 | Option B2: generated FML text or `StructureMap` per diagram | #18 | rejected — documented non-goal; ADR-0004 |
 | Option C: `StructureMap`-driven transformation | #3 | rejected — ADR-0004 |
 
