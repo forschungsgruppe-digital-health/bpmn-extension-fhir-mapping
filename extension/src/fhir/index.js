@@ -32,6 +32,7 @@
  * Extension entries, cross-version extensions and R5 backports.
  */
 
+export { hasBundledFhirIndex, loadBundledFhirIndex } from './bundled-index.js';
 export {
   FHIR_LEVELS,
   WORKFLOW_PATTERN_OVERRIDES,
