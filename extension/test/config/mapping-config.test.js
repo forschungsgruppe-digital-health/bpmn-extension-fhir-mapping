@@ -86,6 +86,26 @@ describe('createMappingConfig', () => {
     expect(config.fhirVersion).toBe('4.0.1');
   });
 
+  it('takes the FHIR version from a listed core package', () => {
+    const r5 = createMappingConfig({ packages: ['hl7.fhir.r5.core@5.0.0'] });
+    expect(r5.fhirVersion).toBe('5.0.0');
+    expect(r5.packages).toEqual([{ name: 'hl7.fhir.r5.core', version: '5.0.0' }]);
+
+    // agreeing values pass; without a core package the default version stays
+    expect(createMappingConfig({ fhirVersion: '5.0.0', packages: ['hl7.fhir.r5.core@5.0.0'] }).fhirVersion).toBe('5.0.0');
+    expect(createMappingConfig({ packages: ['example.synthetic.ig@0.0.1'] }).fhirVersion).toBe('4.0.1');
+    expect(createMappingConfig({ fhirVersion: '5.0.0', packages: ['example.synthetic.ig@0.0.1'] }).fhirVersion).toBe('5.0.0');
+  });
+
+  it('normalises the registry to a trimmed base URL without trailing slash', () => {
+    expect(createMappingConfig({ registry: ' https://registry.example.invalid/a/ ' }).registry)
+      .toBe('https://registry.example.invalid/a');
+    expect(createMappingConfig({ registry: 'HTTPS://Registry.Example.invalid//' }).registry)
+      .toBe('https://registry.example.invalid');
+    expect(createMappingConfig({ registry: 'http://localhost:4873/fhir' }).registry)
+      .toBe('http://localhost:4873/fhir');
+  });
+
   it('applies targetTypes, includeTypes and excludeTypes in that order', () => {
     expect(createMappingConfig({ targetTypes: ['bpmn:Task', 'bpmn:Task'] }).targetTypes).toEqual(['bpmn:Task']);
 
@@ -123,6 +143,15 @@ describe('createMappingConfig', () => {
     ['a package object without name', { packages: [{ version: '1.0.0' }] }, /name@version/],
     ['a duplicate package', { packages: ['a.b@1.0.0', 'a.b@2.0.0'] }, /same package twice/],
     ['a registry that is not a URL', { registry: 'packages.fhir.org' }, /http\(s\) URL/],
+    ['a registry that is not a string', { registry: new URL('https://example.invalid') }, /http\(s\) URL/],
+    ['a registry with a query string', { registry: 'https://example.invalid/?a=1' }, /without query string/],
+    ['a registry with a fragment', { registry: 'https://example.invalid/fhir#f' }, /without query string/],
+    ['a registry with an empty query', { registry: 'https://example.invalid/fhir?' }, /without query string/],
+    ['a registry with credentials', { registry: 'https://user:secret@example.invalid' }, /credentials/],
+    ['a fhirVersion that contradicts a listed core package',
+      { fhirVersion: '4.0.1', packages: ['hl7.fhir.r5.core@5.0.0'] }, /contradicts/],
+    ['core packages of different FHIR versions',
+      { packages: ['hl7.fhir.r4.core@4.0.1', 'hl7.fhir.r5.core@5.0.0'] }, /different FHIR versions/],
     ['a registry with another scheme', { registry: 'ftp://example.invalid' }, /http\(s\) URL/],
     ['unknown kinds', { kinds: ['valueset'] }, /kinds must be/],
     ['empty kinds', { kinds: [] }, /kinds must be/],
