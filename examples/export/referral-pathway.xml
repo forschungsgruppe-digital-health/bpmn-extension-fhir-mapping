@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bundle xmlns="http://hl7.org/fhir">
+  <id value="Definitions-referral-pathway"/>
+  <identifier>
+    <system value="https://example.invalid/bpmn/referral-pathway"/>
+    <value value="Definitions_referral_pathway"/>
+  </identifier>
+  <type value="collection"/>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/referral-pathway/PlanDefinition/Process-Referral"/>
+    <resource>
+      <PlanDefinition>
+        <id value="Process-Referral"/>
+        <url value="https://example.invalid/bpmn/referral-pathway/PlanDefinition/Process-Referral"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/referral-pathway"/>
+          <value value="Process_Referral"/>
+        </identifier>
+        <title value="Synthetic referral pathway"/>
+        <type>
+          <coding>
+            <system value="http://terminology.hl7.org/CodeSystem/plan-definition-type"/>
+            <code value="workflow-definition"/>
+            <display value="Workflow Definition"/>
+          </coding>
+        </type>
+        <status value="draft"/>
+        <description value="Synthetic pathway that shows how the FHIR export treats control flow and mappings."/>
+        <action id="Task-Assess">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+            <valueString value="Task_Assess"/>
+          </extension>
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:UserTask"/>
+          </extension>
+          <title value="Assess patient"/>
+          <description value="The physician fills in a synthetic assessment questionnaire."/>
+          <trigger>
+            <type value="periodic"/>
+            <timingTiming>
+              <code>
+                <text value="R/P1D"/>
+              </code>
+            </timingTiming>
+          </trigger>
+          <input>
+            <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id">
+              <valueString value="DataStoreReference_Record"/>
+            </extension>
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.input.title">
+              <valueString value="Known diagnoses"/>
+            </extension>
+            <type value="Condition"/>
+            <codeFilter>
+              <path value="code"/>
+              <code>
+                <system value="https://example.invalid/fhir/CodeSystem/synthetic-codes"/>
+                <version value="1.0"/>
+                <code value="SYN-100"/>
+                <display value="Synthetic diagnosis"/>
+              </code>
+            </codeFilter>
+            <dateFilter>
+              <path value="recordedDate"/>
+              <valueDateTime value="2020-01-01"/>
+            </dateFilter>
+          </input>
+          <output>
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.output.title">
+              <valueString value="Assessment answers"/>
+            </extension>
+            <type value="QuestionnaireResponse"/>
+            <codeFilter>
+              <path value="status"/>
+              <code>
+                <code value="completed"/>
+              </code>
+            </codeFilter>
+          </output>
+          <relatedAction>
+            <actionId value="Gateway-ReferralNeeded"/>
+            <relationship value="before-start"/>
+          </relatedAction>
+          <participant>
+            <type value="practitioner"/>
+            <role>
+              <text value="Physician"/>
+            </role>
+          </participant>
+          <definitionCanonical value="https://example.invalid/fhir/Questionnaire/synthetic-assessment"/>
+        </action>
+        <action id="Gateway-ReferralNeeded">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+            <valueString value="Gateway_ReferralNeeded"/>
+          </extension>
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:ExclusiveGateway"/>
+          </extension>
+          <title value="Referral needed?"/>
+          <relatedAction>
+            <actionId value="Gateway-Split"/>
+            <relationship value="before-start"/>
+          </relatedAction>
+          <groupingBehavior value="logical-group"/>
+          <selectionBehavior value="exactly-one"/>
+          <action id="Flow-Yes">
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+              <valueString value="Flow_Yes"/>
+            </extension>
+            <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+              <valueCode value="bpmn:SequenceFlow"/>
+            </extension>
+            <title value="yes"/>
+            <condition>
+              <kind value="applicability"/>
+              <expression>
+                <description value="yes"/>
+                <language value="text/fhirpath"/>
+                <expression value="%assessment.item.where(linkId = 'referral').answer.value = true"/>
+              </expression>
+            </condition>
+            <action id="Task-Refer">
+              <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+                <valueString value="Task_Refer"/>
+              </extension>
+              <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+                <valueCode value="bpmn:UserTask"/>
+              </extension>
+              <title value="Refer to specialist"/>
+              <relatedAction>
+                <actionId value="Task-Schedule"/>
+                <relationship value="before-start"/>
+              </relatedAction>
+              <participant>
+                <type value="practitioner"/>
+                <role>
+                  <text value="Physician"/>
+                </role>
+              </participant>
+              <definitionCanonical value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Refer-fm-map-5"/>
+            </action>
+            <action id="Task-Schedule">
+              <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+                <valueString value="Task_Schedule"/>
+              </extension>
+              <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+                <valueCode value="bpmn:UserTask"/>
+              </extension>
+              <title value="Schedule appointment"/>
+              <definitionCanonical value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Schedule-fm-map-6"/>
+            </action>
+          </action>
+          <action id="Task-Document">
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+              <valueString value="Task_Document"/>
+            </extension>
+            <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+              <valueCode value="bpmn:UserTask"/>
+            </extension>
+            <title value="Document decision"/>
+            <condition>
+              <kind value="applicability"/>
+              <expression>
+                <language>
+                  <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/expression-language">
+                    <valueCode value="text/plain"/>
+                  </extension>
+                </language>
+                <expression value="no"/>
+              </expression>
+            </condition>
+            <output>
+              <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.output.title">
+                <valueString value="Decision note"/>
+              </extension>
+              <type value="Observation"/>
+              <codeFilter>
+                <path value="status"/>
+                <code>
+                  <code value="final"/>
+                </code>
+              </codeFilter>
+            </output>
+            <participant>
+              <type value="practitioner"/>
+              <role>
+                <text value="Physician"/>
+              </role>
+            </participant>
+          </action>
+        </action>
+        <action id="Gateway-Split">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+            <valueString value="Gateway_Split"/>
+          </extension>
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:ParallelGateway"/>
+          </extension>
+          <groupingBehavior value="logical-group"/>
+          <selectionBehavior value="all"/>
+          <action id="Task-Archive">
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+              <valueString value="Task_Archive"/>
+            </extension>
+            <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+              <valueCode value="bpmn:ServiceTask"/>
+            </extension>
+            <title value="Archive documentation"/>
+            <output>
+              <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/mapping-target-extension">
+                <valueCanonical value="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version"/>
+              </extension>
+              <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.output.title">
+                <valueString value="Archived document"/>
+              </extension>
+              <type value="DocumentReference"/>
+              <codeFilter>
+                <path value="status"/>
+                <code>
+                  <code value="current"/>
+                </code>
+              </codeFilter>
+            </output>
+            <participant>
+              <type value="practitioner"/>
+              <role>
+                <text value="Physician"/>
+              </role>
+            </participant>
+          </action>
+          <action id="Task-Notify">
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId">
+              <valueString value="Task_Notify"/>
+            </extension>
+            <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+              <valueCode value="bpmn:SendTask"/>
+            </extension>
+            <title value="Notify patient"/>
+            <definitionCanonical value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Notify-fm-map-9"/>
+          </action>
+        </action>
+      </PlanDefinition>
+    </resource>
+  </entry>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Refer-fm-map-5"/>
+    <resource>
+      <ActivityDefinition>
+        <id value="Process-Referral-Task-Refer-fm-map-5"/>
+        <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/mapping-target-extension">
+          <valueCanonical value="https://example.invalid/fhir/StructureDefinition/synthetic-urgency"/>
+        </extension>
+        <url value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Refer-fm-map-5"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/referral-pathway"/>
+          <value value="Process_Referral/Task_Refer/fm-map-5"/>
+        </identifier>
+        <title value="Synthetic referral"/>
+        <status value="draft"/>
+        <kind value="ServiceRequest"/>
+        <profile value="https://example.invalid/fhir/StructureDefinition/synthetic-referral"/>
+        <dynamicValue>
+          <path value="intent"/>
+          <expression>
+            <language value="text/fhirpath"/>
+            <expression value="'order'"/>
+          </expression>
+        </dynamicValue>
+        <dynamicValue>
+          <path value="doNotPerform"/>
+          <expression>
+            <language value="text/fhirpath"/>
+            <expression value="false"/>
+          </expression>
+        </dynamicValue>
+      </ActivityDefinition>
+    </resource>
+  </entry>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Schedule-fm-map-6"/>
+    <resource>
+      <ActivityDefinition>
+        <id value="Process-Referral-Task-Schedule-fm-map-6"/>
+        <url value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Schedule-fm-map-6"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/referral-pathway"/>
+          <value value="Process_Referral/Task_Schedule/fm-map-6"/>
+        </identifier>
+        <title value="Appointment"/>
+        <status value="draft"/>
+        <kind value="Appointment"/>
+      </ActivityDefinition>
+    </resource>
+  </entry>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Notify-fm-map-9"/>
+    <resource>
+      <ActivityDefinition>
+        <id value="Process-Referral-Task-Notify-fm-map-9"/>
+        <url value="https://example.invalid/bpmn/referral-pathway/ActivityDefinition/Process-Referral-Task-Notify-fm-map-9"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/referral-pathway"/>
+          <value value="Process_Referral/Task_Notify/fm-map-9"/>
+        </identifier>
+        <title value="Patient notification"/>
+        <status value="draft"/>
+        <kind value="CommunicationRequest"/>
+      </ActivityDefinition>
+    </resource>
+  </entry>
+</Bundle>

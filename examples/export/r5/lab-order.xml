@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bundle xmlns="http://hl7.org/fhir">
+  <id value="Definitions-lab-order"/>
+  <identifier>
+    <system value="https://example.invalid/bpmn/lab-order"/>
+    <value value="Definitions_lab_order"/>
+  </identifier>
+  <type value="collection"/>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/lab-order/PlanDefinition/Process-LabOrder"/>
+    <resource>
+      <PlanDefinition>
+        <id value="Process-LabOrder"/>
+        <url value="https://example.invalid/bpmn/lab-order/PlanDefinition/Process-LabOrder"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/lab-order"/>
+          <value value="Process_LabOrder"/>
+        </identifier>
+        <title value="Synthetic laboratory order"/>
+        <type>
+          <coding>
+            <system value="http://terminology.hl7.org/CodeSystem/plan-definition-type"/>
+            <code value="workflow-definition"/>
+            <display value="Workflow Definition"/>
+          </coding>
+        </type>
+        <status value="draft"/>
+        <action id="Task-OrderTest">
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:UserTask"/>
+          </extension>
+          <linkId value="Task_OrderTest"/>
+          <title value="Order laboratory test"/>
+          <relatedAction>
+            <targetId value="Task-Analyse"/>
+            <relationship value="before-start"/>
+          </relatedAction>
+          <definitionCanonical value="https://example.invalid/bpmn/lab-order/ActivityDefinition/Process-LabOrder-Task-OrderTest-fm-map-1"/>
+        </action>
+        <action id="Task-Analyse">
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:ServiceTask"/>
+          </extension>
+          <linkId value="Task_Analyse"/>
+          <title value="Analyse specimen"/>
+          <input>
+            <title value="ServiceRequest"/>
+            <requirement>
+              <type value="ServiceRequest"/>
+            </requirement>
+          </input>
+          <output>
+            <title value="Synthetic laboratory observation"/>
+            <requirement>
+              <type value="Observation"/>
+              <profile value="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation"/>
+              <mustSupport value="basedOn"/>
+              <codeFilter>
+                <path value="status"/>
+                <code>
+                  <code value="final"/>
+                </code>
+              </codeFilter>
+            </requirement>
+          </output>
+          <relatedAction>
+            <targetId value="Task-Report"/>
+            <relationship value="before-start"/>
+          </relatedAction>
+        </action>
+        <action id="Task-Report">
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:Task"/>
+          </extension>
+          <linkId value="Task_Report"/>
+          <title value="Write laboratory report"/>
+          <output>
+            <title value="DocumentReference"/>
+            <requirement>
+              <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id">
+                <valueString value="DataObjectReference_Report"/>
+              </extension>
+              <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/mapping-target-extension">
+                <valueCanonical value="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version"/>
+              </extension>
+              <type value="DocumentReference"/>
+              <codeFilter>
+                <path value="status"/>
+                <code>
+                  <code value="current"/>
+                </code>
+              </codeFilter>
+            </requirement>
+          </output>
+        </action>
+      </PlanDefinition>
+    </resource>
+  </entry>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/lab-order/ActivityDefinition/Process-LabOrder-Task-OrderTest-fm-map-1"/>
+    <resource>
+      <ActivityDefinition>
+        <id value="Process-LabOrder-Task-OrderTest-fm-map-1"/>
+        <url value="https://example.invalid/bpmn/lab-order/ActivityDefinition/Process-LabOrder-Task-OrderTest-fm-map-1"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/lab-order"/>
+          <value value="Process_LabOrder/Task_OrderTest/fm-map-1"/>
+        </identifier>
+        <title value="ServiceRequest"/>
+        <status value="draft"/>
+        <kind value="ServiceRequest"/>
+        <dynamicValue>
+          <path value="intent"/>
+          <expression>
+            <language value="text/fhirpath"/>
+            <expression value="'order'"/>
+          </expression>
+        </dynamicValue>
+      </ActivityDefinition>
+    </resource>
+  </entry>
+</Bundle>
