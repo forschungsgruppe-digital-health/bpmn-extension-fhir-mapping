@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+import { html } from '../html.js';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirReleaseLabel } from '../../diagram/generated-comment.js';
 import {
