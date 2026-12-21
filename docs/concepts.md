@@ -97,7 +97,7 @@ all of them, but it helps to know the layers:
 | **[moddle](https://github.com/bpmn-io/moddle)** | meta-model | A library for describing a data model in JSON and mapping it to/from objects. The generic engine. | Indirect — the engine underneath bpmn-moddle. |
 | **[bpmn-moddle](https://github.com/bpmn-io/bpmn-moddle)** | meta-model (BPMN) | moddle pre-loaded with the BPMN 2.0 model. Reads BPMN XML into JS objects (`fromXML`) and writes them back (`toXML`). Accepts **extra descriptors** so it understands *your* namespace too. | `tools/moddle-roundtrip.mjs` registers your descriptor and round-trips every example. |
 | **[bpmnlint](https://github.com/bpmn-io/bpmnlint)** | linter | Rule engine that walks the parsed model and reports violations. Ships `recommended` rules; accepts custom **plugins** and **moddleExtensions**. | `extension/lint/bpmnlint-plugin-fhir-mapping/` + `.bpmnlintrc`. |
-| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | Peer deps; the properties-panel module under `extension/src/properties-panel/` builds on them, exercised in `demo/`. |
+| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | Peer deps; the properties-panel module under `extension/src/properties-panel/` will build on them (planned — a placeholder today). |
 
 The key idea: **bpmn-moddle is the read/write layer, bpmn-js is the UI layer, and
 bpmnlint is the rules layer.** Your extension teaches each of them about your
@@ -203,13 +203,18 @@ two separate slots, and the distinction *is* the mental model:
 - **`additionalModules: [ <module> ]`** — the **UI layer**. Injects your
   optional bpmn-js modules from `extension/src/` (the properties-panel group, the
   generated-comment module, …). **Optional**: it only changes the editing
-  experience; the data is valid and round-trips with or without it.
+  experience; the data is valid and round-trips with or without it. *Status:
+  these modules are planned; `extension/src/properties-panel/` and
+  `extension/src/diagram/` are empty placeholders today (see the status table
+  in the [README](../README.md)).*
 
 So the descriptor goes in one slot (so the data is *understood*) and the
 bpmn-js modules in the other (so the data is *editable*). The
 [`demo/`](../demo/) playground is a runnable instance of the diagram above: it
 constructs a `Modeler` with **both** slots wired to the real `extension/`
-artifacts, so you can watch your data flow from XML → objects → editor and back.
+artifacts. Today that shows the data layer: `fm:` data survives load and save.
+Editing it in the panel (XML → objects → editor and back) follows once the
+planned UI modules exist.
 
 ---
 

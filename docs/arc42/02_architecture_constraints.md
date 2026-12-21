@@ -22,7 +22,7 @@ architectural freedom._
 | Module format | Raw ESM JavaScript with JSDoc; no TypeScript source | root and `extension/package.json` use `"type": "module"`; entry points target `src/` |
 | Library build | No library build step; `extension/src/` is published | `extension/package.json`; `tools/check-package-conventions.mjs` |
 | Node.js | `>=22` | root `package.json`; `.github/workflows/validate.yml` |
-| Package manager | npm workspaces; local and CI installation uses `--legacy-peer-deps` | root `package.json`; `AGENTS.md`; workflows |
+| Package manager | npm workspaces; local installation and the validation and publish workflows use `--legacy-peer-deps` | root `package.json`; `AGENTS.md`; `.github/workflows/validate.yml`, `publish.yml` |
 | Workspaces | `extension`, `demo`, and `extension/lint/bpmnlint-plugin-fhir-mapping` | root `package.json` |
 | Unit tests | Vitest in the published extension workspace | root scripts and `extension/package.json` |
 | BPMN tooling | bpmn-js, bpmn-moddle, bpmnlint, and the repository tools under `tools/` | root `package.json`; `tools/` |

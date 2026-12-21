@@ -31,13 +31,14 @@ proves the descriptor actually round-trips the example files losslessly).
    (known OMG issue), so it will not XSD-validate.
 7. **Drift** — anything used in `docs/`, `examples/`, the README, or the
    properties panel must be defined here. (The roundtrip tool reports
-   `unparsable content <fm:…>` for undefined-but-used elements.)
+   `unparsable content <fm:…>` for undefined-but-used elements and fails,
+   because such an element is dropped on save.)
 
 ## Prove it round-trips
 
 ```bash
-npm run check:roundtrip                       # all files, warnings non-fatal
-node tools/moddle-roundtrip.mjs --strict      # fail on any dropped extension content
+npm run check:roundtrip                       # all files; a dropped fm:/foreign element always fails
+node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop nothing
 ```
 
 If the descriptor is a **breaking** schema change (renamed/removed type or
