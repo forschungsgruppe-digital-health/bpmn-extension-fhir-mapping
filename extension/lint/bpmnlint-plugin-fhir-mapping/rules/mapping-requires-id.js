@@ -1,4 +1,4 @@
-const { getMappings, text } = require('../lib/mappings');
+const { getMappings } = require('../lib/mappings');
 
 const MAPPING_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
@@ -12,7 +12,9 @@ module.exports = function () {
     const seenIds = new Set();
 
     getMappings(node).forEach(mapping => {
-      const id = text(mapping.id);
+      // Test the raw value: the helpers compare ids exactly, so an id with
+      // surrounding whitespace is not addressable by its apparent value.
+      const id = typeof mapping.id === 'string' ? mapping.id : '';
 
       if (!MAPPING_ID_PATTERN.test(id)) {
         reporter.report(node.id, 'fm:Mapping requires a non-empty valid "id" attribute');

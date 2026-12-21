@@ -60,7 +60,7 @@ repetition. No type uses body text.
 
 | Type | XML | Content |
 |---|---|---|
-| `fm:Mappings` | `<fm:mappings>` | Container under `bpmn:extensionElements`. `values: Mapping[*]`. At most one per BPMN element. |
+| `fm:Mappings` | `<fm:mappings>` | Container under `bpmn:extensionElements`. `values: Mapping[*]`. The helpers write at most one per BPMN element; when hand-authored or merged XML carries several, reading covers all of them and edits act on the container that owns the mapping. An `fm:mapping` outside a container is rejected by the lint rule `mapping-in-container`. |
 | `fm:Mapping` | `<fm:mapping>` | One mapping target. Attributes `id`, `resourceType`, `profile`, `kind`, `fhirVersion`, `packageName`, `packageVersion`, `label`, `role`. Children `extensions: FhirExtension[*]`, `elements: ElementMapping[*]`. |
 | `fm:FhirExtension` | `<fm:fhirExtension>` | A FHIR extension that applies to the mapping target. Attributes `url`, `label`, `packageName`, `packageVersion`. |
 | `fm:ElementMapping` | `<fm:elementMapping>` | A statement about one element of the target. Attributes `path`, `value`, `valueType`, `annotationRef`. |
@@ -121,9 +121,10 @@ comments deletes every marked annotation with its association and its BPMN-DI.
 
 `schema/fhir-mapping.xsd` is generated from the descriptor
 (`npm run xsd:gen`) and guarded against drift (`npm run xsd:gen:check`). It
-describes structure only. Child elements appear in descriptor order
-(`fm:fhirExtension` before `fm:elementMapping`), which is the order bpmn-moddle
-writes.
+describes structure only. bpmn-moddle writes child elements in descriptor order
+(`fm:fhirExtension` before `fm:elementMapping`) but reads them in any order, so
+the schema accepts them in any order (a repeatable `xsd:choice`): a diagram
+that the JavaScript tooling accepts must not be rejected by XSD consumers.
 
 ## Consequences
 
