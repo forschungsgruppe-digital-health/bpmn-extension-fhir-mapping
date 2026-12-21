@@ -21,7 +21,7 @@
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle` — raw JSON moddle descriptor
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — properties-panel module (planned)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — generated-comment diagram module (planned)
- * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR XML export (planned)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR export (`PlanDefinition` bundle as objects or FHIR XML)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog (planned)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css` — stylesheet for the properties panel
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/types` — standalone TypeScript declarations
@@ -36,6 +36,10 @@
  *
  * @categoryDescription Configuration
  * Defaults (FHIR R4, annotatable BPMN element types) and user configuration.
+ *
+ * @categoryDescription FHIR export
+ * Export of the annotated model as FHIR `PlanDefinition` / `ActivityDefinition`
+ * resources. The complete export API lives in the `…/export` entry point.
  *
  * @categoryDescription Core types
  * Shared data shapes and contracts, including the FHIR catalog contract.
@@ -175,3 +179,12 @@ export {
   createMappingConfig,
   isMappingTarget
 } from './config/mapping-config.js';
+
+/** @category FHIR export */
+export {
+  exportFhir,
+  exportFhirXml,
+  exportFhirXmlFromBpmnXml,
+  exportConceptMap,
+  toFhirXml
+} from './export/index.js';
