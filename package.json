@@ -27,6 +27,7 @@
     "check:packages": "node tools/check-package-conventions.mjs",
     "check:versions": "node tools/check-versions.mjs",
     "check:namespace": "node tools/check-namespace-consistency.mjs",
+    "check:fhir-xml": "node tools/validate-fhir-xml.mjs",
     "check:conformance": "npm run lint:bpmn && npm run check:invalid && npm run check:roundtrip && npm run xsd:gen:check && npm run xsd:ext && npm run check:xsd && npm run check:namespace",
     "verify": "npm run check:packages && npm run check:versions && npm run check:conformance && npm test",
     "validate": "npm run verify",

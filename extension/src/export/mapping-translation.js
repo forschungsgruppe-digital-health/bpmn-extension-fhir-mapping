@@ -1,0 +1,332 @@
+/**
+ * Translation of one `fm:Mapping` into FHIR definition-level content: a
+ * `DataRequirement` (input or output of an action) or an `ActivityDefinition`.
+ *
+ * @module export/mapping-translation
+ */
+
+import { clean } from './bpmn-reader.js';
+
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
+/** @typedef {import('./bpmn-reader.js').TerminologyAnnotation} TerminologyAnnotation */
+/** @typedef {import('./fhir-version.js').FhirReleaseProfile} FhirReleaseProfile */
+
+const EXTENSION_BASE =
+  'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/';
+
+/**
+ * Canonical URLs of the extensions the export writes to keep BPMN information
+ * that FHIR has no element for.
+ *
+ * - `elementId` (`valueString`): id of the BPMN element a FHIR element was generated from.
+ * - `elementType` (`valueCode`): BPMN type of that element, for example `bpmn:UserTask`.
+ * - `targetExtension` (`valueCanonical`): canonical URL of a FHIR extension
+ *   (`fm:FhirExtension`) that applies to the mapping target.
+ *
+ * - `expressionLanguage` (`valueCode`): media type of a condition expression,
+ *   written on `Expression.language` in R4 and R4B when the media type is not
+ *   one of the three codes the XML schema of those releases accepts.
+ *
+ * @type {Readonly<{ elementId: string, elementType: string, targetExtension: string, expressionLanguage: string }>}
+ * @category FHIR export
+ */
+export const EXPORT_EXTENSION_URLS = Object.freeze({
+  elementId: `${EXTENSION_BASE}bpmn-element-id`,
+  elementType: `${EXTENSION_BASE}bpmn-element-type`,
+  targetExtension: `${EXTENSION_BASE}mapping-target-extension`,
+  expressionLanguage: `${EXTENSION_BASE}expression-language`
+});
+
+const CODED_TYPES = new Set(['code', 'Coding', 'CodeableConcept']);
+const TOKEN_TYPES = new Set(['Coding', 'CodeableConcept']);
+const DATE_TYPES = new Set(['date', 'dateTime', 'instant']);
+const INTEGER_TYPES = new Set(['integer', 'integer64', 'positiveInt', 'unsignedInt']);
+
+// FHIR dateTime: year, optionally month, day and time with time zone.
+const DATE_TIME = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?(Z|[+-]((0\d|1[0-3]):[0-5]\d|14:00)))?)?)?$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?$/;
+
+/**
+ * Test whether a string is a valid FHIR `dateTime`.
+ *
+ * @param {string} value - Candidate value.
+ * @returns {boolean} `true` when the value matches the FHIR dateTime format.
+ * @internal
+ */
+export function isFhirDateTime(value) {
+  return typeof value === 'string' && DATE_TIME.test(value);
+}
+
+/**
+ * Wrap the `fm:FhirExtension` entries of a mapping as FHIR extensions.
+ *
+ * An `fm:FhirExtension` names an extension definition that applies to the
+ * mapping target; it carries no value. A FHIR `Extension` without a value is
+ * invalid (invariant `ext-1`), so each entry becomes an extension with the
+ * fixed URL {@link EXPORT_EXTENSION_URLS}`.targetExtension` and the named
+ * extension's canonical URL as `valueCanonical`.
+ *
+ * @param {FhirMappingData} mapping - Mapping data.
+ * @returns {object[]} FHIR `Extension` elements.
+ * @internal
+ */
+export function targetExtensions(mapping) {
+  return (mapping.extensions || [])
+    .map(extension => clean(extension.url))
+    .filter(Boolean)
+    .map(url => ({ url: EXPORT_EXTENSION_URLS.targetExtension, valueCanonical: url }));
+}
+
+function relativePath(path, type) {
+  const text = clean(path) || '';
+  return type && text.startsWith(`${type}.`) ? text.slice(type.length + 1) : text;
+}
+
+/** Parse `system|code` (FHIR token syntax); a value without `|` is a bare code. */
+function tokenToCoding(value, valueType) {
+  if (TOKEN_TYPES.has(valueType) && value.includes('|')) {
+    const index = value.lastIndexOf('|');
+    const system = clean(value.slice(0, index));
+    const code = clean(value.slice(index + 1));
+    if (code) return system ? { system, code } : { code };
+  }
+  return { code: value };
+}
+
+function annotationCodings(annotation) {
+  return annotation.codings.map(coding => ({ ...coding }));
+}
+
+/**
+ * Build a `DataRequirement` from a mapping.
+ *
+ * Element mappings are translated as follows:
+ *
+ * | Element mapping | DataRequirement |
+ * |---|---|
+ * | `annotationRef` | `codeFilter` with the codings of the `mt:Annotation` |
+ * | `value`, type `code`, `Coding`, `CodeableConcept` or no type | `codeFilter` with one code (`system\|code` is split) |
+ * | `value`, type `date`, `dateTime`, `instant` | `dateFilter.valueDateTime` |
+ * | `value` of another type | `mustSupport` and a warning: the value has no slot |
+ * | path only | `mustSupport` |
+ *
+ * @param {object} input - Input.
+ * @param {FhirMappingData} input.mapping - Mapping data.
+ * @param {string} input.type - Resolved FHIR resource type.
+ * @param {TerminologyAnnotation[]} input.annotations - `mt:` annotations of the same BPMN element.
+ * @param {string} input.elementId - Id of the BPMN element that carries the mapping.
+ * @param {string} [input.sourceElementId] - Id to record in the `bpmn-element-id`
+ *   extension (set for data objects and data stores).
+ * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
+ * @returns {object} FHIR `DataRequirement`.
+ * @internal
+ */
+export function buildDataRequirement({ mapping, type, annotations, elementId, sourceElementId, warn }) {
+  const mustSupport = [];
+  const codeFilter = [];
+  const dateFilter = [];
+
+  for (const element of mapping.elements || []) {
+    const path = relativePath(element.path, type);
+    if (!path) continue;
+    const value = clean(element.value);
+    const valueType = clean(element.valueType);
+
+    if (element.annotationRef) {
+      const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
+      if (!annotation) {
+        warn({
+          code: 'annotation-not-found',
+          elementId,
+          message: `Mapping ${mapping.id || '(no id)'}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
+        });
+        mustSupport.push(path);
+      } else if (!annotation.codings.length) {
+        warn({
+          code: 'annotation-without-coding',
+          elementId,
+          message: `Mapping ${mapping.id || '(no id)'}: mt:Annotation "${element.annotationRef}" has no coding with a code (path ${element.path}).`
+        });
+        mustSupport.push(path);
+      } else {
+        codeFilter.push({ path, code: annotationCodings(annotation) });
+      }
+      if (value) {
+        warn({
+          code: 'element-value-not-exported',
+          elementId,
+          message: `Mapping ${mapping.id || '(no id)'}: ${element.path} has both annotationRef and value; the value "${value}" is not exported.`
+        });
+      }
+    } else if (!value) {
+      mustSupport.push(path);
+    } else if (!valueType || CODED_TYPES.has(valueType)) {
+      codeFilter.push({ path, code: [tokenToCoding(value, valueType)] });
+    } else if (DATE_TYPES.has(valueType) && isFhirDateTime(value)) {
+      dateFilter.push({ path, valueDateTime: value });
+    } else {
+      warn({
+        code: 'element-value-not-exported',
+        elementId,
+        message: `Mapping ${mapping.id || '(no id)'}: the value "${value}" of ${element.path} (type ${valueType}) has no place in a DataRequirement; only the path is exported (mustSupport).`
+      });
+      mustSupport.push(path);
+    }
+  }
+
+  const extension = targetExtensions(mapping);
+  if (sourceElementId) {
+    extension.unshift({ url: EXPORT_EXTENSION_URLS.elementId, valueString: sourceElementId });
+  }
+
+  return {
+    extension,
+    type,
+    profile: mapping.profile ? [mapping.profile] : [],
+    mustSupport: [...new Set(mustSupport)],
+    codeFilter,
+    dateFilter
+  };
+}
+
+/** Write a fixed value as a FHIRPath literal. Returns `undefined` when the type has no literal form. */
+function fhirPathLiteral(value, valueType) {
+  if (valueType === 'boolean') return /^(true|false)$/.test(value) ? value : undefined;
+  if (INTEGER_TYPES.has(valueType)) return /^[+-]?\d+$/.test(value) ? value : undefined;
+  if (valueType === 'decimal') return /^[+-]?\d+(\.\d+)?$/.test(value) ? value : undefined;
+  if (valueType === 'date' || valueType === 'dateTime' || valueType === 'instant') {
+    return isFhirDateTime(value) ? `@${value}` : undefined;
+  }
+  if (valueType === 'time') return TIME.test(value) ? `@T${value}` : undefined;
+  if (valueType && /^[A-Z]/.test(valueType)) return undefined;
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t');
+  return `'${escaped}'`;
+}
+
+/**
+ * Build an `ActivityDefinition` for a Request-pattern mapping.
+ *
+ * `kind` is set only when the release's value set contains the resource type.
+ * Element mappings with a fixed primitive value become `dynamicValue` entries
+ * with a constant FHIRPath expression. A coding bound to `<Type>.code`
+ * (by `annotationRef` or as `system|code` value) becomes
+ * `ActivityDefinition.code`. Everything else is reported as a warning.
+ *
+ * @param {object} input - Input.
+ * @param {FhirMappingData} input.mapping - Mapping data.
+ * @param {string} input.type - Resolved FHIR resource type.
+ * @param {TerminologyAnnotation[]} input.annotations - `mt:` annotations of the same BPMN element.
+ * @param {string} input.elementId - Id of the BPMN element that carries the mapping.
+ * @param {string} input.id - FHIR id of the new resource.
+ * @param {string} input.url - Canonical URL of the new resource.
+ * @param {object} input.identifier - `Identifier` that records the BPMN origin.
+ * @param {string} [input.title] - Title.
+ * @param {string} input.status - Publication status.
+ * @param {string} [input.date] - Value for `date`.
+ * @param {FhirReleaseProfile} input.release - Release profile.
+ * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
+ * @returns {object} FHIR `ActivityDefinition`.
+ * @internal
+ */
+export function buildActivityDefinition({
+  mapping, type, annotations, elementId, id, url, identifier, title, status, date, release, warn
+}) {
+  const label = mapping.id || '(no id)';
+  const dynamicValue = [];
+  let code;
+
+  function setCode(concept, element) {
+    if (code) {
+      warn({
+        code: 'element-mapping-not-exported',
+        elementId,
+        message: `Mapping ${label}: ActivityDefinition.code is already set; ${element.path} is not exported.`
+      });
+    } else {
+      code = concept;
+    }
+  }
+
+  for (const element of mapping.elements || []) {
+    const path = relativePath(element.path, type);
+    if (!path) continue;
+    const value = clean(element.value);
+    const valueType = clean(element.valueType);
+
+    if (element.annotationRef) {
+      const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
+      if (!annotation) {
+        warn({
+          code: 'annotation-not-found',
+          elementId,
+          message: `Mapping ${label}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
+        });
+      } else if (path === 'code' && annotation.codings.length) {
+        setCode({ coding: annotationCodings(annotation), text: annotation.text }, element);
+      } else {
+        warn({
+          code: 'element-mapping-not-exported',
+          elementId,
+          message: `Mapping ${label}: the terminology binding of ${element.path} has no place in an ActivityDefinition (only <Type>.code is supported).`
+        });
+      }
+      continue;
+    }
+
+    if (!value) {
+      warn({
+        code: 'element-mapping-not-exported',
+        elementId,
+        message: `Mapping ${label}: ${element.path} has no value; an ActivityDefinition cannot record a path alone.`
+      });
+      continue;
+    }
+
+    if (path === 'code' && TOKEN_TYPES.has(valueType)) {
+      setCode({ coding: [tokenToCoding(value, valueType)] }, element);
+      continue;
+    }
+
+    const literal = fhirPathLiteral(value, valueType);
+    if (literal === undefined) {
+      warn({
+        code: 'element-value-not-exported',
+        elementId,
+        message: `Mapping ${label}: the value "${value}" of ${element.path} (type ${valueType}) cannot be written as a FHIRPath literal and is not exported.`
+      });
+      continue;
+    }
+    dynamicValue.push({ path, expression: { language: 'text/fhirpath', expression: literal } });
+  }
+
+  let kind;
+  if (release.activityKinds.includes(type)) {
+    kind = type;
+  } else {
+    warn({
+      code: 'activity-kind-not-allowed',
+      elementId,
+      message: `Mapping ${label}: ${type} is not in the ActivityDefinition.kind value set of FHIR ${release.release}; kind is omitted.`
+    });
+  }
+
+  return {
+    resourceType: 'ActivityDefinition',
+    id,
+    extension: targetExtensions(mapping),
+    url,
+    identifier: [identifier],
+    title,
+    status,
+    date,
+    kind,
+    profile: mapping.profile,
+    code,
+    dynamicValue
+  };
+}

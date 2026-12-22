@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic example for the FHIR export: lanes, a timer start, exclusive and parallel gateways,
+     a data store and mappings of all three workflow patterns (Definition, Request, Event).
+     All names, URLs under example.invalid, codes and values are artificial. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:mt="https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/ns/terminology/v1"
+                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
+                  id="Definitions_referral_pathway"
+                  targetNamespace="https://example.invalid/bpmn/referral-pathway">
+  <bpmn:collaboration id="Collaboration_Referral">
+    <bpmn:participant id="Participant_Clinic" name="Synthetic clinic" processRef="Process_Referral" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Referral" name="Synthetic referral pathway" isExecutable="false">
+    <bpmn:documentation>Synthetic pathway that shows how the FHIR export treats control flow and mappings.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Physician" name="Physician">
+        <bpmn:extensionElements>
+          <fm:mappings>
+            <fm:mapping id="fm-map-1" resourceType="Practitioner" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Practitioner" />
+          </fm:mappings>
+        </bpmn:extensionElements>
+        <bpmn:flowNodeRef>Start_DailyReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ReferralNeeded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Refer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Document</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Archive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Sync</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Done</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Administration" name="Administration">
+        <bpmn:flowNodeRef>Task_Schedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Notify</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_DailyReview" name="Daily review">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_1">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/P1D</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Assess" name="Assess patient">
+      <bpmn:documentation>The physician fills in a synthetic assessment questionnaire.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-2" resourceType="Questionnaire" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Synthetic assessment questionnaire" role="performs">
+            <fm:elementMapping path="Questionnaire.url" value="https://example.invalid/fhir/Questionnaire/synthetic-assessment" valueType="uri" />
+          </fm:mapping>
+          <fm:mapping id="fm-map-3" resourceType="QuestionnaireResponse" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Assessment answers" role="output">
+            <fm:elementMapping path="QuestionnaireResponse.status" value="completed" valueType="code" />
+          </fm:mapping>
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:outgoing>Flow_Assessed</bpmn:outgoing>
+      <bpmn:property id="Property_1" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DataInputAssociation_Record">
+        <bpmn:sourceRef>DataStoreReference_Record</bpmn:sourceRef>
+        <bpmn:targetRef>Property_1</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:userTask>
+    <bpmn:dataStoreReference id="DataStoreReference_Record" name="Synthetic patient record">
+      <bpmn:extensionElements>
+        <mt:annotations>
+          <mt:annotation id="mt-ann-1" text="Synthetic diagnosis">
+            <mt:coding system="https://example.invalid/fhir/CodeSystem/synthetic-codes" version="1.0" code="SYN-100" display="Synthetic diagnosis" />
+          </mt:annotation>
+        </mt:annotations>
+        <fm:mappings>
+          <fm:mapping id="fm-map-4" resourceType="Condition" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Known diagnoses">
+            <fm:elementMapping path="Condition.code" valueType="CodeableConcept" annotationRef="mt-ann-1" />
+            <fm:elementMapping path="Condition.recordedDate" value="2020-01-01" valueType="dateTime" />
+          </fm:mapping>
+        </fm:mappings>
+      </bpmn:extensionElements>
+    </bpmn:dataStoreReference>
+    <bpmn:exclusiveGateway id="Gateway_ReferralNeeded" name="Referral needed?" default="Flow_No">
+      <bpmn:incoming>Flow_Assessed</bpmn:incoming>
+      <bpmn:outgoing>Flow_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Refer" name="Refer to specialist">
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-5" resourceType="ServiceRequest" profile="https://example.invalid/fhir/StructureDefinition/synthetic-referral" kind="profile" fhirVersion="4.0.1" packageName="example.synthetic.referral" packageVersion="0.0.1" label="Synthetic referral" role="output">
+            <fm:fhirExtension url="https://example.invalid/fhir/StructureDefinition/synthetic-urgency" label="Synthetic urgency" />
+            <fm:elementMapping path="ServiceRequest.intent" value="order" valueType="code" />
+            <fm:elementMapping path="ServiceRequest.doNotPerform" value="false" valueType="boolean" />
+          </fm:mapping>
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Referred</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Schedule" name="Schedule appointment">
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-6" resourceType="Appointment" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Appointment" role="output" />
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Referred</bpmn:incoming>
+      <bpmn:outgoing>Flow_Scheduled</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Document" name="Document decision">
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-7" resourceType="Observation" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Decision note" role="output">
+            <fm:elementMapping path="Observation.status" value="final" valueType="code" />
+          </fm:mapping>
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_Documented</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Merge">
+      <bpmn:incoming>Flow_Scheduled</bpmn:incoming>
+      <bpmn:incoming>Flow_Documented</bpmn:incoming>
+      <bpmn:outgoing>Flow_Merged</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Gateway_Split">
+      <bpmn:incoming>Flow_Merged</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToArchive</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToNotify</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_Archive" name="Archive documentation">
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-8" resourceType="DocumentReference" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Archived document" role="output">
+            <fm:fhirExtension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version" label="DocumentReference.version (R5 element used in R4)" />
+            <fm:elementMapping path="DocumentReference.status" value="current" valueType="code" />
+          </fm:mapping>
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToArchive</bpmn:incoming>
+      <bpmn:outgoing>Flow_Archived</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="Task_Notify" name="Notify patient">
+      <bpmn:extensionElements>
+        <fm:mappings>
+          <fm:mapping id="fm-map-9" resourceType="CommunicationRequest" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Patient notification" role="output" />
+        </fm:mappings>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToNotify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notified</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:parallelGateway id="Gateway_Sync">
+      <bpmn:incoming>Flow_Archived</bpmn:incoming>
+      <bpmn:incoming>Flow_Notified</bpmn:incoming>
+      <bpmn:outgoing>Flow_End</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="End_Done" name="Pathway completed">
+      <bpmn:incoming>Flow_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="Start_DailyReview" targetRef="Task_Assess" />
+    <bpmn:sequenceFlow id="Flow_Assessed" sourceRef="Task_Assess" targetRef="Gateway_ReferralNeeded" />
+    <bpmn:sequenceFlow id="Flow_Yes" name="yes" sourceRef="Gateway_ReferralNeeded" targetRef="Task_Refer">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="text/fhirpath">%assessment.item.where(linkId = 'referral').answer.value = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_No" name="no" sourceRef="Gateway_ReferralNeeded" targetRef="Task_Document" />
+    <bpmn:sequenceFlow id="Flow_Referred" sourceRef="Task_Refer" targetRef="Task_Schedule" />
+    <bpmn:sequenceFlow id="Flow_Scheduled" sourceRef="Task_Schedule" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_Documented" sourceRef="Task_Document" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_Merged" sourceRef="Gateway_Merge" targetRef="Gateway_Split" />
+    <bpmn:sequenceFlow id="Flow_ToArchive" sourceRef="Gateway_Split" targetRef="Task_Archive" />
+    <bpmn:sequenceFlow id="Flow_ToNotify" sourceRef="Gateway_Split" targetRef="Task_Notify" />
+    <bpmn:sequenceFlow id="Flow_Archived" sourceRef="Task_Archive" targetRef="Gateway_Sync" />
+    <bpmn:sequenceFlow id="Flow_Notified" sourceRef="Task_Notify" targetRef="Gateway_Sync" />
+    <bpmn:sequenceFlow id="Flow_End" sourceRef="Gateway_Sync" targetRef="End_Done" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Collaboration_Referral">
+      <bpmndi:BPMNShape id="Participant_Clinic_di" bpmnElement="Participant_Clinic" isHorizontal="true">
+        <dc:Bounds x="120" y="60" width="1290" height="420" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Physician_di" bpmnElement="Lane_Physician" isHorizontal="true">
+        <dc:Bounds x="150" y="60" width="1260" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Administration_di" bpmnElement="Lane_Administration" isHorizontal="true">
+        <dc:Bounds x="150" y="300" width="1260" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_DailyReview_di" bpmnElement="Start_DailyReview">
+        <dc:Bounds x="192" y="132" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Assess_di" bpmnElement="Task_Assess">
+        <dc:Bounds x="280" y="110" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStoreReference_Record_di" bpmnElement="DataStoreReference_Record">
+        <dc:Bounds x="305" y="225" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ReferralNeeded_di" bpmnElement="Gateway_ReferralNeeded" isMarkerVisible="true">
+        <dc:Bounds x="435" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Refer_di" bpmnElement="Task_Refer">
+        <dc:Bounds x="540" y="110" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Document_di" bpmnElement="Task_Document">
+        <dc:Bounds x="540" y="205" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Schedule_di" bpmnElement="Task_Schedule">
+        <dc:Bounds x="700" y="350" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Merge_di" bpmnElement="Gateway_Merge" isMarkerVisible="true">
+        <dc:Bounds x="865" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Split_di" bpmnElement="Gateway_Split">
+        <dc:Bounds x="970" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Archive_di" bpmnElement="Task_Archive">
+        <dc:Bounds x="1075" y="110" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Notify_di" bpmnElement="Task_Notify">
+        <dc:Bounds x="1075" y="350" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Sync_di" bpmnElement="Gateway_Sync">
+        <dc:Bounds x="1230" y="125" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Done_di" bpmnElement="End_Done">
+        <dc:Bounds x="1322" y="132" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_di" bpmnElement="Flow_Start">
+        <di:waypoint x="228" y="150" />
+        <di:waypoint x="280" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assessed_di" bpmnElement="Flow_Assessed">
+        <di:waypoint x="380" y="150" />
+        <di:waypoint x="435" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Yes_di" bpmnElement="Flow_Yes">
+        <di:waypoint x="485" y="150" />
+        <di:waypoint x="540" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_No_di" bpmnElement="Flow_No">
+        <di:waypoint x="460" y="175" />
+        <di:waypoint x="460" y="245" />
+        <di:waypoint x="540" y="245" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Referred_di" bpmnElement="Flow_Referred">
+        <di:waypoint x="640" y="150" />
+        <di:waypoint x="750" y="150" />
+        <di:waypoint x="750" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Scheduled_di" bpmnElement="Flow_Scheduled">
+        <di:waypoint x="800" y="390" />
+        <di:waypoint x="890" y="390" />
+        <di:waypoint x="890" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Documented_di" bpmnElement="Flow_Documented">
+        <di:waypoint x="640" y="245" />
+        <di:waypoint x="880" y="245" />
+        <di:waypoint x="880" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Merged_di" bpmnElement="Flow_Merged">
+        <di:waypoint x="915" y="150" />
+        <di:waypoint x="970" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToArchive_di" bpmnElement="Flow_ToArchive">
+        <di:waypoint x="1020" y="150" />
+        <di:waypoint x="1075" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToNotify_di" bpmnElement="Flow_ToNotify">
+        <di:waypoint x="995" y="175" />
+        <di:waypoint x="995" y="390" />
+        <di:waypoint x="1075" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Archived_di" bpmnElement="Flow_Archived">
+        <di:waypoint x="1175" y="150" />
+        <di:waypoint x="1230" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notified_di" bpmnElement="Flow_Notified">
+        <di:waypoint x="1175" y="390" />
+        <di:waypoint x="1255" y="390" />
+        <di:waypoint x="1255" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_End_di" bpmnElement="Flow_End">
+        <di:waypoint x="1280" y="150" />
+        <di:waypoint x="1322" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataInputAssociation_Record_di" bpmnElement="DataInputAssociation_Record">
+        <di:waypoint x="330" y="225" />
+        <di:waypoint x="330" y="190" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -29,6 +29,7 @@ resolves as well.
 | `demo/` | Private bpmn-js integration demo |
 | `examples/valid/` | Synthetic BPMN fixtures that must pass |
 | `examples/invalid/` | Negative BPMN fixtures that must fail lint |
+| `examples/export/` | Golden files of the FHIR export, generated from `examples/valid/` |
 | `tools/` | Conformance and publishing checks |
 | `docs/` | Architecture (arc42), ADRs, research, primer |
 
@@ -41,6 +42,7 @@ npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + names
 npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
+npm run check:fhir-xml      # validate examples/export against the FHIR XML schema (downloads it once; not part of verify)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```

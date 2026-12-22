@@ -212,3 +212,84 @@ export declare function isMappingTarget(
   element: DiagramElement | ModdleElement,
   config?: FhirMappingConfig
 ): boolean;
+
+// ─── FHIR export (src/export/index.js) ──────────────────────
+
+/** A construct the export could not represent, or a decision the user should know about. */
+export interface ExportWarning {
+  /** Stable machine-readable code, for example `loop-not-exported`. */
+  code: string;
+  /** Id of the BPMN element the warning is about. */
+  elementId?: string;
+  /** Human-readable explanation. */
+  message: string;
+}
+
+export type WorkflowPattern = 'definition' | 'request' | 'event' | null;
+
+/** Options of the FHIR export. */
+export interface FhirExportOptions {
+  /** `4.0.1` (default), `4.3.0`, `5.0.0`, or `R4`, `R4B`, `R5`. R5 is experimental. */
+  fhirVersion?: string;
+  /** Catalog used to look up workflow pattern and type of a mapping target. */
+  catalog?: Pick<FhirCatalog, 'get'>;
+  /** Workflow pattern lookup; takes precedence over `catalog`. `undefined` falls through. */
+  getWorkflowPattern?: (
+    type: string,
+    mapping: FhirMappingData
+  ) => WorkflowPattern | undefined | Promise<WorkflowPattern | undefined>;
+  /** Base of the canonical URLs of the generated resources. */
+  canonicalBase?: string;
+  /** `Identifier.system` for identifiers that carry the original BPMN ids. */
+  identifierSystem?: string;
+  status?: 'draft' | 'active' | 'retired' | 'unknown';
+  /** FHIR `dateTime` written to `date`; omitted by default. */
+  date?: string;
+  /** `Expression.language` for conditions whose BPMN language is not a media type. */
+  expressionLanguage?: string;
+  /** Also write `mt:` annotations of a flow node to `action.code`. */
+  includeTerminology?: boolean;
+}
+
+/** A FHIR resource in JSON form. */
+export interface FhirResource {
+  resourceType: string;
+  [key: string]: unknown;
+}
+
+export interface FhirExportResult {
+  fhirVersion: string;
+  bundle: FhirResource;
+  resources: FhirResource[];
+  warnings: ExportWarning[];
+}
+
+export interface FhirXmlExportResult {
+  xml: string;
+  warnings: ExportWarning[];
+  fhirVersion: string;
+}
+
+/** The part of `BpmnModdle` that `exportFhirXmlFromBpmnXml()` uses. */
+export interface BpmnXmlReader {
+  fromXML(xml: string): Promise<{ rootElement: ModdleElement; warnings?: Array<{ message?: string }> }>;
+}
+
+export declare function exportFhir(definitions: ModdleElement, options?: FhirExportOptions): Promise<FhirExportResult>;
+export declare function exportFhirXml(
+  definitions: ModdleElement,
+  options?: FhirExportOptions
+): Promise<FhirXmlExportResult>;
+export declare function exportFhirXmlFromBpmnXml(
+  bpmnXml: string,
+  options: FhirExportOptions & { moddle: BpmnXmlReader }
+): Promise<FhirXmlExportResult>;
+/** Experimental. */
+export declare function exportConceptMap(
+  definitions: ModdleElement,
+  options?: FhirExportOptions
+): Promise<{ conceptMap: FhirResource; warnings: ExportWarning[]; fhirVersion: string }>;
+export declare function toFhirXml(
+  resource: FhirResource,
+  options?: { fhirVersion?: string; xmlDeclaration?: boolean; indent?: string }
+): string;

@@ -35,7 +35,7 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Loading FHIR packages from an npm-compatible FHIR registry | planned |
 | Filtering by maturity level and by workflow pattern (definition, request, event) | planned |
 | Generated BPMN comments that make mappings visible and printable | planned |
-| FHIR XML export | planned |
+| FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
 | Documentation site and GitHub Pages preview | planned |
 
 ## Install
@@ -119,7 +119,7 @@ import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js
 import {
   fhirMappingModdle,
   createDefaultFhirMappingModule, // planned: properties panel + diagram module + FHIR R4 catalog
-  exportFhirXml                   // planned
+  exportFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
@@ -143,7 +143,6 @@ Planned public API (names are reserved, not implemented):
 | `FhirMappingPropertiesPanelModule` | Properties-panel group for mappings (`…/properties-panel`) |
 | `FhirMappingDiagramModule` | Generated BPMN comments (`…/diagram`) |
 | `createFhirCatalog`, `loadFhirPackage` | FHIR package loading and search (`…/fhir`) |
-| `exportFhirXml` | FHIR XML export from the mappings (`…/export`) |
 
 ## XML format
 
@@ -227,6 +226,7 @@ Node.js 22 or later. `xmllint` (libxml2) is needed for the XSD checks. See
 - [Architecture (arc42)](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr/)
 - [Research and related work](docs/research/README.md)
+- [FHIR export: correspondence rules, warnings and limits](docs/export.md)
 - [What a BPMN extension is and how the bpmn.io libraries fit](docs/concepts.md)
 - [XML Schema](schema/README.md)
 

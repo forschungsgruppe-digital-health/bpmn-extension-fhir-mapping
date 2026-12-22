@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bundle xmlns="http://hl7.org/fhir">
+  <id value="Definitions-valid"/>
+  <identifier>
+    <system value="https://example.invalid/bpmn/Definitions_valid"/>
+    <value value="Definitions_valid"/>
+  </identifier>
+  <type value="collection"/>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/Definitions_valid/PlanDefinition/Process-1"/>
+    <resource>
+      <PlanDefinition>
+        <id value="Process-1"/>
+        <url value="https://example.invalid/bpmn/Definitions_valid/PlanDefinition/Process-1"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/Definitions_valid"/>
+          <value value="Process_1"/>
+        </identifier>
+        <type>
+          <coding>
+            <system value="http://terminology.hl7.org/CodeSystem/plan-definition-type"/>
+            <code value="workflow-definition"/>
+            <display value="Workflow Definition"/>
+          </coding>
+        </type>
+        <status value="draft"/>
+        <action id="Task-1">
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:Task"/>
+          </extension>
+          <linkId value="Task_1"/>
+          <title value="Record synthetic observation"/>
+          <output>
+            <requirement>
+              <type value="Observation"/>
+            </requirement>
+          </output>
+        </action>
+      </PlanDefinition>
+    </resource>
+  </entry>
+</Bundle>

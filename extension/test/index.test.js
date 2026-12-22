@@ -25,6 +25,10 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'addMapping',
       'createMappingConfig',
       'createMappingId',
+      'exportConceptMap',
+      'exportFhir',
+      'exportFhirXml',
+      'exportFhirXmlFromBpmnXml',
       'fhirMappingModdle',
       'getMapping',
       'getMappings',
@@ -35,6 +39,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'isMappingTarget',
       'isValidMappingId',
       'removeMapping',
+      'toFhirXml',
       'toMappingData',
       'updateMapping',
       'version'

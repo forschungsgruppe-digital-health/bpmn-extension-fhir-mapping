@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bundle xmlns="http://hl7.org/fhir">
+  <id value="Definitions-terminology-and-fhir-mapping"/>
+  <identifier>
+    <system value="https://example.invalid/bpmn/Definitions_terminology_and_fhir_mapping"/>
+    <value value="Definitions_terminology_and_fhir_mapping"/>
+  </identifier>
+  <type value="collection"/>
+  <entry>
+    <fullUrl value="https://example.invalid/bpmn/Definitions_terminology_and_fhir_mapping/PlanDefinition/Process-1"/>
+    <resource>
+      <PlanDefinition>
+        <id value="Process-1"/>
+        <url value="https://example.invalid/bpmn/Definitions_terminology_and_fhir_mapping/PlanDefinition/Process-1"/>
+        <identifier>
+          <system value="https://example.invalid/bpmn/Definitions_terminology_and_fhir_mapping"/>
+          <value value="Process_1"/>
+        </identifier>
+        <type>
+          <coding>
+            <system value="http://terminology.hl7.org/CodeSystem/plan-definition-type"/>
+            <code value="workflow-definition"/>
+            <display value="Workflow Definition"/>
+          </coding>
+        </type>
+        <status value="draft"/>
+        <action id="Task-1">
+          <extension url="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-type">
+            <valueCode value="bpmn:Task"/>
+          </extension>
+          <linkId value="Task_1"/>
+          <title value="Measure synthetic vital sign"/>
+          <output>
+            <title value="Observation"/>
+            <requirement>
+              <type value="Observation"/>
+              <codeFilter>
+                <path value="code"/>
+                <code>
+                  <system value="https://example.invalid/fhir/CodeSystem/synthetic-codes"/>
+                  <code value="SYN-001"/>
+                  <display value="Synthetic vital sign"/>
+                </code>
+              </codeFilter>
+              <codeFilter>
+                <path value="status"/>
+                <code>
+                  <code value="final"/>
+                </code>
+              </codeFilter>
+            </requirement>
+          </output>
+        </action>
+      </PlanDefinition>
+    </resource>
+  </entry>
+</Bundle>

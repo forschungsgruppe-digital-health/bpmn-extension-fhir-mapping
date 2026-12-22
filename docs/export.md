@@ -1,0 +1,311 @@
+# FHIR export
+
+The export applies the `fm:` mappings of a BPMN model and writes FHIR
+definition-level resources: a `Bundle` of type `collection` with one
+`PlanDefinition` (type `workflow-definition`) per BPMN process and one
+`ActivityDefinition` per Request-pattern mapping. The output is available as
+plain objects (FHIR JSON form) or as FHIR XML.
+
+The export is **one-way and lossy by design**. `PlanDefinition` is a tree of
+actions with ordering constraints, not a graph, so some BPMN constructs have no
+counterpart. The export reports each of them as a structured warning and never
+drops one silently. The `fm:` data in the BPMN file stays the only stored form
+of the mappings; nothing is read back from FHIR.
+
+The default target is FHIR R4 (4.0.1). R4B (4.3.0) uses the same shapes. R5
+(5.0.0) is supported **experimentally**.
+
+## API
+
+Entry point: `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export`.
+The five functions marked ● are also exported from the package root.
+
+| Export | Purpose |
+|---|---|
+| ● `exportFhir(definitions, options?)` | `Promise<{ fhirVersion, bundle, resources, warnings }>` — resources as objects |
+| ● `exportFhirXml(definitions, options?)` | `Promise<{ xml, warnings, fhirVersion }>` — the bundle as FHIR XML |
+| ● `exportFhirXmlFromBpmnXml(bpmnXml, { moddle, ...options })` | Same, from BPMN XML; for Node.js and command-line use. The caller passes a `BpmnModdle` instance, so the package needs no runtime dependency |
+| ● `exportConceptMap(definitions, options?)` | Experimental, see [ConceptMap](#conceptmap-experimental) |
+| ● `toFhirXml(resource, { fhirVersion? })` | FHIR XML serialiser for Bundle, PlanDefinition, ActivityDefinition and ConceptMap |
+| `toFhirId(text)` | The id rewrite described under [Ids](#ids-and-traceability) |
+| `resolveFhirRelease(version)`, `FHIR_RELEASES` | Release detection and the per-release facts |
+| `DEFAULT_WORKFLOW_PATTERNS` | Built-in resource type → workflow pattern table |
+| `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes |
+
+`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in
+bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`. The model is not
+changed. The functions need no DOM and produce the same output for the same
+input (no timestamps, no random ids).
+
+```js
+import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
+
+const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  canonicalBase: 'https://example.org/fhir'
+});
+```
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fhirVersion` | version of the first mapping that names a supported one, else `4.0.1` | `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5` |
+| `catalog` | — | Object with `get(url)` (the `FhirCatalog` contract). Supplies the workflow pattern, and the type of a mapping that has only a profile |
+| `getWorkflowPattern(type, mapping)` | — | Pattern lookup that takes precedence over `catalog`; return `undefined` to fall through |
+| `canonicalBase` | `targetNamespace` of the definitions if it is an http(s) URL, else `http://example.org/fhir` with a warning | Base of the canonical URLs: `<base>/PlanDefinition/<id>` |
+| `identifierSystem` | `targetNamespace` | `Identifier.system` of the identifiers that carry BPMN ids |
+| `status` | `draft` | Publication status of the generated resources |
+| `date` | omitted | FHIR `dateTime` for `date`. Omitted by default so the output does not depend on the export time |
+| `expressionLanguage` | `text/plain` | Media type for condition expressions whose BPMN `language` is not a media type |
+| `includeTerminology` | `false` | Also write the `mt:` annotations of a flow node to `action.code` |
+
+Workflow pattern lookup order: `getWorkflowPattern`, then `catalog` (by profile
+URL, then by `http://hl7.org/fhir/StructureDefinition/<Type>`), then the
+built-in table. The built-in table follows the resource lists of the
+[R4 Workflow page](https://hl7.org/fhir/R4/workflow.html#list) plus the types
+R5 renames or adds. `Task` follows both the Request and the Event pattern; the
+table lists it as Request.
+
+## Correspondence rules
+
+Sources: Helm et al. 2022, FHIR2BPMN (doi:10.3233/SHTI220311); MSBPMN
+transformation documentation (<https://aist.fh-hagenberg.at/MSBPMN/transformation.html>);
+Beckmann et al. 2023 (doi:10.3390/info14120649); HL7 Clinical Practice
+Guidelines IG, "BPMN and FHIR" (<https://hl7.org/fhir/uv/cpg/documentation-methodology.html>);
+WHO SMART Guidelines, L3 processes (<https://smart.who.int/ig-starter-kit/l3_processes.html>);
+the FHIR Workflow module (<https://hl7.org/fhir/R4/workflow.html>). The survey
+behind this table is in `docs/research/`. "Project rule" marks a rule the
+literature does not settle.
+
+### Control flow
+
+| BPMN | FHIR | Basis |
+|---|---|---|
+| `bpmn:Process` | `PlanDefinition`, `type` = `workflow-definition`; `title` from the process name (or the participant name), `description` from the documentation | Helm, MSBPMN, Beckmann, CPG IG, WHO |
+| Flow node (task, sub-process, call activity, intermediate event, gateway with several outgoing flows) | One `action`; `title` from the name, `description` from the documentation | Helm, MSBPMN, Beckmann, CPG IG |
+| None start event, none end event | Implicit: no action. A start or end event that carries `fm:` mappings is kept as an action | Beckmann, CPG IG ("PlanDefinition does not offer a specific action for either start or end") |
+| Sequence flow | `relatedAction` on the **source** action, `relationship` = `before-start`, pointing at the target action | Helm, MSBPMN, CPG IG, WHO |
+| Diverging exclusive gateway | Group action: `groupingBehavior` = `logical-group`, `selectionBehavior` = `exactly-one`; the branches are nested actions | MSBPMN, CPG IG (nested form); value agreed by Helm, Beckmann |
+| Diverging parallel gateway | Same, `selectionBehavior` = `all` | MSBPMN, CPG IG; value agreed by Helm, Beckmann |
+| Branch of such a gateway | One node: that node's action is the child. Several nodes, or none: an action that stands for the outgoing sequence flow (id and title of the flow) and contains the branch | Project rule, needed to nest a multi-step branch |
+| Converging gateway (at most one outgoing flow) | Implicit: no action. The group action gets the `relatedAction` to what follows the join | MSBPMN, CPG IG ("merge is implicit") |
+| Condition expression of a sequence flow | `condition` with `kind` = `applicability`; the expression text is copied, never interpreted. On a gateway branch the condition sits on the branch action, otherwise on the target action | MSBPMN, CPG IG |
+| Label of a flow that leaves an exclusive or inclusive gateway and has no expression | `condition` with the label as `text/plain` expression | Project rule; the CPG IG leaves conditions as placeholders |
+| Sub-process | Action with nested actions | MSBPMN, Beckmann |
+| Call activity whose called element is a process of the same file | `definitionCanonical` → that process's `PlanDefinition` | FHIR Workflow module (`definition[x]` may reference a PlanDefinition) |
+| Timer start event | `trigger` of type `periodic` on the first action(s); `timeDate` in FHIR dateTime format → `timingDateTime`, any other timer expression → `timingTiming.code.text` (uninterpreted) | MSBPMN, CPG IG |
+| Message, signal or conditional start or intermediate catch event | `trigger` of type `named-event` with the message, signal or event name | MSBPMN (conditional event) |
+| Lane | See [Lanes](#lanes) | MSBPMN, WHO (partial) |
+
+Conditions and languages: when the BPMN `language` attribute is a media type
+(`text/cql`, `text/fhirpath`, …) it is written as `Expression.language`,
+otherwise `options.expressionLanguage` is used. The binding of
+`Expression.language` is extensible, but the R4 and R4B XML schemas enumerate
+`text/cql`, `text/fhirpath` and `application/x-fhir-query`. For R4 and R4B any
+other media type is therefore written as an extension
+(`…/StructureDefinition/expression-language`, `valueCode`) on a `language`
+element without value; R5 takes the code directly.
+
+Nesting uses the dominator tree of the flow graph: a node belongs to a branch
+when every path to it runs through that branch. Actions appear in topological
+order, with document order as tie-breaker.
+
+### Mappings
+
+The translation depends on the workflow pattern of the target and on the
+mapping's `role`. This goes beyond the literature, which transforms only the
+Definition level; it combines the typed data requirements of Beckmann et al.
+with the Definition / Request / Event patterns of the FHIR Workflow module.
+
+| Target | Role | FHIR |
+|---|---|---|
+| Definition pattern (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`, `SpecimenDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns and falls back to an output requirement |
+| Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
+| Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
+| any | `input` | `action.input` as `DataRequirement` |
+| Mapped data object or data store reference | — | `DataRequirement` on every activity connected by a data association: `input` for a data input association, `output` for a data output association. The mapping's `role` is ignored; the direction comes from the association |
+
+Defaults and limits:
+
+- **Default role**: a mapping without `role`, or with `performs`, is treated
+  as `output` — the activity produces or records the resource. Any other token
+  is treated as `output` with a warning.
+- **One definition per action**: `action.definition[x]` occurs once. The first
+  candidate wins (call activity target, then mappings in document order);
+  further ones become output requirements with a warning.
+- **`fm:ElementMapping` in a `DataRequirement`**: `annotationRef` → `codeFilter`
+  with the codings of the `mt:Annotation`; `value` of type `code`, `Coding`,
+  `CodeableConcept` or without type → `codeFilter` with one code (`system|code`
+  is split for `Coding` and `CodeableConcept`); `value` of type `date`,
+  `dateTime`, `instant` → `dateFilter.valueDateTime`; a path without value →
+  `mustSupport`; a value of any other type → `mustSupport` and a warning. Paths
+  are written relative to the type (`Observation.status` → `status`).
+- **`fm:ElementMapping` in an `ActivityDefinition`**: a primitive `value` →
+  `dynamicValue` with a constant `text/fhirpath` expression (`'order'`, `true`,
+  `2`, `@2024-01-01`); a coding for `<Type>.code` (by `annotationRef` or
+  `system|code`) → `ActivityDefinition.code`; everything else is reported.
+- **`fm:FhirExtension`** names an extension definition that applies to the
+  target; it has no value. A FHIR `Extension` without a value is invalid
+  (invariant `ext-1`), so each entry is written as
+  `extension[url = …/StructureDefinition/mapping-target-extension].valueCanonical`
+  = the named extension's URL, on the `DataRequirement` or `ActivityDefinition`
+  that represents the mapping.
+- **Terminology (`mt:`)**: annotations are read from the same BPMN element,
+  whether or not the `mt` moddle is registered.
+- **Mapping `label`**: title of the generated `ActivityDefinition`; for
+  requirements `input.title` / `output.title` (R5) or the corresponding
+  cross-version extension (R4, R4B).
+- **Process mappings**: a `PlanDefinition` profile on the process becomes
+  `PlanDefinition.meta.profile`. Other process mappings are reported.
+
+### Lanes
+
+- **R5**: every lane becomes a `PlanDefinition.actor`, and the actions of its
+  flow nodes get `participant.actorId`. A lane mapped to a participant type
+  (`Patient`, `Practitioner`, `PractitionerRole`, `RelatedPerson`, `Device`,
+  `CareTeam`, `Group`, `HealthcareService`, `Location`, `Organization`) gets
+  that `type` in the actor's `option`.
+- **R4, R4B**: `action.participant.type` is required and limited to patient,
+  practitioner, related-person and device. Only a lane mapped to `Patient`,
+  `Practitioner`, `RelatedPerson` or `Device` is exported
+  (`participant.type` plus `role.text` = lane name); other lanes are reported.
+- Gateway actions get no participant in any release.
+
+## Ids and traceability
+
+FHIR ids allow `[A-Za-z0-9\-\.]{1,64}`; bpmn-js generates ids with
+underscores. Every character outside the allowed set becomes `-`; ids longer
+than 64 characters are cut and get a hash suffix; collisions get `-2`, `-3`, …
+in order of first use. The original BPMN id is kept:
+
+| Where | Original id |
+|---|---|
+| `Bundle`, `PlanDefinition` | `identifier.value` (system = `identifierSystem`) |
+| `ActivityDefinition` | `identifier.value` = `<process id>/<element id>/<mapping id>` |
+| `action` | R5: `linkId`. R4, R4B: HL7 cross-version extension `http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId` |
+| `DataRequirement` from a data object or store | extension `…/StructureDefinition/bpmn-element-id` (`valueString`) |
+
+Each action also carries `…/StructureDefinition/bpmn-element-type`
+(`valueCode`, for example `bpmn:UserTask`). The extensions under
+`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/`
+(`bpmn-element-id`, `bpmn-element-type`, `mapping-target-extension`,
+`expression-language`) are not yet published as StructureDefinitions; a
+validator reports them as unknown extensions.
+
+`Bundle.entry.fullUrl` is the canonical URL of the resource.
+
+## FHIR releases
+
+All differences are in `extension/src/export/fhir-version.js`.
+
+| | R4, R4B | R5 (experimental) |
+|---|---|---|
+| `relatedAction` reference | `actionId` | `targetId` |
+| `action.input` / `output` | `DataRequirement` | backbone with `title` and `requirement` |
+| Stable element id | cross-version `linkId` extension | `action.linkId` |
+| Lanes | `participant.type` only for four types | `PlanDefinition.actor` + `participant.actorId` |
+| `action.code` (`includeTerminology`) | repeats | once; further annotations are reported |
+| `ActivityDefinition.kind` | 15 codes, with `Contract`, without `CoverageEligibilityRequest` | 17 codes, without `Contract`, with `CoverageEligibilityRequest`, `RequestOrchestration`, `Transport` |
+| `Expression.language` | three codes in the XML schema, others as extension | any code |
+| ConceptMap | `equivalence` = `relatedto`, target system `http://hl7.org/fhir/resource-types` | `relationship` = `related-to`, target system `http://hl7.org/fhir/fhir-types` |
+
+A mapping whose `fhirVersion` belongs to another release than the export is
+exported unchanged and reported (`fhir-version-mismatch`).
+
+## Warnings
+
+Every warning is `{ code, elementId?, message }`.
+
+| Code | Meaning |
+|---|---|
+| `loop-not-exported` | A sequence flow closes a loop (its ordering constraint is left out), or an activity has a loop marker |
+| `multi-instance-not-exported` | Multi-instance marker |
+| `unsupported-gateway` | Inclusive, complex or event-based gateway: exported as a plain action (diverging) or contracted (converging) |
+| `unstructured-gateway` | The branches of an exclusive or parallel gateway do not rejoin in one place; the group does not enclose the whole region |
+| `multiple-conditions` | Several conditional flows lead to one element; FHIR combines the conditions with AND |
+| `boundary-event-not-exported` | Boundary event and its outgoing flows |
+| `unsupported-event-definition` | Event definition without counterpart (error, escalation, compensation, link, terminate, cancel; every definition on a throw or end event) |
+| `timer-without-expression`, `trigger-not-exported` | A trigger could not be written |
+| `unsupported-subprocess` | Event sub-process, ad-hoc sub-process or transaction: content exported, semantics not |
+| `compensation-not-exported` | Compensation activity |
+| `called-element-not-resolved` | Call activity without a called process in the same file |
+| `message-flow-not-exported`, `participant-without-process`, `unsupported-root-element` | Collaboration content without counterpart |
+| `lane-not-exported` | Lane that cannot be a participant in R4 / R4B |
+| `dangling-sequence-flow` | Sequence flow without source or target in its scope |
+| `mapping-not-exported` | Mapping on an element the export has no rule for (sequence flow, participant, boundary event, …) |
+| `data-mapping-not-connected` | Mapped data object or store without data association to an exported activity |
+| `mapping-without-type` | Mapping without `resourceType` whose profile the catalog does not know |
+| `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
+| `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
+| `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target |
+| `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
+| `unknown-role` | Role token other than `input`, `output`, `performs` |
+| `fhir-version-mismatch` | Mapping of another FHIR release |
+| `catalog-lookup-failed` | The catalog threw; the built-in table was used |
+| `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
+| `experimental-fhir-release` | Export to R5 |
+| `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
+
+## Not exported, without warning
+
+- Diagram interchange (BPMN-DI).
+- Text annotations, associations and groups, including the comments the
+  extension generates (`fm:GeneratedComment`).
+- Data objects and data stores without mappings (a `DataRequirement` needs a
+  type).
+- The `default` marker of a sequence flow. A default flow is treated like any
+  other flow: with a label it gets the label as condition, without one it has
+  no condition.
+- Converging exclusive and parallel gateways (implicit, see above).
+
+## What the export does not attempt
+
+- No round trip and no "loss-free" claim; the two published bidirectional
+  transformations cover only basic patterns and still lose information.
+- No execution semantics and no Request or Event instances for patients.
+- No interpretation of condition or timer expressions (no DMN, CQL, FEEL).
+- No `StructureMap` / FHIR Mapping Language. FML transforms instances between
+  structures defined by StructureDefinitions; BPMN has no published logical
+  model, and the mappings are annotation data, not transformation logic.
+
+## ConceptMap (experimental)
+
+`exportConceptMap()` returns a `ConceptMap` that lists, for one diagram, which
+BPMN element types are mapped to which FHIR resource types. Source codes are
+moddle type names (`bpmn:UserTask`) in the code system
+`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types`;
+no HL7 or OMG code system for BPMN element types exists, and the export does
+not publish this one as a `CodeSystem` resource. The relationship is always
+"related to": a BPMN element type is never equivalent to a resource type.
+ConceptMap targets are codes, so profiles appear only in the target's
+`comment`, together with the BPMN element ids. The map is documentation; the
+function may change in a minor release.
+
+## XML and validation
+
+`toFhirXml()` follows <https://hl7.org/fhir/R4/xml.html>: namespace
+`http://hl7.org/fhir` on the root, primitives as `value` attributes, elements
+in StructureDefinition order, repeated elements as siblings, inline resources
+wrapped (`Bundle.entry.resource`), extensions on primitives merged into the
+element, empty values omitted, line breaks and tabs in values written as
+character references. The element order comes from the tables
+`extension/src/export/xml/element-order-{r4,r4b,r5}.json`, generated from the
+snapshots of the FHIR core packages by
+`tools/generate-fhir-element-order.mjs`. The serialiser throws on a resource,
+datatype or element that is not in its tables; it does not write XHTML
+narrative.
+
+Checks:
+
+- `npm test` compares the export of every diagram in `examples/valid/` with
+  the golden files in `examples/export/` (R4) and `examples/export/r5/`.
+  Regenerate after an intended change with `UPDATE_FHIR_EXAMPLES=1 npm test`
+  and review the diff.
+- `npm run check:fhir-xml` validates the golden files against the official
+  FHIR XML schema (`fhir-single.xsd` from `fhir-all-xsd.zip` of the release)
+  with `xmllint`. It downloads the schema on first use into a cache directory
+  outside the repository, so it is not part of `npm run verify`.
+
+Schema-valid is not the same as valid FHIR: the schema does not check
+invariants, terminology bindings, profiles or extension definitions. Validate
+with the HL7 validator before relying on an exported file.
