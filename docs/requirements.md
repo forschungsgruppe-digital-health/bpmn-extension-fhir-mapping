@@ -38,7 +38,7 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | MOD-04 | The XML Schema is generated from the bpmn.io moddle descriptor, and a check fails when the two drift apart. | given | P0 | One source of truth for the format. | #6 | available |
 | MOD-05 | Rules the schema cannot express (mapping has an id and a target, element mapping has a path, extension has a URL) are checked by lint rules with negative fixtures. | derived | P1 | The schema is structure-only; "XSD passed" must not be read as "valid". | #7 | available |
 | MOD-06 | Every mapping records the FHIR version and the package (name and version) it was selected from. | derived | P0 | A diagram must stay interpretable when the configured default changes; no surveyed work handles several versions (survey conclusion 18). | #5 | available |
-| MOD-07 | An element can carry several mappings, each with an optional role (for example input, output). | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). The role vocabulary is open in `/v1`. | #5 | available |
+| MOD-07 | An element can carry several mappings, each with an optional role (for example input, output). | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). The role vocabulary is closed by a lint rule; the XML format takes any text (issue #45). | #5, #45 | available |
 | MOD-08 | Every edit of a mapping is one command-stack step and can be undone and redone. | derived | P0 | Expected behaviour of a bpmn-js editor; a direct mutation would corrupt undo. | #5, #13 | available (programmatic API and properties panel) |
 | MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix and names are a data contract (ADR-0002; ADR-0004 of the sibling repository). | #5, #24 | available (ADR-0002) |
 | MOD-10 | Editing `fm:` data never modifies or removes extension elements of another namespace. | derived | P0 | Coexistence with other extensions on the same element. | #5, #20 | available |
@@ -60,18 +60,20 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | FHIR-11 | A downloaded package is checked before use: declared size limit, limit on archive entries and uncompressed size, and integrity against the registry's checksum where the registry provides one. | derived | P1 | A package is untrusted input; a decompression bomb or a truncated download must fail cleanly. Checksums must not be pinned across registries (technical notes, section a). | — | partial — size limits for download, unpacked archive and single file; no checksum verification |
 | FHIR-12 | Differences between R4, R4B and R5 in the resource set and in classification are handled from the loaded package, without a hard-coded table per version where the package carries the information. | derived | P1 | Technical notes, sections c and d. | #11 | available — everything comes from the package, separately for each release |
 | FHIR-13 | The policy for dependencies of implementation-guide packages (which are loaded, which are not) is documented. | derived | P2 | IG packages depend on core and terminology packages; loading all of them is expensive. | #9 | available — dependencies are not loaded; documented in `extension/src/fhir/README.md` and on the documentation site |
-| FHIR-14 | A mapping whose package or FHIR version is not loaded stays valid and editable and is marked as unresolved instead of being dropped. | derived | P1 | Follows from MOD-06: the diagram is the record, the catalog is a convenience. | — | partial — such a mapping stays valid and editable; it is not marked as unresolved |
+| FHIR-14 | A mapping whose package or FHIR version is not loaded stays valid and editable and is marked as unresolved instead of being dropped. | derived | P1 | Follows from MOD-06: the diagram is the record, the catalog is a convenience. | — | partial — such a mapping stays valid and editable, and its editor says that the package is not loaded; the mapping list does not mark it |
 
 ## UI — properties panel and diagram
 
 | ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
 |---|---|---|---|---|---|---|
 | UI-01 | A properties-panel group annotates BPMN elements, with search over the resources of the loaded FHIR packages. | given | P0 | Modellers must not edit XML. | #13 | available |
-| UI-02 | The selection can be searched, structured or filtered by Level 1–5 and by resource pattern (Request, Definition, Event), and by kind (resource, profile, extension). | given | P1 | Long lists need structure. | #14 | available |
+| UI-02 | The selection can be searched, structured and filtered by kind (resource, profile, extension) and by what the packages state: workflow pattern, category, maturity, standards status, package, FHIR version and constrained resource type (FHIR-06, FHIR-07). | given | P1 | Long lists need structure. Changed by issue #59; replaces the levels 1–5. | #14, #59 | available |
 | UI-03 | A toggle in the properties panel shows and hides generated BPMN comments that make the mappings visible and printable. Hiding removes the comments completely, including associations and BPMN-DI. | given | P1 | Printable diagrams without leaving residue in the model. | #15 | available |
 | UI-04 | Annotated elements show an "FM" badge, analogous to the "MT" badge of bpmn-extension-medical-terminology; it is not persisted and can be switched off. | given | P1 | Visual feedback in the diagram. | #16 | available |
 | UI-05 | Text annotations written by the modeller and generated comments of other extensions are never changed or removed. | derived | P0 | Generated comments are identified only by the `fm:GeneratedComment` marker. | #15 | available |
 | UI-06 | Errors are reported in the panel using the host's conventions and do not block editing. | derived | P1 | See FHIR-10. | #13 | available |
+| UI-07 | The user chooses the active FHIR versions. A target that exists in several of them is one search result and is mapped for the chosen versions with one action and one undo step; each version gets its own `fm:mapping`. | given | P1 | Projects use R4, R4B and R5 side by side (issue #59). | #59 | available |
+| UI-08 | The panel shows that packages are loading, what was found, and why a package failed, with a way to try again. Existing mappings stay visible and editable in every state. | given | P0 | The packages load at run time (issue #59). | #59 | available |
 
 ## EXP — FHIR export
 
@@ -162,5 +164,4 @@ none of them has been created on GitHub.
 | 11 | Validate exported FHIR with the HL7 validator in CI | EXP-13 | P2 |
 | 12 | Statement of supported browsers and Node.js versions | NFR-07 | P2 |
 | 13 | Archive releases with a DOI and keep citation metadata in step | PRJ-08 | P2 |
-| 14 | Decide on a closed vocabulary for the `role` of a mapping | MOD-07 | P2 |
-| 15 | Follow the HL7 BPM Community of Practice and the BPMN section of the CPG implementation guide | — (survey conclusion 25) | P2 |
+| 14 | Follow the HL7 BPM Community of Practice and the BPMN section of the CPG implementation guide | — (survey conclusion 25) | P2 |

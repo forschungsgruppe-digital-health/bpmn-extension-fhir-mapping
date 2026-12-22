@@ -103,7 +103,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 2 | Keep the annotation declarative and independent of any export | #5, #17 | adopted |
 | 3 | Never store patient data or patient-specific values in the model | #4 | adopted — hard rule in `AGENTS.md` and `SECURITY.md`; requirement NFR-01 |
 | 4 | Record the workflow pattern of the target, derived from the resource type | #11 | adopted with a change — the pattern is derived in the catalog and not persisted in the XML, so it cannot go stale |
-| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` exists as a free token; a closed vocabulary is deferred (open point of ADR-0002) |
+| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` with a closed vocabulary, checked by a lint rule (issue #45) |
 | 6 | Make annotations composable with the terminology extension | #20 | adopted — implemented: `annotationRef`; the panel offers the annotations of the element for binding, the export writes the bound coding |
 | 7 | Export at Definition level: one `PlanDefinition` per process, one `action` per flow node | #17 | adopted (proposed) — [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
 | 8 | Translate annotations by workflow pattern (*extrapolation*) | #17 | adopted (proposed) — ADR-0003 |

@@ -71,26 +71,30 @@ graph TB
 | `core/` | Shared type contracts: mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration | JSDoc typedefs, `types.d.ts` | available |
 | `services/MappingHelper` | Read access: find the container, list mappings, convert to plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `toMappingData`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
+| `services/FhirMappingServices` | The service `fhirMappingServices`: configuration and catalog of one modeler, changes of both at runtime, the catalog's changes as events until the modeler is destroyed | `ready`, `setFhirVersions`, `setConfig`; created by `createFhirMappingModule` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
 | `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed) |
-| `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; package list and loading; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
+| `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; FHIR versions; packages with their load state; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003 (proposed); R5 and ConceptMap experimental |
-| `modeler/` (composition root) | One call that wires panel, diagram and the default catalog; replaces the catalog when the FHIR version or the configuration changes at runtime | `createDefaultFhirMappingModule(config?, options?)`; service `fhirMappingServices` with `setFhirVersion`, `setConfig`; subpath `./modeler` | available |
+| `modeler/` (composition root) | One call that wires panel, diagram and the default catalog with its browser cache | `createDefaultFhirMappingModule(config?, options?)`; subpath `./modeler` | available |
 
 ### Dependency rules
 
 - `core/`, `moddle/` and `config/` depend on nothing else in the package.
 - `services/` depends on `core/` and on the bpmn-js services passed in
-  (`moddle`, `modeling`); it imports nothing from bpmn-js.
+  (`moddle`, `modeling`); it imports nothing from bpmn-js. The exception is
+  `FhirMappingServices`, which assembles the bpmn-js module and is exported from
+  `./properties-panel`.
 - `properties-panel/`, `diagram/` and `modeler/` are the only blocks that
   depend on bpmn-js and the properties-panel libraries at module level. They
   edit mappings only through `services/`. `index.js` imports none of them, so
   the main entry point loads in plain Node.js; a test guards this.
 - `properties-panel/` and `export/` know the catalog only through the
   `FhirCatalog` contract. The panel converts a catalog entry with
-  `toFhirMappingData` / `toFhirExtensionData` of `fhir/`, and detects the
-  optional capabilities `loadPackage`, `kinds`, `ready` and `getLoadErrors`.
+  `toFhirMappingData` / `toFhirExtensionData` of `fhir/`, uses its functions
+  for FHIR versions and categories, and does without the optional members of the
+  contract when a catalog lacks them (`services/catalog-state.js`).
 - `export/` must run without a DOM and without bpmn-js: it works on the moddle
   tree.
 - Nothing depends on bpmn-extension-medical-terminology.

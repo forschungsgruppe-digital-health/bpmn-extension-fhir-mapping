@@ -165,12 +165,13 @@ described on the pages linked above.
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with five rules for what the XML Schema cannot express:
+The repository ships a bpmnlint plugin with six rules for what the XML Schema cannot express:
 
 | Rule | Checks |
 | --- | --- |
 | `mapping-requires-target` | every `fm:mapping` has a `resourceType` or a `profile`, and kind `profile` has a `profile` |
 | `mapping-requires-id` | every mapping has a valid `id`, unique among the mappings of its BPMN element |
+| `mapping-role-known` | a `role` is one of `input`, `output`, `performs`, `creates`, `updates`, `reads` and `subject`; the XML format takes any text |
 | `element-mapping-requires-path` | every `fm:elementMapping` has a `path` |
 | `fhir-extension-requires-url` | every `fm:fhirExtension` has a `url` |
 | `mapping-in-container` | `fm:mapping` is nested in `fm:mappings`, and `fm:fhirExtension` and `fm:elementMapping` in an `fm:mapping`; placed directly in `bpmn:extensionElements` they would be ignored |

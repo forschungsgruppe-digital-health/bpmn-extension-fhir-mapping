@@ -44,8 +44,8 @@ const modeler = new BpmnModeler({
   moddleExtensions: { fm: fhirMappingModdle }
 });
 
-// Another FHIR release at runtime; the open panel follows.
-await modeler.get('fhirMappingServices').setFhirVersion('5.0.0');
+// Other FHIR versions at runtime, the default first; the open panel follows.
+await modeler.get('fhirMappingServices').setFhirVersions(['R5', 'R4']);
 ```
 
 `createDefaultFhirMappingModule(config?, options?)`: `config` takes the
@@ -54,7 +54,9 @@ overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`, `packages
 `showBadges`, `showComments`, `showMappings`, `showPackages`,
 `searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
 `cache`, `autoLoad`, `indexes`, `onError`, `loadTimeout`. The service `fhirMappingServices` has
-`config`, `catalog`, `setFhirVersion(version)` and `setConfig(config, { catalog }?)`.
+`config`, `catalog`, `ready()`, `setFhirVersions(versions)`, `setFhirVersion(version)` and
+`setConfig(config, { catalog }?)`. `ready()` waits until nothing is loading any more, for
+example before an export.
 
 ### Offline use
 
@@ -87,6 +89,7 @@ import { addMapping, getMappings, toMappingData } from '@forschungsgruppe-digita
 
 const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
 addMapping(element, { resourceType: 'Observation', role: 'output' }, ctx);
+addMapping(element, [{ resourceType: 'Task' }, { resourceType: 'Patient' }], ctx); // one undo step
 getMappings(element).map(toMappingData);
 ```
 

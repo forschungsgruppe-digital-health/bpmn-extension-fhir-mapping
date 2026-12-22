@@ -116,32 +116,40 @@ When you compose the parts yourself, pass the same configuration to both:
 
 ## Switch the FHIR version at runtime
 
-The default module provides this as a method of its service, which replaces the catalog. A
-catalog you use on its own changes its versions with
-[`setFhirVersions()`](/fhir-packages/#fhir-versions).
+The user can switch FHIR versions in the [properties panel](/properties-panel/#fhir-versions).
+In code, the service `fhirMappingServices` does the same:
 
 ```js
 const fhirMapping = modeler.get('fhirMappingServices');
 
-fhirMapping.config.fhirVersion;                  // '4.0.1'
-await fhirMapping.setFhirVersion('5.0.0');       // or 'R5'; resolves when the catalog is loaded
-fhirMapping.catalog;                             // the new catalog, hl7.fhir.r5.core@5.0.0
+fhirMapping.config.fhirVersions;                      // ['4.0.1']
+const { status } = await fhirMapping.setFhirVersions(['R5', 'R4']);
+status;                                               // 'ready', or 'failed'
+fhirMapping.config.fhirVersion;                       // '5.0.0', the default for new mappings
 
 await fhirMapping.setConfig({ fhirVersion: '4.0.1', kinds: ['resource', 'profile'] });
+await fhirMapping.ready();                            // when nothing is loading any more
 ```
 
-- `setFhirVersion(version)` keeps the registry, the kinds and the annotatable BPMN types and
-  selects the core package of the new release. Packages that were loaded for the previous
-  release are dropped; load the ones for the new release again.
-- `setConfig(config, { catalog })` replaces the whole configuration, optionally with a
-  catalog you created.
-- An open properties panel follows: version, package list and search results.
+- `setFhirVersions(versions)` makes these versions the active ones, the first one the default.
+  It takes effect at once and loads the core packages that are missing. Packages that are
+  loaded stay; those of other versions are hidden. `setFhirVersion(version)` is the short form
+  for a single version.
+- `setConfig(config, { catalog })` replaces the whole configuration, with a new catalog for it
+  or with one you created.
+- Both resolve with the load state of the catalog, also when a package could not be loaded.
+  They reject with a `TypeError`, and change nothing, for a configuration that is not valid.
+- `config` always names the versions that are active, whoever switched them.
+- An open properties panel follows: versions, package list and search results.
 - **Mappings already in the diagram are not changed.** Each records the FHIR version and
   the package it was created with.
 
 `SUPPORTED_FHIR_VERSIONS` (`4.0.1`, `4.3.0`, `5.0.0`) lists the versions with a known core package.
-With `createFhirMappingModule({ catalog, config })` the service is a plain value; to switch
-there, create the modeler again with another catalog.
+A package loaded for another version makes that version available as well.
+
+With `createFhirMappingModule({ catalog, config })` the service switches the versions of your
+catalog. A catalog without `setFhirVersions()` offers what it has; the versions then decide
+about the export only.
 
 ## Annotatable BPMN element types
 

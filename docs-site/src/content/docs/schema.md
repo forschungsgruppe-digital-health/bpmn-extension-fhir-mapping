@@ -49,8 +49,12 @@ text content.
 | `fm:elementMapping` | `path`, `value`, `valueType`, `annotationRef` | A fixed value for a FHIR element path, or a reference to an `mt:annotation` on the same BPMN element |
 | `fm:generatedComment` | — | Empty marker in the `extensionElements` of a generated `bpmn:TextAnnotation`; see [Diagram](/diagram/#generated-comments) |
 
-`role` is an optional free token that says how the BPMN element relates to the resource,
-for example `input`, `output` or `performs`. Its value set is deliberately open in `/v1`.
+`role` is optional and says how the BPMN element relates to the resource: `input`, `output`,
+`performs`, `creates`, `updates`, `reads` or `subject`. The XML format takes any text; the lint
+rule [`mapping-role-known`](/getting-started/#check-a-diagram) reports other values.
+
+A BPMN element can be mapped for several FHIR versions: it then has one `fm:mapping` per
+version, each with its own `id`, `fhirVersion`, `packageName` and `packageVersion`.
 
 ## Moddle descriptor and XML Schema
 

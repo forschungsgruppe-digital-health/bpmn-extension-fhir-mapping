@@ -184,7 +184,7 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 Defaults and limits:
 
 - **Roles**: the role tokens the export knows are the ones the properties panel
-  suggests (one table, `extension/src/core/roles.js`). `input`, `reads` and
+  offers and the lint rule `mapping-role-known` accepts (one table, `extension/src/core/roles.js`). `input`, `reads` and
   `subject` mean that the activity consumes the resource ("`input`" in the
   table above). `output`, `performs`, `creates` and `updates` mean that the
   activity produces, records or changes it ("not `input`"). A mapping of a flow

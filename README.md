@@ -35,14 +35,15 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
 | `fm:` moddle descriptor and generated XML Schema | available ([format decision](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
 | Programmatic read/write helpers with undo/redo | available |
 | Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
 | FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
 | Loading from an npm-compatible FHIR registry in the browser, with a persistent cache, or scanning at build time for offline use | available |
 | Properties panel with search over the loaded FHIR packages | available |
-| Filtering by specification level 1–5 and by workflow pattern (definition, request, event) | available |
+| Filtering and grouping by what the packages state: category, workflow pattern, maturity, standards status, package | available |
+| Several FHIR versions at the same time, also on one BPMN element | available |
 | "FM" badge and generated BPMN comments that make mappings visible and printable | available |
 | One-call setup `createDefaultFhirMappingModule()` with runtime FHIR version switching | available |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
@@ -105,11 +106,12 @@ createDefaultFhirMappingModule(
 );
 ```
 
-Switch the FHIR version at runtime; an open properties panel follows, and
-mappings already in the diagram keep the version they were created with:
+The user switches FHIR versions in the properties panel. In code, name the
+active ones; mappings already in the diagram keep the version they were created
+with:
 
 ```js
-await modeler.get('fhirMappingServices').setFhirVersion('5.0.0'); // or 'R5'
+await modeler.get('fhirMappingServices').setFhirVersions(['R4', 'R5']); // the first is the default
 ```
 
 Export FHIR XML:
@@ -148,6 +150,9 @@ const mapping = addMapping(element, {
   elements: [{ path: 'Observation.status', value: 'final', valueType: 'code' }]
 }, ctx);
 
+// One element for several FHIR versions: a list is added in one undo step.
+addMapping(element, ['4.0.1', '5.0.0'].map(fhirVersion => ({ resourceType: 'Task', fhirVersion })), ctx);
+
 updateMapping(element, mapping, { label: 'Blood pressure' }, ctx);
 getMappings(element).map(toMappingData);
 removeMapping(element, mapping.id, ctx);
@@ -175,7 +180,7 @@ const config = createMappingConfig({
 
 | Entry point | Names |
 |---|---|
-| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `setFhirVersion()`, `setConfig()` |
+| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
 | `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |

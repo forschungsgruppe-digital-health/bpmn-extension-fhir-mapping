@@ -83,8 +83,8 @@ repetition. No type uses body text.
   for example `hl7.fhir.r4.core` / `4.0.1`.
 - `label` — display text for people.
 - `role` — optional free token saying how the BPMN element relates to the
-  resource, for example `input`, `output`, `performs`. The value set is
-  deliberately open in `/v1`.
+  resource, for example `input`, `output`, `performs`. The format takes any
+  text; see open point 1 for the vocabulary.
 
 `fm:FhirExtension`:
 
@@ -144,8 +144,10 @@ that the JavaScript tooling accepts must not be rejected by XSD consumers.
 None of these needs a change of the accepted names; each can be settled by a
 lint rule or an additional optional attribute.
 
-1. Should `role` stay a free token or get a closed value set
-   ([#45](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/45))?
+1. Settled ([#45](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/45)):
+   the vocabulary of `role` is closed — `input`, `output`, `performs`,
+   `creates`, `updates`, `reads`, `subject`. The lint rule `mapping-role-known`
+   reports other values; the format is unchanged.
 2. Should `value`/`valueType` be enough for `/v1`, or does the export need
    structured values (for example FHIRPath expressions or a reference to a FHIR
    `StructureMap`)? Structured values can be added later as optional
