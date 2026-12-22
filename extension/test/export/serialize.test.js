@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { toFhirXml } from '../../src/export/index.js';
+import { toFhirXml as serialize } from '../../src/export/index.js';
 import { escapeXmlAttribute } from '../../src/export/xml/serialize.js';
+import { readReleaseFacts } from '../helpers/fhir-fixtures.js';
+
+/** The serialiser with the facts of a release, R4 by default. */
+const toFhirXml = (resource, { release = 'R4', ...options } = {}) =>
+  serialize(resource, { facts: readReleaseFacts(release), ...options });
 
 describe('toFhirXml', () => {
   it('writes the FHIR namespace on the root and primitives as value attributes', () => {
@@ -122,23 +127,32 @@ describe('toFhirXml', () => {
     expect(xml).toContain('<total value="0"/>');
   });
 
-  it('selects the order table by FHIR version', () => {
+  it('writes the structure of the given release', () => {
     const related = { resourceType: 'PlanDefinition', status: 'draft', action: [{ relatedAction: [{ targetId: 'b', relationship: 'before-start' }] }] };
-    expect(toFhirXml(related, { fhirVersion: '5.0.0' })).toContain('<targetId value="b"/>');
-    expect(() => toFhirXml(related, { fhirVersion: '4.0.1' })).toThrow(/unknown element "targetId"/);
-    expect(toFhirXml({ resourceType: 'PlanDefinition', status: 'draft', subjectCanonical: 'https://example.invalid/x' }, { fhirVersion: 'R4B' }))
+    expect(toFhirXml(related, { release: 'R5' })).toContain('<targetId value="b"/>');
+    expect(() => toFhirXml(related)).toThrow(/unknown element "targetId"/);
+    expect(toFhirXml({ resourceType: 'PlanDefinition', status: 'draft', subjectCanonical: 'https://example.invalid/x' }, { release: 'R4B' }))
       .toContain('<subjectCanonical');
   });
 
   it('throws on what it does not know instead of guessing', () => {
-    expect(() => toFhirXml({ resourceType: 'Patient' })).toThrow(/resource type "Patient" is not supported/);
+    expect(() => toFhirXml({ resourceType: 'Transport' })).toThrow(/FHIR 4\.0\.1 has no resource type "Transport"/);
+    expect(() => toFhirXml({ resourceType: 'Quantity' })).toThrow(/no resource type "Quantity"/);
     expect(() => toFhirXml({ type: 'collection' })).toThrow(/resourceType is missing/);
     expect(() => toFhirXml({ resourceType: 'Bundle', nope: 1 })).toThrow(/unknown element "nope"/);
     expect(() => toFhirXml({ resourceType: 'Bundle', type: { a: 1 } })).toThrow(/must be a string, number or boolean/);
     expect(() => toFhirXml({ resourceType: 'Bundle', _entry: {} })).toThrow(/only allowed for primitive/);
     expect(() => toFhirXml({ resourceType: 'PlanDefinition', text: { status: 'generated', div: '<div/>' } })).toThrow(/XHTML/);
-    expect(() => toFhirXml({ resourceType: 'Bundle' }, { fhirVersion: '3.0.2' })).toThrow(RangeError);
-    expect(() => toFhirXml({ resourceType: 'PlanDefinition.action' })).toThrow(/not supported/);
+    expect(() => toFhirXml({ resourceType: 'PlanDefinition.action' })).toThrow(/no resource type/);
+    expect(() => serialize({ resourceType: 'Bundle' })).toThrow(/options\.facts/);
+  });
+
+  it('writes any resource type of the release, also elements that repeat the content of another', () => {
+    const xml = toFhirXml({
+      resourceType: 'CodeSystem', status: 'draft', content: 'complete',
+      concept: [{ code: 'a', concept: [{ display: 'B', code: 'b' }] }]
+    }, { xmlDeclaration: false, indent: '' });
+    expect(xml).toContain('<concept>\n<code value="a"/>\n<concept>\n<code value="b"/>\n<display value="B"/>\n</concept>\n</concept>');
   });
 
   it('is deterministic', () => {

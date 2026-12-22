@@ -1,120 +1,78 @@
 // Seam between the FHIR catalog and the exporter, with the REAL core packages
-// (test/fixtures/fhir, no network): the exporter asks `options.catalog.get(url)` for the
-// workflow pattern and, for a mapping without `resourceType`, for the type.
+// (test/fixtures/fhir, no network): the exporter reads the structure of the release from
+// `catalog.getReleaseFacts()` and looks profiles up with `catalog.get()`.
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WORKFLOW_PATTERNS, exportFhir, exportFhirXml } from '../../src/export/index.js';
+import { exportFhir } from '../../src/export/index.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
-import { createModdle, readExample } from '../helpers/moddle.js';
+import { createModdle } from '../helpers/moddle.js';
 import { bpmn } from '../export/helpers.js';
 
-const EXAMPLES = [ 'minimal-valid.bpmn', 'lab-order.bpmn', 'referral-pathway.bpmn', 'terminology-and-fhir-mapping.bpmn' ];
-const CORE = 'http://hl7.org/fhir/StructureDefinition/';
+const catalog = createFixtureCatalog({ config: { fhirVersions: [ 'R4', 'R4B', 'R5' ] } });
 
-async function parse(xml) {
-  const { rootElement } = await createModdle({ withTerminology: true }).fromXML(xml);
+/** A process with one task per mapping. */
+async function parse(mappings) {
+  const tasks = mappings.map((mapping, index) => `
+    <bpmn:task id="T${index}"><bpmn:extensionElements><fm:mappings>${mapping}</fm:mappings></bpmn:extensionElements></bpmn:task>`);
+  const { rootElement } = await createModdle({ withTerminology: true })
+    .fromXML(bpmn(`<bpmn:process id="P">${tasks.join('')}</bpmn:process>`));
   return rootElement;
 }
 
-function process(mappingXml) {
-  return bpmn(`
-  <bpmn:process id="P" isExecutable="false">
-    <bpmn:task id="T" name="Synthetic task">
-      <bpmn:extensionElements><fm:mappings>${mappingXml}</fm:mappings></bpmn:extensionElements>
-    </bpmn:task>
-  </bpmn:process>`);
-}
-
-/** Types where the catalog of a release and the built-in table disagree. */
-async function disagreements(fhirVersion) {
-  const catalog = createFixtureCatalog({ config: { fhirVersion } });
-  const { entries } = await catalog.search({ kinds: [ 'resource' ] });
-  return Object.fromEntries(entries
-    .filter(entry => (DEFAULT_WORKFLOW_PATTERNS[entry.type] || null) !== entry.workflowPattern)
-    .map(entry => [ entry.type, `${DEFAULT_WORKFLOW_PATTERNS[entry.type] || null} -> ${entry.workflowPattern}` ]));
-}
-
 describe('FHIR export with the real catalog', () => {
-  it.each([ '4.0.1', '4.3.0', '5.0.0' ])('writes the same FHIR %s XML for the examples with and without the catalog', async (fhirVersion) => {
-    const catalog = createFixtureCatalog({ config: { fhirVersion } });
-    for (const name of EXAMPLES) {
-      const definitions = await parse(readExample(name));
-      const standalone = await exportFhirXml(definitions, { fhirVersion });
-      const withCatalog = await exportFhirXml(definitions, { fhirVersion, catalog });
-      expect(withCatalog.xml, name).toBe(standalone.xml);
-      expect(withCatalog.warnings, name).toEqual(standalone.warnings);
-    }
+  it.each([ 'R4', 'R4B', 'R5' ])('translates every resource type of %s by the pattern its package states', async (fhirVersion) => {
+    const facts = await catalog.getReleaseFacts(fhirVersion);
+    const definitions = await parse(facts.resourceTypes.map(type => `<fm:mapping id="m" resourceType="${type}" role="output" />`));
+    const { resources: [ plan, ...activityDefinitions ], warnings } = await exportFhir(definitions, { catalog, fhirVersion });
+
+    const patterns = new Map(facts.resourceTypes.map(type => [ type, facts.getType(type).workflowPattern ]));
+    const withPattern = pattern => facts.resourceTypes.filter(type => patterns.get(type) === pattern);
+    const kinds = facts.getElement('ActivityDefinition.kind').binding.codes;
+
+    // a request becomes an ActivityDefinition; a kind only when the binding has the type
+    expect(activityDefinitions).toHaveLength(withPattern('request').length);
+    expect(activityDefinitions.map(definition => definition.kind).filter(Boolean).sort())
+      .toEqual(withPattern('request').filter(type => kinds.includes(type)));
+
+    // everything else is an output of its action
+    const outputs = plan.action.flatMap(action => action.output || []).map(output => (output.requirement || output).type);
+    expect(outputs).toEqual(facts.resourceTypes.filter(type => patterns.get(type) !== 'request'));
+
+    // a definition cannot be referenced: no canonical URL is mapped, or the action does not allow the type
+    const targets = facts.getElement('PlanDefinition.action.definition[x]').types.find(type => type.code === 'canonical').targets;
+    const count = code => warnings.filter(warning => warning.code === code).length;
+    expect(count('definition-without-canonical')).toBe(withPattern('definition').filter(type => targets.includes(type)).length);
+    expect(count('definition-not-referenceable')).toBe(withPattern('definition').filter(type => !targets.includes(type)).length);
   });
 
-  it('takes the workflow pattern of every core resource type from the catalog', async () => {
-    const catalog = createFixtureCatalog();
-    for (const [ type, pattern ] of [ [ 'ServiceRequest', 'request' ], [ 'Observation', 'event' ], [ 'PlanDefinition', 'definition' ], [ 'Patient', null ] ]) {
-      expect((await catalog.get(CORE + type)).workflowPattern, type).toBe(pattern);
-    }
-    // `Task` follows two patterns; both sides choose `request`, which `ActivityDefinition.kind` accepts.
-    const task = await catalog.get(`${CORE}Task`);
-    expect(task.workflowPatterns).toEqual([ 'request', 'event' ]);
-    expect(task.workflowPattern).toBe(DEFAULT_WORKFLOW_PATTERNS.Task);
-  });
-
-  it('agrees with the built-in table on every request-pattern type of R4 and R4B', async () => {
-    for (const fhirVersion of [ '4.0.1', '4.3.0' ]) {
-      const differing = await disagreements(fhirVersion);
-      expect(Object.values(differing).filter(change => change.includes('request')), fhirVersion).toEqual([]);
-    }
-  });
-
-  it('pins where the packages and the built-in table differ', async () => {
-    // The catalog reads the pattern from the package; the table follows the
-    // list on the R4 workflow page. The catalog wins when it is passed. A
-    // change here changes the export of these types — review docs/export.md.
-    expect(await disagreements('4.0.1')).toEqual({
-      AuditEvent: 'null -> event',
-      DetectedIssue: 'null -> event',
-      EffectEvidenceSynthesis: 'null -> definition',
-      EventDefinition: 'null -> definition',
-      Evidence: 'null -> definition',
-      EvidenceVariable: 'null -> definition',
-      ImmunizationEvaluation: 'null -> event',
-      MeasureReport: 'event -> null',
-      ObservationDefinition: 'definition -> null',
-      Provenance: 'null -> event',
-      ResearchDefinition: 'null -> definition',
-      ResearchElementDefinition: 'null -> definition',
-      RiskEvidenceSynthesis: 'null -> definition'
-    });
-    const r5 = await disagreements('5.0.0');
-    expect(Object.entries(r5).filter(([ , change ]) => change.includes('request'))).toEqual([
-      [ 'Contract', 'request -> event' ]
-    ]);
+  it('writes a definition an action cannot reference as output, with a warning', async () => {
+    // docs/export.md, "Mappings"
+    const { resources, warnings } = await exportFhir(await parse([
+      '<fm:mapping id="m" resourceType="EventDefinition" role="output"><fm:elementMapping path="EventDefinition.url" value="https://example.invalid/e" /></fm:mapping>'
+    ]), { catalog });
+    expect(resources[0].action[0].definitionCanonical).toBeUndefined();
+    expect(resources[0].action[0].output[0].type).toBe('EventDefinition');
+    expect(warnings.map(warning => warning.code)).toEqual([ 'definition-not-referenceable' ]);
   });
 
   it('resolves the type of a profile-only mapping through the catalog', async () => {
-    const definitions = await parse(process(
-      '<fm:mapping id="fm-map-1" kind="profile" profile="http://hl7.org/fhir/StructureDefinition/vitalsigns" role="output" />'
-    ));
-
-    const standalone = await exportFhir(definitions);
-    expect(standalone.warnings.map(warning => warning.code)).toContain('mapping-without-type');
-
-    const catalog = createFixtureCatalog();
+    const profile = 'http://hl7.org/fhir/StructureDefinition/vitalsigns';
+    const definitions = await parse([ `<fm:mapping id="fm-map-1" kind="profile" profile="${profile}" role="output" />` ]);
     const { resources, warnings } = await exportFhir(definitions, { catalog });
     expect(warnings).toEqual([]);
-    expect(resources[0].action[0].output).toEqual([
-      { type: 'Observation', profile: [ 'http://hl7.org/fhir/StructureDefinition/vitalsigns' ] }
-    ]);
+    expect(resources[0].action[0].output).toEqual([ { type: 'Observation', profile: [ profile ] } ]);
   });
 
-  it('falls back to the built-in table for a profile the catalog does not hold', async () => {
-    const definitions = await parse(process(
-      '<fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="profile" profile="https://example.invalid/fhir/StructureDefinition/synthetic-referral" />'
-    ));
-    const { resources, warnings } = await exportFhir(definitions, { catalog: createFixtureCatalog() });
+  it('uses the pattern of the resource type for a profile the catalog does not hold', async () => {
+    const profile = 'https://example.invalid/fhir/StructureDefinition/synthetic-referral';
+    const definitions = await parse([ `<fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="profile" profile="${profile}" role="output" />` ]);
+    const { resources, warnings } = await exportFhir(definitions, { catalog });
     expect(warnings).toEqual([]);
-    expect(resources.map(resource => resource.resourceType)).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
-    expect(resources[1]).toMatchObject({
-      kind: 'ServiceRequest',
-      profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-referral'
-    });
+    expect(resources[1]).toMatchObject({ resourceType: 'ActivityDefinition', kind: 'ServiceRequest', profile });
+  });
+
+  it('exports a release that is not active in the catalog', async () => {
+    const r4 = createFixtureCatalog();
+    expect((await exportFhir(await parse([]), { catalog: r4, fhirVersion: 'R5' })).fhirVersion).toBe('5.0.0');
   });
 });

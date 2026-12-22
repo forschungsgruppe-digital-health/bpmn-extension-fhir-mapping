@@ -480,11 +480,11 @@ export type WorkflowPattern = 'definition' | 'request' | 'event' | null;
 
 /** Options of the FHIR export. */
 export interface FhirExportOptions {
-  /** `4.0.1` (default), `4.3.0`, `5.0.0`, or `R4`, `R4B`, `R5`. R5 is experimental. */
+  /** Catalog that holds the core package of the release to write; the export waits for it. */
+  catalog: Pick<FhirCatalog, 'get' | 'getReleaseFacts'>;
+  /** The release to write in any spelling (`R4`, `4.0.1`); the default version of the catalog when omitted. R5 is experimental. */
   fhirVersion?: string;
-  /** Catalog used to look up workflow pattern and type of a mapping target. */
-  catalog?: Pick<FhirCatalog, 'get'>;
-  /** Workflow pattern lookup; takes precedence over `catalog`. `undefined` falls through. */
+  /** Workflow pattern lookup; takes precedence over the FHIR packages. `undefined` falls through. */
   getWorkflowPattern?: (
     type: string,
     mapping: FhirMappingData
@@ -526,10 +526,11 @@ export interface BpmnXmlReader {
   fromXML(xml: string): Promise<{ rootElement: ModdleElement; warnings?: Array<{ message?: string }> }>;
 }
 
-export declare function exportFhir(definitions: ModdleElement, options?: FhirExportOptions): Promise<FhirExportResult>;
+/** Rejects with a `FhirPackageError` of kind `missing-package` when the catalog lacks the core package of the release. */
+export declare function exportFhir(definitions: ModdleElement, options: FhirExportOptions): Promise<FhirExportResult>;
 export declare function exportFhirXml(
   definitions: ModdleElement,
-  options?: FhirExportOptions
+  options: FhirExportOptions
 ): Promise<FhirXmlExportResult>;
 export declare function exportFhirXmlFromBpmnXml(
   bpmnXml: string,
@@ -538,11 +539,12 @@ export declare function exportFhirXmlFromBpmnXml(
 /** Experimental. */
 export declare function exportConceptMap(
   definitions: ModdleElement,
-  options?: FhirExportOptions
+  options: FhirExportOptions
 ): Promise<{ conceptMap: FhirResource; warnings: ExportWarning[]; fhirVersion: string }>;
+/** `facts`: `await catalog.getReleaseFacts(version)`. */
 export declare function toFhirXml(
   resource: FhirResource,
-  options?: { fhirVersion?: string; xmlDeclaration?: boolean; indent?: string }
+  options: { facts: FhirReleaseFacts; xmlDeclaration?: boolean; indent?: string }
 ): string;
 // ─── FHIR catalog and packages (full API: the `…/fhir` entry point) ──
 

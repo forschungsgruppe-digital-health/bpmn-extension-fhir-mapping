@@ -1,4 +1,8 @@
+import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createModdle, FM_NS, MT_NS } from '../helpers/moddle.js';
+
+/** The real core packages of R4 (the default), R4B and R5. Shared: do not change it. */
+export const catalog = createFixtureCatalog({ config: { fhirVersions: ['R4', 'R4B', 'R5'] } });
 
 /**
  * Wrap process-level BPMN XML in a `bpmn:definitions` element (no diagram

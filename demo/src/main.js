@@ -227,7 +227,7 @@ $('#btn-export-conceptmap').addEventListener('click', async () => {
     showExport({
       title: 'Export ConceptMap (experimental)',
       summary: `ConceptMap from BPMN element types to FHIR resource types, FHIR ${getFhirReleaseLabel(fhirVersion)} (${fhirVersion}). Documentation only; the extension does not read it back.`,
-      xml: toFhirXml(conceptMap, { fhirVersion }),
+      xml: toFhirXml(conceptMap, { facts: await fhirMapping.catalog.getReleaseFacts(fhirVersion) }),
       warnings,
       fileName: `${baseName()}.conceptmap.xml`,
       download,
