@@ -328,3 +328,16 @@ export declare function toFhirXml(
   resource: FhirResource,
   options?: { fhirVersion?: string; xmlDeclaration?: boolean; indent?: string }
 ): string;
+// ─── FHIR catalog and packages (full API: the `…/fhir` entry point) ──
+
+export declare const SUPPORTED_FHIR_VERSIONS: ReadonlyArray<string>;
+export declare function createFhirCatalog(
+  options?: import('./fhir/index.js').CreateFhirCatalogOptions
+): import('./fhir/index.js').FhirPackageCatalog;
+export declare function loadFhirPackage(
+  options: import('./fhir/index.js').LoadFhirPackageOptions
+): Promise<import('./fhir/index.js').FhirPackageIndex>;
+export declare function isFhirPackageError(
+  error: unknown,
+  kind?: import('./fhir/index.js').FhirPackageErrorKind
+): error is import('./fhir/index.js').FhirPackageError;

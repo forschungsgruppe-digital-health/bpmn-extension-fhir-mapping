@@ -6,6 +6,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "bin": {
+    "fdh-fhir-index": "./src/cli/generate-fhir-index.js"
+  },
   "main": "src/index.js",
   "types": "./src/types.d.ts",
   "files": [
@@ -23,7 +26,18 @@
     "./properties-panel": "./src/properties-panel/index.js",
     "./diagram": "./src/diagram/index.js",
     "./export": "./src/export/index.js",
-    "./fhir": "./src/fhir/index.js",
+    "./fhir": {
+      "types": "./src/fhir/index.d.ts",
+      "default": "./src/fhir/index.js"
+    },
+    "./fhir/node": {
+      "types": "./src/fhir/node.d.ts",
+      "default": "./src/fhir/node.js"
+    },
+    "./vite": {
+      "types": "./src/vite/types.d.ts",
+      "default": "./src/vite/plugin.js"
+    },
     "./properties-panel.css": "./src/properties-panel/properties-panel.css",
     "./types": "./src/types.d.ts"
   },
