@@ -1,0 +1,80 @@
+/**
+ * TypeScript declarations for
+ * `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel`.
+ */
+import type {
+  DiagramElement,
+  FhirCatalog,
+  FhirCatalogLoading,
+  FhirMappingConfig,
+  FhirMappingConfigOverrides,
+  FhirMappingModuleOptions,
+  FhirMappingPropertiesConfig,
+  FhirMappingServices,
+  ModdleElement
+} from '../types.d.ts';
+
+export type {
+  FhirCatalogLoading,
+  FhirMappingModuleOptions,
+  FhirMappingPropertiesConfig,
+  FhirMappingServices
+} from '../types.d.ts';
+
+/** bpmn-js module for the "FHIR mapping" properties group. */
+export interface FhirMappingPropertiesPanelModuleDefinition {
+  __init__: string[];
+  fhirMappingPropertiesProvider: [string, Function];
+  fhirMappingPropertiesConfig: [string, FhirMappingPropertiesConfig];
+}
+
+/** Properties-panel module with the default display options. */
+declare const FhirMappingPropertiesPanelModule: FhirMappingPropertiesPanelModuleDefinition;
+export default FhirMappingPropertiesPanelModule;
+
+/** Build the properties-panel module with display options. */
+export declare function createFhirMappingPropertiesPanelModule(
+  config?: Partial<FhirMappingPropertiesConfig>
+): FhirMappingPropertiesPanelModuleDefinition;
+
+/**
+ * The bpmn-js module of the extension: the `fhirMappingServices` service, the
+ * properties-panel group and the diagram module.
+ */
+export declare function createFhirMappingModule(options?: FhirMappingModuleOptions): object;
+
+/** Create the value of the bpmn-js service `fhirMappingServices`. */
+export declare function createFhirMappingServices(options?: {
+  catalog?: FhirCatalog & FhirCatalogLoading;
+  config?: FhirMappingConfigOverrides | FhirMappingConfig;
+}): FhirMappingServices;
+
+/** Default display options. */
+export declare const DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG: Readonly<FhirMappingPropertiesConfig>;
+
+/** Merge display options into the defaults and validate them. */
+export declare function resolveFhirMappingPropertiesConfig(
+  config?: Partial<FhirMappingPropertiesConfig>
+): FhirMappingPropertiesConfig;
+
+/** Id of the properties-panel group. */
+export declare const FHIR_MAPPING_GROUP_ID: string;
+/** Id of the mapping list entry. */
+export declare const FHIR_MAPPING_ENTRY_ID: string;
+/** Id of the catalog search entry. */
+export declare const FHIR_MAPPING_SEARCH_ENTRY_ID: string;
+/** Id of the FHIR version and packages entry. */
+export declare const FHIR_MAPPING_PACKAGES_ENTRY_ID: string;
+/** Id of the badge switch. */
+export declare const SHOW_BADGES_ENTRY_ID: string;
+/** Id of the comment switch. */
+export declare const SHOW_AS_COMMENT_ENTRY_ID: string;
+/** bpmn-js EventBus event fired when an operation of the panel fails. */
+export declare const FHIR_MAPPING_ERROR_EVENT: string;
+/** bpmn-js EventBus event fired when the packages of the catalog change. */
+export declare const FHIR_MAPPING_PACKAGES_CHANGED_EVENT: string;
+
+/** List the terminology annotations (`mt:`) of a BPMN element that have an id. */
+export declare function getTerminologyAnnotations(
+  element: DiagramElement | ModdleElement | undefined
+): Array<{ id: string; text: string }>;

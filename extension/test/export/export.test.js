@@ -308,7 +308,7 @@ describe('exportFhir – control flow', () => {
       <bpmn:sequenceFlow id="f2" sourceRef="A" targetRef="C">
         <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">\${y}</bpmn:conditionExpression>
       </bpmn:sequenceFlow>`), { expressionLanguage: 'text/x-unknown' });
-    expect(warnings).toEqual([]);
+    expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['expression-language-not-exported', 'f1']]);
     expect(findAction(plan, 'B').condition).toEqual([{
       kind: 'applicability',
       expression: plain('= x > 1 && "q"', 'text/x-unknown')
@@ -420,7 +420,9 @@ describe('exportFhir – control flow', () => {
       ['boundary-event-not-exported', 'Bd'],
       ['loop-not-exported', 'A'],
       ['multi-instance-not-exported', 'B'],
-      ['compensation-not-exported', 'C']
+      ['compensation-not-exported', 'C'],
+      ['timer-without-expression', 'Bd'],
+      ['boundary-path-unconditional', 'Esc']
     ]);
   });
 });
@@ -843,5 +845,164 @@ describe('exportFhirXml and exportFhirXmlFromBpmnXml', () => {
   it('requires a moddle', async () => {
     await expect(exportFhirXmlFromBpmnXml(bpmn(linear))).rejects.toThrow(/options\.moddle/);
     await expect(exportFhirXmlFromBpmnXml(bpmn(linear), {})).rejects.toThrow(TypeError);
+  });
+});
+
+describe('exportFhir – review regressions', () => {
+  const order = plan => plan.action.map(action => action.id);
+  const shape = action => [action.id, (action.action || []).map(child => child.id)];
+
+  it.each([
+    ['flow order', ['Start', 'Do', 'G', 'Done', 'Rework', 'End']],
+    ['rework task first', ['Rework', 'G', 'Done', 'End', 'Do', 'Start']],
+    ['reversed', ['End', 'Rework', 'Done', 'G', 'Do', 'Start']]
+  ])('finds the flow that closes a loop from the start event, not from the element order (%s)', async (_, sequence) => {
+    const elements = {
+      Start: '<bpmn:startEvent id="Start" />',
+      Do: '<bpmn:task id="Do" />',
+      G: '<bpmn:exclusiveGateway id="G" />',
+      Done: '<bpmn:task id="Done" />',
+      Rework: '<bpmn:task id="Rework" />',
+      End: '<bpmn:endEvent id="End" />'
+    };
+    const { plan, warnings } = await run(processXml(`
+      ${sequence.map(id => elements[id]).join('')}
+      <bpmn:sequenceFlow id="f1" sourceRef="Start" targetRef="Do" />
+      <bpmn:sequenceFlow id="f2" sourceRef="Do" targetRef="G" />
+      <bpmn:sequenceFlow id="f3" name="yes" sourceRef="G" targetRef="Done" />
+      <bpmn:sequenceFlow id="f4" name="no" sourceRef="G" targetRef="Rework" />
+      <bpmn:sequenceFlow id="f5" sourceRef="Rework" targetRef="Do" />
+      <bpmn:sequenceFlow id="f6" sourceRef="Done" targetRef="End" />`));
+    expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['loop-not-exported', 'f5']]);
+    expect(plan.action.map(shape)).toEqual([['Do', []], ['G', ['Done', 'Rework']]]);
+    expect(findAction(plan, 'Do').relatedAction).toEqual([{ actionId: 'G', relationship: 'before-start' }]);
+    expect(findAction(plan, 'Rework').relatedAction).toBeUndefined();
+  });
+
+  it('keeps the first activity before the gateway of a loop when the gateway is declared first', async () => {
+    const { plan, warnings } = await run(processXml(`
+      <bpmn:exclusiveGateway id="G" /><bpmn:task id="B" /><bpmn:task id="A" /><bpmn:startEvent id="S" />
+      <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="A" />
+      <bpmn:sequenceFlow id="f2" sourceRef="A" targetRef="G" />
+      <bpmn:sequenceFlow id="f3" name="ok" sourceRef="G" targetRef="B" />
+      <bpmn:sequenceFlow id="f4" name="again" sourceRef="G" targetRef="A" />`));
+    expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['loop-not-exported', 'f4']]);
+    expect(order(plan)).toEqual(['A', 'G']);
+    expect(findAction(plan, 'A').relatedAction).toEqual([{ actionId: 'G', relationship: 'before-start' }]);
+  });
+
+  it('carries the trigger of a boundary event to its handler and reports the handler path', async () => {
+    const { plan, resources, warnings } = await run(processXml(`
+      <bpmn:startEvent id="S" /><bpmn:task id="A" /><bpmn:task id="B" /><bpmn:endEvent id="E" />
+      <bpmn:boundaryEvent id="BE" attachedToRef="A">
+        <bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition>
+      </bpmn:boundaryEvent>
+      <bpmn:task id="H">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" />')}</bpmn:task>
+      <bpmn:task id="H2" />
+      <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="A" />
+      <bpmn:sequenceFlow id="f2" sourceRef="A" targetRef="B" />
+      <bpmn:sequenceFlow id="f3" sourceRef="B" targetRef="E" />
+      <bpmn:sequenceFlow id="f4" sourceRef="BE" targetRef="H" />
+      <bpmn:sequenceFlow id="f5" sourceRef="H" targetRef="H2" />
+      <bpmn:sequenceFlow id="f6" sourceRef="H2" targetRef="B" />`));
+    expect(findAction(plan, 'H').trigger).toEqual([{ type: 'periodic', timingTiming: { code: { text: 'PT1H' } } }]);
+    expect(findAction(plan, 'H2').trigger).toBeUndefined();
+    expect(findAction(plan, 'B').trigger).toBeUndefined();
+    expect(resources.filter(resource => resource.resourceType === 'ActivityDefinition')).toHaveLength(1);
+    expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([
+      ['boundary-event-not-exported', 'BE'],
+      ['boundary-path-unconditional', 'H'],
+      ['boundary-path-unconditional', 'H2']
+    ]);
+  });
+
+  it.each(['4.0.1', '5.0.0'])('keeps elements without an id apart and writes no empty trace values (FHIR %s)', async fhirVersion => {
+    const { resources, bundle, warnings } = await run(`
+      <bpmn:process>
+        <bpmn:laneSet><bpmn:lane name="x" /><bpmn:lane name="y" /></bpmn:laneSet>
+        <bpmn:task name="one" /><bpmn:task name="two">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" />')}</bpmn:task>
+      </bpmn:process>
+      <bpmn:process><bpmn:task name="three" /></bpmn:process>`, { fhirVersion });
+    const plans = resources.filter(resource => resource.resourceType === 'PlanDefinition');
+    expect(plans.map(plan => plan.id)).toEqual(['Process-1', 'Process-2']);
+    expect(new Set(bundle.entry.map(entry => entry.fullUrl)).size).toBe(bundle.entry.length);
+    expect(plans[0].action.map(action => action.id)).toEqual(['Task-1', 'Task-2']);
+    expect(plans[1].action.map(action => action.id)).toEqual(['Task-3']);
+    if (fhirVersion === '5.0.0') expect(plans[0].actor.map(actor => actor.id)).toEqual(['Lane-1', 'Lane-2']);
+    expect(plans[0].identifier).toBeUndefined();
+    const text = JSON.stringify(resources);
+    expect(text).not.toContain('linkId"}');
+    expect(text).not.toContain('undefined');
+    for (const action of plans.flatMap(plan => plan.action)) {
+      expect(action.linkId).toBeUndefined();
+      for (const extension of action.extension) expect(Object.keys(extension)).toHaveLength(2);
+    }
+    const activityDefinition = resources.find(resource => resource.resourceType === 'ActivityDefinition');
+    expect(activityDefinition.id).toBe('Process-1-Task-2-m1');
+    expect(activityDefinition.identifier).toBeUndefined();
+    expect(codes(warnings).filter(code => code === 'element-without-id')).toHaveLength(fhirVersion === '5.0.0' ? 7 : 5);
+  });
+
+  it('does not let a derived id take the place of a real one', async () => {
+    const { plan } = await run(processXml('<bpmn:task name="anonymous" /><bpmn:task id="Task-1" />'));
+    expect(order(plan).sort()).toEqual(['Task-1', 'Task-1-2']);
+    expect(plan.action.find(action => action.title === 'anonymous').id).toBe('Task-1');
+  });
+
+  it('gives the nodes of a nested lane the participant of the enclosing lane in R4', async () => {
+    const nested = flowNodeRefs => processXml(`
+      <bpmn:laneSet id="LS">
+        <bpmn:lane id="L1" name="Nurse">${mappings('<fm:mapping id="m1" resourceType="Practitioner" />')}${flowNodeRefs}
+          <bpmn:childLaneSet id="CLS">
+            <bpmn:lane id="L1a" name="Sub"><bpmn:flowNodeRef>T1</bpmn:flowNodeRef></bpmn:lane>
+            <bpmn:lane id="L1b" name="Device">${mappings('<fm:mapping id="m2" resourceType="Device" />')}<bpmn:flowNodeRef>T2</bpmn:flowNodeRef></bpmn:lane>
+          </bpmn:childLaneSet>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:task id="T1" /><bpmn:task id="T2" />`);
+    for (const refs of ['<bpmn:flowNodeRef>T1</bpmn:flowNodeRef><bpmn:flowNodeRef>T2</bpmn:flowNodeRef>', '']) {
+      const { plan, warnings } = await run(nested(refs));
+      expect(findAction(plan, 'T1').participant).toEqual([{ type: 'practitioner', role: { text: 'Nurse' } }]);
+      expect(findAction(plan, 'T2').participant).toEqual([{ type: 'device', role: { text: 'Device' } }]);
+      expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['lane-not-exported', 'L1a']]);
+      expect(warnings[0].message).toContain('enclosing lane');
+    }
+  });
+
+  it('reads the role tokens the properties panel suggests in their direction', async () => {
+    const task = role => processXml(`<bpmn:task id="T">${mappings(`<fm:mapping id="m1" resourceType="Observation" role="${role}" />`)}</bpmn:task>`);
+    for (const role of ['reads', 'subject', 'input']) {
+      const { plan, warnings } = await run(task(role));
+      expect(findAction(plan, 'T').input, role).toHaveLength(1);
+      expect(findAction(plan, 'T').output, role).toBeUndefined();
+      expect(warnings, role).toEqual([]);
+    }
+    for (const role of ['creates', 'updates', 'performs', 'output']) {
+      const { plan, warnings } = await run(task(role));
+      expect(findAction(plan, 'T').output, role).toHaveLength(1);
+      expect(warnings, role).toEqual([]);
+    }
+    const unknown = await run(task('weird'));
+    expect(findAction(unknown.plan, 'T').output).toHaveLength(1);
+    expect(codes(unknown.warnings)).toEqual(['unknown-role']);
+
+    const request = await run(processXml(`<bpmn:task id="T">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" role="reads" />')}</bpmn:task>`));
+    expect(request.resources.some(resource => resource.resourceType === 'ActivityDefinition')).toBe(false);
+    expect(findAction(request.plan, 'T').input).toHaveLength(1);
+  });
+
+  it('reports a condition language that is not a media type', async () => {
+    const flows = language => processXml(`
+      <bpmn:task id="A" /><bpmn:task id="B" />
+      <bpmn:sequenceFlow id="f1" sourceRef="A" targetRef="B">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"${language ? ` language="${language}"` : ''}>x &gt; 1</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>`);
+    const xpath = await run(flows('http://www.w3.org/1999/XPath'));
+    expect(findAction(xpath.plan, 'B').condition).toEqual([{ kind: 'applicability', expression: plain('x > 1') }]);
+    expect(xpath.warnings.map(warning => [warning.code, warning.elementId])).toEqual([['expression-language-not-exported', 'f1']]);
+    expect(xpath.warnings[0].message).toContain('http://www.w3.org/1999/XPath');
+
+    expect((await run(flows('text/cql'))).warnings).toEqual([]);
+    expect((await run(flows(''))).warnings).toEqual([]);
   });
 });

@@ -224,3 +224,19 @@ describe('createFhirPackageIndex / getPackageFhirVersion', () => {
     expect(isFhirPackageIndex(null)).toBe(false);
   });
 });
+
+describe('readFhirPackageArchive – review regressions', () => {
+  it('reads a StructureDefinition whose resourceType comes after a contained resource', async () => {
+    const { resourceType, ...rest } = structureDefinition({ id: 'sorted', name: 'Sorted' });
+    const sorted = JSON.stringify({ contained: [{ resourceType: 'ValueSet', id: 'vs' }], ...rest, resourceType });
+    const nestedOnly = JSON.stringify({ contained: [{ resourceType: 'StructureDefinition' }], id: 'x', resourceType: 'ValueSet' });
+    const archive = tgz([
+      { name: 'package/package.json', content: JSON.stringify(SYNTHETIC_IG) },
+      { name: 'package/StructureDefinition-sorted.json', content: sorted },
+      { name: 'package/ValueSet-x.json', content: nestedOnly },
+      { name: 'package/ValueSet-y.json', content: '{ "resourceType" : "ValueSet", "url": "http://example.org/fhir/ValueSet/y", "broken' }
+    ]);
+    const index = await readFhirPackageArchive(archive);
+    expect(index.definitions.map(definition => definition.name)).toEqual(['Sorted']);
+  });
+});

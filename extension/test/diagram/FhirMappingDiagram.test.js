@@ -609,3 +609,194 @@ describe('generated comments', () => {
     expect(badge('A')).toBeNull();
   });
 });
+
+describe('generated comments – review regressions', () => {
+  const HEAD = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:fm="${FM_NS}"
+  id="Defs" targetNamespace="https://example.invalid/bpmn">`;
+  const mapped = '<bpmn:extensionElements><fm:mappings><fm:mapping id="fm-map-1" resourceType="Observation" fhirVersion="4.0.1" /></fm:mappings></bpmn:extensionElements>';
+
+  it('creates the comment on the plane of its target, not on the displayed plane', async () => {
+    const xml = `${HEAD}
+  <bpmn:collaboration id="C"><bpmn:participant id="Pool" processRef="P" /></bpmn:collaboration>
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:task id="A">${mapped}</bpmn:task>
+    <bpmn:subProcess id="Sub"><bpmn:task id="Inner" /></bpmn:subProcess>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="C">
+    <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true"><dc:Bounds x="0" y="0" width="600" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A_di" bpmnElement="A"><dc:Bounds x="450" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Sub_di" bpmnElement="Sub" isExpanded="false"><dc:Bounds x="100" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="D2"><bpmndi:BPMNPlane id="PL2" bpmnElement="Sub">
+    <bpmndi:BPMNShape id="Inner_di" bpmnElement="Inner"><dc:Bounds x="700" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+    await createModeler({ xml });
+    const canvas = modeler.get('canvas');
+    const mainRoot = canvas.findRoot(get('A'));
+    canvas.setRootElement(canvas.findRoot('Sub_plane'));
+    expect(canvas.getRootElement()).not.toBe(mainRoot);
+
+    visibility().setVisible(true);
+    const comment = commentOf('A');
+    expect(comment).toBeDefined();
+    expect(canvas.findRoot(comment)).toBe(mainRoot);
+    // The task of the other plane is no obstacle on this one.
+    // (it lies where the comment goes: right next to the target)
+    expect(comment.x).toBe(get('A').x + get('A').width + 30);
+    expect(overlaps(comment, get('Inner'))).toBe(true);
+    const saved = await saveXML();
+    expect(/<bpmn:subProcess id="Sub">[\s\S]*<\/bpmn:subProcess>/.exec(saved)[0]).not.toContain('textAnnotation');
+    expect(/<bpmndi:BPMNPlane id="PL2"[\s\S]*?<\/bpmndi:BPMNPlane>/.exec(saved)[0]).not.toContain('TextAnnotation');
+  });
+
+  it('leaves the external label of a target where it is', async () => {
+    const xml = `${HEAD}
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:exclusiveGateway id="G" name="G?">${mapped}</bpmn:exclusiveGateway>
+    <bpmn:task id="T" />
+    <bpmn:sequenceFlow id="F" sourceRef="G" targetRef="T" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="P">
+    <bpmndi:BPMNShape id="G_di" bpmnElement="G" isMarkerVisible="true"><dc:Bounds x="345" y="75" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_di" bpmnElement="T"><dc:Bounds x="320" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_di" bpmnElement="F"><di:waypoint x="370" y="125"/><di:waypoint x="370" y="200"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+    await createModeler({ xml });
+    const label = get('G').label;
+    expect(label).toBeDefined();
+    const position = { x: label.x, y: label.y };
+    const before = await saveXML();
+
+    visibility().setVisible(true);
+    expect(commentOf('G')).toBeDefined();
+    expect(get('G').label).toBe(label);
+    expect(label.labelTarget).toBe(get('G'));
+    expect({ x: label.x, y: label.y }).toEqual(position);
+
+    // also when the comment is updated in place
+    updateMapping(get('G'), getMappings(get('G'))[0], { role: 'input', label: 'A considerably longer label than before' }, ctx());
+    expect({ x: label.x, y: label.y }).toEqual(position);
+
+    modeler.get('commandStack').undo();
+    visibility().setVisible(false);
+    expect({ x: label.x, y: label.y }).toEqual(position);
+    expect(await saveXML()).toBe(before);
+  });
+
+  it('gives a pasted element with mappings its comment, in the same undo step', async () => {
+    await createModeler();
+    map('A');
+    visibility().setVisible(true);
+    expect(comments()).toHaveLength(1);
+
+    const copyPaste = modeler.get('copyPaste');
+    copyPaste.copy([ get('A') ]);
+    const [ pasted ] = copyPaste.paste({ element: modeler.get('canvas').getRootElement(), point: { x: 300, y: 400 } })
+      .filter(element => element.type === 'bpmn:Task');
+    expect(getMappings(pasted)).toHaveLength(1);
+    expect(comments()).toHaveLength(2);
+    expect(commentOf(pasted.id).businessObject.text).toContain('FHIR: Observation');
+
+    modeler.get('commandStack').undo();
+    expect(get(pasted.id)).toBeUndefined();
+    expect(comments()).toHaveLength(1);
+
+    // an element created with a prepared business object
+    const businessObject = modeler.get('bpmnFactory').create('bpmn:Task');
+    const shape = modeler.get('elementFactory').createShape({ type: 'bpmn:Task', businessObject });
+    const created = modeler.get('modeling').createShape(shape, { x: 300, y: 600 }, modeler.get('canvas').getRootElement());
+    expect(commentOf(created.id)).toBeUndefined();
+    map(created.id);
+    expect(commentOf(created.id)).toBeDefined();
+  });
+
+  it('completes the comments of a diagram that was saved with comments for some mappings only', async () => {
+    await createModeler();
+    map('A');
+    visibility().setVisible(true);
+    const partial = (await saveXML()).replace('<bpmn:task id="B" name="Synthetic task B" />', `<bpmn:task id="B" name="Synthetic task B">${mapped}</bpmn:task>`)
+      .replace('xmlns:bpmn=', `xmlns:fm="${FM_NS}" xmlns:bpmn=`);
+    modeler.destroy();
+
+    await createModeler({ xml: partial.replace(/ xmlns:fm="[^"]*"(?=[^>]*xmlns:fm=)/, '') });
+    expect(visibility().isVisible()).toBe(true);
+    expect(comments()).toHaveLength(2);
+    expect(commentOf('B').businessObject.text).toContain('FHIR: Observation');
+    expect(modeler.get('commandStack').canUndo()).toBe(false);
+  });
+
+  it('updates a comment in place: position, ids and association stay', async () => {
+    await createModeler();
+    const mapping = map('A');
+    visibility().setVisible(true);
+    const comment = commentOf('A');
+    expect(Number.isInteger(comment.x) && Number.isInteger(comment.y)).toBe(true);
+    const association = comment.incoming[0] || comment.outgoing[0];
+
+    modeler.get('modeling').moveShape(comment, { x: 0, y: 200 });
+    const moved = { x: comment.x, y: comment.y };
+    updateMapping(get('A'), mapping, { role: 'output', label: 'A label that makes the comment wider' }, ctx());
+
+    expect(comments()).toEqual([ comment ]);
+    expect(commentOf('A')).toBe(comment);
+    expect(comment.incoming[0] || comment.outgoing[0]).toBe(association);
+    expect({ x: comment.x, y: comment.y }).toEqual(moved);
+    expect(comment.businessObject.text).toContain('role output');
+    expect(gfx(comment.id).textContent).toContain('role output');
+
+    modeler.get('commandStack').undo();
+    expect(comment.businessObject.text).not.toContain('role output');
+    expect({ x: comment.x, y: comment.y }).toEqual(moved);
+    modeler.get('commandStack').redo();
+    expect(comment.businessObject.text).toContain('role output');
+  });
+
+  it('places comments on whole pixels', async () => {
+    await createModeler();
+    for (const label of [ 'a', 'ab', 'abc', 'abcd' ]) {
+      map('A', { resourceType: 'Observation', label });
+    }
+    map('F2', { resourceType: 'Task' });
+    visibility().setVisible(true);
+    for (const comment of comments()) {
+      expect([ comment.x, comment.y ].every(Number.isInteger), `${comment.x},${comment.y}`).toBe(true);
+    }
+  });
+
+  it('removes a generated comment together with its association', async () => {
+    await createModeler();
+    const mapping = map('A');
+    visibility().setVisible(true);
+    const comment = commentOf('A');
+    const association = comment.incoming[0] || comment.outgoing[0];
+
+    modeler.get('modeling').removeConnection(association);
+    expect(comments()).toHaveLength(0);
+
+    // the next edit brings one comment back, not two
+    updateMapping(get('A'), mapping, { role: 'output' }, ctx());
+    expect(comments()).toHaveLength(1);
+    modeler.get('modeling').removeShape(get('A'));
+    expect(comments()).toHaveLength(0);
+
+    // one undo step each
+    const commandStack = modeler.get('commandStack');
+    commandStack.undo();
+    expect(comments()).toHaveLength(1);
+    commandStack.undo();
+    expect(comments()).toHaveLength(0);
+    commandStack.undo();
+    expect(comments()).toEqual([ comment ]);
+    expect(commentOf('A')).toBe(comment);
+
+    // deleting the comment itself still works
+    modeler.get('modeling').removeElements([ comment ]);
+    expect(comments()).toHaveLength(0);
+    expect(get('A')).toBeDefined();
+  });
+});

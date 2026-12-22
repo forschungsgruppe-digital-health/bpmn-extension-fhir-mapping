@@ -64,11 +64,26 @@ function resolveKinds(kinds) {
   return ALL_KINDS.filter(kind => kinds.includes(kind));
 }
 
+/**
+ * Resource type stated at the head of a resource file, without parsing the
+ * file: the first `"resourceType"` key, provided nothing is nested before it.
+ * After a nested object or array (`contained` in key-sorted JSON) the key may
+ * belong to another resource, and the head does not tell.
+ *
+ * @param {string} head - The first characters of a JSON file.
+ * @returns {string | undefined} The resource type, or `undefined` when the head does not tell.
+ */
+export function sniffResourceType(head) {
+  const match = /"resourceType"\s*:\s*"([^"]*)"/.exec(head);
+  if (!match) return undefined;
+  const before = head.slice(0, match.index).replace(/^[^{]*\{/, '');
+  return /[{[]/.test(before) ? undefined : match[1];
+}
+
 /** `true`, `false`, or `undefined` when the head of the file does not tell. */
 function sniffStructureDefinition(bytes) {
-  const head = decoder.decode(bytes.subarray(0, SNIFF_BYTES));
-  const match = /"resourceType"\s*:\s*"([^"]*)"/.exec(head);
-  return match ? match[1] === 'StructureDefinition' : undefined;
+  const type = sniffResourceType(decoder.decode(bytes.subarray(0, SNIFF_BYTES)));
+  return type === undefined ? undefined : type === 'StructureDefinition';
 }
 
 /**

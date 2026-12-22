@@ -87,7 +87,7 @@ How a mapping is written depends on the workflow pattern of its target and on it
 | Definition pattern (`Questionnaire`, `PlanDefinition`, …) | not `input` | `action.definitionCanonical` |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | a new `ActivityDefinition` with `kind` and `profile`, referenced by the action |
 | Event pattern (`Observation`, `Procedure`, …) or none | not `input` | `action.output` as `DataRequirement` with type and profile |
-| any | `input` | `action.input` as `DataRequirement` |
+| any | `input`, `reads`, `subject` | `action.input` as `DataRequirement` |
 | Mapped data object or data store | — | `DataRequirement` on every activity it is connected to; the direction of the data association decides input or output |
 
 An element mapping becomes a code filter, a date filter or `mustSupport` of a
@@ -113,7 +113,9 @@ warning names the BPMN element it is about. Examples:
 | --- | --- |
 | `loop-not-exported` | A sequence flow closes a loop, or an activity has a loop marker |
 | `unsupported-gateway` | Inclusive, complex or event-based gateway |
-| `boundary-event-not-exported` | Boundary event and its outgoing flows |
+| `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |
+| `boundary-path-unconditional` | Action that is reached only through a boundary event: exported as an ordinary action |
+| `expression-language-not-exported` | Language of a condition expression that is not a media type |
 | `message-flow-not-exported` | Collaboration content without counterpart |
 | `lane-not-exported` | Lane that cannot be a participant in R4 / R4B |
 | `mapping-not-exported` | Mapping on an element the export has no rule for |

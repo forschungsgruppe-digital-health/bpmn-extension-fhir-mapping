@@ -92,6 +92,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./fhir` | FHIR catalog, package loading, module levels, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
 | `./fhir/node` | Node-only build-time helpers for installed FHIR packages |
 | `./vite` | Vite plugin exposing installed FHIR packages as `virtual:fdh-fhir-packages` |
+| `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |
 | `./properties-panel.css` | Stylesheet for the properties panel |
 | `./types` | TypeScript declarations, including the `FhirCatalog` contract |
 

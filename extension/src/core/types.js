@@ -153,9 +153,11 @@
  * the loaded FHIR packages.
  *
  * @typedef {object} FhirCatalog - Contract between FHIR package loading and its consumers.
- * @property {(query: FhirCatalogQuery) => Promise<{ entries: FhirCatalogEntry[], total: number }>} search
+ * @property {(query: FhirCatalogQuery, options?: { signal?: AbortSignal }) => Promise<{ entries: FhirCatalogEntry[], total: number }>} search
  *   Finds entries; `total` is the number of matches before `limit` is applied.
- * @property {(url: string) => Promise<FhirCatalogEntry|undefined>} get
+ *   A caller that no longer needs the result aborts `options.signal`; a
+ *   catalog may ignore it.
+ * @property {(url: string, options?: { signal?: AbortSignal }) => Promise<FhirCatalogEntry|undefined>} get
  *   Looks up one entry by canonical URL.
  * @property {() => Array<{ name: string, version: string, fhirVersion: string }>} listPackages
  *   Lists the packages the catalog was built from.

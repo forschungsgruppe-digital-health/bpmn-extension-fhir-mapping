@@ -42,7 +42,7 @@ differentials are not kept.
 
 ## The catalog
 
-[`createFhirCatalog({ config, fetch, autoLoad, indexes, onError })`](/api/functions/createfhircatalog/)
+[`createFhirCatalog({ config, fetch, autoLoad, indexes, onError, loadTimeout })`](/api/functions/createfhircatalog/)
 returns an object with the [`FhirCatalog`](/api/interfaces/fhircatalog/) contract and
 package management on top:
 
@@ -88,13 +88,21 @@ object with the same contract can take its place.
   same as a form.
 - **At build time.** FHIR packages are npm packages. An application can install an
   implementation guide and index it at build time, with the `fdh-fhir-index` command or the
-  Vite plugin of the `…/vite` entry point, and pass the result as `indexes`.
+  Vite plugin of the `…/vite` entry point, and pass the result as `indexes`. Both find
+  packages in the `node_modules` folder of the project and of its parent directories
+  (workspaces).
 - **Your registry.** `registry` accepts any npm-compatible FHIR package registry, for
   example an internal mirror.
 - **Errors and limits.** A failure is a `FhirPackageError` with a `kind` (`not-found`,
   `network`, `http`, `aborted`, `timeout`, `too-large`, `format`, …). A download is limited
   to 64 MiB, the unpacked archive to 512 MiB and one file to 32 MiB by default. A configured
-  package that fails does not break the catalog; it is reported by `getLoadErrors()`.
+  package that fails, or that does not arrive within `loadTimeout` (60 s by default), does
+  not break the catalog; it is reported by `getLoadErrors()`. An archive that is not the
+  package that was asked for is rejected.
+- **Several FHIR releases in one catalog.** The core resource types have the same canonical
+  URL in every release. Definitions of different releases stay apart: `search()` separates
+  them with `fhirVersion`, and `get()` prefers the release the catalog was created for.
+  Within one release, the first package that defines a URL wins.
 - **Dependencies of a package are not loaded.** An implementation guide lists the packages
   it depends on; the catalog loads only what you name.
 

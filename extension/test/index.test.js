@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const packageJson = JSON.parse(
@@ -65,16 +69,74 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
 
   it.each(Object.entries(packageJson.exports))('resolves the "%s" export', async (subpath, target) => {
     const file = typeof target === 'string' ? target : target.default;
-    const url = new URL(`../${file}`, import.meta.url);
-    if (file.endsWith('.js')) {
-      await expect(import(url.href)).resolves.toBeDefined();
+    if (file === undefined) {
+      // a types-only subpath, such as the ambient declarations of the Vite plugin
+      expect(Object.keys(target)).toEqual([ 'types' ]);
+    } else if (file.endsWith('.js')) {
+      // every JavaScript entry point comes with declarations
+      expect(typeof target, `"${subpath}" needs a "types" condition`).toBe('object');
+      expect(Object.keys(target)[0], '"types" must be the first condition').toBe('types');
+      await expect(import(new URL(`../${file}`, import.meta.url).href)).resolves.toBeDefined();
     } else {
-      expect(() => readFileSync(url, 'utf8')).not.toThrow();
+      expect(() => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')).not.toThrow();
     }
     if (typeof target !== 'string') {
       expect(() => readFileSync(new URL(`../${target.types}`, import.meta.url), 'utf8')).not.toThrow();
     }
-  });
+    // the first import of the properties panel transforms the bpmn.io libraries
+  }, 60000);
+
+  it.each([ './export', './properties-panel', './diagram' ])('declares every runtime export of "%s"', async subpath => {
+    const target = packageJson.exports[subpath];
+    const mod = await import(new URL(`../${target.default}`, import.meta.url).href);
+    const declarations = readFileSync(new URL(`../${target.types}`, import.meta.url), 'utf8');
+    for (const name of Object.keys(mod)) {
+      const pattern = name === 'default'
+        ? /export default \w+;/
+        : new RegExp(`export declare (?:const|function) ${name}\\b|^  ${name},?$`, 'm');
+      expect(declarations, name).toMatch(pattern);
+    }
+  }, 60000);
+
+  it('type-checks a strict TypeScript consumer of every subpath', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'fdh-fhir-types-'));
+    try {
+      const scope = join(directory, 'node_modules', '@forschungsgruppe-digital-health');
+      mkdirSync(scope, { recursive: true });
+      symlinkSync(fileURLToPath(new URL('..', import.meta.url)), join(scope, 'bpmn-extension-fhir-mapping'), 'dir');
+      const name = packageJson.name;
+      writeFileSync(join(directory, 'consumer.ts'), `/// <reference types="${name}/vite/client" />
+import { exportFhirXml, resolveFhirRelease, EXPORT_EXTENSION_URLS, toFhirId, FHIR_RELEASES } from '${name}/export';
+import panelModule, { createFhirMappingModule, createFhirMappingServices, FHIR_MAPPING_ERROR_EVENT, getTerminologyAnnotations } from '${name}/properties-panel';
+import diagramModule, { isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
+import { fhirMappingVitePlugin } from '${name}/vite';
+import indexes from 'virtual:fdh-fhir-packages';
+
+const release: 'R4' | 'R4B' | 'R5' | undefined = resolveFhirRelease('4.0.1');
+const id: string = toFhirId(EXPORT_EXTENSION_URLS.elementId + FHIR_RELEASES.R4.fhirVersion);
+const services = createFhirMappingServices({});
+const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
+const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
+const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
+export const used = [release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
+  FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(), exportFhirXml];
+`);
+      for (const moduleResolution of [ 'bundler', 'nodenext' ]) {
+        const result = spawnSync(process.execPath, [
+          fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url)),
+          '--noEmit', '--strict', '--skipLibCheck', '--target', 'es2022',
+          '--module', moduleResolution === 'bundler' ? 'esnext' : 'nodenext',
+          '--moduleResolution', moduleResolution, '--types', 'node',
+          '--typeRoots', fileURLToPath(new URL('../../node_modules/@types', import.meta.url)),
+          'consumer.ts'
+        ], { cwd: directory, encoding: 'utf8' });
+        expect(result.stdout + result.stderr, moduleResolution).toBe('');
+        expect(result.status, moduleResolution).toBe(0);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 120000);
 
   it('keeps the main entry point loadable in plain Node.js, without the bundler-only UI libraries', () => {
     const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');

@@ -49,7 +49,8 @@ the tree of the other branch, so that neither deployment removes the other.
 ```
 
 Until `main` contains the documentation site, the root holds a placeholder page
-that links to the preview. What a maintainer has to enable is described in
+that links to the preview. A tree whose build fails is never replaced by a
+placeholder: the run fails and the deployed site stays as it is. What a maintainer has to enable is described in
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md#documentation-site-and-github-pages).
 
 ## Runtime environment of the package

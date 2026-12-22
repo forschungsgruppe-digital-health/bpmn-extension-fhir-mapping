@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+import { html } from '../html.js';
 import { useError } from '@bpmn-io/properties-panel';
 
 /**

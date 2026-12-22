@@ -13,7 +13,7 @@
  * provide `fhirMappingServices` themselves.
  *
  * This entry point imports `@bpmn-io/properties-panel`, `bpmn-js-properties-panel`
- * and `htm/preact`; like bpmn-js itself it is meant to be bundled.
+ * and `htm`; like bpmn-js itself it is meant to be bundled.
  *
  * @module properties-panel
  */

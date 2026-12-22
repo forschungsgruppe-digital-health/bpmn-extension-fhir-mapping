@@ -33,6 +33,9 @@ const RESOLVED_VIRTUAL_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`;
  * const catalog = createFhirCatalog({ config: { kinds: ['resource', 'profile'] }, indexes });
  * ```
  *
+ * TypeScript: declare the virtual module once with
+ * `/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />`.
+ *
  * @param {FhirMappingVitePluginOptions} [options] - Plugin options.
  * @returns {object} A Vite plugin.
  */
@@ -58,6 +61,11 @@ export function fhirMappingVitePlugin(options = {}) {
         exclude: options.exclude,
         kinds: options.kinds
       });
+      if (!indexes.length) {
+        const message = `No FHIR package is installed for ${root || process.cwd()}; ${VIRTUAL_MODULE_ID} is empty.`;
+        if (typeof this?.warn === 'function') this.warn(message);
+        else console.warn(message);
+      }
       return `export default ${JSON.stringify(indexes)};\n`;
     }
   };

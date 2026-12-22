@@ -130,3 +130,38 @@ describe('readTarArchive', () => {
     await expect(collect('package.tgz')).rejects.toMatchObject({ kind: 'argument' });
   });
 });
+
+describe('readTarArchive – review regressions', () => {
+  const MIB = 1024 * 1024;
+  const big = name => ({ name, content: new Uint8Array(3 * MIB) });
+
+  it('rejects a pax size that is not a non-negative integer', async () => {
+    for (const size of ['-100000000', '1e3', '12.5', '0x10', 'abc', '99999999999999999999']) {
+      const archive = tar([
+        { name: 'PaxHeader', type: 'x', content: paxRecord('size', size) },
+        big('package/a.json'),
+        big('package/b.json')
+      ]);
+      await expect(readTarArchive(archive, { accept: () => false, onFile() {}, maxUnpackedBytes: MIB }), size)
+        .rejects.toMatchObject({ kind: 'format' });
+    }
+  });
+
+  it('counts metadata entries towards the unpacked size guard', async () => {
+    const meta = Array.from({ length: 8 }, () => ({ name: 'pax_global_header', type: 'g', content: new Uint8Array(MIB - 1024) }));
+    const archive = tar([...meta, { name: 'package/a.json', content: 'x'.repeat(60) }]);
+    const options = { accept: () => false, onFile() {} };
+    await expect(readTarArchive(archive, { ...options, maxUnpackedBytes: MIB })).rejects.toMatchObject({ kind: 'too-large' });
+    await expect(readTarArchive(tgz([...meta, { name: 'package/a.json', content: 'x' }]), { ...options, maxUnpackedBytes: MIB }))
+      .rejects.toMatchObject({ kind: 'too-large' });
+    // the result still counts the files only
+    await expect(readTarArchive(archive, { ...options, maxUnpackedBytes: 16 * MIB })).resolves.toEqual({ files: 1, unpackedBytes: 60 });
+  });
+});
+
+function paxRecord(key, value) {
+  const body = ` ${key}=${value}\n`;
+  let length = body.length + 1;
+  while (String(length).length + body.length !== length) length = String(length).length + body.length;
+  return `${length}${body}`;
+}

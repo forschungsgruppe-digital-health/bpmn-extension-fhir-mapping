@@ -90,9 +90,9 @@ jobs:
       # Installs dependencies, runs the documentation type gate and the API
       # coverage gate, stages the namespace artifacts, generates the version
       # matrix, builds site and demo, and checks internal links — once per
-      # tree. The preview tree must build; the release tree is best-effort and
-      # is replaced by a placeholder page while `main` has no documentation
-      # site.
+      # tree. Both trees must build: a failed build of either one fails the
+      # run and nothing is deployed. The release tree is replaced by a
+      # placeholder page only while `main` has no documentation site.
       - name: Build and assemble dev preview and release site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
         run: >

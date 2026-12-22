@@ -35,6 +35,7 @@ import {
   isFhirDateTime
 } from './mapping-translation.js';
 import { createIdRegistry } from './ids.js';
+import { getRoleDirection } from '../core/roles.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 
@@ -65,14 +66,14 @@ export function buildPlanDefinition(process, env) {
   const actionId = createIdRegistry();
   const activityDefinitions = [];
   const actors = [];
-  const id = env.resourceId('PlanDefinition', process.id);
+  const id = env.resourceId('PlanDefinition', env.sourceId(process));
 
   // ── lanes ────────────────────────────────────────────────
 
   /** @type {Map<ModdleElement, object[]>} */
   const participantsByNode = new Map();
 
-  function readLane(lane) {
+  function readLane(lane, inherited = []) {
     const name = clean(lane.name);
     const types = [];
     for (const mapping of readMappings(lane)) {
@@ -92,7 +93,7 @@ export function buildPlanDefinition(process, env) {
 
     let participants;
     if (release.hasActors) {
-      const actorId = actionId(lane.id);
+      const actorId = actionId(env.sourceId(lane));
       const option = types.length
         ? types.map(type => ({ type, role: name ? { text: name } : undefined }))
         : [{ role: { text: name || lane.id } }];
@@ -101,18 +102,24 @@ export function buildPlanDefinition(process, env) {
     } else if (types.length) {
       participants = types.map(type => ({ type, role: name ? { text: name } : undefined }));
     } else {
+      // A nested lane without a participant type of its own keeps the
+      // participants of the enclosing lane.
       warn({
         code: 'lane-not-exported',
         elementId: lane.id,
-        message: `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type. Map the lane to Patient, Practitioner, RelatedPerson or Device, or export as R5.`
+        message: inherited.length
+          ? `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type. Its flow nodes get the participant of the enclosing lane. Map the lane to Patient, Practitioner, RelatedPerson or Device, or export as R5.`
+          : `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type. Map the lane to Patient, Practitioner, RelatedPerson or Device, or export as R5.`
       });
-      participants = [];
+      participants = inherited;
     }
 
+    // The innermost lane that lists a flow node decides; child lanes are read
+    // after their parent and overwrite its entry.
     for (const node of lane.flowNodeRef || []) {
       participantsByNode.set(node, participants);
     }
-    for (const child of lane.childLaneSet?.lanes || []) readLane(child);
+    for (const child of lane.childLaneSet?.lanes || []) readLane(child, participants);
   }
 
   for (const laneSet of process.laneSets || []) {
@@ -123,7 +130,7 @@ export function buildPlanDefinition(process, env) {
 
   function traceExtensions(element) {
     const extension = [];
-    if (!release.hasLinkId) {
+    if (!release.hasLinkId && clean(element.id)) {
       extension.push({ url: release.xver.linkId, valueString: element.id });
     }
     extension.push({ url: EXPORT_EXTENSION_URLS.elementType, valueCode: shortType(element) });
@@ -132,9 +139,9 @@ export function buildPlanDefinition(process, env) {
 
   function newAction(element) {
     return {
-      id: actionId(element.id),
+      id: actionId(env.sourceId(element)),
       extension: traceExtensions(element),
-      linkId: release.hasLinkId ? element.id : undefined,
+      linkId: release.hasLinkId ? clean(element.id) : undefined,
       title: clean(element.name),
       description: undefined,
       code: undefined,
@@ -185,7 +192,15 @@ export function buildPlanDefinition(process, env) {
     const name = clean(flow.name);
     if (body) {
       const language = clean(expression.language);
-      const mediaType = language && /^[a-z]+\/[A-Za-z0-9.+-]+$/.test(language) ? language : env.expressionLanguage;
+      const isMediaType = Boolean(language) && /^[a-z]+\/[A-Za-z0-9.+-]+$/.test(language);
+      if (language && !isMediaType) {
+        warn({
+          code: 'expression-language-not-exported',
+          elementId: flow.id,
+          message: `The condition expression names the language "${language}", which is not a media type. It is not exported; the expression is written with the language ${env.expressionLanguage} (option expressionLanguage).`
+        });
+      }
+      const mediaType = isMediaType ? language : env.expressionLanguage;
       return { kind: 'applicability', expression: expressionOf(mediaType, body, name) };
     }
     if (name && isAny(source, ['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway'])) {
@@ -263,14 +278,15 @@ export function buildPlanDefinition(process, env) {
       env.checkVersion(mapping, node);
 
       const role = clean(mapping.role);
-      if (role && !['input', 'output', 'performs'].includes(role)) {
+      const direction = getRoleDirection(role);
+      if (role && !direction) {
         warn({
           code: 'unknown-role',
           elementId: node.id,
           message: `Mapping ${label}: role "${role}" is not known to the export and is treated like "output".`
         });
       }
-      const isInput = role === 'input';
+      const isInput = direction === 'input';
 
       if (!isInput && pattern === 'definition') {
         const canonical = (mapping.elements || [])
@@ -309,7 +325,10 @@ export function buildPlanDefinition(process, env) {
             message: `Mapping ${label}: the action already has a definition; ${type} is exported as an output requirement.`
           });
         } else {
-          const resourceId = env.resourceId('ActivityDefinition', `${process.id}-${node.id}-${mapping.id || type}`);
+          const resourceId = env.resourceId(
+            'ActivityDefinition',
+            `${env.sourceId(process)}-${env.sourceId(node)}-${mapping.id || type}`
+          );
           const url = env.canonical('ActivityDefinition', resourceId);
           activityDefinitions.push(buildActivityDefinition({
             mapping,
@@ -318,7 +337,9 @@ export function buildPlanDefinition(process, env) {
             elementId: node.id,
             id: resourceId,
             url,
-            identifier: env.identifier(`${process.id}/${node.id}/${mapping.id || type}`),
+            identifier: clean(process.id) && clean(node.id)
+              ? env.identifier(`${process.id}/${node.id}/${mapping.id || type}`)
+              : undefined,
             title: clean(mapping.label) || clean(node.name),
             status: env.status,
             date: env.date,
@@ -331,8 +352,8 @@ export function buildPlanDefinition(process, env) {
       }
 
       const requirement = buildDataRequirement({ mapping, type, annotations, elementId: node.id, warn });
-      const direction = isInput ? 'input' : 'output';
-      action[direction].push(wrapRequirement(requirement, direction, clean(mapping.label)));
+      const slot = isInput ? 'input' : 'output';
+      action[slot].push(wrapRequirement(requirement, slot, clean(mapping.label)));
     }
   }
 
@@ -503,7 +524,7 @@ export function buildPlanDefinition(process, env) {
         warn({
           code: 'boundary-event-not-exported',
           elementId: node.id,
-          message: 'Boundary events have no PlanDefinition counterpart; the event and its outgoing flows are not exported.'
+          message: 'Boundary events have no PlanDefinition counterpart; the event, its attachment to the activity and its outgoing flows are not exported.'
         });
       } else if (isAny(node, ['bpmn:StartEvent', 'bpmn:EndEvent']) && !mapped) {
         kind.set(node, 'implicit');
@@ -574,8 +595,30 @@ export function buildPlanDefinition(process, env) {
       }
       state.set(node, 'done');
     }
+    // The search starts at the entry points of the scope, so that the flow
+    // that closes a loop is found by the control flow and not by the order of
+    // the elements in the file: first what follows the start events, then
+    // nodes without incoming flow, then what only a boundary event leads to.
+    const flowTargets = node => [...new Set(
+      outFlows.get(node).flatMap(flow => resolveTargets(flow)).map(result => result.node)
+    )];
+    const boundaryEvents = nodes.filter(node => is(node, 'bpmn:BoundaryEvent'));
+    const boundaryTargets = new Map(boundaryEvents.map(event => [event, flowTargets(event)]));
+    const handlerHeads = new Set([...boundaryTargets.values()].flat());
     const inDegree = node => edges.filter(edge => edge.to === node).length;
-    for (const node of actionNodes.filter(candidate => inDegree(candidate) === 0)) visit(node);
+    const entries = [];
+    for (const node of nodes) {
+      if (!is(node, 'bpmn:StartEvent')) continue;
+      if (kind.get(node) === 'action') entries.push(node);
+      else if (kind.get(node) === 'implicit') entries.push(...flowTargets(node));
+    }
+    entries.push(...actionNodes.filter(node => inDegree(node) === 0 && !handlerHeads.has(node)));
+    for (const node of entries) if (!state.has(node)) visit(node);
+    const regular = new Set(state.keys());
+    // without any entry point (a cycle and nothing else) every node is regular
+    const hasEntries = entries.length > 0;
+    for (const node of handlerHeads) if (!state.has(node)) visit(node);
+    const exceptional = hasEntries ? actionNodes.filter(node => state.has(node) && !regular.has(node)) : [];
     for (const node of actionNodes) if (!state.has(node)) visit(node);
 
     const live = edges.filter(edge => !edge.removed);
@@ -719,6 +762,22 @@ export function buildPlanDefinition(process, env) {
       }
     }
 
+    // boundary events: the trigger goes to what follows the event; what only
+    // the event leads to is reported, because it reads as an ordinary action
+    for (const [event, targets] of boundaryTargets) {
+      const triggers = targets.length ? triggersOf(event) : [];
+      for (const target of targets) {
+        actions.get(target).trigger.push(...triggers.map(trigger => structuredClone(trigger)));
+      }
+    }
+    for (const node of exceptional) {
+      warn({
+        code: 'boundary-path-unconditional',
+        elementId: node.id,
+        message: 'The element is reached only through a boundary event. It is exported as an ordinary action without a condition: the PlanDefinition does not say that it belongs to an exception path.'
+      });
+    }
+
     // implicit start and end events
     for (const node of nodes) {
       if (kind.get(node) !== 'implicit') continue;
@@ -771,7 +830,7 @@ export function buildPlanDefinition(process, env) {
     id,
     meta: { profile },
     url: env.canonical('PlanDefinition', id),
-    identifier: [env.identifier(process.id)],
+    identifier: clean(process.id) ? [env.identifier(process.id)] : [],
     title: clean(process.name) || env.participantNames.get(process),
     type: { coding: [{ ...PLAN_DEFINITION_TYPE }] },
     status: env.status,

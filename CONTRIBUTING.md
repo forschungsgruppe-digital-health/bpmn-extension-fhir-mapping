@@ -90,7 +90,8 @@ Two workflows publish to the one GitHub Pages site of the repository:
 A Pages deployment replaces the whole site, so each workflow builds the tree of
 its own branch and adds the tree of the other
 (`tools/assemble-pages-site.sh`). If the other branch has no documentation site
-yet, or its build fails, a placeholder page takes its place.
+yet, a placeholder page takes its place. If the build of either tree fails, the
+run fails and nothing is deployed, so the site that is live stays.
 
 ### What a maintainer has to enable
 

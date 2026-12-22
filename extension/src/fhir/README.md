@@ -22,13 +22,13 @@ const { entries, total } = await catalog.search({
 
 ## Catalog
 
-`createFhirCatalog({ config, fetch, autoLoad, indexes, onError })` returns a
+`createFhirCatalog({ config, fetch, autoLoad, indexes, onError, loadTimeout })` returns a
 `FhirCatalog` with package management on top:
 
 | Member | Purpose |
 |---|---|
-| `search(query)` | Text search and filters; returns `{ entries, total }` (`total` before `limit`) |
-| `get(url)` | One entry by canonical URL (a `\|version` suffix is ignored) |
+| `search(query, { signal })` | Text search and filters; returns `{ entries, total }` (`total` before `limit`) |
+| `get(url, { signal })` | One entry by canonical URL (a `\|version` suffix is ignored) |
 | `listPackages()` | Packages loaded so far, with entry count and source (`bundled`, `registry`, `added`) |
 | `ready()` | Resolves when the configured packages are loaded or have failed; never rejects |
 | `loadPackage(ref, { kinds, signal })` | Load a package from the bundled indexes or the registry and add it |
@@ -43,9 +43,21 @@ const { entries, total } = await catalog.search({
   and never touches the network.
 - **Configured packages.** Other packages listed in the configuration are
   fetched from the configured registry in the background. `search()` and
-  `get()` wait for them. A package that fails is reported by `getLoadErrors()`
-  and `onError`; it does not break the catalog. `autoLoad: false` forbids these
-  requests.
+  `get()` wait for them, at most until the `signal` passed to them aborts
+  (kind `aborted`). A package that fails, or that does not arrive within
+  `loadTimeout` (60 s by default, `0` for no limit; kind `timeout`), is
+  reported by `getLoadErrors()` and `onError`; it does not break the catalog.
+  `autoLoad: false` forbids these requests.
+- **Identity of a download.** A package loaded from a registry must be the
+  package that was asked for: an archive whose `package.json` states another
+  name or version is rejected (kind `format`).
+- **Same URL in several packages.** Within one FHIR release the first package
+  wins: configured packages in configuration order, then the others in the
+  order they were added. Definitions of different releases stay apart — the
+  core resource types have the same URL in every release. `search()` separates
+  them with `fhirVersion`; `get()` prefers the catalog's own release.
+  `listPackages()` and the entries state the version of the release
+  (`4.0.1` for a package written for `4.0.0`).
 - **FHIR version.** A catalog serves one configuration. To switch between R4,
   R4B and R5, create another catalog:
   `createFhirCatalog({ config: { fhirVersion: '5.0.0' } })`.
@@ -292,6 +304,18 @@ export default { plugins: [fhirMappingVitePlugin({ packages: ['de.basisprofil.r4
 import indexes from 'virtual:fdh-fhir-packages';
 ```
 
+TypeScript learns the virtual module from the `…/vite/client` declarations.
+Reference them once, for example in `src/vite-env.d.ts`:
+
+```ts
+/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />
+```
+
 `…/fhir/node` exports the underlying functions (`discoverFhirPackages`,
 `readFhirPackageDirectory`, `buildFhirPackageIndexes`). It imports `node:fs`
 and is not for the browser.
+
+Packages are looked up the way Node.js resolves them: in the `node_modules`
+folder of the project root and in those of its parent directories, so that
+dependencies a workspace hoists are found; the nearest installation of a
+package wins. The command and the plugin warn when they find no FHIR package.

@@ -1,5 +1,4 @@
 import type { FhirCatalogKind } from '../types.d.ts';
-import type { FhirPackageIndex } from '../fhir/index.js';
 
 export interface FhirMappingVitePluginOptions {
   /** Package names to index; every installed FHIR package when omitted. */
@@ -15,7 +14,5 @@ export interface FhirMappingVitePluginOptions {
 export function fhirMappingVitePlugin(options?: FhirMappingVitePluginOptions): unknown;
 export default fhirMappingVitePlugin;
 
-declare module 'virtual:fdh-fhir-packages' {
-  const indexes: FhirPackageIndex[];
-  export default indexes;
-}
+// The virtual module `virtual:fdh-fhir-packages` is declared in `./client.d.ts`
+// (`…/vite/client`): an ambient module declaration has to live in a script file.

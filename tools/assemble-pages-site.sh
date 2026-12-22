@@ -9,10 +9,12 @@
 #   --release <dir>   checkout of the release branch (main)
 #   --preview <dir>   checkout of the development branch (dev)
 #   --required <t>    the tree of the branch this workflow run is for. It must
-#                     build, or the script fails. The other tree is added on a
-#                     best-effort basis: if that branch has no documentation
-#                     site yet, or its build fails, a placeholder page takes
-#                     its place and a warning is printed.
+#                     build, or the script fails. If the other branch has no
+#                     documentation site yet, a placeholder page takes its
+#                     place and a warning is printed. If the other branch has
+#                     a site and its build fails, the script fails as well:
+#                     a deployment replaces the whole site, so a placeholder
+#                     would take a site that is live offline.
 #   --out <dir>       output directory (default: _site); replaced if present
 #   --skip-install    do not run `npm ci` in the required tree (local use)
 #
@@ -46,6 +48,8 @@ if [ -z "$release_dir" ] || [ -z "$preview_dir" ] || { [ "$required" != "release
 fi
 
 tools_dir="$(cd "$(dirname "$0")" && pwd)"
+# The builder of one tree; replaceable in the tests of this script only.
+build_tree="${ASSEMBLE_PAGES_BUILD_TREE:-$tools_dir/build-site-tree.sh}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -73,12 +77,12 @@ placeholder() {
 HTML
 }
 
-# build <name> <source-dir> <base-path> <tree-dir>; sets status_<name> to built | absent | failed
+# build <name> <source-dir> <base-path> <tree-dir>; sets status_<name> to built | absent, exits when the build failed
 build() {
   local name="$1" source="$2" base="$3" tree="$4" install="" status=0
   if [ "$name" = "$required" ]; then install="$skip_install"; fi
   set +e
-  bash "$tools_dir/build-site-tree.sh" "$source" "$base" "$tree" $install
+  bash "$build_tree" "$source" "$base" "$tree" $install
   status=$?
   set -e
   case "$status" in
@@ -88,6 +92,11 @@ build() {
   esac
   if [ "$name" = "$required" ] && [ "$status" -ne 0 ]; then
     echo "The $name tree is required and did not build (status $status)." >&2
+    exit 1
+  fi
+  if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+    echo "The $name tree has a documentation site and did not build (status $status)." >&2
+    echo "Nothing is assembled: deploying a placeholder would replace the $name site that is live." >&2
     exit 1
   fi
 }
@@ -102,13 +111,8 @@ mkdir -p "$out"
 if [ "$status_release" = "built" ]; then
   cp -R "$work/release/." "$out/"
 else
-  if [ "$status_release" = "absent" ]; then
-    warn "The release branch has no documentation site yet; publishing a placeholder at the site root."
-    text="No release of the documentation has been published yet."
-  else
-    warn "The release site failed to build; publishing a placeholder at the site root."
-    text="The release documentation could not be built in this deployment."
-  fi
+  warn "The release branch has no documentation site yet; publishing a placeholder at the site root."
+  text="No release of the documentation has been published yet."
   placeholder "$out" "BPMN FHIR Mapping" "$text" "$SITE_BASE/$PREVIEW_SUBPATH/" "Open the preview of the development branch"
 fi
 
@@ -121,13 +125,8 @@ if [ "$status_preview" = "built" ]; then
   mkdir -p "$out/$PREVIEW_SUBPATH"
   cp -R "$work/preview/." "$out/$PREVIEW_SUBPATH/"
 else
-  if [ "$status_preview" = "absent" ]; then
-    warn "The development branch has no documentation site; publishing a placeholder for the preview."
-    text="The development branch has no documentation site."
-  else
-    warn "The preview site failed to build; publishing a placeholder for the preview."
-    text="The preview of the development branch could not be built in this deployment."
-  fi
+  warn "The development branch has no documentation site; publishing a placeholder for the preview."
+  text="The development branch has no documentation site."
   placeholder "$out/$PREVIEW_SUBPATH" "BPMN FHIR Mapping — preview" "$text" "$SITE_BASE/" "Open the release site"
 fi
 

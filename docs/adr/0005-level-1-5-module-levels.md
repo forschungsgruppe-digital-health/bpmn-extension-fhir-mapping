@@ -77,6 +77,24 @@ Following from the decision:
 - The resource-list category (`structuredefinition-category`) stays available
   as additional metadata; it is complete and machine-readable.
 
+### Implementation note
+
+The catalog settles both cases as data in
+`extension/src/fhir/data/fhir-modules.json`; the rules are described in
+[`extension/src/fhir/README.md`](../../extension/src/fhir/README.md).
+
+- **Several modules.** `level` stays a single value. A `primary` map names one
+  module per resource type: the first module, in front-page order, under which
+  the front page names the type, else the first module that lists it, with
+  four documented exceptions. `getModulesOfResourceType()` returns all modules.
+- **No module.** The level is derived from the resource-list category and
+  marked with `levelSource: 'category-fallback'`.
+
+The figures above are those of the research data set. The curated table of
+the implementation counts 38 of 146 resource types without a module in R4, 20
+of 141 in R4B and 15 of 158 in R5. A test checks that every resource type of
+the bundled core packages gets a level, from its module or from the fallback.
+
 ## Alternatives considered
 
 - **Level = FMM maturity level.** Rejected by the maintainer: maturity says how

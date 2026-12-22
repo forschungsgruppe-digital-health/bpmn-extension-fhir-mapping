@@ -104,8 +104,9 @@ jobs:
       # Installs dependencies, runs the documentation type gate and the API
       # coverage gate, stages the namespace artifacts, generates the version
       # matrix, builds site and demo, and checks internal links — once per
-      # tree. The release tree must build; the preview tree is best-effort and
-      # is replaced by a placeholder page if it does not.
+      # tree. Both trees must build: a failed build of either one fails the
+      # run and nothing is deployed. Only a preview branch without a
+      # documentation site is replaced by a placeholder page.
       - name: Build and assemble release site and dev preview
         run: >
           bash tools/assemble-pages-site.sh

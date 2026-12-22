@@ -66,7 +66,11 @@ function resolveRegistry(registry = DEFAULT_FHIR_REGISTRY) {
   if (typeof registry !== 'string' || !url || !['http:', 'https:'].includes(url.protocol)) {
     throw argumentError('registry must be an http(s) URL.');
   }
-  return registry.replace(/\/+$/, '');
+  // Package paths are appended to the base, so it must end with its path.
+  if (url.search || url.hash || url.username || url.password) {
+    throw argumentError('registry must be a base URL without query, fragment or credentials.');
+  }
+  return url.origin + url.pathname.replace(/\/+$/, '');
 }
 
 function assertName(name) {
@@ -115,15 +119,17 @@ async function request(url, { fetchImpl, signal, packageName, packageVersion }) 
   return response;
 }
 
+/** Numeric parts and pre-release tag; `2.0` and `2` count as `2.0.0`. */
 function parseVersion(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(version);
+  const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(version);
   if (!match) return null;
-  return { numbers: [Number(match[1]), Number(match[2]), Number(match[3])], pre: match[4] };
+  return { numbers: [Number(match[1]), Number(match[2] || 0), Number(match[3] || 0)], pre: match[4] };
 }
 
 /**
- * Compare two package versions by semantic-version precedence. Versions that
- * are not `major.minor.patch` sort before all others.
+ * Compare two package versions by semantic-version precedence. Missing minor
+ * and patch numbers count as `0`; versions that do not start with a number
+ * (`current`) sort before all others.
  *
  * @param {string} a - First version.
  * @param {string} b - Second version.
@@ -197,10 +203,12 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
     });
   }
   const versions = Object.keys(published)
+    // a key that cannot be part of a package URL is not a version
+    .filter(version => VERSION_PATTERN.test(version))
     .sort((a, b) => compareFhirPackageVersions(b, a))
     .map(version => {
       /** @type {FhirPackageVersionInfo} */
-      const info = { version, prerelease: Boolean(parseVersion(version)?.pre) || !parseVersion(version) };
+      const info = { version, prerelease: Boolean(parseVersion(version)?.pre) };
       const entry = published[version] || {};
       if (typeof entry.fhirVersion === 'string') info.fhirVersion = entry.fhirVersion;
       if (typeof entry.description === 'string') info.description = entry.description;
@@ -214,6 +222,7 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
  * Resolve a version request to a published version.
  *
  * - an exact version (`4.0.1`, `1.2.0-ballot`) is returned as is, without a request;
+ * - any other text that equals a published version (`2.0`, `current`) selects that version;
  * - `latest` or no version selects the newest stable version — registries
  *   disagree about their `latest` tag and may point it at a ballot;
  * - a wildcard (`5.4.x`, `5.x`) selects the newest matching stable version.
@@ -240,6 +249,7 @@ export async function resolveFhirPackageVersion(options = {}) {
   if (EXACT_VERSION_PATTERN.test(version)) return version;
 
   const { versions } = await listFhirPackageVersions(options);
+  if (versions.some(info => info.version === version)) return version;
   const prefix = version === 'latest' ? '' : version.replace(/(?:\.[xX*])+$|^[xX*]$/, '');
   const matches = versions.filter(info => (includePrerelease || !info.prerelease)
     && (!prefix || info.version === prefix || info.version.startsWith(`${prefix}.`)));
@@ -339,6 +349,14 @@ export async function loadFhirPackage(options = {}) {
         maxUnpackedBytes: options.maxUnpackedBytes,
         maxFileBytes: options.maxFileBytes
       });
+      // The registry does not choose the identity of what was asked for: a
+      // catalog replaces the package of that name.
+      if (index.name.toLowerCase() !== name.toLowerCase() || index.version !== version) {
+        throw new FhirPackageError(
+          `The archive contains ${index.name}@${index.version}, not the requested package.`,
+          { kind: 'format' }
+        );
+      }
       if (useCache) cache.set(key, index);
       return index;
     } catch (error) {

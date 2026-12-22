@@ -118,10 +118,13 @@ literature does not settle.
 | Timer start event | `trigger` of type `periodic` on the first action(s); `timeDate` in FHIR dateTime format → `timingDateTime`, any other timer expression → `timingTiming.code.text` (uninterpreted) | MSBPMN, CPG IG |
 | Message, signal or conditional start or intermediate catch event | `trigger` of type `named-event` with the message, signal or event name | MSBPMN (conditional event) |
 | Lane | See [Lanes](#lanes) | MSBPMN, WHO (partial) |
+| Boundary event | Not exported. A timer, message, signal or conditional boundary event passes its `trigger` to the first action(s) of its outgoing flows. Every action that is reached only through a boundary event is reported (`boundary-path-unconditional`): it is an ordinary action, without a condition and without the attachment to the activity | Project rule |
 
 Conditions and languages: when the BPMN `language` attribute is a media type
 (`text/cql`, `text/fhirpath`, …) it is written as `Expression.language`,
-otherwise `options.expressionLanguage` is used. The binding of
+otherwise `options.expressionLanguage` is used and the original language (a URI
+such as `http://www.w3.org/1999/XPath`, or a token such as `feel`) is reported
+with `expression-language-not-exported`. The binding of
 `Expression.language` is extensible, but the R4 and R4B XML schemas enumerate
 `text/cql`, `text/fhirpath` and `application/x-fhir-query`. For R4 and R4B any
 other media type is therefore written as an extension
@@ -131,6 +134,12 @@ element without value; R5 takes the code directly.
 Nesting uses the dominator tree of the flow graph: a node belongs to a branch
 when every path to it runs through that branch. Actions appear in topological
 order, with document order as tie-breaker.
+
+Loops: the flow that closes a loop is found by a depth-first search that starts
+at the entry points of the scope — what follows the start events, then nodes
+without incoming flow, then what only a boundary event leads to. The order of
+the elements in the file decides only between entry points, and in a scope
+that has none (a cycle and nothing else).
 
 ### Mappings
 
@@ -144,14 +153,17 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 | Definition pattern (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`, `SpecimenDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns and falls back to an output requirement |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
-| any | `input` | `action.input` as `DataRequirement` |
+| any | `input`, `reads`, `subject` | `action.input` as `DataRequirement` |
 | Mapped data object or data store reference | — | `DataRequirement` on every activity connected by a data association: `input` for a data input association, `output` for a data output association. The mapping's `role` is ignored; the direction comes from the association |
 
 Defaults and limits:
 
-- **Default role**: a mapping without `role`, or with `performs`, is treated
-  as `output` — the activity produces or records the resource. Any other token
-  is treated as `output` with a warning.
+- **Roles**: the role tokens the export knows are the ones the properties panel
+  suggests (one table, `extension/src/core/roles.js`). `input`, `reads` and
+  `subject` mean that the activity consumes the resource ("`input`" in the
+  table above). `output`, `performs`, `creates` and `updates`, and a mapping
+  without `role`, mean that the activity produces, records or changes it ("not
+  `input`"). Any other token is treated as `output` with a warning.
 - **One definition per action**: `action.definition[x]` occurs once. The first
   candidate wins (call activity target, then mappings in document order);
   further ones become output requirements with a warning.
@@ -191,6 +203,10 @@ Defaults and limits:
   practitioner, related-person and device. Only a lane mapped to `Patient`,
   `Practitioner`, `RelatedPerson` or `Device` is exported
   (`participant.type` plus `role.text` = lane name); other lanes are reported.
+- **Nested lanes**: a flow node belongs to the innermost lane that lists it.
+  In R4 and R4B a nested lane that has no participant type of its own passes
+  the participant of the enclosing lane on to its flow nodes (and is reported,
+  because its own name is not exported).
 - Gateway actions get no participant in any release.
 
 ## Ids and traceability
@@ -215,6 +231,12 @@ Each action also carries `…/StructureDefinition/bpmn-element-type`
 validator reports them as unknown extensions.
 
 `Bundle.entry.fullUrl` is the canonical URL of the resource.
+
+The `id` attribute is optional in BPMN. A process, flow element or lane
+without one gets a FHIR id from its type and its position in the document
+(`Task-1`, `Task-2`, …) and is reported (`element-without-id`); the places for
+the original id (`identifier`, `linkId`) are then left out. Such an id changes
+when elements are added or removed before it.
 
 ## FHIR releases
 
@@ -245,7 +267,10 @@ Every warning is `{ code, elementId?, message }`.
 | `unsupported-gateway` | Inclusive, complex or event-based gateway: exported as a plain action (diverging) or contracted (converging) |
 | `unstructured-gateway` | The branches of an exclusive or parallel gateway do not rejoin in one place; the group does not enclose the whole region |
 | `multiple-conditions` | Several conditional flows lead to one element; FHIR combines the conditions with AND |
-| `boundary-event-not-exported` | Boundary event and its outgoing flows |
+| `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |
+| `boundary-path-unconditional` | Action that is reached only through a boundary event: exported as an ordinary action |
+| `expression-language-not-exported` | Language of a condition expression that is not a media type; `expressionLanguage` is written instead |
+| `element-without-id` | Process, flow element or lane without an id: the FHIR id is derived from type and position |
 | `unsupported-event-definition` | Event definition without counterpart (error, escalation, compensation, link, terminate, cancel; every definition on a throw or end event) |
 | `timer-without-expression`, `trigger-not-exported` | A trigger could not be written |
 | `unsupported-subprocess` | Event sub-process, ad-hoc sub-process or transaction: content exported, semantics not |
@@ -261,7 +286,7 @@ Every warning is `{ code, elementId?, message }`.
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
-| `unknown-role` | Role token other than `input`, `output`, `performs` |
+| `unknown-role` | Role token other than `input`, `output`, `performs`, `creates`, `updates`, `reads`, `subject` |
 | `fhir-version-mismatch` | Mapping of another FHIR release |
 | `catalog-lookup-failed` | The catalog threw; the built-in table was used |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |

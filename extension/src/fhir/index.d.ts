@@ -232,8 +232,13 @@ export interface FhirCatalogPackage {
 export interface FhirPackageCatalog extends FhirCatalog {
   readonly fhirVersion: string;
   readonly kinds: ReadonlyArray<FhirCatalogKind>;
-  search(query?: FhirCatalogQuery): Promise<{ entries: FhirCatalogEntryWithDetails[]; total: number }>;
-  get(url: string): Promise<FhirCatalogEntryWithDetails | undefined>;
+  /** Waits for the initial packages, at most until `options.signal` aborts (rejects with kind `aborted`). */
+  search(
+    query?: FhirCatalogQuery,
+    options?: { signal?: AbortSignal }
+  ): Promise<{ entries: FhirCatalogEntryWithDetails[]; total: number }>;
+  /** Prefers the definition of the catalog's own FHIR release. */
+  get(url: string, options?: { signal?: AbortSignal }): Promise<FhirCatalogEntryWithDetails | undefined>;
   listPackages(): FhirCatalogPackage[];
   /** Resolves when the initial packages are loaded or have failed; never rejects. */
   ready(): Promise<void>;
@@ -254,6 +259,8 @@ export interface CreateFhirCatalogOptions {
   /** Pre-built package indexes, for example from `fdh-fhir-index` or the Vite plugin. */
   indexes?: FhirPackageIndex[];
   onError?: (error: Error, reference: FhirPackageRef) => void;
+  /** Time limit in ms for one initial package load from the registry. Default 60000; `0` waits without limit. */
+  loadTimeout?: number;
 }
 
 export declare function createFhirCatalog(options?: CreateFhirCatalogOptions): FhirPackageCatalog;
