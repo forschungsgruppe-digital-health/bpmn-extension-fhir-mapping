@@ -1,0 +1,92 @@
+{
+  "name": "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping",
+  "version": "0.1.0",
+  "description": "Annotate BPMN process models with HL7 FHIR resources and profiles as mapping targets",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "main": "src/index.js",
+  "types": "./src/types.d.ts",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/types.d.ts",
+      "default": "./src/index.js"
+    },
+    "./moddle": "./src/moddle/fhir-mapping.json",
+    "./properties-panel": "./src/properties-panel/index.js",
+    "./diagram": "./src/diagram/index.js",
+    "./export": "./src/export/index.js",
+    "./fhir": "./src/fhir/index.js",
+    "./properties-panel.css": "./src/properties-panel/properties-panel.css",
+    "./types": "./src/types.d.ts"
+  },
+  "peerDependencies": {
+    "@bpmn-io/properties-panel": ">=3.0.0",
+    "bpmn-js": ">=15.0.0",
+    "bpmn-js-properties-panel": ">=5.0.0"
+  },
+  "keywords": [
+    "bpmn",
+    "bpmn-js",
+    "moddle",
+    "healthcare",
+    "clinical",
+    "interoperability",
+    "fhir",
+    "hl7",
+    "fhir-mapping",
+    "structuredefinition",
+    "mii",
+    "medizininformatik-initiative"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Marcel Susky",
+    "url": "https://github.com/msusky"
+  },
+  "contributors": [
+    {
+      "name": "Jost Hickmann",
+      "url": "https://github.com/JostHickmann"
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git",
+    "directory": "extension"
+  },
+  "bugs": {
+    "url": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues"
+  },
+  "homepage": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/",
+  "funding": [
+    {
+      "type": "grant",
+      "url": "https://foerderportal.bund.de/foekat/jsp/SucheAction.do?actionMode=view&fkz=01ZZ2506A"
+    },
+    {
+      "type": "grant",
+      "url": "https://mihubx.de/mihub/"
+    }
+  ],
+  "x-funding": [
+    {
+      "funderName": "Bundesministerium für Forschung, Technologie und Raumfahrt (BMFTR)",
+      "funderIdentifier": "https://ror.org/04pz7b180",
+      "funderIdentifierType": "ROR",
+      "awardNumber": "01ZZ2506A",
+      "awardTitle": "MiHUB – Medical Informatics Hub – Teilprojekt TU Dresden: Projektkoordination und Infrastruktur",
+      "awardURI": "https://foerderportal.bund.de/foekat/jsp/SucheAction.do?actionMode=view&fkz=01ZZ2506A"
+    }
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

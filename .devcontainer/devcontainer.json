@@ -1,11 +1,11 @@
 {
-  "name": "bpmn-extension-template",
+  "name": "bpmn-extension-fhir-mapping",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
 
   // Install xmllint (for the xsd / xsd:ext checks) and all workspace deps.
   // The `demo` workspace pulls in bpmn-js + properties-panel + vite, so the
   // modeler is ready to run after the container is created.
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm install --no-audit --no-fund",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm install --legacy-peer-deps --no-audit --no-fund",
 
   // Bring the modeler up automatically (idempotent: skip if already running).
   // --host exposes it on 0.0.0.0 so the forwarded port works in Codespaces.
@@ -22,7 +22,6 @@
   "customizations": {
     "vscode": {
       "extensions": [
-        "dbaeumer.vscode-eslint",
         "esbenp.prettier-vscode"
       ]
     }

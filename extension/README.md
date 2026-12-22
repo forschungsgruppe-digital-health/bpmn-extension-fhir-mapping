@@ -1,24 +1,44 @@
-# Your custom BPMN extension
+# @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
 
-Author your extension here. The parts:
+A [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
+[HL7 FHIR](https://hl7.org/fhir/) resource types and profiles as mapping
+targets. Mappings are stored as standard BPMN `extensionElements` in the `fm:`
+namespace.
 
-- `model/` — the moddle descriptor (JSON) that defines the data your extension
-  persists into the BPMN XML. This is the **required** core and the single
-  source of truth. (`model/*.xsd` is *generated* from it by `npm run xsd:gen`
-  for optional XSD-native validation — never hand-edit it.)
-- `lint/bpmnlint-plugin-myext/` — custom bpmnlint rules that enforce the
-  semantics of your extension data.
-- `src/` — *optional* bpmn-js modules (custom renderer, palette entries,
-  context-pad actions, modeling rules, properties-panel groups). These change
-  the editor/viewer behaviour but are not needed for the data to be valid.
-  Ships a sample: `index.js` (the `additionalModules` entry) +
-  `MyExtPropertiesProvider.js` (a properties-panel group for editing the
-  annotation). Try it live with the [`demo/`](../demo/) playground (`npm run demo`).
-  Learn the pattern from the canonical bpmn.io examples:
-  [custom-meta-model](https://github.com/bpmn-io/bpmn-js-examples/tree/main/custom-meta-model)
-  (the descriptor) and
-  [properties-panel-extension](https://github.com/bpmn-io/bpmn-js-examples/tree/main/properties-panel-extension)
-  (this provider).
+> **Status: early development.** The package is not published yet and the XML
+> format is still a proposal. See the
+> [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
+> for the current status.
 
-Rename `myext` / `myExtension` everywhere to your own prefix and name.
-See the root `README.md` for the full anatomy and workflow.
+## Use
+
+```js
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const modeler = new BpmnModeler({
+  container: '#canvas',
+  moddleExtensions: { fm: fhirMappingModdle }
+});
+```
+
+## Entry points
+
+| Import | Content |
+|---|---|
+| `.` | Moddle descriptor and package version |
+| `./moddle` | Raw JSON moddle descriptor |
+| `./properties-panel` | Properties-panel module (placeholder) |
+| `./diagram` | Generated-comment diagram module (placeholder) |
+| `./export` | FHIR XML export (placeholder) |
+| `./fhir` | FHIR package loading and catalog (placeholder) |
+| `./properties-panel.css` | Stylesheet for the properties panel |
+| `./types` | TypeScript declarations |
+
+The package is ESM-only, ships its sources without a build step, and has no
+runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
+`@bpmn-io/properties-panel` are peer dependencies.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

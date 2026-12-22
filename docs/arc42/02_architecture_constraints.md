@@ -1,0 +1,50 @@
+# 2. Architecture Constraints
+
+_Documents organizational, technical, and data constraints that limit
+architectural freedom._
+
+## 2.1 Technical constraints
+
+| Constraint | Evidence | Architectural consequence |
+|---|---|---|
+| FHIR mapping data belongs only in BPMN 2.0 `extensionElements` under `fm:`; BPMN process semantics are not altered and mapping meaning is never stored in BPMN-DI | `AGENTS.md`; `extension/src/moddle/fhir-mapping.json` | The extension augments standard BPMN elements instead of replacing them or introducing a sidecar format |
+| The namespace is `fm:` → `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` | `extension/src/moddle/fhir-mapping.json`; `schema/fhir-mapping.xsd`; [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) | Prefix and URI are serialized-data contracts; changing them needs human sign-off |
+| Renaming or removing a moddle type or property is a breaking change and requires human sign-off | `AGENTS.md`; `skills/moddle-extension-review/SKILL.md` | Descriptor changes are reviewed as public API changes |
+| Generated `bpmn:TextAnnotation` / `bpmn:Association` comments are marked with `fm:GeneratedComment` and removed completely when hidden | `AGENTS.md` | Comments are a derived view; `fm:Mappings` stays the single source of truth |
+| The package integrates with bpmn-js and the bpmn-js properties panel through peer dependencies and has no runtime `dependencies` | `extension/package.json`; `extension/test/index.test.js` | The published artifact is an extension module, not a standalone editor; adding a runtime dependency needs approval |
+| `fm:` data coexists with `mt:` data of bpmn-extension-medical-terminology without a package dependency in either direction | `AGENTS.md`; ADR-0002 | The only coupling is the string attribute `annotationRef` |
+| Only synthetic clinical data is committed | `AGENTS.md`; `SECURITY.md` | Fixtures, tests and documentation use artificial content |
+
+### Language, runtime, and topology
+
+| Constraint | Value | Evidence |
+|---|---|---|
+| Module format | Raw ESM JavaScript with JSDoc; no TypeScript source | root and `extension/package.json` use `"type": "module"`; entry points target `src/` |
+| Library build | No library build step; `extension/src/` is published | `extension/package.json`; `tools/check-package-conventions.mjs` |
+| Node.js | `>=22` | root `package.json`; `.github/workflows/validate.yml` |
+| Package manager | npm workspaces; local and CI installation uses `--legacy-peer-deps` | root `package.json`; `AGENTS.md`; workflows |
+| Workspaces | `extension`, `demo`, and `extension/lint/bpmnlint-plugin-fhir-mapping` | root `package.json` |
+| Unit tests | Vitest in the published extension workspace | root scripts and `extension/package.json` |
+| BPMN tooling | bpmn-js, bpmn-moddle, bpmnlint, and the repository tools under `tools/` | root `package.json`; `tools/` |
+
+### Host compatibility contract
+
+The published package declares these peer dependencies:
+
+```text
+bpmn-js                      >= 15.0.0
+bpmn-js-properties-panel     >= 5.0.0
+@bpmn-io/properties-panel    >= 3.0.0
+```
+
+The host application supplies them.
+
+## 2.2 Organizational constraints
+
+| Constraint | Consequence |
+|---|---|
+| Repository structure, contribution flow, licence, release management and versioning follow bpmn-extension-medical-terminology | Same workspace layout, tools, hooks, workflows and community files |
+| Changes land through pull requests into `dev`; releases are promoted from `dev` to `main` | `CONTRIBUTING.md` |
+| Conventional Commits and Release Please own versions and changelog | [ADR-0001](../adr/0001-versioning-and-release-please.md) |
+| Publication to GitHub Packages under the `@forschungsgruppe-digital-health` scope | `extension/package.json` `publishConfig`; `publish.yml` |
+| MIT licence; repository language English | `LICENSE` |

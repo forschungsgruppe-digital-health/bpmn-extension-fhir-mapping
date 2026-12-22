@@ -1,44 +1,54 @@
 {
-  "name": "bpmn-js-my-extension",
-  "version": "0.1.0",
-  "description": "Template for a custom BPMN 2.0 / bpmn.io extension with automated conformance checks.",
+  "name": "bpmn-extension-fhir-mapping-workspace",
+  "private": true,
   "type": "module",
-  "license": "MIT",
-  "engines": {
-    "node": ">=22"
+  "description": "HL7 FHIR resource and profile mapping targets for BPMN process models",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git"
   },
-  "workspaces": [
-    "extension/lint/bpmnlint-plugin-myext",
-    "demo"
-  ],
-  "files": [
-    "extension"
-  ],
+  "homepage": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme",
+  "bugs": {
+    "url": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues"
+  },
   "scripts": {
-    "lint:valid": "bpmnlint \"examples/valid/**/*.bpmn\"",
+    "dev": "npm run --workspace=demo dev",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint:bpmn": "node tools/lint-bpmn.mjs",
+    "lint:valid": "npm run lint:bpmn",
     "lint:invalid": "bpmnlint \"examples/invalid/**/*.bpmn\"",
-    "roundtrip": "node tools/moddle-roundtrip.mjs",
-    "xsd": "bash tools/validate-xsd.sh",
+    "check:invalid": "node tools/check-invalid-fixtures.mjs",
+    "check:roundtrip": "node tools/moddle-roundtrip.mjs",
+    "check:xsd": "bash tools/validate-xsd.sh",
     "xsd:gen": "node tools/moddle-to-xsd.mjs",
     "xsd:gen:check": "node tools/moddle-to-xsd.mjs --check",
     "xsd:ext": "node tools/validate-xsd-ext.mjs",
-    "conventions": "node tools/check-package-conventions.mjs",
-    "validate": "npm run lint:valid && npm run roundtrip && npm run xsd && npm run conventions",
-    "demo": "npm --prefix demo run dev",
-    "demo:build": "npm --prefix demo run build"
+    "check:packages": "node tools/check-package-conventions.mjs",
+    "check:versions": "node tools/check-versions.mjs",
+    "check:namespace": "node tools/check-namespace-consistency.mjs",
+    "check:conformance": "npm run lint:bpmn && npm run check:invalid && npm run check:roundtrip && npm run xsd:gen:check && npm run xsd:ext && npm run check:xsd && npm run check:namespace",
+    "verify": "npm run check:packages && npm run check:versions && npm run check:conformance && npm test",
+    "validate": "npm run verify",
+    "hooks:install": "node tools/setup-hooks.mjs",
+    "prepare": "node tools/setup-hooks.mjs"
   },
-  "peerDependencies": {
-    "bpmn-js": ">=17",
-    "diagram-js": ">=14",
-    "@bpmn-io/properties-panel": ">=3",
-    "bpmn-js-properties-panel": ">=5"
-  },
-  "peerDependenciesMeta": {
-    "@bpmn-io/properties-panel": { "optional": true },
-    "bpmn-js-properties-panel": { "optional": true }
-  },
+  "workspaces": [
+    "extension",
+    "demo",
+    "extension/lint/bpmnlint-plugin-fhir-mapping"
+  ],
   "devDependencies": {
-    "bpmn-moddle": "^9.0.1",
-    "bpmnlint": "^11.0.0"
+    "@testing-library/preact": "^3.2.4",
+    "@types/fhir": "^0.0.41",
+    "@types/node": "^22.10.0",
+    "bpmn-moddle": "^10.0.0",
+    "bpmnlint": "^11.12.1",
+    "jsdom": "^26.1.0",
+    "vitest": "^3.1.1"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
   }
 }

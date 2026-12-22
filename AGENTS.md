@@ -1,45 +1,107 @@
-# AGENTS.md
+# AGENTS.md — BPMN Extension FHIR Mapping
 
-Canonical context for AI coding agents working in this repository. Tool-specific
-files (e.g. `CLAUDE.md`) import this file; point other agents (Cursor, Codex, …)
-at it too.
+This repository publishes one raw-ESM bpmn-js extension:
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`. It annotates
+BPMN 2.0 elements with HL7 FHIR resource types and profiles as mapping targets.
+Its source and tests live in `extension/`; the private integration demo lives in
+`demo/`. Repository language is English. Node.js 22 or later, ES modules.
 
-## Project
-A template for a custom BPMN 2.0 / bpmn.io extension with automated conformance
-checks. Node 22, ES modules.
+## Quality gate
 
-- `extension/` — the custom extension you author (moddle model descriptor, lint plugin, optional bpmn-js modules).
-- `examples/valid/` and `examples/invalid/` — abstract diagrams used as positive and negative validation fixtures.
-- `tools/` — deterministic checkers; their exit code is the source of truth for pass/fail.
-- `skills/` — agent skills that orchestrate the checkers.
-- `demo/` — private (non-published) bpmn-js modeler playground for trying the extension by hand; an npm workspace. NOT a pass/fail gate.
-- `.devcontainer/` + `.github/workflows/pages.yml` — reproducible dev/Codespaces env and the GitHub Pages deploy for `demo/`.
+Run `npm run verify` before proposing a commit or pull request
+(`npm run validate` is an alias). It combines:
+
+- `npm run check:packages` — publish conventions for `extension/package.json`
+- `npm run check:versions` — coupled release metadata and lockfile versions
+- `npm run check:conformance` — BPMN linting of `examples/valid/`
+  (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
+  `examples/invalid/` must each fail lint (`check:invalid`), `fm:` moddle
+  roundtrip (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
+  validation against BPMN core plus the extension XSD (`xsd:ext`),
+  informational BPMN-core XSD validation (`check:xsd`), and namespace
+  consistency (`check:namespace`)
+- `npm test` — Vitest suite
+
+`npm run lint:invalid` lints the negative fixtures directly and is expected to
+exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
+moddle descriptor.
+
+Install dependencies with `npm install --legacy-peer-deps`.
 
 ## Always do
-- Run `npm run validate` before proposing a commit or PR.
-- Keep custom data in its own namespace; never reuse the `bpmn:` prefix for extension data.
-- Treat `tools/` output as the decision. Do not declare conformance from your own reading of a diagram.
+
+- Run `npm run verify` before proposing a commit or PR.
+- Keep extension data in its own `fm:` namespace; never reuse the `bpmn:`
+  prefix for extension data.
+- Treat `tools/` output as the decision. Do not declare conformance from your
+  own reading of a diagram.
 
 ## Ask first
-- Adding a runtime dependency (extensions should rely on `peerDependencies`).
-- Changing the extension's `uri` or `prefix` (this breaks diagrams already in the wild).
+
+- Adding a runtime dependency to the extension package (it relies on
+  `peerDependencies` and currently has no `dependencies`).
+- Changing the extension's `uri` or `prefix` (this breaks diagrams already in
+  the wild).
 - Editing files under `examples/invalid/` (they must keep failing lint).
 
 ## Never do
-- Never report "XSD passed" as "extension valid" — the XSD does not cover `<extensionElements>`.
-- Never hand-edit the version in `package.json` or `.release-please-manifest.json`; Release Please owns it.
-- Never publish manually or outside the release workflow without an explicit request.
 
-## Commits & releases
-Use [Conventional Commits](https://www.conventionalcommits.org/): `fix:` → patch,
-`feat:` → minor, `feat!:`/`BREAKING CHANGE:` → major. Release Please turns these
-into a release PR and publishes on merge. See `CONTRIBUTING.md`.
+- Never report "XSD passed" as "extension valid". BPMN20.xsd does not cover
+  `<extensionElements>`, and the generated extension XSD checks structure
+  only; semantics are the lint plugin's job.
+- Never hand-edit a released version in `extension/package.json`,
+  `.release-please-manifest.json`, the moddle descriptor, the XSD,
+  `CITATION.cff`, `codemeta.json` or the lockfile; Release Please owns them.
+- Never publish manually or outside the release workflow without an explicit
+  request.
 
-## Commands
-- Full check: `npm run validate`
-- Lint, valid (must pass): `npm run lint:valid`
-- Lint, invalid (must fail): `npm run lint:invalid`
-- Round-trip: `npm run roundtrip`
-- XSD core: `npm run xsd`
-- Extension XSD (optional, structure-only): generate `npm run xsd:gen`, drift-guard `npm run xsd:gen:check`, validate `npm run xsd:ext`
-- Conventions: `npm run conventions`
+## Hard rules
+
+- Store FHIR mapping data only in `fm:` elements under
+  `bpmn:extensionElements`. Do not alter BPMN process semantics and never
+  store mapping meaning in BPMN-DI.
+- The extension may generate `bpmn:TextAnnotation` and `bpmn:Association`
+  artifacts as comments that make mappings visible and printable. Every
+  generated comment is marked with `fm:GeneratedComment`, is derived from the
+  `fm:` data (which stays the single source of truth), and is removed
+  completely — annotation, association and their BPMN-DI — when comments are
+  hidden. Generated-comment layout may set BPMN-DI bounds; that is layout, not
+  meaning.
+- Renaming or removing a moddle type or property, or changing the `uri` or
+  `prefix`, is a breaking change and requires human sign-off. Adding an
+  optional type or property is not breaking.
+- Keep the package ESM-only and preserve the
+  `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package name.
+- Commit only obviously synthetic clinical data. Do not copy licensed
+  terminology content into the repository.
+- Compatibility with
+  [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
+  is a contract: `fm:` and `mt:` data coexist on one BPMN element, and
+  `fm:ElementMapping.annotationRef` refers to an `mt:Annotation` id. Never
+  modify or remove foreign extension elements. That package is not a
+  dependency.
+
+## Repository layout
+
+- `extension/` — published package (`src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/`)
+- `extension/src/moddle/fhir-mapping.json` — moddle descriptor, the source of truth for the XML format
+- `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
+- `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate)
+- `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures
+- `tools/` — deterministic conformance and package checks; their exit code is the source of truth
+- `docs/` — architecture (arc42), ADRs, research notes and the bpmn.io primer
+- `.devcontainer/`, `.githooks/`, `.github/workflows/` — dev environment, hooks, CI/release/Pages
+
+## Agent skills
+
+Repository skills live in [`skills/`](skills/README.md) (symlinked into
+`.agents/skills` and `.claude/skills`).
+
+## Commits, branches and releases
+
+Use [Conventional Commits](https://www.conventionalcommits.org/): `fix:` →
+patch, `feat:` → minor, `feat!:` / `BREAKING CHANGE:` → major. Changes land
+through pull requests into `dev` (stacked pull requests are welcome); releases
+are promoted with a separate `dev` to `main` pull request. Release Please turns
+the commits on `main` into a release PR, and the publish workflow publishes on
+release. See `CONTRIBUTING.md`.
