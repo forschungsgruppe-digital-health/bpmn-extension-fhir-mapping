@@ -1,6 +1,455 @@
 /*
  * Stylesheet for the FHIR mapping properties-panel group (`…/properties-panel.css`).
  *
- * Placeholder: the properties-panel implementation adds its rules here. All
- * selectors must be scoped under the `.fm-` class prefix.
+ * All selectors are scoped under `.fhir-mapping` and use the `fm-` class
+ * prefix. Colours come from the custom properties of
+ * @bpmn-io/properties-panel, so the group follows the host theme.
  */
+
+.fhir-mapping {
+  --fm-text: var(--text-base-color, inherit);
+  --fm-muted: var(--description-color, currentColor);
+  --fm-border: var(--input-border-color, currentColor);
+  --fm-surface: var(--group-background-color, transparent);
+  --fm-hover-surface: var(--dropdown-item-hover-background-color, rgba(0, 0, 0, 0.06));
+  --fm-focus-surface: var(--input-focus-background-color, rgba(0, 0, 0, 0.04));
+  --fm-accent: var(--link-color, currentColor);
+  --fm-focus-border: var(--input-focus-border-color, var(--link-color, currentColor));
+  --fm-warning: #8a6500;
+  --fm-warning-surface: #fff3cd;
+
+  padding: 2px 12px 6px;
+  color: var(--fm-text);
+  line-height: 1.4;
+}
+
+.fhir-mapping,
+.fhir-mapping *,
+.fhir-mapping *::before,
+.fhir-mapping *::after {
+  box-sizing: border-box;
+}
+
+.fhir-mapping button,
+.fhir-mapping input,
+.fhir-mapping select {
+  font: inherit;
+}
+
+.fhir-mapping button:focus-visible,
+.fhir-mapping .fm-result:focus-visible {
+  outline: 2px solid var(--fm-focus-border);
+  outline-offset: 1px;
+}
+
+.fhir-mapping .bio-properties-panel-entry {
+  margin: 0;
+  padding: 0;
+}
+
+.fhir-mapping .bio-properties-panel-label {
+  display: block;
+  margin: 6px 0 2px;
+}
+
+.fhir-mapping .bio-properties-panel-input {
+  width: 100%;
+}
+
+.fhir-mapping .bio-properties-panel-error {
+  margin-top: 4px;
+}
+
+.fhir-mapping ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ─── Generic pieces ─────────────────────────────────────── */
+
+.fhir-mapping .fm-code {
+  color: var(--fm-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.fhir-mapping .fm-tag,
+.fhir-mapping .fm-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--fm-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fm-muted);
+  font-size: 0.8em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.fhir-mapping .fm-tag--kind {
+  border-color: var(--fm-accent);
+  color: var(--fm-accent);
+}
+
+.fhir-mapping button.fm-chip {
+  min-width: 24px;
+  cursor: pointer;
+}
+
+.fhir-mapping button.fm-chip:hover {
+  background: var(--fm-hover-surface);
+}
+
+.fhir-mapping .fm-chip--pressed {
+  border-color: var(--fm-accent);
+  background: var(--fm-accent);
+  color: var(--group-background-color, #fff);
+  font-weight: 600;
+}
+
+.fhir-mapping button.fm-chip--pressed:hover {
+  background: var(--fm-accent);
+  opacity: 0.85;
+}
+
+.fhir-mapping .fm-hint,
+.fhir-mapping .fm-empty {
+  margin: 4px 0;
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-hint:empty {
+  display: none;
+}
+
+.fhir-mapping .fm-warning {
+  color: var(--fm-warning);
+}
+
+.fhir-mapping .fm-row .fm-warning {
+  display: block;
+  margin-top: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--fm-warning-surface);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-button {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--fm-border);
+  border-radius: 3px;
+  background: var(--fm-surface);
+  color: var(--fm-text);
+  cursor: pointer;
+}
+
+.fhir-mapping .fm-button:hover:not(:disabled) {
+  background: var(--fm-hover-surface);
+}
+
+.fhir-mapping .fm-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.fhir-mapping .fm-button--link {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fm-accent);
+}
+
+.fhir-mapping .fm-icon-button {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fm-muted);
+  cursor: pointer;
+  font-size: 1.1em;
+  line-height: 1.2;
+}
+
+.fhir-mapping .fm-icon-button:hover {
+  background: var(--fm-hover-surface);
+  color: var(--fm-accent);
+}
+
+.fhir-mapping .fm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ─── Packages ───────────────────────────────────────────── */
+
+.fhir-mapping .fm-packages__version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fhir-mapping .fm-packages__version .bio-properties-panel-label {
+  margin: 0;
+}
+
+.fhir-mapping .fm-packages__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.fhir-mapping .fm-packages__load {
+  margin-top: 4px;
+  padding-top: 2px;
+  border-top: 1px dashed var(--fm-border);
+}
+
+/* ─── Mapping list ───────────────────────────────────────── */
+
+.fhir-mapping .fm-mapping-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.fhir-mapping .fm-mapping {
+  padding: 6px 8px;
+  border: 1px solid var(--fm-border);
+  border-left: 3px solid var(--fm-accent);
+  border-radius: 4px;
+  background: var(--fm-surface);
+}
+
+.fhir-mapping .fm-mapping--expanded {
+  border-color: var(--fm-focus-border);
+}
+
+.fhir-mapping .fm-mapping__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.fhir-mapping .fm-mapping__type {
+  font-weight: 600;
+}
+
+.fhir-mapping .fm-mapping__edit {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fm-accent);
+  cursor: pointer;
+}
+
+.fhir-mapping .fm-mapping__edit:hover {
+  background: var(--fm-hover-surface);
+}
+
+.fhir-mapping .fm-mapping__label,
+.fhir-mapping .fm-mapping__profile,
+.fhir-mapping .fm-mapping__counts {
+  margin-top: 2px;
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-mapping__profile {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fhir-mapping .fm-details {
+  margin-top: 6px;
+  padding-top: 2px;
+  border-top: 1px solid var(--fm-border);
+}
+
+.fhir-mapping .fm-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 8px 0 0;
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-facts dt {
+  color: var(--fm-muted);
+}
+
+.fhir-mapping .fm-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fhir-mapping .fm-section {
+  margin-top: 10px;
+}
+
+.fhir-mapping .fm-section__title {
+  font-weight: 600;
+}
+
+.fhir-mapping .fm-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--fm-border);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-row__content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fhir-mapping .fm-row__label {
+  display: block;
+}
+
+.fhir-mapping .fm-row__url,
+.fhir-mapping .fm-row__text {
+  color: var(--fm-muted);
+}
+
+.fhir-mapping .fm-row__url {
+  display: block;
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-row__binding {
+  margin-left: 4px;
+}
+
+.fhir-mapping .fm-subform {
+  margin-top: 4px;
+  padding: 2px 8px 8px;
+  border: 1px solid var(--fm-border);
+  border-radius: 4px;
+}
+
+/* ─── Search ─────────────────────────────────────────────── */
+
+.fhir-mapping .fm-add {
+  margin-top: 4px;
+  padding: 2px 8px 8px;
+  border: 1px solid var(--fm-focus-border);
+  border-radius: 4px;
+}
+
+.fhir-mapping .fm-filters {
+  margin: 6px 0 0;
+  padding: 2px 8px 6px;
+  border: 1px solid var(--fm-border);
+  border-radius: 4px;
+}
+
+.fhir-mapping .fm-filters legend {
+  padding: 0 4px;
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.fhir-mapping .fm-filter-row__label {
+  min-width: 62px;
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-inline-field {
+  display: flex;
+  flex: 1 1 140px;
+  align-items: center;
+  gap: 6px;
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-inline-field span {
+  white-space: nowrap;
+}
+
+.fhir-mapping .fm-results {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--fm-border);
+  border-radius: 4px;
+}
+
+.fhir-mapping .fm-results:empty {
+  display: none;
+}
+
+.fhir-mapping .fm-results__group-label {
+  position: sticky;
+  top: 0;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--fm-border);
+  background: var(--fm-surface, #fff);
+  color: var(--fm-muted);
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.fhir-mapping .fm-result {
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.fhir-mapping .fm-result--active {
+  background: var(--fm-hover-surface);
+  box-shadow: inset 3px 0 0 var(--fm-accent);
+}
+
+.fhir-mapping .fm-result__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.fhir-mapping .fm-result__text {
+  color: var(--fm-muted);
+  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-result__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.fhir-mapping .fm-result__package {
+  margin-left: auto;
+  color: var(--fm-muted);
+  font-size: 0.8em;
+}

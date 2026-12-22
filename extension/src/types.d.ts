@@ -162,6 +162,41 @@ export interface FhirMappingConfigOverrides {
   excludeTypes?: string[];
 }
 
+// ─── bpmn-js UI (types of the `…/properties-panel` and `…/diagram` subpaths) ──
+
+/** Optional package loading a catalog may offer; detected at runtime by the properties panel. */
+export interface FhirCatalogLoading {
+  loadPackage?(ref: { name: string; version: string }): Promise<unknown>;
+}
+
+/** Display options of the properties-panel group and the diagram module. */
+export interface FhirMappingPropertiesConfig {
+  showMappings: boolean;
+  showPackages: boolean;
+  showBadges: boolean;
+  showComments: boolean;
+  searchDebounceMs: number;
+  searchLimit: number;
+}
+
+/** Value of the bpmn-js service `fhirMappingServices`. */
+export interface FhirMappingServices {
+  config: Readonly<FhirMappingConfig>;
+  catalog: (FhirCatalog & FhirCatalogLoading) | undefined;
+}
+
+/** Options of `createFhirMappingModule()` (exported from `…/properties-panel`). */
+export interface FhirMappingModuleOptions extends Partial<FhirMappingPropertiesConfig> {
+  catalog?: FhirCatalog & FhirCatalogLoading;
+  config?: FhirMappingConfigOverrides | FhirMappingConfig;
+}
+
+/** bpmn-js services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`. */
+export interface FhirMappingVisibilityService {
+  isVisible(): boolean;
+  setVisible(visible: boolean): void;
+}
+
 // ─── Exports of src/index.js ────────────────────────────────
 
 /** The `fm:` moddle descriptor. Register as `moddleExtensions: { fm: fhirMappingModdle }`. */

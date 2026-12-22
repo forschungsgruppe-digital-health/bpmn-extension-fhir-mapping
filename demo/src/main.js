@@ -10,14 +10,15 @@ import {
   BpmnPropertiesProviderModule
 } from 'bpmn-js-properties-panel';
 
-// The extension under test, wired the way a consumer wires it. For now only the
-// moddle descriptor carries behaviour in the modeler: `fm:` data in a diagram is
-// parsed into typed objects and written back unchanged. The properties-panel
-// and diagram modules are placeholders until those features land.
+// The extension under test, wired the way a consumer wires it: the moddle
+// descriptor makes bpmn-js read and write `fm:` data, and
+// `createFhirMappingModule()` adds the "FHIR mapping" properties-panel group,
+// the `FM` badges and the generated comments. The catalog is a small in-memory
+// stand-in until the package-backed FHIR catalog lands.
 import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle';
-import FhirMappingPropertiesPanelModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
-import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+import { createFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
+import { demoCatalog } from './demo-catalog.js';
 import diagramXML from '../../examples/valid/lab-order.bpmn?raw';
 
 const modeler = new BpmnModeler({
@@ -26,8 +27,10 @@ const modeler = new BpmnModeler({
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
-    FhirMappingPropertiesPanelModule,
-    FhirMappingDiagramModule
+    createFhirMappingModule({
+      catalog: demoCatalog,
+      config: { kinds: [ 'resource', 'profile', 'extension' ] }
+    })
   ],
   moddleExtensions: {
     fm: fhirMappingModdle

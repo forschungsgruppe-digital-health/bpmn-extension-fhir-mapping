@@ -47,8 +47,8 @@ getMappings(element).map(toMappingData);
 |---|---|
 | `.` | Moddle descriptor, mapping helpers, configuration |
 | `./moddle` | Raw JSON moddle descriptor |
-| `./properties-panel` | Properties-panel module (placeholder) |
-| `./diagram` | Generated-comment diagram module (placeholder) |
+| `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module |
+| `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR XML export (placeholder) |
 | `./fhir` | FHIR package loading and catalog (placeholder) |
 | `./properties-panel.css` | Stylesheet for the properties panel |

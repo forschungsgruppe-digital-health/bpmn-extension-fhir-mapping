@@ -19,12 +19,17 @@
  *
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` — main barrel (this page)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle` — raw JSON moddle descriptor
- * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — properties-panel module (planned)
- * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — generated-comment diagram module (planned)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — bpmn-js UI: `createFhirMappingModule()` and the properties-panel module
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — `FM` badge and generated-comment diagram module
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR export (`PlanDefinition` bundle as objects or FHIR XML)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog (planned)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css` — stylesheet for the properties panel
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/types` — standalone TypeScript declarations
+ *
+ * The bpmn-js user interface is not re-exported here: it imports the
+ * properties-panel libraries, which resolve only through a bundler, and this
+ * entry point stays loadable in plain Node.js (for example for the export).
+ * Import `createFhirMappingModule` from the `properties-panel` subpath.
  *
  * @packageDocumentation
  *
