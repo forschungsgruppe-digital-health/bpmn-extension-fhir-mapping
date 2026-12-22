@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generateXsd, extensionTags } from './moddle-to-xsd.mjs';
-import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
+import { namedBpmnFiles, resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 
 const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
 
@@ -36,7 +36,7 @@ const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
 // (process.exit() would skip its cleanup).
 const argv = process.argv.slice(2);
 const files = resolveBpmnFilesOrExit('xsd-ext', argv);
-const scoped = argv.some((a) => a.endsWith('.bpmn'));
+const scoped = namedBpmnFiles(argv).length > 0;
 
 const bpmnXsd = fileURLToPath(
   new URL('../node_modules/bpmn-moddle/resources/bpmn/xsd/BPMN20.xsd', import.meta.url)
@@ -121,7 +121,7 @@ try {
 
   if (exitCode === 0) {
     if (!files.length) {
-      console.error('xsd-ext: no .bpmn files found — nothing was validated.');
+      console.error('No example diagrams found under examples/.');
       exitCode = 1;
     } else {
       for (const file of files) {

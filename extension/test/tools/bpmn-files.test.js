@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MissingBpmnFileError, resolveBpmnFiles } from '../../../tools/bpmn-files.mjs';
+import { MissingBpmnFileError, namedBpmnFiles, resolveBpmnFiles } from '../../../tools/bpmn-files.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const tool = name => join(repoRoot, 'tools', name);
@@ -41,6 +41,10 @@ describe('bpmn file discovery', () => {
   it('returns explicit files and rejects one that does not exist', () => {
     writeFileSync(join(dir, 'a.bpmn'), '');
     expect(resolveBpmnFiles(['--strict', 'a.bpmn'], { cwd: dir })).toEqual(['a.bpmn']);
+    // the one rule for what counts as a named file, shared with the tools that report on it
+    expect(namedBpmnFiles(['--strict', 'b.bpmn', 'README.md', 'a.bpmn'])).toEqual(['b.bpmn', 'a.bpmn']);
+    expect(namedBpmnFiles(['--strict'])).toEqual([]);
+    expect(namedBpmnFiles()).toEqual([]);
     expect(() => resolveBpmnFiles(['a.bpmn', 'nope.bpmn'], { cwd: dir })).toThrow(MissingBpmnFileError);
     expect(() => resolveBpmnFiles(['nope.bpmn'], { cwd: dir })).toThrow(/nope\.bpmn/);
   });
@@ -64,11 +68,34 @@ describe('bpmn file discovery', () => {
     }
   );
 
+  it('validate-xsd.sh reads a named path against the working directory, like the other checks', () => {
+    // a path below the repository root does not exist from elsewhere …
+    const repositoryRelative = runShell('validate-xsd.sh', ['examples/valid/minimal-valid.bpmn'], dir);
+    expect(repositoryRelative.status).toBe(1);
+    expect(repositoryRelative.stderr).toContain('not found: examples/valid/minimal-valid.bpmn');
+
+    // … and a file of the working directory is found, with or without xmllint
+    writeFileSync(join(dir, 'named.bpmn'), readFileSync(join(repoRoot, 'examples/valid/minimal-valid.bpmn'), 'utf8'));
+    const local = runShell('validate-xsd.sh', ['--strict', 'named.bpmn'], dir);
+    expect(local.stderr).not.toContain('not found');
+    expect(local.status).toBe(0);
+    // the same call, as the Node.js validators read it
+    expect(resolveBpmnFiles(['named.bpmn'], { cwd: dir })).toEqual(['named.bpmn']);
+  });
+
   it.skipIf(!hasXmllint)('validate-xsd.sh validates the named file only', () => {
-    const result = runShell('validate-xsd.sh', ['--strict', 'examples/valid/minimal-valid.bpmn'], dir);
+    writeFileSync(join(dir, 'named.bpmn'), readFileSync(join(repoRoot, 'examples/valid/minimal-valid.bpmn'), 'utf8'));
+    const result = runShell('validate-xsd.sh', ['--strict', 'named.bpmn'], dir);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('validating 1 file(s)');
+    expect(result.stdout).toContain('✓ named.bpmn');
+  });
+
+  it.skipIf(!hasXmllint)('validate-xsd.sh validates the repository fixtures from any working directory', () => {
+    const result = runShell('validate-xsd.sh', ['--strict'], dir);
+    expect(result.status).toBe(0);
     expect(result.stdout).toContain('minimal-valid.bpmn');
+    expect(result.stdout).toContain('validate-xsd: OK (BPMN core is schema-valid).');
   });
 
   it.skipIf(!hasXmllint)('validate-xsd-ext.mjs validates the named files and nothing else', () => {

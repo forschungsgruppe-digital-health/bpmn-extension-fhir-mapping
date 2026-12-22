@@ -65,6 +65,18 @@ export class MissingBpmnFileError extends Error {
 }
 
 /**
+ * The `.bpmn` files named on a command line. When there are none the checks
+ * cover the default set, so this is also the answer to "was the run given
+ * files, or did it discover them".
+ *
+ * @param {string[]} argv command-line arguments (may contain flags and paths)
+ * @returns {string[]} the arguments that name a `.bpmn` file, in order
+ */
+export function namedBpmnFiles(argv = []) {
+  return argv.filter((a) => a.endsWith('.bpmn'));
+}
+
+/**
  * @param {string[]} argv command-line arguments (may contain flags and paths)
  * @param {{ root?: string, cwd?: string }} [options] repository root that the
  *   default ROOTS are resolved against, and the directory discovered paths are
@@ -73,7 +85,7 @@ export class MissingBpmnFileError extends Error {
  * @throws {MissingBpmnFileError} when an explicitly named file does not exist
  */
 export function resolveBpmnFiles(argv = [], { root = REPO_ROOT, cwd = process.cwd() } = {}) {
-  const explicit = argv.filter((a) => a.endsWith('.bpmn'));
+  const explicit = namedBpmnFiles(argv);
   if (explicit.length) {
     const missing = explicit.filter((f) => !existsSync(resolve(cwd, f)));
     if (missing.length) throw new MissingBpmnFileError(missing);
