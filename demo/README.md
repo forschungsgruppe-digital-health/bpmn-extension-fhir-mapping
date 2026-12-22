@@ -8,8 +8,9 @@ its composition root `createDefaultFhirMappingModule()`.
 It is a playground for trying the extension by hand. It is not published, and
 it is **not a pass/fail gate**: conformance is decided by `npm run validate`.
 
-> **Preview and evaluation only.** All examples are synthetic. Do not enter
-> patient data.
+> **Not for production use — AI-generated working basis.** See the notice in
+> the [repository README](../README.md). All examples are synthetic. Do not
+> enter patient data.
 
 ```bash
 npm install --legacy-peer-deps   # at the repository root

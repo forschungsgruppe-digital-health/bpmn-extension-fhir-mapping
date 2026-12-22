@@ -1,0 +1,35 @@
+---
+// The notice that the extension is not for production use, above every page:
+// readers often arrive on an inner page from a search engine. The full text is
+// on the start page and in both READMEs; keep them in step.
+// Registered as the `Banner` override in astro.config.mjs.
+import Default from '@astrojs/starlight/components/Banner.astro';
+
+const start = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+const isStart = `${Astro.url.pathname.replace(/\/$/, '')}/` === start;
+---
+
+<p class="site-notice" role="note" data-pagefind-ignore>
+  {/* The spaces are explicit because the build removes line breaks between elements. */}
+  <strong>Not for production use.</strong>{' '}
+  AI-generated working basis (<em>vibe coding</em>), not reviewed line by line.{' '}
+  {!isStart && <a href={start}>Read more</a>}
+</p>
+<Default />
+
+<style>
+  .site-notice {
+    margin: 0;
+    padding: 0.5rem var(--sl-nav-pad-x);
+    border-bottom: 1px solid var(--sl-color-orange);
+    background-color: var(--sl-color-orange-low);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    line-height: var(--sl-line-height-headings);
+    text-align: center;
+    text-wrap: balance;
+  }
+  .site-notice a {
+    color: inherit;
+  }
+</style>

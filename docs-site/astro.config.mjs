@@ -72,8 +72,10 @@ export default defineConfig({
       editLink: { baseUrl: `${REPO}/edit/dev/docs-site/` },
       social: [{ icon: 'github', label: 'GitHub', href: REPO }],
       customCss: ['./src/styles/custom.css'],
-      // Adds the imprint link of TU Dresden below every page.
+      // Banner: the not-for-production notice above every page.
+      // Footer: the imprint link of TU Dresden below every page.
       components: {
+        Banner: './src/components/Banner.astro',
         Footer: './src/components/Footer.astro'
       },
 
