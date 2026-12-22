@@ -52,7 +52,6 @@ describe('analyseScope – nodes and order', () => {
     expect(structure.ordered).toEqual([]);
     expect(structure.roots).toEqual([]);
     expect(structure.liveEdges).toEqual([]);
-    expect(structure.removedEdges).toEqual([]);
     expect(structure.exceptional).toEqual([]);
     expect(structure.implicit).toEqual([]);
     expect(structure.groups.size).toBe(0);
@@ -66,7 +65,7 @@ describe('analyseScope – nodes and order', () => {
     expect(ids(structure.implicit)).toEqual(['S']);
     expect(ids(structure.ordered)).toEqual(['A', 'B']);
     expect(structure.liveEdges.map(edge => edge.conditions)).toEqual([[]]);
-    expect(edgeNames(structure.removedEdges)).toEqual(['B>A']);
+    expect(edgeNames(structure.liveEdges)).toEqual(['A>B']); // without the flow that closes the loop
   });
 
   it('keeps unmapped start and end events implicit and records what follows a start event', () => {
@@ -237,9 +236,9 @@ describe('analyseScope – loops', () => {
       [['S', START], 'A', 'B'],
       ['S>A', 'A>B', 'B>A']
     );
-    expect(edgeNames(structure.removedEdges)).toEqual(['B>A']);
-    expect(structure.removedEdges[0].removed).toBe(true);
+    // the structure holds the edges that are left; the removed one is in the warning
     expect(edgeNames(structure.liveEdges)).toEqual(['A>B']);
+    expect(structure.liveEdges.every(edge => !edge.removed)).toBe(true);
     expect(ids(structure.ordered)).toEqual(['A', 'B']);
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['loop-not-exported', 'B>A']]);
     expect(warnings[0].message).toContain('back to A');
@@ -275,9 +274,8 @@ describe('analyseScope – loops', () => {
 
   it('removes a self loop', () => {
     const { structure, warnings } = analyse(['A'], ['A>A']);
-    expect(edgeNames(structure.removedEdges)).toEqual(['A>A']);
     expect(structure.liveEdges).toEqual([]);
-    expect(warnings.map(warning => warning.code)).toEqual(['loop-not-exported']);
+    expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['loop-not-exported', 'A>A']]);
   });
 });
 

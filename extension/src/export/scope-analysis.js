@@ -1,11 +1,20 @@
 /**
  * Control-flow structure of one BPMN scope (a process or a sub-process).
  *
- * The analysis knows BPMN and graphs, not FHIR. It decides which flow nodes
- * stand for themselves, contracts converging gateways, removes the sequence
- * flows that close a loop, orders the nodes and finds the gateways whose
- * branches can be nested. `plan-definition.js` turns the result into
- * `PlanDefinition.action`.
+ * The analysis works on BPMN and on graphs and builds no FHIR. It decides
+ * which flow nodes stand for themselves, contracts converging gateways,
+ * removes the sequence flows that close a loop, orders the nodes and finds
+ * the gateways whose branches can be nested. `plan-definition.js` turns the
+ * result into `PlanDefinition.action`.
+ *
+ * It is nevertheless a step of the export and not a general BPMN analysis:
+ * what it contracts, removes and leaves out is the export's decision about
+ * what a `PlanDefinition` can carry. That is why the gateway types the export
+ * has no encoding for are named here, and why the warnings it sends are
+ * worded for the reader of an export ("PlanDefinition cannot express loops").
+ * The emitter shares the list of gateway types and reports
+ * `unsupported-gateway` as well: here for a converging gateway that is
+ * contracted, there for a diverging one that becomes a plain action.
  *
  * Of a flow node it reads the type and the `id`, of a sequence flow
  * `sourceRef`, `targetRef` and the `id`. Everything else comes in through the
@@ -19,7 +28,9 @@ import { is, isAny } from './bpmn-reader.js';
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 
 /**
- * Gateway types the export has no encoding for.
+ * Gateway types the export has no encoding for. A converging one is
+ * contracted like any other join and reported by the analysis; a diverging
+ * one is exported as a plain action and reported by the emitter.
  *
  * @internal
  */
@@ -45,7 +56,8 @@ const ROOT = Symbol('root');
  * @property {ModdleElement} flow - The sequence flow that leaves `from`.
  * @property {unknown[]} conditions - Conditions of the flows on the path, in order.
  * @property {boolean} direct - `true` when `flow` leads to `to` without a gateway in between.
- * @property {boolean} removed - `true` when the edge closes a loop.
+ * @property {boolean} removed - `true` when the edge closes a loop. Such an
+ *   edge is reported as `loop-not-exported` and is not part of the result.
  * @property {boolean} nesting - `true` when the edge is expressed by nesting
  *   `to` in a branch of the gateway `from`.
  */
@@ -74,7 +86,6 @@ const ROOT = Symbol('root');
  *   The container of every action node: a branch, or the top level (which has
  *   no `gateway`).
  * @property {ScopeEdge[]} liveEdges - Edges that do not close a loop.
- * @property {ScopeEdge[]} removedEdges - Edges that close a loop.
  * @property {ModdleElement[]} exceptional - Nodes reached only through a boundary event.
  * @property {Map<ModdleElement, ModdleElement[]>} boundaryTargets - What
  *   follows each boundary event.
@@ -96,6 +107,9 @@ const ROOT = Symbol('root');
  *   values on. Defaults to "no condition".
  * @property {(warning: { code: string, elementId?: string, message: string }) => void} [warn]
  *   Receives what the structure cannot keep, in the order it is found.
+ *   Defaults to dropping the warnings, for a caller that wants the structure
+ *   only; the export always passes its own, so that nothing is left out
+ *   without a warning.
  */
 
 /** Outgoing sequence flows of every node; flows that leave the scope are reported. */
@@ -425,7 +439,6 @@ export function analyseScope(nodes, flows, options = {}) {
     groups,
     containers,
     liveEdges,
-    removedEdges: edges.filter(edge => edge.removed),
     exceptional,
     boundaryTargets,
     implicit: nodes.filter(node => kind.get(node) === 'implicit'),
