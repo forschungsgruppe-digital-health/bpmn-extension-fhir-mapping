@@ -48,6 +48,11 @@ const { entries, total } = await catalog.search({
   `loadTimeout` (60 s by default, `0` for no limit; kind `timeout`), is
   reported by `getLoadErrors()` and `onError`; it does not break the catalog.
   `autoLoad: false` forbids these requests.
+- **Pre-built indexes.** A configured package whose index is passed in
+  `indexes` is not requested, provided the index has the configured version.
+  An index of another version does not stand in for it: the configured version
+  is loaded like any other configured package, within `loadTimeout`. Indexes
+  of packages that are not configured are added as they are.
 - **Identity of a download.** A package loaded from a registry must be the
   package that was asked for: an archive whose `package.json` states another
   name or version is rejected (kind `format`).
@@ -73,6 +78,19 @@ const { entries, total } = await catalog.search({
 
 `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to
 the plain-data form of `fm:Mapping` and `fm:FhirExtension`.
+
+### How the catalog is put together
+
+`createFhirCatalog()` in `catalog.js` owns the loading policy only: the
+initial packages, their time limit, their order and the load errors. It
+delegates the rest to internal modules that are not part of the public API:
+
+| Module | Responsibility |
+|---|---|
+| `package-sources.js` | Decides where a package comes from: a pre-built index, a bundled index or the registry. One ordered list of sources, asked for the initial packages and for `loadPackage()` alike |
+| `catalog-store.js` | Synchronous store of the packages held: precedence, visible entries, `search` and `get`. Everything it answers is derived from the packages it holds at that moment |
+| `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
+| `catalog-search.js` | Pure filtering and ranking of entries |
 
 ### Entries
 
