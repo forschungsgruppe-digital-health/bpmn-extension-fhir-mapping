@@ -103,7 +103,7 @@ createDefaultFhirMappingModule(
 | `searchDebounceMs` | `200` | Milliseconds the search waits after the last keystroke |
 | `searchLimit` | `50` | Maximum number of search results requested |
 | `catalog` | — | A catalog to use instead of the default one |
-| `fetch`, `autoLoad`, `indexes`, `onError` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
+| `fetch`, `autoLoad`, `indexes`, `onError`, `loadTimeout` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
 
 When you compose the parts yourself, pass the same configuration to both:
 `createFhirCatalog({ config })` and `createFhirMappingModule({ catalog, config })`.

@@ -99,6 +99,23 @@ describe('createDefaultFhirMappingModule', () => {
     expect(fhirMappingModdle.prefix).toBe('fm');
   });
 
+  it('hands every catalog option to the default catalog', async () => {
+    const onError = vi.fn();
+    const stalled = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+    }));
+    await createModeler(createDefaultFhirMappingModule(
+      { packages: [ { name: 'hl7.fhir.r4.core', version: '4.0.1' }, { name: 'example.stalled', version: '1.0.0' } ] },
+      { fetch: stalled, autoLoad: true, indexes: [], onError, loadTimeout: 5 }
+    ));
+    await modeler.get('fhirMappingServices').catalog.ready();
+    expect(stalled).toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'timeout' }),
+      expect.objectContaining({ name: 'example.stalled' })
+    );
+  });
+
   it('wires the bundled R4 catalog, the panel, the badge and the comments without any request', async () => {
     await createModeler(createDefaultFhirMappingModule({}, { fetch: noNetwork, searchDebounceMs: 0 }));
 
