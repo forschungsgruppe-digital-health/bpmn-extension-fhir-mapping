@@ -40,7 +40,7 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | MOD-06 | Every mapping records the FHIR version and the package (name and version) it was selected from. | derived | P0 | A diagram must stay interpretable when the configured default changes; no surveyed work handles several versions (survey conclusion 18). | #5 | available |
 | MOD-07 | An element can carry several mappings, each with an optional role (for example input, output). | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). The role vocabulary is open in `/v1`. | #5 | available |
 | MOD-08 | Every edit of a mapping is one command-stack step and can be undone and redone. | derived | P0 | Expected behaviour of a bpmn-js editor; a direct mutation would corrupt undo. | #5, #13 | available (programmatic API and properties panel) |
-| MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix and names are a data contract (ADR-0002; ADR-0004 of the sibling repository). | #5, #24 | proposed (ADR-0002) |
+| MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix and names are a data contract (ADR-0002; ADR-0004 of the sibling repository). | #5, #24 | available (ADR-0002) |
 | MOD-10 | Editing `fm:` data never modifies or removes extension elements of another namespace. | derived | P0 | Coexistence with other extensions on the same element. | #5, #20 | available |
 
 ## FHIR — FHIR versions, packages and catalog

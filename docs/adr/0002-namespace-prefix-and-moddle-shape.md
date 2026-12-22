@@ -1,8 +1,8 @@
 # ADR-0002: Namespace, prefix and moddle shape of the FHIR mapping extension
 
-- **Status:** proposed — awaiting maintainer sign-off
+- **Status:** accepted
 - **Date:** 2026-12-21
-- **Deciders:** maintainers (not yet decided)
+- **Deciders:** maintainer (decision of 2026-12-22)
 - **Related:** [ADR-0001](0001-versioning-and-release-please.md); ADR-0004 of
   [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology/blob/main/docs/adr/0004-namespace-authority-and-versioning.md)
 
@@ -33,9 +33,10 @@ Constraints:
 
 ## Decision
 
-This ADR is **proposed**. The repository implements it so that work can
-proceed, and no release has been published; until a maintainer accepts it, the
-shape below may still change without a migration.
+The namespace URI, the prefix `fm` and the types and attributes below are
+**accepted**. They are a data contract: renaming or removing one of them needs
+a new namespace version and a migration path. Adding an optional type or
+attribute does not.
 
 ### Namespace and prefix
 
@@ -138,16 +139,18 @@ that the JavaScript tooling accepts must not be rejected by XSD consumers.
   cross-extension lint rule or a UI hint (follow-up).
 - The repository name and its Pages path become part of the data contract.
 
-## Open points for the maintainer
+## Open points
 
-1. Accept prefix `fm` and the namespace URI as proposed?
-2. Is the attribute set of `fm:Mapping` sufficient, in particular `role` as a
-   free token rather than a closed value set?
-3. Should `value`/`valueType` be enough for `/v1`, or does the export need
+None of these needs a change of the accepted names; each can be settled by a
+lint rule or an additional optional attribute.
+
+1. Should `role` stay a free token or get a closed value set
+   ([#45](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/45))?
+2. Should `value`/`valueType` be enough for `/v1`, or does the export need
    structured values (for example FHIRPath expressions or a reference to a FHIR
    `StructureMap`)? Structured values can be added later as optional
    properties without a new namespace.
-4. Should mapping ids be unique per element (as linted) or per diagram (as
+3. Should mapping ids be unique per element (as linted) or per diagram (as
    minted)?
 
 ## Alternatives considered

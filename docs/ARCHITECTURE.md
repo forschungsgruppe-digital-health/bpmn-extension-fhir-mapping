@@ -18,7 +18,7 @@ FHIR mappings use the `fm:` namespace
 `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` and are stored
 exclusively in standard BPMN `extensionElements`, without altering BPMN
 process semantics or storing mapping meaning in BPMN-DI. The format is
-proposed in [ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md).
+decided in [ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md).
 
 ## Chapters
 

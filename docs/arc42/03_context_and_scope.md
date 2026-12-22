@@ -47,7 +47,7 @@ graph TB
 
 | Interface | Direction | Format | State |
 |---|---|---|---|
-| BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available; format proposed |
+| BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available |
 | bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | available; composition root `createDefaultFhirMappingModule` (`…/modeler`) |
 | FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition` JSON) | available; optional, the core packages are bundled |
 | FHIR XML export | outbound | FHIR XML | available (R4, R4B; R5 experimental) |

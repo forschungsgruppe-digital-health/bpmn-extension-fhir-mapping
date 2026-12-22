@@ -18,7 +18,7 @@ a prerequisite for reading a diagram.
 
 | Goal or constraint | Strategy | Decision record |
 |---|---|---|
-| Diagrams stay valid BPMN for any tool | Standard `extensionElements` only; own namespace `fm:`; no sidecar file; no meaning in BPMN-DI | [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) (proposed) |
+| Diagrams stay valid BPMN for any tool | Standard `extensionElements` only; own namespace `fm:`; no sidecar file; no meaning in BPMN-DI | [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) |
 | One definition of the format | The moddle descriptor is the source of truth; the XML Schema, the namespace page and the lint fixtures are generated from it or checked against it | ADR-0002; `tools/moddle-to-xsd.mjs` |
 | Integrability | One publishable raw-ESM package with peer dependencies only; a one-call composition root for the default setup, `createDefaultFhirMappingModule()`, on its own entry point `…/modeler` so that the main entry point stays loadable in plain Node.js | `extension/package.json`; `extension/src/modeler/`; issue #19 |
 | A diagram stays interpretable over time | Each mapping pins FHIR version, package name and package version | ADR-0002 |

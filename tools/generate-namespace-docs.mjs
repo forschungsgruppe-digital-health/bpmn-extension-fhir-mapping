@@ -146,7 +146,7 @@ export function renderNamespacePage(descriptor) {
   lines.push('`https://forschungsgruppe-digital-health.github.io/<repository>/ns/<extension>/v<format-major>`.');
   lines.push('');
   lines.push('See [ADR-0002](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/main/docs/adr/0002-namespace-prefix-and-moddle-shape.md)');
-  lines.push('for the format decision, which is **proposed** until a maintainer accepts it, and');
+  lines.push('for the format decision and');
   lines.push('[ADR-0004 of bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology/blob/main/docs/adr/0004-namespace-authority-and-versioning.md)');
   lines.push('for the namespace authority and versioning convention of the extension family.');
   lines.push('');
