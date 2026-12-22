@@ -4,8 +4,12 @@ import { h } from 'preact';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/preact';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMappingConfig } from '../../src/config/mapping-config.js';
+import { MAPPING_ROLES } from '../../src/core/roles.js';
 import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
+import { createFhirPackageIndex } from '../../src/fhir/index.js';
+import { SYNTHETIC_IG, structureDefinition, syntheticIgResources } from '../fhir/helpers/packages.js';
+import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { FM_NS, MT_NS, createModdle, setup } from '../helpers/moddle.js';
 import { mockPropertiesPanel, mockUseService, translate } from '../helpers/properties-panel-mocks.js';
 import { createStubCatalog } from '../helpers/stub-catalog.js';
@@ -24,6 +28,24 @@ let ShowAsCommentEntry;
 let ShowBadgesEntry;
 
 const ALL_KINDS = createMappingConfig({ kinds: [ 'resource', 'profile', 'extension' ] });
+
+/** The real catalog: the R4 core package and a synthetic implementation guide with an unknown workflow pattern. */
+function createRealCatalog() {
+  const guide = createFhirPackageIndex(SYNTHETIC_IG, [
+    ...syntheticIgResources(),
+    structureDefinition({
+      id: 'synthetic-pathway', name: 'SyntheticPathway', type: 'Task', workflow: 'Synthetic-Pattern',
+      category: 'Synthetic.Pathways &amp; Plans', fmm: 3, standardsStatus: 'draft'
+    })
+  ]);
+  // Supplied, but only loaded when somebody asks for it.
+  const second = createFhirPackageIndex({ ...SYNTHETIC_IG, name: 'example.second.ig' }, [
+    structureDefinition({ id: 'aaa', name: 'AaaSynthetic', url: 'http://example.org/second/aaa' })
+  ]);
+  return createFixtureCatalog({
+    config: { ...ALL_KINDS, packages: [ 'example.synthetic.ig@1.2.3' ] }, indexes: [ guide, second ]
+  });
+}
 
 function createContext({ withTerminology = false, config = ALL_KINDS, catalog = createStubCatalog(), ...services } = {}) {
   const context = setup({ withTerminology });
@@ -62,6 +84,17 @@ const mappingsOf = (context) => getMappings(context.element).map(toMappingData);
 const options = () => [ ...document.querySelectorAll('.fm-result[role="option"]') ];
 const optionNames = () => options().map(option => option.querySelector('.fm-code').textContent);
 const searchInput = () => document.querySelector('input[role="combobox"]');
+const searchStatus = () => document.querySelector('.fm-search__status').textContent;
+const chip = (title) => [ ...document.querySelectorAll('button.fm-chip') ].find(node => node.title === title);
+const press = async (title) => {
+  await act(async () => { fireEvent.click(chip(title)); });
+  await waitFor(() => expect(searchInput().getAttribute('aria-busy')).toBeNull());
+};
+const choose = async (label, value) => {
+  await act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); });
+  await waitFor(() => expect(searchInput().getAttribute('aria-busy')).toBeNull());
+};
+const optionTexts = (label) => [ ...screen.getByLabelText(label).options ].map(option => option.textContent);
 
 async function openSearch() {
   fireEvent.click(screen.getByRole('button', { name: '+ Add mapping' }));
@@ -69,7 +102,7 @@ async function openSearch() {
 }
 
 async function typeSearch(text) {
-  fireEvent.input(searchInput(), { target: { value: text } });
+  await act(async () => { fireEvent.input(searchInput(), { target: { value: text } }); });
   await waitFor(() => expect(searchInput().getAttribute('aria-busy')).toBeNull());
 }
 
@@ -162,30 +195,34 @@ describe('FHIR mapping properties panel', () => {
       expect(screen.getByText('No FHIR catalog is configured; mappings cannot be searched.')).not.toBeNull();
     });
 
-    it('lists catalog entries grouped by level with name, title, kind, package, level and workflow pattern', async () => {
+    it('lists catalog entries grouped by category with name, title, kind, package and workflow pattern', async () => {
       const context = createContext();
       const view = render(h(MappingListEntry, { element: context.element }));
       await openSearch();
 
       expect(context.catalog.search).toHaveBeenLastCalledWith(
         { kinds: [ 'resource', 'profile', 'extension' ], limit: 50 },
-        { signal: expect.any(AbortSignal) }
+        { signal: expect.any(AbortSignal), wait: false }
       );
       expect([ ...view.container.querySelectorAll('.fm-results__group-label') ].map(node => node.textContent)).toEqual([
-        'Level 1: Foundation',
-        'Level 2: Implementation support',
-        'Level 3: Administration',
-        'Level 4: Record-keeping and data exchange',
-        'Level 5: Clinical reasoning',
-        'No level'
+        'Base · Individuals',
+        'Base · Workflow',
+        'Clinical · Care Provision',
+        'Clinical · Diagnostics',
+        'Clinical · Summary',
+        'Foundation · Conformance',
+        'Foundation · Other',
+        'Not stated'
       ]);
       expect(screen.getByRole('status').textContent).toBe('12 result(s)');
+      // This catalog has no facets(), so there is nothing to filter by.
+      expect(view.container.querySelectorAll('.fm-filters button.fm-chip')).toHaveLength(0);
+      expect(screen.getByLabelText('Group by').value).toBe('categories');
 
       const profile = options().find(option => option.textContent.includes('SyntheticVitalSign'));
       expect(profile.textContent).toContain('Synthetic vital sign profile');
       expect(profile.textContent).toContain('Profile');
       expect(profile.textContent).toContain('Observation');
-      expect(profile.textContent).toContain('L4');
       expect(profile.textContent).toContain('Event');
       expect(profile.textContent).toContain('synthetic.example.ig@0.1.0');
     });
@@ -204,7 +241,6 @@ describe('FHIR mapping properties panel', () => {
       expect(input.getAttribute('aria-controls')).toBe(listbox.id);
       expect(input.getAttribute('aria-activedescendant')).toBe(options()[0].id);
       expect(options()[0].getAttribute('aria-selected')).toBe('true');
-      expect(screen.getByRole('group', { name: 'Level' }).querySelectorAll('button[aria-pressed="false"]')).toHaveLength(5);
 
       fireEvent.keyDown(input, { key: 'Escape' });
       await waitFor(() => expect(searchInput()).toBeNull());
@@ -212,88 +248,200 @@ describe('FHIR mapping properties panel', () => {
       expect(context.commandStack.canUndo()).toBe(false);
     });
 
-    it('filters by level, workflow pattern and kind without storing the filter in the diagram', async () => {
-      const context = createContext();
+    it('offers what the packages state as filters, with counts, and stores nothing in the diagram', async () => {
+      const catalog = createRealCatalog();
+      const context = createContext({ catalog });
       render(h(MappingListEntry, { element: context.element }));
       await openSearch();
       const before = await xmlOf(context);
+      const { workflowPatterns } = await catalog.facets({ kinds: ALL_KINDS.kinds });
 
-      fireEvent.click(screen.getByRole('button', { name: '4' }));
-      await waitFor(() => expect(optionNames()).toEqual(
-        [ 'Observation', 'Procedure', 'ServiceRequest', 'Task', 'SyntheticVitalSign' ]
-      ));
-      expect(screen.getByRole('button', { name: '4' }).getAttribute('aria-pressed')).toBe('true');
-      expect(screen.getByRole('button', { name: '4' }).title).toBe('Level 4: Record-keeping and data exchange');
+      // Every pattern of the packages, also one nobody has heard of, and "not stated" last.
+      const patterns = () => [ ...screen.getByRole('group', { name: 'Workflow pattern' }).querySelectorAll('button') ];
+      expect(patterns().map(node => node.textContent)).toEqual([
+        ...workflowPatterns.slice(0, -1)
+          .map(({ value, count }) => `${value[0].toUpperCase()}${value.slice(1)} (${count})`),
+        `Not stated (${workflowPatterns.at(-1).count})`
+      ]);
+      expect(chip('Workflow pattern: Synthetic-pattern')).toBeDefined();
+      expect(patterns().every(node => node.getAttribute('aria-pressed') === 'false')).toBe(true);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Request' }));
-      await waitFor(() => expect(optionNames()).toEqual([ 'ServiceRequest', 'Task' ]));
-      expect(context.catalog.search).toHaveBeenLastCalledWith(
-        { kinds: [ 'resource', 'profile', 'extension' ], levels: [ 4 ], workflowPatterns: [ 'request' ], limit: 50 },
-        expect.anything()
-      );
+      await press('Workflow pattern: Synthetic-pattern');
+      expect(chip('Workflow pattern: Synthetic-pattern').getAttribute('aria-pressed')).toBe('true');
+      expect(optionNames()).toEqual([ 'SyntheticPathway' ]);
+      // Several values of one criterion are alternatives.
+      await press('Workflow pattern: Definition');
+      expect(optionNames()).toContain('PlanDefinition');
+      expect(optionNames()).toContain('SyntheticPathway');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Request' }));
-      fireEvent.click(screen.getByRole('button', { name: '4' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
-      await waitFor(() => expect(optionNames()).toEqual([ 'SyntheticVitalSign' ]));
+      // Criteria are combined; the counts follow.
+      await press('Kind: Profile');
+      expect(optionNames()).toContain('SyntheticPathway');
+      expect(optionNames()).not.toContain('PlanDefinition');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Other' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Definition' }));
-      await waitFor(() => expect(optionNames()).toContain('PlanDefinition'));
-      expect(optionNames()).toContain('Patient');
-      expect(optionNames()).not.toContain('Observation');
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull());
+      await waitFor(() => expect(searchStatus()).toMatch(/^Showing 50 of /));
+      expect(document.activeElement).toBe(searchInput());
+
+      // A category of the package: the group, its subgroups, entities decoded.
+      const categories = optionTexts('Category');
+      expect(categories[0]).toBe('All');
+      expect(categories.at(-1)).toMatch(/^Not stated \(/);
+      const position = categories.indexOf('Synthetic (1)');
+      expect(categories[position + 1]).toBe('\u00a0\u00a0Pathways & Plans (1)');
+      await choose('Category', JSON.stringify('Synthetic.Pathways & Plans'));
+      expect(optionNames()).toEqual([ 'SyntheticPathway' ]);
+      await choose('Category', JSON.stringify('Clinical'));
+      expect(optionNames()).toContain('Observation');
+      await choose('Category', JSON.stringify(null));
+      await typeSearch('syntheticanywhere');
+      expect(optionNames()).toEqual([ 'syntheticanywhere' ]);
+      await choose('Category', '');
+      await typeSearch('');
+
+      // The less common criteria are one step away.
+      expect(screen.getByText('More filters').closest('details').open).toBe(false);
+      expect(optionTexts('Maturity').slice(0, 3).join()).toMatch(/^All,FMM 0 \(\d+\),FMM 1 \(\d+\)$/);
+      await choose('Maturity', JSON.stringify('3'));
+      await choose('Standards status', JSON.stringify('draft'));
+      await choose('Package', JSON.stringify('example.synthetic.ig'));
+      expect(optionNames()).toEqual([ 'SyntheticPathway' ]);
+      expect(screen.getByText('More filters (3 set)')).not.toBeNull();
+      expect(optionTexts('Resource type')).toContain('Task (1)');
+      // One FHIR version is no choice.
+      expect(screen.queryByLabelText('FHIR version')).toBeNull();
 
       expect(await xmlOf(context)).toBe(before);
       expect(context.commandStack.canUndo()).toBe(false);
     });
 
-    it('regroups results by workflow pattern and by kind', async () => {
-      const context = createContext();
+    it('regroups results by every criterion of the packages', async () => {
+      const context = createContext({ catalog: createRealCatalog() });
       const view = render(h(MappingListEntry, { element: context.element }));
       await openSearch();
       const labels = () => [ ...view.container.querySelectorAll('.fm-results__group-label') ].map(node => node.textContent);
+      const groupBy = value => fireEvent.change(screen.getByLabelText('Group by'), { target: { value } });
+      expect(optionTexts('Group by')).toEqual([
+        'Kind', 'Workflow pattern', 'Category', 'Resource type', 'Maturity', 'Standards status', 'Package',
+        'FHIR version', 'No grouping'
+      ]);
+      await typeSearch('task');
 
-      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'workflowPattern' } });
-      expect(labels()).toEqual([ 'Request', 'Definition', 'Event', 'Other' ]);
-      expect(optionNames().slice(0, 2)).toEqual([ 'ServiceRequest', 'Task' ]);
-      expect(screen.getByRole('group', { name: 'Request' })).not.toBeNull();
-
-      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'kind' } });
-      expect(labels()).toEqual([ 'Resource', 'Profile', 'Extension' ]);
-
-      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'none' } });
+      groupBy('workflowPatterns');
+      expect(labels()).toContain('Synthetic-pattern');
+      groupBy('kinds');
+      // the best match for the text comes first
+      expect(labels()[0]).toBe('Resource');
+      expect(optionNames()[0]).toBe('Task');
+      expect([ ...labels() ].sort()).toEqual([ 'Extension', 'Profile', 'Resource' ]);
+      groupBy('packages');
+      expect([ ...labels() ].sort()).toEqual([ 'example.synthetic.ig', 'hl7.fhir.r4.core' ]);
+      groupBy('fhirVersions');
+      expect(labels()).toEqual([ 'R4' ]);
+      const count = options().length;
+      groupBy('none');
       expect(labels()).toEqual([]);
-      expect(options()).toHaveLength(12);
+      expect(options()).toHaveLength(count);
+
+      await typeSearch('synthetic');
+      groupBy('maturities');
+      expect(labels()).toEqual(expect.arrayContaining([ 'FMM 3', 'Not stated' ]));
+      groupBy('standardsStatuses');
+      expect(labels()).toContain('draft');
+      groupBy('types');
+      expect(labels()).toEqual(expect.arrayContaining([ 'Extension', 'Observation', 'ServiceRequest', 'Task' ]));
     });
 
-    it('offers only the configured kinds and a FHIR version choice when the catalog holds several', async () => {
+    it('drops a filter whose value is no longer offered', async () => {
+      const catalog = createFixtureCatalog({ config: { fhirVersions: [ 'R4', 'R5' ] } });
+      const context = createContext({ catalog, config: createMappingConfig() });
+      render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+      await choose('FHIR version', JSON.stringify('5.0.0'));
+      await typeSearch('Transport');
+      expect(optionNames()).toEqual([ 'Transport' ]);
+
+      await act(() => catalog.setFhirVersions([ 'R4' ]));
+      await waitFor(() => expect(searchStatus()).toBe('No matching FHIR definitions found.'));
+      await typeSearch('Observation');
+      expect(optionNames()).toContain('Observation');
+    });
+
+    it('keeps the text and the selected result while packages arrive', async () => {
+      const catalog = createRealCatalog();
+      const context = createContext({ catalog });
+      render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+      await typeSearch('synthetic');
+      fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+      const active = () => document.querySelector('.fm-result[aria-selected="true"] .fm-code').textContent;
+      const selected = active();
+
+      await act(() => catalog.loadPackage({ name: 'example.second.ig' }));
+      await waitFor(() => expect(optionNames()).toContain('AaaSynthetic'));
+      expect(searchInput().value).toBe('synthetic');
+      expect(active()).toBe(selected);
+    });
+
+    it('searches a catalog that does not merge or name FHIR versions', async () => {
       const catalog = createStubCatalog({
         packages: [
           { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1' },
           { name: 'hl7.fhir.r5.core', version: '5.0.0', fhirVersion: '5.0.0' }
         ]
       });
+      const r4 = { name: 'Task', type: 'Task', url: 'http://hl7.org/fhir/StructureDefinition/Task', kind: 'resource', fhirVersion: '4.0.1', package: {} };
+      catalog.search.mockResolvedValue({ entries: [ r4, { ...r4, fhirVersion: '5.0.0' } ], total: 2 });
       const context = createContext({ catalog, config: createMappingConfig({ kinds: [ 'resource' ] }) });
       render(h(MappingListEntry, { element: context.element }));
       await openSearch();
 
       expect(screen.queryByRole('group', { name: 'Kind' })).toBeNull();
-      expect(catalog.search).toHaveBeenLastCalledWith(
-        { kinds: [ 'resource' ], fhirVersions: [ '4.0.1' ], limit: 50 },
-        expect.anything()
-      );
-      expect(optionNames()).not.toContain('SyntheticVitalSign');
+      expect(catalog.search).toHaveBeenLastCalledWith({ kinds: [ 'resource' ], limit: 50 }, expect.anything());
+      expect(options().map(option => option.querySelector('.fm-tag--version').textContent)).toEqual([ '✓ R4', '✓ R5' ]);
+      fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+      fireEvent.keyDown(searchInput(), { key: 'Enter' });
+      expect(mappingsOf(context)).toMatchObject([ { resourceType: 'Task', fhirVersion: '5.0.0' } ]);
+    });
 
-      const versions = screen.getByLabelText('FHIR version');
-      expect([ ...versions.options ].map(option => option.textContent.trim()))
-        .toEqual([ 'All versions', 'R4 (4.0.1)', 'R5 (5.0.0)' ]);
-      fireEvent.change(versions, { target: { value: '5.0.0' } });
-      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('No matching FHIR definitions found.'));
-      expect(catalog.search).toHaveBeenLastCalledWith(
-        { kinds: [ 'resource' ], fhirVersions: [ '5.0.0' ], limit: 50 },
-        expect.anything()
-      );
+    it('maps a result for the chosen versions with one action', async () => {
+      const catalog = createFixtureCatalog({ config: { fhirVersions: [ 'R4', 'R4B', 'R5' ] } });
+      const context = createContext({ catalog, config: createMappingConfig({ fhirVersions: [ 'R4', 'R4B', 'R5' ] }) });
+      const view = render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+      const targets = () => [ ...screen.getByRole('group', { name: 'Map for' }).querySelectorAll('button') ]
+        .map(node => [ node.textContent, node.getAttribute('aria-pressed'), node.getAttribute('aria-disabled') ]);
+      // The default version, and it cannot be the last one switched off.
+      expect(targets()).toEqual([ [ 'R4', 'true', 'true' ], [ 'R4B', 'false', null ], [ 'R5', 'false', null ] ]);
+      fireEvent.click(chip('Map a result for FHIR 4.0.1, where it is defined'));
+      expect(targets()[0][1]).toBe('true');
+
+      fireEvent.click(chip('Map a result for FHIR 5.0.0, where it is defined'));
+      fireEvent.click(chip('Map a result for FHIR 4.0.1, where it is defined'));
+      fireEvent.click(chip('Map a result for FHIR 4.3.0, where it is defined'));
+      expect(targets().map(([ , pressed ]) => pressed)).toEqual([ 'false', 'true', 'true' ]);
+
+      // Defined until R4B: only one of the two chosen versions has it.
+      await typeSearch('DeviceUseStatement');
+      expect([ ...options()[0].querySelectorAll('.fm-tag--version') ].map(node => node.textContent)).toEqual([ 'R4', '✓ R4B' ]);
+      await typeSearch('Observation');
+      fireEvent.click(options()[0]);
+      expect(mappingsOf(context)).toMatchObject([
+        { id: 'fm-map-1', resourceType: 'Observation', fhirVersion: '4.3.0', packageName: 'hl7.fhir.r4b.core' },
+        { id: 'fm-map-2', resourceType: 'Observation', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core' }
+      ]);
+      await waitFor(() => expect(view.container.querySelectorAll('.fm-mapping')).toHaveLength(2));
+      expect(screen.getByRole('button', { name: 'Close mapping Observation (R4B)' })).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit mapping Observation (R5)' })).not.toBeNull();
+
+      // The choice stays for the next mapping.
+      await openSearch();
+      expect(targets().map(([ , pressed ]) => pressed)).toEqual([ 'false', 'true', 'true' ]);
+
+      context.commandStack.undo();
+      expect(mappingsOf(context)).toEqual([]);
+      expect(context.commandStack.canUndo()).toBe(false);
     });
 
     it('adds the keyboard-selected entry as one undoable step and records its origin', async () => {
@@ -381,6 +529,7 @@ describe('FHIR mapping properties panel', () => {
       }));
       render(h(MappingListEntry, { element: context.element }));
       fireEvent.click(screen.getByRole('button', { name: '+ Add mapping' }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
       expect(pending).toHaveLength(1); // the initial listing starts at once
 
       for (const value of [ 'O', 'Ob', 'Obs' ]) {
@@ -404,7 +553,7 @@ describe('FHIR mapping properties panel', () => {
 
       await act(async () => {
         pending[1].resolve({
-          entries: [ { name: 'Observation', type: 'Observation', kind: 'resource', level: 4, package: {} } ],
+          entries: [ { name: 'Observation', type: 'Observation', kind: 'resource', package: {} } ],
           total: 7
         });
       });
@@ -421,7 +570,7 @@ describe('FHIR mapping properties panel', () => {
       });
       const view = render(h(MappingListEntry, { element: context.element }));
       fireEvent.click(screen.getByRole('button', { name: '+ Add mapping' }));
-      expect(signal.aborted).toBe(false);
+      await waitFor(() => expect(signal?.aborted).toBe(false));
       view.unmount();
       expect(signal.aborted).toBe(true);
     });
@@ -545,8 +694,10 @@ describe('FHIR mapping properties panel', () => {
       fireEvent.click(screen.getByRole('button', { name: '+ Add extension from catalog' }));
       await waitFor(() => expect(options().length).toBe(2));
       expect(screen.getByLabelText('Search FHIR extensions')).toBe(searchInput());
-      expect(context.catalog.search).toHaveBeenLastCalledWith({ kinds: [ 'extension' ], limit: 50 }, expect.anything());
-      expect(screen.queryByRole('group', { name: 'Level' })).toBeNull();
+      expect(context.catalog.search).toHaveBeenLastCalledWith(
+        { fhirVersions: [ '4.0.1' ], kinds: [ 'extension' ], limit: 50 }, expect.anything()
+      );
+      expect(screen.queryByLabelText('Group by')).toBeNull();
       fireEvent.click(options()[0]);
 
       const backport = {
@@ -662,6 +813,69 @@ describe('FHIR mapping properties panel', () => {
       expect(focused()).not.toBe(document.body);
     });
 
+    it('offers the roles of the vocabulary and keeps an unknown one until it is changed', async () => {
+      const { context } = await renderWithMapping({ role: 'writes' });
+      openEditor();
+      const role = screen.getByLabelText('Role');
+      expect([ ...role.options ].map(option => option.value)).toEqual([ '', ...MAPPING_ROLES, 'writes' ]);
+      expect(role.value).toBe('writes');
+      expect(role.selectedOptions[0].textContent).toBe('writes (unknown role)');
+
+      fireEvent.change(role, { target: { value: 'performs' } });
+      expect(mappingsOf(context)[0].role).toBe('performs');
+      await waitFor(() => expect([ ...role.options ].map(option => option.value)).toEqual([ '', ...MAPPING_ROLES ]));
+      fireEvent.change(role, { target: { value: '' } });
+      expect(mappingsOf(context)[0].role).toBeUndefined();
+    });
+
+    it('suggests paths and value types from the core package of the mapping', async () => {
+      const suggestions = (label) => [ ...screen.getByLabelText(label).list.options ].map(option => option.value);
+      const openForm = async (data, name) => {
+        const catalog = createFixtureCatalog();
+        await renderWithMapping(data, { catalog });
+        openEditor(name);
+        await act(() => catalog.getReleaseFacts('4.0.1'));
+        fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      };
+      await openForm();
+      await waitFor(() => expect(suggestions('Element path')).toContain('Observation.effective[x]'));
+      expect(screen.getByLabelText('Element path').value).toBe('Observation.code');
+      expect(suggestions('Value type')).toEqual([ 'CodeableConcept' ]);
+      fireEvent.input(screen.getByLabelText('Element path'), { target: { value: 'Observation.value[x]' } });
+      await waitFor(() => expect(suggestions('Value type')).toContain('Quantity'));
+      cleanup();
+
+      // A type without `code`: no wrong path is proposed.
+      await openForm({ resourceType: 'Patient', label: 'Patient' }, 'Patient');
+      expect(screen.getByLabelText('Element path').value).toBe('');
+      expect(screen.getByLabelText('Element path').placeholder).toMatch(/^Patient\./);
+    });
+
+    it.each([
+      [ 'ready', undefined ],
+      [ 'idle', () => ({ status: 'idle', versions: [], packages: [] }) ],
+      [ 'failed', () => ({ status: 'failed', versions: [], packages: [] }) ]
+    ])('shows and edits a mapping to a type that is in no loaded package (%s)', async (_, getLoadState) => {
+      const catalog = createStubCatalog();
+      if (getLoadState) Object.assign(catalog, { getLoadState, listPackages: () => [] });
+      const { context } = await renderWithMapping({
+        resourceType: 'SyntheticFutureThing', label: 'Synthetic', fhirVersion: '9.9.9',
+        packageName: 'example.not.loaded', packageVersion: '1.0.0'
+      }, { catalog });
+      const before = await xmlOf(context);
+      openEditor('SyntheticFutureThing');
+      expect(screen.getByText('9.9.9', { selector: 'dd' })).not.toBeNull();
+      expect(screen.getByText('(not loaded)').parentElement.textContent).toBe('example.not.loaded@1.0.0 (not loaded)');
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      expect(screen.getByLabelText('Element path').value).toBe('SyntheticFutureThing.code');
+
+      fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
+      expect(mappingsOf(context)[0].role).toBe('output');
+      context.commandStack.undo();
+      expect(await xmlOf(context)).toBe(before);
+      expect(context.errors).toEqual([]);
+    });
+
     it('hides the extension search when the configuration loads no extensions', async () => {
       await renderWithMapping({}, { config: createMappingConfig() });
       openEditor();
@@ -771,14 +985,34 @@ describe('FHIR mapping properties panel', () => {
     });
   });
 
-  describe('FHIR version and packages', () => {
+  describe('FHIR versions and packages', () => {
+    const items = (view) => [ ...view.container.querySelectorAll('.fm-packages__item') ]
+      .map(item => item.textContent.replace(/\s+/g, ' ').trim());
+    const result = (view) => view.container.querySelector('.fm-packages__result').textContent;
+
+    /** A catalog whose load state the test sets. */
+    function createStatefulCatalog(state) {
+      const catalog = createStubCatalog({ packages: [] });
+      const listeners = new Set();
+      const complete = ({ status, versions = [], packages = [] }) => ({ status, versions, packages });
+      let current = complete(state);
+      return Object.assign(catalog, {
+        getLoadState: () => current,
+        subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+        retry: vi.fn(async () => current),
+        listeners,
+        change(next) { current = complete(next); listeners.forEach(listener => listener()); }
+      });
+    }
+
     it('shows the active FHIR version and the loaded packages, without a load form for a static catalog', () => {
       const context = createContext();
       const view = render(h(PackagesEntry, { element: context.element }));
 
-      expect(view.container.querySelector('.fm-packages__version').textContent).toContain('R4 (4.0.1)');
-      expect([ ...view.container.querySelectorAll('.fm-packages__item') ].map(item => item.textContent.replace(/\s+/g, ' ').trim()))
-        .toEqual([ 'hl7.fhir.r4.core@4.0.1R4', 'synthetic.example.ig@0.1.0R4' ]);
+      expect([ ...view.container.querySelectorAll('.fm-versions .fm-chip') ].map(node => [ node.tagName, node.textContent ]))
+        .toEqual([ [ 'SPAN', 'R4' ] ]);
+      expect(items(view)).toEqual([ 'hl7.fhir.r4.core@4.0.1R4', 'synthetic.example.ig@0.1.0R4' ]);
+      expect(view.container.querySelector('.fm-load-problem')).toBeNull();
       expect(screen.queryByRole('form')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load package' })).toBeNull();
     });
@@ -809,7 +1043,7 @@ describe('FHIR mapping properties panel', () => {
       await waitFor(() => expect(view.container.querySelectorAll('.fm-packages__item')).toHaveLength(3));
       expect(catalog.loadPackage).toHaveBeenCalledWith({ name: 'synthetic.second.ig', version: '2.0.0' });
       expect(changed).toEqual([ { name: 'synthetic.second.ig', version: '2.0.0' } ]);
-      expect(screen.getByRole('status').textContent).toBe('Loaded synthetic.second.ig@2.0.0.');
+      expect(result(view)).toBe('Loaded synthetic.second.ig@2.0.0.');
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByLabelText('Package name').value).toBe('');
     });
@@ -839,13 +1073,12 @@ describe('FHIR mapping properties panel', () => {
       const context = createContext({ catalog });
       const changed = [];
       context.eventBus.on('fhirMapping.packages.changed', (event) => changed.push(event.package));
-      render(h(PackagesEntry, { element: context.element }));
+      const view = render(h(PackagesEntry, { element: context.element }));
 
       fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.second.ig' } });
       fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
 
-      await waitFor(() => expect(screen.getByRole('status').textContent)
-        .toBe('Loaded synthetic.second.ig@2.1.0: 7 definition(s).'));
+      await waitFor(() => expect(result(view)).toBe('Loaded synthetic.second.ig@2.1.0: 7 definition(s).'));
       expect(catalog.loadPackage).toHaveBeenCalledWith({ name: 'synthetic.second.ig', version: 'latest' });
       expect(changed).toEqual([ { name: 'synthetic.second.ig', version: '2.1.0' } ]);
 
@@ -853,29 +1086,116 @@ describe('FHIR mapping properties panel', () => {
       catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.empty.ig', version: '1.0.0', entries: 0 });
       fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.empty.ig' } });
       fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
-      await waitFor(() => expect(screen.getByRole('status').textContent).toBe(
+      await waitFor(() => expect(result(view)).toBe(
         'Loaded synthetic.empty.ig@1.0.0, but it has no definitions of the configured kinds (resource, profile, extension).'
       ));
     });
 
-    it('lists packages once the catalog is ready and shows the ones that failed', async () => {
-      const packages = [];
-      const catalog = createStubCatalog({ packages });
-      let resolveReady;
-      catalog.ready = vi.fn(() => new Promise(resolve => { resolveReady = resolve; }));
-      catalog.getLoadErrors = vi.fn(() => [
-        { package: { name: 'synthetic.missing.ig', version: '9.9.9' }, error: new Error('Synthetic registry failure') }
-      ]);
+    it('follows the load state: waiting, loading, failed, loaded', async () => {
+      const ig = { name: 'synthetic.missing.ig', version: '9.9.9' };
+      const catalog = createStatefulCatalog({ status: 'idle', packages: [ { ...ig, status: 'waiting' } ] });
       const context = createContext({ catalog });
       const view = render(h(PackagesEntry, { element: context.element }));
+      const status = () => view.container.querySelector('.fm-packages__status').textContent;
 
-      expect(screen.getByText('No FHIR package is loaded.')).not.toBeNull();
-      packages.push({ name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1' });
-      await waitFor(() => expect(catalog.ready).toHaveBeenCalled());
-      await act(async () => resolveReady());
-      await waitFor(() => expect(view.container.querySelectorAll('.fm-packages__item')).toHaveLength(1));
-      expect(view.container.querySelector('.fm-packages__errors').textContent.trim())
+      expect(items(view)).toEqual([ 'synthetic.missing.ig@9.9.9not loaded' ]);
+      expect(screen.getByText('The FHIR packages are not loaded yet.')).not.toBeNull();
+      const load = screen.getByRole('button', { name: 'Load FHIR packages' });
+      catalog.retry.mockImplementationOnce(() => new Promise(() => {}));
+      fireEvent.click(load);
+      expect(catalog.retry).toHaveBeenCalledTimes(1);
+
+      await act(() => catalog.change({ status: 'loading', packages: [ { ...ig, status: 'loading' } ] }));
+      expect(items(view)).toEqual([ 'synthetic.missing.ig@9.9.9loading…' ]);
+      expect(status()).toBe('Loading FHIR packages…');
+      expect(load.isConnected).toBe(true);
+      expect(load.getAttribute('aria-disabled')).toBe('true');
+      expect(load.disabled).toBe(false); // it would lose the focus
+      cleanup();
+
+      catalog.change({
+        status: 'failed',
+        packages: [ { ...ig, status: 'failed', error: new Error('Synthetic registry failure') } ]
+      });
+      const second = render(h(PackagesEntry, { element: context.element }));
+      expect(items(second)).toEqual([ 'synthetic.missing.ig@9.9.9failed' ]);
+      expect(screen.getByRole('alert').textContent)
         .toBe('Could not load synthetic.missing.ig@9.9.9: Synthetic registry failure');
+
+      // Another failure: the button is available again and keeps the focus.
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      fireEvent.click(retry);
+      await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBeNull());
+      expect(document.activeElement).toBe(retry);
+
+      catalog.listPackages.mockReturnValue([ { ...ig, fhirVersion: '4.0.1', entries: 3 } ]);
+      await act(() => catalog.change({ status: 'ready', packages: [ { ...ig, status: 'loaded' } ] }));
+      expect(items(second)).toEqual([ 'synthetic.missing.ig@9.9.9R43 definition(s)' ]);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('stops listening to the catalog when the panel goes away or the modeler is destroyed', async () => {
+      const catalog = createStatefulCatalog({ status: 'loading' });
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+      await waitFor(() => expect(catalog.listeners.size).toBe(1));
+      view.unmount();
+      expect(catalog.listeners.size).toBe(0);
+
+      render(h(MappingListEntry, { element: context.element }));
+      await waitFor(() => expect(catalog.listeners.size).toBe(1));
+      context.eventBus.fire('diagram.destroy');
+      expect(catalog.listeners.size).toBe(0);
+    });
+
+    it('switches FHIR versions on and off, but not the last one', async () => {
+      const catalog = createFixtureCatalog();
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+      const group = screen.getByRole('group', { name: 'FHIR versions' });
+      const version = (name) => [ ...group.querySelectorAll('button') ].find(node => node.textContent === name);
+      expect(version('R4').getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(version('R4'));
+      expect(catalog.fhirVersions).toEqual([ '4.0.1' ]);
+
+      await act(async () => { fireEvent.click(version('R5')); });
+      expect(catalog.fhirVersions).toEqual([ '4.0.1', '5.0.0' ]);
+      await waitFor(() => expect(items(view)).toHaveLength(2));
+      expect(version('R4').title).toBe('FHIR 4.0.1, the default for new mappings');
+
+      await act(async () => { fireEvent.click(version('R4')); });
+      expect(catalog.fhirVersions).toEqual([ '5.0.0' ]);
+      await waitFor(() => expect(items(view)[0]).toMatch(/^hl7\.fhir\.r4\.core@4\.0\.1R4\d+ definition\(s\), version not active$/));
+
+      const failure = new Error('Synthetic failure');
+      vi.spyOn(catalog, 'setFhirVersions').mockRejectedValue(failure);
+      fireEvent.click(version('R4B'));
+      expect((await screen.findByRole('alert')).textContent).toBe('Could not switch the FHIR version: Synthetic failure');
+      expect(context.errors).toMatchObject([ { operation: 'setFhirVersions', error: failure } ]);
+    });
+
+    it('fires nothing after the modeler was destroyed during a load', async () => {
+      const catalog = createStubCatalog({ loadable: true });
+      const context = createContext({ catalog });
+      const changed = vi.fn();
+      context.eventBus.on('fhirMapping.packages.changed', changed);
+      render(h(PackagesEntry, { element: context.element }));
+      for (const settle of [ 'resolve', 'reject' ]) {
+        let finish;
+        catalog.loadPackage.mockImplementationOnce(() => new Promise((resolve, reject) => {
+          finish = { resolve, reject }[settle];
+        }));
+        fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.second.ig' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+        await waitFor(() => expect(finish).toBeDefined());
+        context.eventBus.fire('diagram.destroy');
+        await act(async () => finish(new Error('Synthetic late failure')));
+      }
+      expect(changed).not.toHaveBeenCalled();
+      expect(context.errors).toEqual([]);
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('offers only the kinds the catalog holds', async () => {

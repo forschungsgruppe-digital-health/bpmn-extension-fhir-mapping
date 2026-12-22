@@ -1,59 +1,102 @@
 /**
- * Pure helpers of the catalog search: filter vocabulary, query building,
- * and grouping of results. A chosen entry is converted to mapping data by
- * the catalog layer (`toFhirMappingData`, `toFhirExtensionData`).
+ * Pure helpers of the catalog search: what results can be filtered and
+ * grouped by, query building, and the choice of the FHIR versions to map.
+ *
+ * No value is listed here. The values and their numbers come from the catalog
+ * (`facets()`), which reads them from the loaded packages; a value nobody has
+ * seen before is offered like any other. A chosen entry is converted to
+ * mapping data by the catalog layer (`toFhirMappingData`,
+ * `toFhirExtensionData`).
  *
  * @module catalog-utils
  */
 
+import { getFhirVersionName } from '../diagram/generated-comment.js';
+import { CATALOG_KINDS } from '../fhir/catalog-search.js';
+import { compareWorkflowPatterns, splitCategory } from '../fhir/classification.js';
+import { isSameFhirRelease } from '../fhir/versions.js';
+
 /** @typedef {import('../core/types.js').FhirCatalogEntry} FhirCatalogEntry */
+/** @typedef {import('../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
+/** @typedef {import('../core/types.js').FhirCatalogFacetValue} FhirCatalogFacetValue */
+/** @typedef {import('../core/types.js').FhirCatalogMatch} FhirCatalogMatch */
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
+/** @typedef {(template: string, replacements?: object) => string} Translate */
 
 /**
- * The five module levels of the FHIR specification's front page, with the
- * English label of each level.
- */
-export const FHIR_LEVELS = Object.freeze([
-  Object.freeze({ level: 1, label: 'Foundation' }),
-  Object.freeze({ level: 2, label: 'Implementation support' }),
-  Object.freeze({ level: 3, label: 'Administration' }),
-  Object.freeze({ level: 4, label: 'Record-keeping and data exchange' }),
-  Object.freeze({ level: 5, label: 'Clinical reasoning' })
-]);
-
-/** Patterns of the FHIR Workflow module; `other` selects entries without a pattern. */
-export const WORKFLOW_PATTERNS = Object.freeze([
-  Object.freeze({ pattern: 'request', label: 'Request' }),
-  Object.freeze({ pattern: 'definition', label: 'Definition' }),
-  Object.freeze({ pattern: 'event', label: 'Event' }),
-  Object.freeze({ pattern: 'other', label: 'Other' })
-]);
-
-/** Catalog entry kinds. */
-export const ENTRY_KINDS = Object.freeze([
-  Object.freeze({ kind: 'resource', label: 'Resource' }),
-  Object.freeze({ kind: 'profile', label: 'Profile' }),
-  Object.freeze({ kind: 'extension', label: 'Extension' })
-]);
-
-/** Ways to group search results. */
-export const GROUP_BY_OPTIONS = Object.freeze([
-  Object.freeze({ value: 'level', label: 'Level' }),
-  Object.freeze({ value: 'workflowPattern', label: 'Workflow pattern' }),
-  Object.freeze({ value: 'kind', label: 'Kind' }),
-  Object.freeze({ value: 'none', label: 'No grouping' })
-]);
-
-/**
- * Workflow pattern of an entry as a filter key.
+ * Chosen filter values by criterion; a criterion without values does not restrict.
  *
- * @param {FhirCatalogEntry} entry - Catalog entry.
- * @returns {'request'|'definition'|'event'|'other'} The pattern, `other` without one.
+ * @typedef {Record<string, Array<string | null>>} CatalogFilters
  */
-export function getWorkflowPatternKey(entry) {
-  return WORKFLOW_PATTERNS.some(({ pattern }) => pattern === entry?.workflowPattern)
-    ? entry.workflowPattern
-    : 'other';
+
+const collator = new Intl.Collator('en', { numeric: true });
+const capitalise = text => text.charAt(0).toUpperCase() + text.slice(1);
+/** A word of the packages; a host can translate those it knows. */
+const word = (value, translate) => translate(capitalise(value));
+
+/**
+ * What the results can be filtered and grouped by, in display order. `name` is
+ * the criterion of the query and of the facets, `valueOf` the value an entry
+ * is grouped under, `textOf` how a value is shown, `compare` the order of the
+ * groups (alphabetical when omitted).
+ *
+ * @type {ReadonlyArray<{ name: string, label: string, valueOf: (entry: FhirCatalogMatch) => string | null | undefined,
+ *   textOf?: (value: string, translate: Translate) => string, compare?: (a: string, b: string) => number }>}
+ */
+export const CATALOG_CRITERIA = Object.freeze([
+  {
+    name: 'kinds',
+    label: 'Kind',
+    valueOf: entry => entry.kind,
+    textOf: word,
+    compare: (a, b) => CATALOG_KINDS.indexOf(/** @type {any} */ (a)) - CATALOG_KINDS.indexOf(/** @type {any} */ (b))
+  },
+  {
+    name: 'workflowPatterns',
+    label: 'Workflow pattern',
+    valueOf: entry => entry.workflowPattern,
+    textOf: word,
+    compare: compareWorkflowPatterns
+  },
+  {
+    name: 'categories',
+    label: 'Category',
+    valueOf: entry => entry.category,
+    textOf(value, translate) {
+      const { group, subgroup } = /** @type {{ group: string, subgroup?: string }} */ (splitCategory(value));
+      return subgroup ? `${translate(group)} · ${translate(subgroup)}` : translate(group);
+    }
+  },
+  { name: 'types', label: 'Resource type', valueOf: entry => entry.type },
+  {
+    name: 'maturities',
+    label: 'Maturity',
+    valueOf: entry => entry.maturity,
+    textOf: (value, translate) => translate('FMM {level}', { level: value })
+  },
+  { name: 'standardsStatuses', label: 'Standards status', valueOf: entry => entry.standardsStatus },
+  { name: 'packages', label: 'Package', valueOf: entry => entry.package?.name },
+  {
+    name: 'fhirVersions',
+    label: 'FHIR version',
+    // A result that several versions define is listed once, under all of them.
+    valueOf: entry => getReleases(entry).map(release => release.fhirVersion).filter(Boolean).join(' '),
+    textOf: value => value.split(' ').map(getFhirVersionName).join(', ')
+  }
+]);
+
+/**
+ * How a filter value or a group is shown.
+ *
+ * @param {string} name - Name of the criterion.
+ * @param {string | null | undefined} value - The value; nothing or `null` for "not stated".
+ * @param {Translate} translate - The `translate` service.
+ * @returns {string} Display text.
+ */
+export function getValueText(name, value, translate) {
+  if (!value) return translate('Not stated');
+  const criterion = CATALOG_CRITERIA.find(candidate => candidate.name === name);
+  return criterion?.textOf ? criterion.textOf(value, translate) : value;
 }
 
 /**
@@ -72,86 +115,101 @@ export function getEntryLabel(entry) {
  *
  * @param {object} criteria - Search state.
  * @param {string} [criteria.text] - Search text.
- * @param {string[]} [criteria.kinds] - Selected kinds.
- * @param {string[]} [criteria.availableKinds] - Kinds the search may return;
- *   used when no kind is selected.
- * @param {number[]} [criteria.levels] - Selected levels.
- * @param {string[]} [criteria.workflowPatterns] - Selected workflow patterns.
- * @param {string} [criteria.fhirVersion] - FHIR version to restrict to.
+ * @param {ReadonlyArray<string>} criteria.kinds - Kinds the search may return.
+ * @param {CatalogFilters} [criteria.filters] - Chosen filter values.
+ * @param {ReadonlyArray<string>} [criteria.fhirVersions] - FHIR versions to search instead of the active ones.
  * @param {number} [criteria.limit] - Maximum number of results.
  * @returns {FhirCatalogQuery} The query.
  */
-export function buildCatalogQuery({
-  text, kinds, availableKinds, levels, workflowPatterns, fhirVersion, limit
-} = {}) {
-  /** @type {FhirCatalogQuery} */
+export function buildCatalogQuery({ text = '', kinds, filters = {}, fhirVersions, limit }) {
+  /** @type {Record<string, any>} */
   const query = {};
-  const trimmed = (text || '').trim();
-  if (trimmed) query.text = trimmed;
-
-  const allowed = availableKinds?.length ? availableKinds : ENTRY_KINDS.map(({ kind }) => kind);
-  const selectedKinds = (kinds || []).filter(kind => allowed.includes(kind));
-  query.kinds = /** @type {FhirCatalogQuery['kinds']} */ (selectedKinds.length ? selectedKinds : [ ...allowed ]);
-
-  if (levels?.length) query.levels = [ ...levels ].sort((first, second) => first - second);
-  if (workflowPatterns?.length) {
-    // the catalog calls "without a pattern" null
-    query.workflowPatterns = workflowPatterns.map(pattern => (pattern === 'other' ? null : pattern));
+  if (text.trim()) query.text = text.trim();
+  if (fhirVersions?.length) query.fhirVersions = [ ...fhirVersions ];
+  for (const [ name, values ] of Object.entries(filters)) {
+    if (values.length) query[name] = [ ...values ];
   }
-  if (fhirVersion) query.fhirVersions = [ fhirVersion ];
-  if (Number.isSafeInteger(limit) && limit > 0) query.limit = limit;
+  query.kinds = kinds.filter(kind => !query.kinds || query.kinds.includes(kind));
+  if (limit) query.limit = limit;
   return query;
 }
 
+/** The values of a facet with the subgroups behind their group. */
+function flatten(values = []) {
+  return values.flatMap(facet => [ facet, ...(facet.values || []) ]);
+}
+
 /**
- * Group catalog entries for display. Groups follow the order of the filter
- * vocabulary; entries keep their order within a group.
+ * The filter values that can still be chosen. When a package or a FHIR version
+ * goes away, a filter on it would hide everything without being visible.
  *
- * @param {FhirCatalogEntry[]} entries - Search results.
- * @param {'level'|'workflowPattern'|'kind'|'none'} [groupBy] - Grouping criterion.
- * @returns {Array<{ key: string, label: string, replacements?: object, entries: FhirCatalogEntry[] }>}
- *   Non-empty groups. `label` is a `translate()` template, `replacements` its values.
+ * @param {CatalogFilters} filters - Chosen filter values.
+ * @param {ReadonlyArray<string>} fhirVersions - The active FHIR versions.
+ * @param {FhirCatalogFacets} [facets] - What the catalog offers; omitted while that is incomplete.
+ * @returns {CatalogFilters} The same object when every value can be chosen.
  */
-export function groupCatalogEntries(entries, groupBy = 'level') {
-  const list = Array.isArray(entries) ? entries : [];
-  if (!list.length) return [];
+export function keepOfferedValues(filters, fhirVersions, facets) {
+  const isOffered = (name, value) => (name === 'fhirVersions'
+    ? fhirVersions.some(fhirVersion => isSameFhirRelease(fhirVersion, value))
+    : !facets || flatten(facets[name]).some(facet => facet.value === value));
+  const names = Object.keys(filters);
+  if (names.every(name => filters[name].every(value => isOffered(name, value)))) return filters;
+  return Object.fromEntries(names.map(name => [ name, filters[name].filter(value => isOffered(name, value)) ]));
+}
 
-  if (groupBy === 'workflowPattern') {
-    return WORKFLOW_PATTERNS
-      .map(({ pattern, label }) => ({
-        key: `workflowPattern-${pattern}`,
-        label,
-        entries: list.filter(entry => getWorkflowPatternKey(entry) === pattern)
-      }))
-      .filter(group => group.entries.length);
+/**
+ * Group catalog entries for display. Entries keep their order within a group.
+ *
+ * @param {ReadonlyArray<FhirCatalogMatch>} entries - Search results, the best match first.
+ * @param {string} groupBy - Name of a criterion, or `none`.
+ * @param {Translate} translate - The `translate` service.
+ * @param {object} [options] - Order of the groups.
+ * @param {boolean} [options.byRelevance=false] - The group with the best match first. Otherwise
+ *   in the order of the criterion, and what does not state a value last.
+ * @returns {Array<{ label: string, entries: FhirCatalogMatch[] }>} Non-empty groups.
+ */
+export function groupCatalogEntries(entries, groupBy, translate, { byRelevance = false } = {}) {
+  const criterion = CATALOG_CRITERIA.find(candidate => candidate.name === groupBy);
+  if (!criterion) return entries.length ? [ { label: '', entries: [ ...entries ] } ] : [];
+
+  /** @type {Map<string, FhirCatalogMatch[]>} */
+  const groups = new Map();
+  for (const entry of entries) {
+    const value = criterion.valueOf(entry) || '';
+    if (!groups.has(value)) groups.set(value, []);
+    groups.get(value)?.push(entry);
   }
+  const compare = criterion.compare || collator.compare;
+  const ordered = [ ...groups ];
+  if (!byRelevance) ordered.sort(([ a ], [ b ]) => (!a ? 1 : !b ? -1 : compare(a, b)));
+  return ordered.map(([ value, members ]) => ({ label: getValueText(groupBy, value, translate), entries: members }));
+}
 
-  if (groupBy === 'kind') {
-    const known = ENTRY_KINDS.map(({ kind }) => kind);
-    return [
-      ...ENTRY_KINDS.map(({ kind, label }) => ({
-        key: `kind-${kind}`,
-        label,
-        entries: list.filter(entry => entry.kind === kind)
-      })),
-      { key: 'kind-unknown', label: 'Other', entries: list.filter(entry => !known.includes(entry.kind)) }
-    ].filter(group => group.entries.length);
-  }
+/**
+ * The definitions behind a search result, one per FHIR version. A catalog that
+ * does not merge versions returns results without this list.
+ *
+ * @param {FhirCatalogMatch} match - Search result.
+ * @returns {ReadonlyArray<FhirCatalogEntry>} At least one entry.
+ */
+export function getReleases(match) {
+  return match.releases?.length ? match.releases : [ match ];
+}
 
-  if (groupBy === 'level') {
-    const known = FHIR_LEVELS.map(({ level }) => level);
-    return [
-      ...FHIR_LEVELS.map(({ level, label }) => ({
-        key: `level-${level}`,
-        label: `Level {level}: ${label}`,
-        replacements: { level },
-        entries: list.filter(entry => entry.level === level)
-      })),
-      { key: 'level-none', label: 'No level', entries: list.filter(entry => !known.includes(entry.level)) }
-    ].filter(group => group.entries.length);
-  }
-
-  return [ { key: 'all', label: '', entries: list } ];
+/**
+ * The definitions of a search result that are mapped: those of the chosen FHIR
+ * versions or, when none of them has the result, the first one.
+ *
+ * @param {FhirCatalogMatch} match - Search result.
+ * @param {ReadonlyArray<string>} fhirVersions - The chosen FHIR versions.
+ * @returns {FhirCatalogEntry[]} At least one entry.
+ */
+export function getTargetReleases(match, fhirVersions) {
+  const releases = getReleases(match);
+  const chosen = releases.filter(release =>
+    fhirVersions.some(fhirVersion => isSameFhirRelease(fhirVersion, release.fhirVersion))
+  );
+  return chosen.length ? chosen : releases.slice(0, 1);
 }
 
 /**

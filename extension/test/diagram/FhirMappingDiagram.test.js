@@ -7,11 +7,10 @@ import BpmnViewer from 'bpmn-js/lib/Viewer.js';
 import FhirMappingDiagramModule, {
   BADGES_CHANGED_EVENT,
   COMMENTS_CHANGED_EVENT,
-  getFhirReleaseLabel,
   getGeneratedCommentLines,
   isGeneratedComment
 } from '../../src/diagram/index.js';
-import { getCanonicalShortName } from '../../src/diagram/generated-comment.js';
+import { getCanonicalShortName, getFhirVersionName, getMappedVersionNames } from '../../src/diagram/generated-comment.js';
 import { addMapping, removeMapping, updateMapping } from '../../src/services/MappingModeling.js';
 import { getMappings } from '../../src/services/MappingHelper.js';
 import fhirMappingModdle from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
@@ -111,6 +110,19 @@ describe('FM badge', () => {
     expect(badge('A')).toBeNull();
     modeler.get('commandStack').redo();
     expect(badgeCount('A')).toBe('1');
+  });
+
+  it('names the FHIR versions when an element is mapped for more than one', async () => {
+    await createModeler();
+    map('A', [ '4.0.1', '5.0.0' ].map(fhirVersion => ({ resourceType: 'Observation', fhirVersion })));
+    expect(badgeCount('A')).toBe('2');
+    expect(badge('A').getAttribute('aria-label')).toBe('2 FHIR mapping(s) for R4, R5');
+    expect(badge('A').querySelector('title').textContent).toBe('2 FHIR mapping(s) for R4, R5');
+
+    // One undo step for both mappings.
+    modeler.get('commandStack').undo();
+    expect(badge('A')).toBeNull();
+    expect(modeler.get('commandStack').canUndo()).toBe(false);
   });
 
   it('is part of the SVG export and leaves the XML and BPMN-DI free of badge data', async () => {
@@ -268,13 +280,17 @@ describe('FM badge', () => {
 });
 
 describe('generated comment text', () => {
-  it('names FHIR releases and shortens canonical URLs', () => {
-    expect(getFhirReleaseLabel('4.0.1')).toBe('R4');
-    expect(getFhirReleaseLabel('4.3.0')).toBe('R4B');
-    expect(getFhirReleaseLabel('5.0.0')).toBe('R5');
-    expect(getFhirReleaseLabel('3.0.2')).toBe('STU3');
-    expect(getFhirReleaseLabel('9.9.9')).toBe('9.9.9');
-    expect(getFhirReleaseLabel(undefined)).toBe('');
+  it('names FHIR versions and shortens canonical URLs', () => {
+    expect(getFhirVersionName('4.0.1')).toBe('R4');
+    expect(getFhirVersionName('R4B')).toBe('R4B');
+    expect(getFhirVersionName('5.0')).toBe('R5');
+    // A version no release is known for is shown as stored in the diagram.
+    expect(getFhirVersionName('9.9.9')).toBe('9.9.9');
+    expect(getFhirVersionName('constructor')).toBe('constructor');
+    expect(getFhirVersionName(undefined)).toBe('');
+    expect(getMappedVersionNames([
+      { fhirVersion: '5.0.0' }, { fhirVersion: '4.0.1' }, {}, { fhirVersion: '4.0' }
+    ])).toEqual([ 'R5', 'R4' ]);
     expect(getCanonicalShortName('https://example.invalid/fhir/StructureDefinition/synthetic-vitals|1.0.0'))
       .toBe('synthetic-vitals|1.0.0');
     expect(getCanonicalShortName('')).toBe('');

@@ -373,14 +373,13 @@ export interface FhirMappingConfigOverrides {
 
 /** Optional package loading a catalog may offer; detected at runtime by the properties panel. */
 export interface FhirCatalogLoading {
-  /** Loads a package; `version` is `latest` when the user gives none. */
+  /**
+   * Loads a package; `version` is `latest` when the user gives none. A result with `name`,
+   * `version`, `fhirVersion` and `entries` is reported to the user.
+   */
   loadPackage?(ref: { name: string; version?: string }): Promise<unknown>;
   /** Entry kinds the catalog holds; the search offers only these. */
   kinds?: ReadonlyArray<FhirCatalogKind>;
-  /** Resolves when the configured packages are loaded. */
-  ready?(): Promise<void>;
-  /** Configured packages that could not be loaded. */
-  getLoadErrors?(): Array<{ package: { name: string; version?: string }; error: Error }>;
 }
 
 /** Display options of the properties-panel group and the diagram module. */
@@ -395,13 +394,32 @@ export interface FhirMappingPropertiesConfig {
 
 /** Value of the bpmn-js service `fhirMappingServices`. */
 export interface FhirMappingServices {
-  config: Readonly<FhirMappingConfig>;
-  catalog: (FhirCatalog & FhirCatalogLoading) | undefined;
+  /** Current configuration; its FHIR versions are always those the catalog offers. */
+  readonly config: Readonly<FhirMappingConfig>;
+  readonly catalog: (FhirCatalog & FhirCatalogLoading) | undefined;
+  /** Resolves with the load state when nothing is loading any more, also when loading failed. */
+  ready(): Promise<FhirCatalogLoadState>;
+  /**
+   * Makes these FHIR versions the active ones, the default first. Takes effect at once, loads
+   * what is missing and resolves with the load state. Loaded packages stay; mappings in the
+   * diagram do not change. Rejects with a `TypeError` for a version that cannot be activated.
+   */
+  setFhirVersions(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
+  /** Short form of `setFhirVersions()` for a single version. */
+  setFhirVersion(fhirVersion: string): Promise<FhirCatalogLoadState>;
+  /** Replaces the whole configuration, optionally with the catalog for it. */
+  setConfig(
+    config: FhirMappingConfigOverrides | FhirMappingConfig,
+    options?: { catalog?: FhirCatalog & FhirCatalogLoading }
+  ): Promise<FhirCatalogLoadState>;
 }
 
 /** Options of `createFhirMappingModule()` (exported from `…/properties-panel`). */
 export interface FhirMappingModuleOptions extends Partial<FhirMappingPropertiesConfig> {
+  /** Used as given: the FHIR versions it offers are the active ones. */
   catalog?: FhirCatalog & FhirCatalogLoading;
+  /** Creates the catalog for a configuration; gives every modeler its own. */
+  createCatalog?: (config: Readonly<FhirMappingConfig>) => FhirCatalog & FhirCatalogLoading;
   config?: FhirMappingConfigOverrides | FhirMappingConfig;
 }
 
@@ -442,6 +460,12 @@ export declare function addMapping(
   data: FhirMappingData,
   ctx: MappingContext
 ): ModdleElement;
+/** Adds a list of mappings, at least one, in one undo step. */
+export declare function addMapping(
+  element: DiagramElement,
+  data: ReadonlyArray<FhirMappingData>,
+  ctx: MappingContext
+): ModdleElement[];
 export declare function updateMapping(
   element: DiagramElement,
   mappingOrId: ModdleElement | string,

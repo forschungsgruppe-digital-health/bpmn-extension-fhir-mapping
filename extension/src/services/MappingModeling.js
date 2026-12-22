@@ -131,18 +131,59 @@ function buildProperties(moddle, data, target, existing) {
   return properties;
 }
 
+/** The ids of new mappings: as given, otherwise unused in the whole model and in the list itself. */
+function resolveMappingIds(bo, items) {
+  const onElement = new Set(getUsedMappingIds(bo));
+  const given = items.map(item => clean(item.id));
+  for (const id of given) {
+    if (id === undefined) continue;
+    if (!isValidMappingId(id)) {
+      throw new TypeError(`Invalid mapping id "${id}": use letters, digits, ".", "_" and "-".`);
+    }
+    if (onElement.has(id)) {
+      throw new TypeError(`Mapping id "${id}" is already used on this element.`);
+    }
+    onElement.add(id);
+  }
+  if (!given.includes(undefined)) return given;
+
+  const taken = new Set([...collectModelMappingIds(bo), ...onElement]);
+  return given.map(id => {
+    if (id !== undefined) return id;
+    const minted = createMappingId(taken);
+    taken.add(minted);
+    return minted;
+  });
+}
+
+function createMapping(moddle, id, data) {
+  const mapping = moddle.create(FM_TYPES.MAPPING);
+  const properties = { id, ...buildProperties(moddle, data, mapping, null) };
+  validateTarget(properties);
+  for (const [key, value] of Object.entries(properties)) {
+    if (value !== undefined) mapping.set(key, value);
+  }
+  return mapping;
+}
+
 /**
- * Add a FHIR mapping to a BPMN element.
+ * Add one FHIR mapping, or several at once, to a BPMN element.
+ *
+ * A list is added in **one** undo step and only as a whole: when one of its
+ * mappings is invalid, nothing is added. Use it to map an element for several
+ * FHIR versions — every version is a mapping of its own.
  *
  * Creates the `fm:Mappings` container and the `bpmn:extensionElements` when
- * they are missing; existing extension elements stay in place. When `data.id`
- * is omitted, an id that is unused in the whole model is minted.
+ * they are missing; existing extension elements stay in place. A mapping
+ * without `id` gets one that is unused in the whole model.
  *
+ * @template {FhirMappingData | ReadonlyArray<FhirMappingData>} Data
  * @param {DiagramElement} element - bpmn-js diagram element to annotate.
- * @param {FhirMappingData} data - The mapping. Needs a `resourceType` or a `profile`.
+ * @param {Data} data - The mapping, or a list with at least one. Each needs a `resourceType` or a `profile`.
  * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
- * @returns {ModdleElement} The created `fm:Mapping` element.
- * @throws {TypeError} When the data is incomplete, the id is malformed or the
+ * @returns {Data extends ReadonlyArray<FhirMappingData> ? ModdleElement[] : ModdleElement} The
+ *   created `fm:Mapping` element; for a list the created elements in its order.
+ * @throws {TypeError} When the data is incomplete, an id is malformed or an
  *   id is already used on the element.
  * @example
  * ```js
@@ -155,46 +196,39 @@ function buildProperties(moddle, data, target, existing) {
  *   packageVersion: '4.0.1',
  *   role: 'output'
  * }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+ *
+ * // the same resource type for every active FHIR version, in one undo step
+ * const { entries: [ found ] } = await catalog.search({ text: 'Observation', limit: 1 });
+ * addMapping(element, found.releases.map(toFhirMappingData), { moddle, modeling });
  * ```
  * @category Mappings
  */
 export function addMapping(element, data, ctx) {
   const bo = requireElement(element);
   requireContext(ctx, true);
-  if (!data || typeof data !== 'object') {
+  const items = Array.isArray(data) ? data : [data];
+  if (!items.length || items.some(item => !item || typeof item !== 'object')) {
     throw new TypeError('Mapping data is required.');
   }
   const { moddle, modeling } = ctx;
 
-  let id = clean(data.id);
-  if (id === undefined) {
-    id = createMappingId(collectModelMappingIds(bo));
-  } else if (!isValidMappingId(id)) {
-    throw new TypeError(`Invalid mapping id "${id}": use letters, digits, ".", "_" and "-".`);
-  } else if (getUsedMappingIds(bo).includes(id)) {
-    throw new TypeError(`Mapping id "${id}" is already used on this element.`);
-  }
-
-  const mapping = moddle.create(FM_TYPES.MAPPING);
-  const properties = { id, ...buildProperties(moddle, data, mapping, null) };
-  validateTarget(properties);
-  for (const [key, value] of Object.entries(properties)) {
-    if (value !== undefined) mapping.set(key, value);
-  }
+  const ids = resolveMappingIds(bo, items);
+  const mappings = items.map((item, position) => createMapping(moddle, ids[position], item));
+  const result = /** @type {any} */ (Array.isArray(data) ? mappings : mappings[0]);
 
   const container = getMappingsContainer(bo);
   if (container) {
-    mapping.$parent = container;
+    for (const mapping of mappings) mapping.$parent = container;
     modeling.updateModdleProperties(element, container, {
-      values: [...(container.values || []), mapping]
+      values: [...(container.values || []), ...mappings]
     });
-    return mapping;
+    return result;
   }
 
   const extensionElements = bo.extensionElements || moddle.create('bpmn:ExtensionElements');
-  const newContainer = moddle.create(FM_TYPES.MAPPINGS, { values: [mapping] });
+  const newContainer = moddle.create(FM_TYPES.MAPPINGS, { values: [...mappings] });
   newContainer.$parent = extensionElements;
-  mapping.$parent = newContainer;
+  for (const mapping of mappings) mapping.$parent = newContainer;
 
   if (bo.extensionElements) {
     modeling.updateModdleProperties(element, extensionElements, {
@@ -205,7 +239,7 @@ export function addMapping(element, data, ctx) {
     extensionElements.set('values', [newContainer]);
     modeling.updateModdleProperties(element, bo, { extensionElements });
   }
-  return mapping;
+  return result;
 }
 
 /**

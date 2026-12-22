@@ -6,8 +6,9 @@ import {
 import {
   buildCatalogQuery,
   getResultSummary,
-  getWorkflowPatternKey,
-  groupCatalogEntries
+  getTargetReleases,
+  groupCatalogEntries,
+  keepOfferedValues
 } from '../../src/properties-panel/catalog-utils.js';
 import { toFhirExtensionData } from '../../src/fhir/extensions.js';
 import { toFhirMappingData } from '../../src/fhir/mapping-data.js';
@@ -54,49 +55,80 @@ describe('FHIR mapping properties configuration', () => {
 });
 
 describe('catalog query and grouping', () => {
-  it('leaves empty criteria out and falls back to the available kinds', () => {
-    expect(buildCatalogQuery({ text: '  ', availableKinds: [ 'resource' ] }))
+  const identity = (template, replacements = {}) => template.replace(/{([^}]+)}/g, (_, key) => replacements[key]);
+  const grouped = (entries, groupBy) => groupCatalogEntries(entries, groupBy, identity)
+    .map(group => [ group.label, group.entries.map(entry => entry.name) ]);
+
+  it('leaves empty criteria out and searches only the available kinds', () => {
+    expect(buildCatalogQuery({ text: '  ', kinds: [ 'resource' ], filters: { workflowPatterns: [] } }))
       .toEqual({ kinds: [ 'resource' ] });
     expect(buildCatalogQuery({
       text: ' obs ',
-      kinds: [ 'profile', 'extension' ],
-      availableKinds: [ 'resource', 'profile' ],
-      levels: [ 5, 4 ],
-      workflowPatterns: [ 'event', 'other' ],
-      fhirVersion: '4.0.1',
+      kinds: [ 'resource', 'profile' ],
+      filters: { kinds: [ 'profile', 'extension' ], categories: [ 'Clinical' ], workflowPatterns: [ 'event', null ] },
+      fhirVersions: [ '4.0.1' ],
       limit: 20
     })).toEqual({
       text: 'obs',
       kinds: [ 'profile' ],
-      levels: [ 4, 5 ],
+      categories: [ 'Clinical' ],
       workflowPatterns: [ 'event', null ],
       fhirVersions: [ '4.0.1' ],
       limit: 20
     });
-    expect(buildCatalogQuery().kinds).toEqual([ 'resource', 'profile', 'extension' ]);
   });
 
-  it('groups by level, workflow pattern and kind in vocabulary order', () => {
-    const entries = [ byName('PlanDefinition'), byName('Observation'), byName('Patient'), byName('SyntheticBackport') ];
+  it('groups by what the entries state, known patterns and kinds first, "Not stated" last', () => {
+    const unknown = { ...byName('Task'), name: 'SyntheticPathway', workflowPattern: 'pathway', maturity: '10' };
+    const entries = [
+      byName('SyntheticBackport'), unknown, byName('PlanDefinition'), { ...byName('Observation'), maturity: '2' }, byName('Patient')
+    ];
 
-    expect(groupCatalogEntries(entries, 'level').map(group => [ group.key, group.entries.map(entry => entry.name) ]))
-      .toEqual([
-        [ 'level-3', [ 'Patient' ] ],
-        [ 'level-4', [ 'Observation' ] ],
-        [ 'level-5', [ 'PlanDefinition' ] ],
-        [ 'level-none', [ 'SyntheticBackport' ] ]
-      ]);
-    expect(groupCatalogEntries(entries, 'level')[0]).toMatchObject({
-      label: 'Level {level}: Administration', replacements: { level: 3 }
-    });
-    expect(groupCatalogEntries(entries, 'workflowPattern').map(group => [ group.label, group.entries.length ]))
-      .toEqual([ [ 'Definition', 1 ], [ 'Event', 1 ], [ 'Other', 2 ] ]);
-    expect(groupCatalogEntries(entries, 'kind').map(group => [ group.label, group.entries.length ]))
-      .toEqual([ [ 'Resource', 3 ], [ 'Extension', 1 ] ]);
-    expect(groupCatalogEntries(entries, 'none')).toHaveLength(1);
-    expect(groupCatalogEntries([], 'level')).toEqual([]);
-    expect(getWorkflowPatternKey({ workflowPattern: null })).toBe('other');
-    expect(getWorkflowPatternKey({ workflowPattern: 'request' })).toBe('request');
+    expect(grouped(entries, 'categories')).toEqual([
+      [ 'Base · Individuals', [ 'Patient' ] ],
+      [ 'Base · Workflow', [ 'SyntheticPathway' ] ],
+      [ 'Clinical · Diagnostics', [ 'Observation' ] ],
+      [ 'Not stated', [ 'SyntheticBackport', 'PlanDefinition' ] ]
+    ]);
+    expect(grouped(entries, 'workflowPatterns')).toEqual([
+      [ 'Definition', [ 'PlanDefinition' ] ],
+      [ 'Event', [ 'Observation' ] ],
+      [ 'Pathway', [ 'SyntheticPathway' ] ],
+      [ 'Not stated', [ 'SyntheticBackport', 'Patient' ] ]
+    ]);
+    expect(grouped(entries, 'kinds').map(([ label, names ]) => [ label, names.length ])).toEqual([ [ 'Resource', 4 ], [ 'Extension', 1 ] ]);
+    // numbers in numeric order
+    expect(grouped(entries, 'maturities').map(([ label ]) => label)).toEqual([ 'FMM 2', 'FMM 10', 'Not stated' ]);
+    expect(grouped([
+      { ...byName('Task'), releases: [ { fhirVersion: '4.0.1' }, { fhirVersion: '5.0.0' } ] }, byName('Observation')
+    ], 'fhirVersions')).toEqual([ [ 'R4', [ 'Observation' ] ], [ 'R4, R5', [ 'Task' ] ] ]);
+    expect(grouped(entries, 'none')).toEqual([ [ '', entries.map(entry => entry.name) ] ]);
+    expect(grouped([], 'categories')).toEqual([]);
+    expect(grouped([], 'none')).toEqual([]);
+
+    // For a text, the group of the best match comes first.
+    expect(groupCatalogEntries(entries, 'workflowPatterns', identity, { byRelevance: true }).map(({ label }) => label))
+      .toEqual([ 'Not stated', 'Pathway', 'Definition', 'Event' ]);
+  });
+
+  it('keeps the filter values the catalog still offers', () => {
+    const facets = { categories: [ { value: 'Clinical', count: 0, values: [ { value: 'Clinical.Summary', count: 0 } ] }, { value: null, count: 1 } ] };
+    const filters = { categories: [ 'Clinical.Summary', null ], fhirVersions: [ '4.0.1' ] };
+    expect(keepOfferedValues(filters, [ '4.0.1' ], facets)).toBe(filters);
+    expect(keepOfferedValues(filters, [ '5.0.0' ], facets)).toEqual({ ...filters, fhirVersions: [] });
+    expect(keepOfferedValues({ categories: [ 'Base', 'Clinical' ] }, [], facets)).toEqual({ categories: [ 'Clinical' ] });
+    // While packages load, a value may still arrive.
+    const early = { categories: [ 'Base' ] };
+    expect(keepOfferedValues(early, [], undefined)).toBe(early);
+  });
+
+  it('maps the chosen FHIR versions of a result, or the first it has', () => {
+    const releases = [ '4.0.1', '4.3.0', '5.0.0' ].map(fhirVersion => ({ ...byName('Observation'), fhirVersion }));
+    const versions = (chosen) => getTargetReleases({ ...releases[0], releases }, chosen).map(({ fhirVersion }) => fhirVersion);
+    expect(versions([ 'R5', '4.0' ])).toEqual([ '4.0.1', '5.0.0' ]);
+    expect(versions([ '3.0.2' ])).toEqual([ '4.0.1' ]);
+    expect(versions([ undefined ])).toEqual([ '4.0.1' ]);
+    expect(getTargetReleases(releases[1], [ '5.0.0' ])).toEqual([ releases[1] ]);
   });
 
   it('records the origin of a chosen entry', () => {

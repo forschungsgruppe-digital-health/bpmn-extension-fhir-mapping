@@ -43,7 +43,6 @@ export { BADGES_CHANGED_EVENT, COMMENTS_CHANGED_EVENT };
 
 export {
   GENERATED_COMMENT_TYPE,
-  getFhirReleaseLabel,
   getGeneratedCommentLines,
   isGeneratedComment
 } from './generated-comment.js';

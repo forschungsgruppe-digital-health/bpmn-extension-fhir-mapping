@@ -10,7 +10,7 @@
 /**
  * @typedef {object} FhirMappingPropertiesConfig - Resolved display options.
  * @property {boolean} showMappings - Show the mapping list of the selected element.
- * @property {boolean} showPackages - Show the active FHIR version and packages.
+ * @property {boolean} showPackages - Show the FHIR versions and packages of the catalog.
  * @property {boolean} showBadges - Draw `FM` badges initially.
  * @property {boolean} showComments - Generate BPMN comments after import when the diagram has none.
  * @property {number} searchDebounceMs - Milliseconds the catalog search waits after the last keystroke.

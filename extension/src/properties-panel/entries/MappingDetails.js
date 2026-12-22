@@ -1,17 +1,49 @@
 import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
-import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
+import { getCanonicalShortName, getFhirVersionName } from '../../diagram/generated-comment.js';
 import { toMappingData } from '../../services/MappingHelper.js';
+import { listPackages } from '../../services/catalog-state.js';
 import { MAPPING_ROLES } from '../../core/roles.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
+import { isSameFhirRelease } from '../../fhir/versions.js';
+import { getTargetReleases } from '../catalog-utils.js';
+import { useCatalogState } from '../useCatalogState.js';
 import { CatalogSearch } from './CatalogSearch.js';
 import { useFocusRestore } from './useFocusRestore.js';
 
-const ROLE_SUGGESTIONS = MAPPING_ROLES;
-const VALUE_TYPE_SUGGESTIONS = [
-  'code', 'string', 'boolean', 'integer', 'decimal', 'uri', 'canonical', 'dateTime',
-  'CodeableConcept', 'Coding', 'Reference', 'Quantity', 'Identifier'
-];
+/**
+ * What the core package of the mapping's FHIR version says about its types,
+ * once it is loaded.
+ *
+ * @param {object} [catalog] - FHIR catalog.
+ * @param {string} [fhirVersion] - FHIR version of the mapping.
+ * @param {object} loadState - Load state of the catalog; asks again when it changes.
+ * @returns {import('../../core/types.js').FhirReleaseFacts | undefined} The
+ *   facts; `undefined` while, or because, the catalog does not have them.
+ */
+function useReleaseFacts(catalog, fhirVersion, loadState) {
+  const [ known, setKnown ] = useState({});
+
+  useEffect(() => {
+    if (!fhirVersion || typeof catalog?.getReleaseFacts !== 'function') return undefined;
+    const controller = new AbortController();
+    const store = facts => {
+      if (!controller.signal.aborted) setKnown({ catalog, fhirVersion, facts });
+    };
+    // Without the core package there are no suggestions; that is not an error here.
+    catalog.getReleaseFacts(fhirVersion, { signal: controller.signal }).then(store, () => store(undefined));
+    return () => controller.abort();
+  }, [ catalog, fhirVersion, loadState ]);
+
+  return known.catalog === catalog && known.fhirVersion === fhirVersion ? known.facts : undefined;
+}
+
+/** The data types a value can have: those of the element or, for an unknown path, of the resource type. */
+function suggestValueTypes(facts, resourceType, path) {
+  const element = facts?.getElement(path);
+  const elements = element ? [ element ] : facts?.getType(resourceType)?.elements || [];
+  return [ ...new Set(elements.flatMap(({ types }) => types.map(({ code }) => code))) ].sort();
+}
 
 /**
  * Label of a form control.
@@ -86,7 +118,13 @@ export function MappingDetails(props) {
     id, mapping, apply, catalog, canSearchExtensions, annotations, searchOptions, translate, eventBus, element
   } = props;
   const data = toMappingData(mapping);
-  const defaultPath = data.resourceType ? `${data.resourceType}.code` : '';
+  const { loadState } = useCatalogState(catalog, eventBus);
+  const facts = useReleaseFacts(catalog, data.fhirVersion, loadState);
+  const typeFacts = facts?.getType(data.resourceType);
+  // Most mappings bind the code of a resource; not every type has one.
+  const codePath = `${data.resourceType}.code`;
+  const defaultPath = data.resourceType && (!typeFacts || facts.getElement(codePath)) ? codePath : '';
+  const examplePath = defaultPath || typeFacts?.elements[0]?.path || translate('Type.element');
 
   const [ extensionSearch, setExtensionSearch ] = useState(false);
   const [ extensionUrl, setExtensionUrl ] = useState('');
@@ -110,7 +148,13 @@ export function MappingDetails(props) {
   }
 
   const annotationIds = annotations.map(annotation => annotation.id);
-  const release = getFhirReleaseLabel(data.fhirVersion);
+  const versionName = getFhirVersionName(data.fhirVersion);
+  const packages = listPackages(catalog);
+  const isPackageMissing = Boolean(data.packageName) && loadState.status !== 'loading'
+    && !packages.some(pkg => pkg.name.toLowerCase() === data.packageName.toLowerCase());
+  // Extensions are written for a FHIR version: offer those of the mapping's, active or not.
+  const { fhirVersion: extensionVersion } =
+    packages.find(pkg => isSameFhirRelease(pkg.fhirVersion, data.fhirVersion)) || {};
 
   function addExtension(extension) {
     if (!extension.url) {
@@ -147,7 +191,7 @@ export function MappingDetails(props) {
     const path = elementForm.path.trim();
     if (!path) {
       setLocalError(translate('Enter a FHIR element path, for example {example}.', {
-        example: defaultPath || 'Observation.code'
+        example: examplePath
       }));
       return;
     }
@@ -182,16 +226,24 @@ export function MappingDetails(props) {
       placeholder: data.resourceType,
       onCommit: (value) => apply({ label: value })
     }),
-    h(CommitInput, {
-      id: `${id}-role`,
-      label: translate('Role'),
-      value: data.role,
-      list: `${id}-roles`,
-      placeholder: translate('for example input, output or performs'),
-      onCommit: (value) => apply({ role: value })
-    }),
-    h('datalist', { id: `${id}-roles` },
-      ROLE_SUGGESTIONS.map(role => h('option', { value: role }))
+    h('div', { class: 'fm-field' },
+      fieldLabel(`${id}-role`, translate('Role')),
+      h('select', {
+        id: `${id}-role`,
+        class: 'bio-properties-panel-input',
+        value: data.role || '',
+        onChange: (event) => {
+          if (apply({ role: event.target.value }) === false) {
+            event.target.value = data.role || '';
+          }
+        }
+      },
+        h('option', { value: '' }, translate('– not set –')),
+        MAPPING_ROLES.map(role => h('option', { value: role }, translate(role))),
+        // A role from the XML that is not in the vocabulary stays until the user changes it.
+        data.role && !MAPPING_ROLES.includes(data.role)
+          && h('option', { value: data.role }, translate('{role} (unknown role)', { role: data.role }))
+      )
     ),
     h('div', { class: 'fm-field' },
       fieldLabel(`${id}-kind`, translate('Kind')),
@@ -220,11 +272,12 @@ export function MappingDetails(props) {
     h('dl', { class: 'fm-facts' },
       h('dt', null, translate('FHIR version')),
       h('dd', null,
-        data.fhirVersion ? (release === data.fhirVersion ? release : `${release} (${data.fhirVersion})`) : '–'
+        versionName === data.fhirVersion ? versionName : versionName ? `${versionName} (${data.fhirVersion})` : '–'
       ),
       h('dt', null, translate('Package')),
       h('dd', null,
-        data.packageName ? `${data.packageName}${data.packageVersion ? `@${data.packageVersion}` : ''}` : '–'
+        data.packageName ? `${data.packageName}${data.packageVersion ? `@${data.packageVersion}` : ''}` : '–',
+        catalog && isPackageMissing && h('span', { class: 'fm-hint' }, ' ', translate('(not loaded)'))
       )
     ),
 
@@ -258,6 +311,7 @@ export function MappingDetails(props) {
           id: `${id}-extension-search`,
           catalog,
           kinds: [ 'extension' ],
+          fhirVersions: extensionVersion ? [ extensionVersion ] : undefined,
           showFilters: false,
           label: translate('Search FHIR extensions'),
           debounceMs: searchOptions.debounceMs,
@@ -267,10 +321,11 @@ export function MappingDetails(props) {
           element,
           onError: setLocalError,
           onCancel: closeExtensionSearch,
-          onSelect: (entry) => {
+          onSelect: (match) => {
+            const [ definition ] = getTargetReleases(match, [ data.fhirVersion ]);
             let extension;
             try {
-              extension = toFhirExtensionData(entry);
+              extension = toFhirExtensionData(definition);
             } catch (conversionError) {
               setLocalError(translate(conversionError.message));
               return;
@@ -369,10 +424,14 @@ export function MappingDetails(props) {
             type: 'text',
             autocomplete: 'off',
             spellcheck: false,
-            placeholder: defaultPath || 'Observation.code',
+            list: `${id}-element-paths`,
+            placeholder: examplePath,
             value: elementForm.path,
             onInput: (event) => setElementForm(current => ({ ...current, path: event.target.value }))
-          })
+          }),
+          h('datalist', { id: `${id}-element-paths` },
+            typeFacts?.elements.map(({ path }) => h('option', { value: path }))
+          )
         ),
         h('div', { class: 'fm-field' },
           fieldLabel(`${id}-element-mode`, translate('Bound to')),
@@ -424,12 +483,12 @@ export function MappingDetails(props) {
                 autocomplete: 'off',
                 spellcheck: false,
                 list: `${id}-value-types`,
-                placeholder: 'code',
                 value: elementForm.valueType,
                 onInput: (event) => setElementForm(current => ({ ...current, valueType: event.target.value }))
               }),
               h('datalist', { id: `${id}-value-types` },
-                VALUE_TYPE_SUGGESTIONS.map(type => h('option', { value: type }))
+                suggestValueTypes(facts, data.resourceType, elementForm.path.trim())
+                  .map(type => h('option', { value: type }))
               )
             )
           ),

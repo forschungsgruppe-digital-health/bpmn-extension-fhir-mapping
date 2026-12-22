@@ -3,14 +3,14 @@ import { vi } from 'vitest';
 const R4 = { name: 'hl7.fhir.r4.core', version: '4.0.1' };
 const SYNTHETIC_IG = { name: 'synthetic.example.ig', version: '0.1.0' };
 
-function resource(name, level, workflowPattern) {
+function resource(name, category, workflowPattern) {
   return {
     name,
     type: name,
     title: name,
     url: `http://hl7.org/fhir/StructureDefinition/${name}`,
     kind: 'resource',
-    level,
+    ...(category && { category }),
     workflowPattern,
     fhirVersion: '4.0.1',
     package: R4
@@ -19,15 +19,15 @@ function resource(name, level, workflowPattern) {
 
 /** Synthetic catalog content: a few core resource types, one profile, two extensions. */
 export const STUB_ENTRIES = Object.freeze([
-  resource('Bundle', 1, null),
-  resource('CapabilityStatement', 2, null),
-  resource('Patient', 3, null),
-  resource('Observation', 4, 'event'),
-  resource('Procedure', 4, 'event'),
-  resource('ServiceRequest', 4, 'request'),
-  resource('Task', 4, 'request'),
-  resource('ActivityDefinition', 5, 'definition'),
-  resource('PlanDefinition', 5, 'definition'),
+  resource('Bundle', 'Foundation.Other', null),
+  resource('CapabilityStatement', 'Foundation.Conformance', null),
+  resource('Patient', 'Base.Individuals', null),
+  resource('Observation', 'Clinical.Diagnostics', 'event'),
+  resource('Procedure', 'Clinical.Summary', 'event'),
+  resource('ServiceRequest', 'Clinical.Care Provision', 'request'),
+  resource('Task', 'Base.Workflow', 'request'),
+  resource('ActivityDefinition', undefined, 'definition'),
+  resource('PlanDefinition', undefined, 'definition'),
   {
     name: 'SyntheticVitalSign',
     type: 'Observation',
@@ -35,7 +35,7 @@ export const STUB_ENTRIES = Object.freeze([
     url: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign',
     kind: 'profile',
     baseDefinition: 'http://hl7.org/fhir/StructureDefinition/Observation',
-    level: 4,
+    category: 'Clinical.Diagnostics',
     workflowPattern: 'event',
     fhirVersion: '4.0.1',
     package: SYNTHETIC_IG
@@ -68,14 +68,15 @@ export function matchesQuery(entry, query = {}) {
   return (!text || [ entry.name, entry.title, entry.type, entry.url ]
     .some(value => (value || '').toLowerCase().includes(text)))
     && (!query.kinds || query.kinds.includes(entry.kind))
-    && (!query.levels || query.levels.includes(entry.level))
     && (!query.workflowPatterns || query.workflowPatterns.includes(pattern))
     && (!query.fhirVersions || query.fhirVersions.includes(entry.fhirVersion))
     && (!query.packages || query.packages.includes(entry.package.name));
 }
 
 /**
- * In-memory `FhirCatalog` with spy functions.
+ * In-memory `FhirCatalog` with spy functions: the required members only, so
+ * no filters, no load state and no FHIR versions to switch. Tests of those use
+ * the real catalog (`createFixtureCatalog()`).
  *
  * @param {object} [options]
  * @param {boolean} [options.loadable] - Add `loadPackage`.

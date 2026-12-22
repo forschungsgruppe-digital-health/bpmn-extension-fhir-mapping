@@ -12,7 +12,7 @@ export const FHIR_MAPPING_GROUP_ID = 'fhir-mapping';
 export const FHIR_MAPPING_ENTRY_ID = 'fhir-mapping';
 /** Entry id of the catalog search. */
 export const FHIR_MAPPING_SEARCH_ENTRY_ID = 'fhir-mapping-search';
-/** Entry id of the FHIR version and package list. */
+/** Entry id of the FHIR versions and the package list. */
 export const FHIR_MAPPING_PACKAGES_ENTRY_ID = 'fhir-mapping-packages';
 /** Entry id of the `FM` badge switch. */
 export const SHOW_BADGES_ENTRY_ID = 'fhir-mapping-show-badges';
@@ -22,16 +22,23 @@ export const SHOW_AS_COMMENT_ENTRY_ID = 'fhir-mapping-show-as-comment';
 /**
  * bpmn-js EventBus event fired when an operation of the FHIR mapping
  * properties panel fails. Payload: `{ element, error, operation }` with
- * `operation` one of `search`, `loadPackage`, `add`, `update`, `remove`.
+ * `operation` one of `search`, `loadPackage`, `setFhirVersions`, `add`,
+ * `update`, `remove`. A configured package that fails to load is not reported
+ * here but in the load state of the catalog.
  *
  * @category Properties panel
  */
 export const FHIR_MAPPING_ERROR_EVENT = 'fhirMapping.error';
 
 /**
- * bpmn-js EventBus event fired after the properties panel loaded a FHIR
- * package into the catalog. Payload: `{ package: { name, version } }`. Hosts
- * that load packages themselves may fire it to refresh the panel.
+ * bpmn-js EventBus event fired when what the catalog offers changes: a package
+ * is loading, was loaded, failed or was removed, the active FHIR versions were
+ * switched, or the catalog was replaced. Payload:
+ * `{ fhirVersions, loadState }`.
+ *
+ * It is fired once more after the user loaded a package in the properties
+ * panel, then with the payload `{ package: { name, version } }`. A host whose
+ * catalog has no `subscribe()` may fire it to refresh the panel.
  *
  * @category Properties panel
  */

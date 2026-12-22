@@ -2,21 +2,28 @@ import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
-import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
+import {
+  getCanonicalShortName,
+  getFhirVersionName,
+  getMappedVersionNames
+} from '../../diagram/generated-comment.js';
+import { getActiveFhirVersions } from '../../services/catalog-state.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
+import { getTargetReleases } from '../catalog-utils.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
 import {
   FHIR_MAPPING_ENTRY_ID,
   FHIR_MAPPING_ERROR_EVENT,
-  FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
   FHIR_MAPPING_SEARCH_ENTRY_ID
 } from '../error-contract.js';
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
+import { useCatalogState } from '../useCatalogState.js';
 import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
 import { CatalogSearch } from './CatalogSearch.js';
+import { FhirVersionChips } from './FhirVersionChips.js';
 import { useFocusRestore } from './useFocusRestore.js';
 import { MappingDetails } from './MappingDetails.js';
 import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
@@ -40,6 +47,12 @@ export function hasDanglingAnnotationRef(mapping, annotationIds) {
  * elements, adds mappings through a type-ahead search over the FHIR catalog,
  * and edits or removes them. All edits go through `addMapping`,
  * `updateMapping` and `removeMapping`, one command-stack step each.
+ *
+ * When several FHIR versions are active, the user chooses for which of them a
+ * result is mapped; that adds one mapping per version in one step. Existing
+ * mappings do not depend on the catalog: they are listed and can be edited
+ * while packages are loading, when loading failed, and when their type or
+ * FHIR version is in no loaded package.
  *
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
@@ -71,15 +84,24 @@ export function MappingListEntry(props) {
   const [ expandedId, setExpandedId ] = useState(null);
   const [ actionError, setActionError ] = useState('');
   const [ searchError, setSearchError ] = useState('');
+  const [ chosenVersions, setChosenVersions ] = useState([]);
   const [ , setRefresh ] = useState(0);
   const addButtonRef = useRef(null);
   const restoreFocus = useRef(false);
   const rootRef = useRef(null);
   const focusAfterRender = useFocusRestore(rootRef);
 
+  // Loaded packages, switched versions and a replaced catalog change what can be searched.
+  useCatalogState(catalog, eventBus);
+  const activeVersions = getActiveFhirVersions(catalog);
+  const stillActive = chosenVersions.filter(fhirVersion => activeVersions.includes(fhirVersion));
+  // Until the user chooses, new mappings are made for the default version.
+  const targetVersions = stillActive.length ? stillActive : activeVersions.slice(0, 1);
+
   const bo = element.businessObject;
   const ctx = { moddle, modeling };
   const mappings = getMappings(bo);
+  const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
   const annotations = getTerminologyAnnotations(bo);
   const annotationIds = annotations.map(annotation => annotation.id);
   const keyOf = (mapping, index) => mapping.id || `#${index}`;
@@ -99,14 +121,8 @@ export function MappingListEntry(props) {
         setRefresh(current => current + 1);
       }
     };
-    // A loaded package or a replaced catalog changes what can be searched.
-    const handleCatalogChanged = () => setRefresh(current => current + 1);
     eventBus.on('elements.changed', handleChanged);
-    eventBus.on(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, handleCatalogChanged);
-    return () => {
-      eventBus.off('elements.changed', handleChanged);
-      eventBus.off(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, handleCatalogChanged);
-    };
+    return () => eventBus.off('elements.changed', handleChanged);
   }, [ eventBus, element ]);
 
   useEffect(() => {
@@ -141,8 +157,9 @@ export function MappingListEntry(props) {
     setSearchError('');
   }
 
-  function handleSelect(entry) {
-    if (entry.kind === 'extension') {
+  /** Add a search result: one mapping for every chosen FHIR version that defines it. */
+  function handleSelect(match) {
+    if (match.kind === 'extension') {
       const target = expanded || (mappings.length === 1 ? mappings[0] : undefined);
       if (!target) {
         setActionError(translate(
@@ -156,12 +173,14 @@ export function MappingListEntry(props) {
         packageName: extension.packageName,
         packageVersion: extension.packageVersion
       }));
-      if (extensions.some(extension => extension.url === entry.url)) {
+      if (extensions.some(extension => extension.url === match.url)) {
         setActionError(translate('This extension is already part of the mapping.'));
         return;
       }
+      // The definition written for the FHIR version of the mapping, if there is one.
+      const [ definition ] = getTargetReleases(match, [ target.fhirVersion ]);
       if (run('update', () => updateMapping(element, target, {
-        extensions: [ ...extensions, toFhirExtensionData(entry) ]
+        extensions: [ ...extensions, toFhirExtensionData(definition) ]
       }, ctx)) !== false) {
         setExpandedId(keyOf(target, mappings.indexOf(target)));
         closeSearch();
@@ -169,9 +188,11 @@ export function MappingListEntry(props) {
       return;
     }
 
-    const created = run('add', () => addMapping(element, toFhirMappingData(entry), ctx));
+    const created = run('add', () => addMapping(
+      element, getTargetReleases(match, targetVersions).map(toFhirMappingData), ctx
+    ));
     if (created !== false) {
-      setExpandedId(created.id);
+      setExpandedId(created[0].id);
       closeSearch();
     }
   }
@@ -189,7 +210,9 @@ export function MappingListEntry(props) {
     const key = keyOf(mapping, index);
     const isExpanded = key === expandedId;
     const name = mapping.resourceType || getCanonicalShortName(mapping.profile) || key;
-    const release = getFhirReleaseLabel(mapping.fhirVersion);
+    const version = getFhirVersionName(mapping.fhirVersion);
+    // Mappings of one type for several versions need the version to be told apart.
+    const fullName = hasSeveralVersions && version ? `${name} (${version})` : name;
     const dangling = hasDanglingAnnotationRef(mapping, annotationIds);
     const extensionCount = (mapping.extensions || []).length;
     const elementCount = (mapping.elements || []).length;
@@ -198,7 +221,7 @@ export function MappingListEntry(props) {
     return h('li', { class: `fm-mapping ${isExpanded ? 'fm-mapping--expanded' : ''}` },
       h('div', { class: 'fm-mapping__header' },
         h('code', { class: 'fm-code fm-mapping__type' }, name),
-        release && h('span', { class: 'fm-tag' }, release),
+        version && h('span', { class: 'fm-tag' }, version),
         mapping.kind === 'profile' && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
         mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
         dangling && h('span', {
@@ -212,13 +235,13 @@ export function MappingListEntry(props) {
           class: 'fm-mapping__edit',
           'aria-expanded': isExpanded ? 'true' : 'false',
           'aria-controls': detailsId,
-          'aria-label': translate(isExpanded ? 'Close mapping {name}' : 'Edit mapping {name}', { name }),
+          'aria-label': translate(isExpanded ? 'Close mapping {name}' : 'Edit mapping {name}', { name: fullName }),
           onClick: () => { setActionError(''); setExpandedId(isExpanded ? null : key); }
         }, isExpanded ? translate('Close') : translate('Edit')),
         h('button', {
           type: 'button',
           class: 'fm-icon-button',
-          'aria-label': translate('Remove mapping {name}', { name }),
+          'aria-label': translate('Remove mapping {name}', { name: fullName }),
           title: translate('Remove'),
           onClick: () => handleRemove(mapping)
         }, '×')
@@ -270,6 +293,18 @@ export function MappingListEntry(props) {
     ),
 
     adding && canSearch && h('div', { class: 'fm-add' },
+      activeVersions.length > 1 && h(FhirVersionChips, {
+        id: `${id}-target-versions-label`,
+        label: translate('Map for'),
+        versions: activeVersions.map(fhirVersion => ({
+          fhirVersion,
+          on: targetVersions.includes(fhirVersion),
+          title: translate('Map a result for FHIR {version}, where it is defined', { version: fhirVersion })
+        })),
+        onToggle: (fhirVersion) => setChosenVersions(targetVersions.includes(fhirVersion)
+          ? targetVersions.filter(other => other !== fhirVersion)
+          : [ ...targetVersions, fhirVersion ])
+      }),
       h(PropertiesPanelErrorEntry, {
         id: FHIR_MAPPING_SEARCH_ENTRY_ID,
         className: 'fm-add__search',
@@ -280,7 +315,7 @@ export function MappingListEntry(props) {
           catalog,
           kinds: availableKinds,
           label: translate('Search FHIR resources and profiles'),
-          defaultFhirVersion: config.fhirVersion,
+          targetVersions: activeVersions.length > 1 ? targetVersions : undefined,
           debounceMs: searchOptions.debounceMs,
           limit: searchOptions.limit,
           translate,
