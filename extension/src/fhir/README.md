@@ -40,9 +40,11 @@ const { entries, total } = await catalog.search({
   `resource` (default), optionally `profile` and `extension`.
 - **Offline first.** Core packages of R4, R4B and R5 come from bundled
   indexes. With the default configuration the catalog is filled synchronously
-  and never touches the network. `loadPackage()` takes a core package from the
-  bundle as well, whether the bundled version, `latest` or no version is asked
-  for; any other version of a core package is requested from the registry.
+  and never touches the network. A core package comes from the bundle whether
+  the bundled version, `latest` or no version is asked for, and wherever it is
+  asked for: in the configured `packages` (`'hl7.fhir.r5.core@latest'` needs no
+  request and is not held back by `autoLoad: false`) and in `loadPackage()`.
+  Any other version of a core package is requested from the registry.
 - **Configured packages.** Other packages listed in the configuration are
   fetched from the configured registry in the background. `search()` and
   `get()` wait for them, at most until the `signal` passed to them aborts
@@ -165,6 +167,23 @@ Profiles inherit level, module and workflow pattern from their resource type
 that is exactly one. Cross-version content that stands in for a resource type
 the release lacks (a profile on `Basic`) is classified as that type in its own
 release.
+
+What a resource type passes on is taken from the packages the catalog holds at
+that moment. When several of them define the type, the first one in the order
+of `listPackages()` speaks for it, and it does so for the profiles and
+extensions of every package, **whatever FHIR release they are written for**:
+the definitions of a type are not kept apart by release here, although the
+entries are. Two consequences:
+
+- Removing or replacing a package can change the classification of the
+  entries of other packages.
+- `addPackage()` and `loadPackage()` put a package at the end of the order,
+  also one that is already held. In a catalog that holds the core packages of
+  two releases, loading the first one again lets the other one speak for the
+  resource types they share. Loading an unchanged package is therefore not
+  always without effect: with R4 and R5 held, reloading R4 changes the
+  workflow pattern of the R4 extension `messageheader-response-request` from
+  none to `event`, because `MessageHeader` follows that pattern in R5 only.
 
 `maturity` (FHIR Maturity Model, `0`–`5`) and `standardsStatus` are extra
 metadata read from the package; they are not the "level".

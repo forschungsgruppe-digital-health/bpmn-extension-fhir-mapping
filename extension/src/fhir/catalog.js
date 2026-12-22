@@ -113,9 +113,10 @@ function resolveConfig(config) {
  * Create a FHIR catalog for a configuration.
  *
  * The catalog starts from the packages of the configuration. A FHIR core
- * package of R4, R4B or R5 comes from the bundled offline index, so the
- * default configuration needs no network at all; R4 resource types are even
- * available synchronously. Any other configured package is fetched from the
+ * package of R4, R4B or R5 comes from the bundled offline index — in the
+ * bundled version or as `latest` — so the default configuration needs no
+ * network at all; R4 resource types are even available synchronously. Any
+ * other configured package is fetched from the
  * configured registry in the background (disable with `autoLoad: false`);
  * `search()` and `get()` wait for these initial packages, and a package that
  * fails to load — or does not arrive within `loadTimeout` — is reported by
