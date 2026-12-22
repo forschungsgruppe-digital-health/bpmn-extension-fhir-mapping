@@ -9,10 +9,10 @@ import {
 import { createModdle } from '../helpers/moddle.js';
 
 describe('default mapping configuration', () => {
-  it('targets FHIR R4 with the core package and resource types only', () => {
+  it('targets FHIR R4 with the core package, resource types and profiles', () => {
     expect(DEFAULT_MAPPING_CONFIG.fhirVersion).toBe('4.0.1');
     expect(DEFAULT_MAPPING_CONFIG.packages).toEqual([{ name: 'hl7.fhir.r4.core', version: '4.0.1' }]);
-    expect(DEFAULT_MAPPING_CONFIG.kinds).toEqual(['resource']);
+    expect(DEFAULT_MAPPING_CONFIG.kinds).toEqual(['resource', 'profile']);
     expect(DEFAULT_MAPPING_CONFIG.registry).toBe('https://packages.fhir.org');
     expect(DEFAULT_MAPPING_CONFIG.excludeTypes).toEqual([]);
     expect(createMappingConfig()).toEqual(DEFAULT_MAPPING_CONFIG);

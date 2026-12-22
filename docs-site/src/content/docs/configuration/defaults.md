@@ -23,7 +23,7 @@ with no arguments. Every value can be overridden; see [Configuration](/configura
 | --- | --- |
 | `fhirVersion` | `4.0.1` |
 | `registry` | `https://packages.fhir.org` |
-| `kinds` | `resource` |
+| `kinds` | `resource`, `profile` |
 
 Packages loaded by default:
 

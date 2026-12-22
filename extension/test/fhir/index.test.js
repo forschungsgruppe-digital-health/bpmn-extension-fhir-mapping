@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const declarations = file => readFileSync(new URL(`../../src/${file}`, import.meta.url), 'utf8');
@@ -12,40 +12,37 @@ describe('…/fhir entry point', () => {
       'DEFAULT_PACKAGE_LIMITS',
       'FHIR_EXTENSION_PACKAGES',
       'FHIR_LEVELS',
+      'FHIR_PACKAGE_INDEX_FORMAT',
       'FHIR_REGISTRIES',
       'FHIR_RELEASES',
       'FhirPackageError',
       'SUPPORTED_FHIR_VERSIONS',
-      'WORKFLOW_PATTERN_OVERRIDES',
       'buildCrossVersionExtensionUrl',
-      'classifyResourceType',
       'clearFhirPackageCache',
       'compareFhirPackageVersions',
       'createFhirCatalog',
       'createFhirPackageIndex',
+      'createFhirReleaseFacts',
+      'createIndexedDbPackageCache',
       'extensionAppliesTo',
       'getFhirExtensionPackages',
       'getFhirPackageUrl',
       'getFhirRelease',
       'getFhirReleaseLabel',
       'getFhirVersionOfCorePackage',
-      'getModulesOfResourceType',
+      'getLevelOfCategory',
       'getPackageFhirVersion',
       'getStructureDefinitionKind',
-      'hasBundledFhirIndex',
       'isCrossVersionExtensionUrl',
       'isFhirPackageError',
       'isFhirPackageIndex',
       'isSupportedFhirVersion',
-      'listFhirModules',
       'listFhirPackageVersions',
-      'loadBundledFhirIndex',
       'loadFhirPackage',
       'normalizeFhirVersion',
       'parseCrossVersionExtensionUrl',
       'readFhirPackageArchive',
       'resolveFhirPackageVersion',
-      'resolveWorkflowPatterns',
       'summarizeStructureDefinition',
       'toFhirExtensionData',
       'toFhirMappingData'
@@ -65,9 +62,10 @@ describe('…/fhir entry point', () => {
   });
 
   it('does not pull Node built-ins into the browser entry point', () => {
-    for (const file of ['index.js', 'catalog.js', 'registry.js', 'package.js', 'tar.js', 'definitions.js',
-      'classification.js', 'bundled-index.js', 'extensions.js', 'versions.js', 'FhirPackageError.js']) {
-      expect(declarations(`fhir/${file}`), file).not.toMatch(/from 'node:|require\(/);
+    const files = readdirSync(new URL('../../src/fhir/', import.meta.url)).filter(file => file.endsWith('.js') && file !== 'node.js');
+    expect(files).toContain('index.js');
+    for (const file of files) {
+      expect(declarations(`fhir/${file}`), file).not.toMatch(/from '(?:node:|\.\/node\.js)|require\(/);
     }
   });
 

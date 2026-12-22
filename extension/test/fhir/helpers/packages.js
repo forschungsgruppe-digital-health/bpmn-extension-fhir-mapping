@@ -242,3 +242,33 @@ export function fakeRegistry(routes) {
   };
   return { fetch, calls };
 }
+
+/** A synthetic type definition with the given elements; paths are relative to the type. */
+export function typeDefinition(type, elements, overrides = {}) {
+  return resourceDefinition(type, {
+    snapshot: {
+      element: [
+        { id: type, path: type, max: '*' },
+        ...elements.map(element => ({ max: '1', ...element, id: `${type}.${element.path}`, path: `${type}.${element.path}` }))
+      ]
+    },
+    ...overrides
+  });
+}
+
+/** A synthetic ValueSet. */
+export function valueSet(id, compose) {
+  return { resourceType: 'ValueSet', id, url: `http://example.org/fhir/ValueSet/${id}`, version: '1.0.0', status: 'active', compose };
+}
+
+/** A synthetic, complete CodeSystem; concepts are codes or concept objects. */
+export function codeSystem(id, concepts) {
+  return {
+    resourceType: 'CodeSystem',
+    id,
+    url: `http://example.org/fhir/CodeSystem/${id}`,
+    status: 'active',
+    content: 'complete',
+    concept: concepts.map(concept => (typeof concept === 'string' ? { code: concept } : concept))
+  };
+}

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 // The composition root in a real bpmn-js modeler with the real properties
-// panel and the REAL catalog built from the bundled FHIR indexes. Nothing
-// here touches the network: registry requests go to a fake `fetch`.
+// panel and the REAL catalog built from the core packages (test/fixtures/fhir).
+// Nothing here touches the network: registry requests go to a fake `fetch`.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_DIAGRAM } from '../helpers/bpmn-js-dom.js';
@@ -11,14 +11,15 @@ import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js
 import { createDefaultFhirMappingModule, fhirMappingModdle } from '../../src/modeler/index.js';
 import { isGeneratedComment } from '../../src/diagram/index.js';
 import { exportFhir, exportFhirXml } from '../../src/export/index.js';
-import { createFhirCatalog } from '../../src/fhir/index.js';
+import { clearFhirPackageCache, createFhirCatalog } from '../../src/fhir/index.js';
 import { DEFAULT_MAPPING_CONFIG, createMappingConfig } from '../../src/config/mapping-config.js';
 import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
+import { fakeIndexedDb } from '../fhir/helpers/indexed-db.js';
 import { fakeRegistry, syntheticIgTarball } from '../fhir/helpers/packages.js';
+import { noNetwork, readCoreIndexes } from '../helpers/fhir-fixtures.js';
 
-const noNetwork = async (url) => {
-  throw new Error(`unexpected network request: ${url}`);
-};
+/** The core packages of all releases are supplied, so no request is needed. */
+const OFFLINE = { fetch: noNetwork, indexes: readCoreIndexes() };
 
 let modeler;
 let panel;
@@ -80,6 +81,8 @@ afterEach(() => {
   modeler?.destroy();
   modeler = undefined;
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+  clearFhirPackageCache();
 });
 
 describe('createDefaultFhirMappingModule', () => {
@@ -116,13 +119,38 @@ describe('createDefaultFhirMappingModule', () => {
     );
   });
 
-  it('wires the bundled R4 catalog, the panel, the badge and the comments without any request', async () => {
-    await createModeler(createDefaultFhirMappingModule({}, { fetch: noNetwork, searchDebounceMs: 0 }));
+  it('keeps what it loads in IndexedDB, unless told otherwise or given an own fetch', async () => {
+    const config = { packages: [ 'example.synthetic.ig@1.2.3' ] };
+    const url = 'https://packages.fhir.org/example.synthetic.ig/1.2.3';
+    const load = async (options) => {
+      clearFhirPackageCache();
+      const indexedDB = fakeIndexedDb();
+      const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
+      vi.stubGlobal('indexedDB', indexedDB);
+      vi.stubGlobal('fetch', fetch);
+      await createModeler(createDefaultFhirMappingModule(config, options?.(fetch)));
+      const { catalog } = modeler.get('fhirMappingServices');
+      await catalog.ready();
+      expect(catalog.getLoadState().status).toBe('ready');
+      expect(calls).toEqual([ url ]);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return indexedDB.databases.size;
+    };
+    expect(await load()).toBe(1);
+    expect(await load(() => ({ cache: false }))).toBe(0);
+    expect(await load(fetch => ({ fetch: (...request) => fetch(...request) }))).toBe(0);
+    const cache = new Map();
+    expect(await load(() => ({ cache }))).toBe(0);
+    expect(cache.size).toBe(1);
+  });
+
+  it('wires the R4 catalog, the panel, the badge and the comments without any request', async () => {
+    await createModeler(createDefaultFhirMappingModule({}, { ...OFFLINE, searchDebounceMs: 0 }));
 
     const services = modeler.get('fhirMappingServices');
     expect(services.config).toEqual(DEFAULT_MAPPING_CONFIG);
     expect(services.catalog.listPackages()).toMatchObject([
-      { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1', source: 'bundled' }
+      { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1', source: 'added' }
     ]);
     expect(modeler.get('fhirMappingBadgeRenderer').isVisible()).toBe(true);
     expect(modeler.get('fhirMappingCommentVisibility').isVisible()).toBe(false);
@@ -136,10 +164,10 @@ describe('createDefaultFhirMappingModule', () => {
     // Search and filters against the real index.
     await openSearch();
     expect(results().length).toBe(50);
-    expect(group().querySelector('.fm-search__status').textContent).toBe('Showing 50 of 146 results');
+    expect(group().querySelector('.fm-search__status').textContent).toBe('Showing 50 of 189 results');
     await type('request');
     await vi.waitFor(() => expect(resultNames()).toContain('ServiceRequest'));
-    const byText = await services.catalog.search({ text: 'request', kinds: [ 'resource' ], limit: 50 });
+    const byText = await services.catalog.search({ text: 'request', kinds: [ 'resource', 'profile' ], limit: 50 });
     expect(resultNames().sort()).toEqual(byText.entries.map(found => found.name).sort());
     const serviceRequest = results().find(result => result.querySelector('.fm-code').textContent === 'ServiceRequest');
     expect(serviceRequest.textContent).toContain('L4');
@@ -147,20 +175,21 @@ describe('createDefaultFhirMappingModule', () => {
     expect(serviceRequest.textContent).toContain('hl7.fhir.r4.core@4.0.1');
 
     await type('');
-    chip('Level 4: Record-keeping and data exchange').click();
+    chip('Level 5: Clinical reasoning').click();
     chip('Workflow pattern: Definition').click();
     await vi.waitFor(() => expect(resultNames()).toContain('PlanDefinition'));
     expect(resultNames()).not.toContain('ServiceRequest');
-    const expected = await services.catalog.search({ kinds: [ 'resource' ], levels: [ 4 ], workflowPatterns: [ 'definition' ] });
+    const expected = await services.catalog.search({ kinds: [ 'resource', 'profile' ], levels: [ 5 ], workflowPatterns: [ 'definition' ] });
     expect(resultNames().sort()).toEqual(expected.entries.map(found => found.name).sort());
-    // With the default kinds there is nothing to choose between.
-    expect(group().querySelector('[role="group"][aria-label="Kind"]')).toBeNull();
+    // The default kinds are resource types and profiles.
+    expect(group().querySelector('[role="group"][aria-label="Kind"]')).not.toBeNull();
 
     // Adding records what the catalog layer says about the entry.
-    chip('Level 4: Record-keeping and data exchange').click();
+    chip('Level 5: Clinical reasoning').click();
     chip('Workflow pattern: Definition').click();
     await type('servicerequest');
-    await vi.waitFor(() => expect(resultNames()).toEqual([ 'ServiceRequest' ]));
+    // the resource type first, then a profile of the core package
+    await vi.waitFor(() => expect(resultNames()).toEqual([ 'ServiceRequest', 'ServiceRequest-Genetics' ]));
     results()[0].click();
     const task = modeler.get('elementRegistry').get('A');
     await vi.waitFor(() => expect(getMappings(task)).toHaveLength(1));
@@ -195,14 +224,13 @@ describe('createDefaultFhirMappingModule', () => {
     expect(xml).toContain('<kind value="ServiceRequest"/>');
   });
 
-  it('offers profiles and extensions of the bundled index when the configuration asks for them', async () => {
+  it('offers extensions as well when the configuration asks for them', async () => {
     await createModeler(createDefaultFhirMappingModule(
       { kinds: [ 'resource', 'profile', 'extension' ] },
-      { fetch: noNetwork, searchDebounceMs: 0 }
+      { ...OFFLINE, searchDebounceMs: 0 }
     ));
     const services = modeler.get('fhirMappingServices');
     await select('A');
-    // The extension definitions are a separate chunk; the package list follows once it is there.
     await vi.waitFor(() => expect(packageItems()).toEqual([ 'hl7.fhir.r4.core@4.0.1' ]));
 
     await openSearch();
@@ -247,7 +275,7 @@ describe('createDefaultFhirMappingModule', () => {
     const { fetch, calls } = fakeRegistry({ [`${registry}/example.synthetic.ig/1.2.3`]: syntheticIgTarball() });
     await createModeler(createDefaultFhirMappingModule(
       { registry, kinds: [ 'resource', 'profile' ] },
-      { fetch, searchDebounceMs: 0 }
+      { ...OFFLINE, fetch, searchDebounceMs: 0 }
     ));
     await select('A');
 
@@ -277,8 +305,8 @@ describe('createDefaultFhirMappingModule', () => {
     });
   });
 
-  it('loads a bundled core package through the panel without a version and without a request', async () => {
-    await createModeler(createDefaultFhirMappingModule({}, { fetch: noNetwork, searchDebounceMs: 0 }));
+  it('loads a supplied core package through the panel without a version and without a request', async () => {
+    await createModeler(createDefaultFhirMappingModule({}, { ...OFFLINE, searchDebounceMs: 0 }));
     await select('A');
 
     const name = [ ...entry('fhir-mapping-packages').querySelectorAll('label') ]
@@ -288,16 +316,16 @@ describe('createDefaultFhirMappingModule', () => {
     await vi.waitFor(() => expect(name.value).toBe('hl7.fhir.r5.core'));
     button('Load package').click();
 
-    // The form asks for "latest"; of a core package that is the bundled version.
+    // The form asks for "latest"; the supplied package answers for that.
     await vi.waitFor(() => expect(packageItems()).toEqual([ 'hl7.fhir.r4.core@4.0.1', 'hl7.fhir.r5.core@5.0.0' ]));
     expect(entry('fhir-mapping-packages').querySelector('[role="status"]').textContent)
       .toMatch(/^Loaded hl7\.fhir\.r5\.core@5\.0\.0: \d+ definition\(s\)\.$/);
-    expect(modeler.get('fhirMappingServices').catalog.listPackages()[1]).toMatchObject({ source: 'bundled' });
+    expect(modeler.get('fhirMappingServices').catalog.listPackages()[1]).toMatchObject({ source: 'added' });
   });
 
   it('switches the FHIR version at runtime', async () => {
     await createModeler(createDefaultFhirMappingModule({ excludeTypes: [ 'bpmn:StartEvent' ] }, {
-      fetch: noNetwork, searchDebounceMs: 0
+      ...OFFLINE, searchDebounceMs: 0
     }));
     const services = modeler.get('fhirMappingServices');
     const r4 = services.catalog;
@@ -340,7 +368,7 @@ describe('createDefaultFhirMappingModule', () => {
 
     // A whole configuration, with a catalog of the caller.
     const config = createMappingConfig({ fhirVersion: '4.3.0' });
-    const r4b = createFhirCatalog({ config, fetch: noNetwork });
+    const r4b = createFhirCatalog({ config, ...OFFLINE });
     expect(await services.setConfig(config, { catalog: r4b })).toBe(r4b);
     expect(services.catalog).toBe(r4b);
     expect(services.config.fhirVersion).toBe('4.3.0');

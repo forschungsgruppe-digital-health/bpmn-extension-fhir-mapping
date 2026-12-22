@@ -16,11 +16,11 @@ export default defineConfig({
   test: {
     // `npm run test:coverage` measures the published sources and the lint
     // plugin and fails below 80 %. `core/types.js` holds JSDoc typedefs only
-    // and the index chunks are generated data, so neither is counted.
+    // and is not counted.
     coverage: {
       provider: 'v8',
       include: [ 'src/**/*.js', 'lint/**/*.js' ],
-      exclude: [ 'src/core/types.js', 'src/fhir/index-chunks/**' ],
+      exclude: [ 'src/core/types.js' ],
       reporter: [ 'text-summary', 'json-summary', 'html' ],
       thresholds: {
         statements: 80,

@@ -8,7 +8,7 @@
  * @module fhir/definitions
  */
 
-import { resolveWorkflowPatterns, normalizeResourceCategory } from './classification.js';
+import { normalizeResourceCategory, orderWorkflowPatterns } from './classification.js';
 
 /** @typedef {'resource'|'profile'|'extension'} FhirCatalogKind */
 
@@ -84,6 +84,20 @@ function contextsOf(resource) {
 }
 
 /**
+ * How a StructureDefinition relates to its base: `StructureDefinition.derivation`,
+ * or, for older definitions without it, `specialization` when the id equals the
+ * type and `constraint` otherwise.
+ *
+ * @param {object} resource - A parsed StructureDefinition.
+ * @returns {string | undefined} The derivation; `undefined` for a root type.
+ */
+export function getDerivation(resource) {
+  const id = text(resource.id) || text(resource.url)?.split('/').pop();
+  return text(resource.derivation)
+    || (resource.baseDefinition ? (id === text(resource.type) ? 'specialization' : 'constraint') : undefined);
+}
+
+/**
  * Decide what a StructureDefinition is for the catalog.
  *
  * - **resource** — `kind = resource`, `derivation = specialization`, not abstract.
@@ -100,11 +114,7 @@ function contextsOf(resource) {
 export function getStructureDefinitionKind(resource) {
   if (!resource || resource.resourceType !== 'StructureDefinition') return undefined;
   const type = text(resource.type);
-  const id = text(resource.id) || text(resource.url)?.split('/').pop();
-  // The base-resource rule for definitions without `derivation`: a resource-kind
-  // definition is a resource type iff its id equals its type.
-  const derivation = text(resource.derivation)
-    || (resource.baseDefinition ? (id === type ? 'specialization' : 'constraint') : undefined);
+  const derivation = getDerivation(resource);
   if (resource.kind === 'resource') {
     if (derivation === 'constraint') return 'profile';
     return derivation === 'specialization' && resource.abstract !== true ? 'resource' : undefined;
@@ -157,7 +167,7 @@ export function summarizeStructureDefinition(resource, options = {}) {
   if (status) definition.standardsStatus = status;
 
   if (kind !== 'extension') {
-    const patterns = resolveWorkflowPatterns(kind === 'resource' ? type : '', rootWorkflowPatterns(resource));
+    const patterns = orderWorkflowPatterns(rootWorkflowPatterns(resource));
     if (patterns.length) definition.workflowPatterns = patterns;
   } else {
     const contexts = contextsOf(resource);

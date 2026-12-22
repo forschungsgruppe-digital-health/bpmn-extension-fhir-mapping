@@ -70,7 +70,7 @@ describe('main-module guard of the tools', () => {
     ['check-site-links.mjs', ['missing-site'], 2, /\S/],
     ['check-versions.mjs', ['--tag', 'bogus'], 1, /release tag/],
     ['generate-config-defaults.mjs', ['--bogus'], 1, /Usage:/],
-    ['generate-fhir-index.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
+    ['generate-fhir-fixtures.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
     ['generate-namespace-docs.mjs', ['--bogus'], 2, /Usage:/],
     ['generate-version-matrix.mjs', ['--bogus'], 1, /Usage:/],
     ['moddle-roundtrip.mjs', ['nope.bpmn'], 1, /not found: nope\.bpmn/],

@@ -7,7 +7,7 @@
 import { FHIR_CORE_PACKAGES } from '../config/mapping-config.js';
 
 /**
- * A FHIR release with a bundled offline index.
+ * A FHIR release whose core package the extension knows by name.
  *
  * @typedef {object} FhirRelease - One supported FHIR release.
  * @property {'R4'|'R4B'|'R5'} release - Release label.
@@ -18,21 +18,21 @@ import { FHIR_CORE_PACKAGES } from '../config/mapping-config.js';
  */
 
 const RELEASE_LABELS = { '4.0': 'R4', '4.3': 'R4B', '5.0': 'R5', '3.0': 'STU3', '1.0': 'DSTU2', '6.0': 'R6' };
-const BUNDLED = [
+const RELEASES = [
   ['R4', '4.0.1', 'https://hl7.org/fhir/R4/'],
   ['R4B', '4.3.0', 'https://hl7.org/fhir/R4B/'],
   ['R5', '5.0.0', 'https://hl7.org/fhir/R5/']
 ];
 
 /**
- * The FHIR releases with a bundled offline index, oldest first. `4.0.1` (R4)
- * is the default; the other indexes are separate modules that are loaded on
- * demand. Consistent with `FHIR_CORE_PACKAGES` of the configuration.
+ * The supported FHIR releases, oldest first; `4.0.1` (R4) is the default. The
+ * table names the core package of each release. What a release contains is
+ * read from that package. Consistent with `FHIR_CORE_PACKAGES` of the configuration.
  *
  * @type {ReadonlyArray<Readonly<FhirRelease>>}
  * @category FHIR packages
  */
-export const FHIR_RELEASES = Object.freeze(BUNDLED.map(([release, fhirVersion, specUrl]) => Object.freeze({
+export const FHIR_RELEASES = Object.freeze(RELEASES.map(([release, fhirVersion, specUrl]) => Object.freeze({
   release: /** @type {'R4'|'R4B'|'R5'} */ (release),
   fhirVersion,
   corePackage: FHIR_CORE_PACKAGES[fhirVersion],
@@ -40,8 +40,7 @@ export const FHIR_RELEASES = Object.freeze(BUNDLED.map(([release, fhirVersion, s
 })));
 
 /**
- * Versions of the FHIR releases with a bundled offline index:
- * `['4.0.1', '4.3.0', '5.0.0']`. To switch the FHIR version, create a catalog
+ * Versions of the supported FHIR releases: `['4.0.1', '4.3.0', '5.0.0']`. To switch the FHIR version, create a catalog
  * with another `fhirVersion` in its configuration.
  *
  * @type {ReadonlyArray<string>}
@@ -52,7 +51,7 @@ export const SUPPORTED_FHIR_VERSIONS = Object.freeze(FHIR_RELEASES.map(release =
 /**
  * Resolve a FHIR version given in any common spelling to a full version.
  * Accepts a full version (`4.0.1`), a major.minor (`4.0`) and a release label
- * (`R4`, `r4b`, `R5`), each for the releases with a bundled index; any other
+ * (`R4`, `r4b`, `R5`), each for the supported releases; any other
  * full version (for example `3.0.2`) is returned unchanged.
  *
  * @param {string} value - Version or release label.
@@ -85,10 +84,10 @@ export function getFhirReleaseLabel(fhirVersion) {
 }
 
 /**
- * Look up a FHIR release with a bundled index.
+ * Look up a supported FHIR release.
  *
  * @param {string} fhirVersion - Version or release label.
- * @returns {Readonly<FhirRelease> | undefined} The release, or `undefined` when it has no bundled index.
+ * @returns {Readonly<FhirRelease> | undefined} The release, or `undefined` when it is not supported.
  * @category FHIR packages
  */
 export function getFhirRelease(fhirVersion) {
@@ -97,7 +96,7 @@ export function getFhirRelease(fhirVersion) {
 }
 
 /**
- * Test whether a FHIR version has a bundled offline index.
+ * Test whether a FHIR version belongs to a supported release.
  *
  * @param {string} fhirVersion - Version or release label.
  * @returns {boolean} `true` for R4, R4B and R5.

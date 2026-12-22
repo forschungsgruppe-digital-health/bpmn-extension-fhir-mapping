@@ -19,7 +19,7 @@ describe('FHIR release helpers', () => {
   it('maps a version to its release', () => {
     expect(releaseVersion('4.0.0')).toBe('4.0.1');
     expect(releaseVersion('5.0.0')).toBe('5.0.0');
-    expect(releaseVersion('3.0.1')).toBe('3.0.1'); // no bundled release: unchanged
+    expect(releaseVersion('3.0.1')).toBe('3.0.1'); // not in the release table: unchanged
     expect(releaseKey('4.0.0')).toBe(releaseKey('4.0.1'));
     expect(releaseKey('x')).toBe('x');
     expect(releaseKey(undefined)).toBe('');
@@ -67,37 +67,31 @@ describe('collectTypeFacts', () => {
 });
 
 describe('classifiedType', () => {
-  const known = collectTypeFacts([index('example.types', [resource('SyntheticThing')])]);
+  const known = collectTypeFacts([index('example.types', [resource('SyntheticThing'), resource('SyntheticOther')])]);
 
-  it('classifies a resource or profile by its type', () => {
-    expect(classifiedType(profile('Observation'), '4.0.1', NONE)).toEqual({ type: 'Observation', fhirVersion: '4.0.1' });
-    expect(classifiedType(resource('SyntheticThing'), '4.0.1', NONE)).toEqual({ type: 'SyntheticThing', fhirVersion: '4.0.1' });
+  it('classifies a resource by itself and a profile by its type', () => {
+    expect(classifiedType(resource('SyntheticThing'), NONE)).toBe('SyntheticThing');
+    expect(classifiedType(profile('SyntheticThing'), known)).toBe('SyntheticThing');
+    // no package of the catalog defines the type
+    expect(classifiedType(profile('SyntheticThing'), NONE)).toBeUndefined();
   });
 
   it('classifies an extension by the single resource type of its contexts', () => {
-    expect(classifiedType(extension(['ServiceRequest', 'ServiceRequest.code']), '4.0.1', NONE))
-      .toEqual({ type: 'ServiceRequest', fhirVersion: '4.0.1' });
-    expect(classifiedType(extension(['Element']), '4.0.1', NONE)).toBeUndefined();
-    expect(classifiedType(extension(['Patient', 'Observation']), '4.0.1', NONE)).toBeUndefined();
-    expect(classifiedType(extension(undefined), '4.0.1', NONE)).toBeUndefined();
-    // a resource type is one that the specification lists or that a package of the catalog defines
-    expect(classifiedType(extension(['SyntheticThing.code']), '4.0.1', NONE)).toBeUndefined();
-    expect(classifiedType(extension(['SyntheticThing.code']), '4.0.1', known)).toEqual({ type: 'SyntheticThing', fhirVersion: '4.0.1' });
+    expect(classifiedType(extension(['SyntheticThing', 'SyntheticThing.code']), known)).toBe('SyntheticThing');
+    expect(classifiedType(extension(['SyntheticThing', 'Element']), known)).toBe('SyntheticThing');
+    expect(classifiedType(extension(['Element']), known)).toBeUndefined();
+    expect(classifiedType(extension(['SyntheticThing', 'SyntheticOther']), known)).toBeUndefined();
+    expect(classifiedType(extension(undefined), known)).toBeUndefined();
+    expect(classifiedType(extension(['SyntheticThing.code']), NONE)).toBeUndefined();
   });
 
-  it('classifies cross-version content by the type it stands in for', () => {
-    const transport = 'http://hl7.org/fhir/5.0/StructureDefinition/profile-Transport';
-    expect(classifiedType(profile('Basic', { url: transport }), '4.0.1', NONE)).toEqual({ type: 'Transport', fhirVersion: '5.0.0' });
-    // not foreign in a release that has the type
-    expect(classifiedType(profile('Basic', { url: transport }), '5.0.0', NONE)).toEqual({ type: 'Basic', fhirVersion: '5.0.0' });
-    const status = { url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-Transport.status' };
-    expect(classifiedType(extension(['Basic'], status), '4.0.1', NONE)).toEqual({ type: 'Transport', fhirVersion: '5.0.0' });
-    // without contexts the URL names the resource type, when the release has it
-    const patient = { url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-Patient.x' };
-    expect(classifiedType(extension([], patient), '4.0.1', NONE)).toEqual({ type: 'Patient', fhirVersion: '4.0.1' });
-    const unknown = { url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-SyntheticThing.x' };
-    expect(classifiedType(extension([], unknown), '4.0.1', NONE)).toBeUndefined();
-    expect(classifiedType(extension([], unknown), '4.0.1', known)).toEqual({ type: 'SyntheticThing', fhirVersion: '4.0.1' });
+  it('classifies cross-version content by the type its URL names', () => {
+    const url = 'http://hl7.org/fhir/5.0/StructureDefinition/extension-SyntheticThing.x';
+    expect(classifiedType(extension(['SyntheticOther'], { url }), known)).toBe('SyntheticThing');
+    expect(classifiedType(profile('SyntheticOther', { url }), known)).toBe('SyntheticThing');
+    // the type it is defined on says nothing about a type that is not known
+    const foreign = { url: 'http://hl7.org/fhir/5.0/StructureDefinition/profile-SyntheticForeign' };
+    expect(classifiedType(profile('SyntheticOther', foreign), known)).toBeUndefined();
   });
 });
 
@@ -106,10 +100,11 @@ describe('toCatalogRecord', () => {
   const context = typeFacts => ({ fhirVersion: '4.0.1', typeFacts });
 
   it('builds a frozen entry with the search fields', () => {
+    const facts = collectTypeFacts([index('example.types', [resource('ServiceRequest', { category: 'Clinical.Care Provision' })])]);
     const record = toCatalogRecord(profile('ServiceRequest', {
       title: 'Synthetic Order', description: 'A Synthetic profile.', baseDefinition: 'http://hl7.org/fhir/StructureDefinition/ServiceRequest',
       maturity: '2', standardsStatus: 'trial-use'
-    }), pkg, context(NONE));
+    }), pkg, context(facts));
     expect(record.entry).toEqual({
       name: 'ServiceRequestProfile',
       type: 'ServiceRequest',
@@ -119,9 +114,6 @@ describe('toCatalogRecord', () => {
       description: 'A Synthetic profile.',
       baseDefinition: 'http://hl7.org/fhir/StructureDefinition/ServiceRequest',
       level: 4,
-      levelSource: 'module',
-      module: 'Workflow',
-      moduleId: 'workflow',
       workflowPattern: null,
       maturity: '2',
       standardsStatus: 'trial-use',
@@ -146,7 +138,7 @@ describe('toCatalogRecord', () => {
       resource('SyntheticThing', { category: 'Clinical.Care Provision', workflowPatterns: ['request'] })
     ])]);
     expect(toCatalogRecord(profile('SyntheticThing'), pkg, context(facts)).entry)
-      .toMatchObject({ level: 4, levelSource: 'category-fallback', workflowPattern: 'request', workflowPatterns: ['request'] });
+      .toMatchObject({ level: 4, workflowPattern: 'request', workflowPatterns: ['request'] });
     const inherited = toCatalogRecord(extension(['SyntheticThing']), pkg, context(facts));
     expect(inherited.entry).toMatchObject({ level: 4, workflowPattern: 'request', contexts: ['SyntheticThing'] });
     expect(Object.isFrozen(inherited.entry.contexts)).toBe(true);
@@ -158,13 +150,11 @@ describe('toCatalogRecord', () => {
   });
 
   it('prefers what the definition says itself', () => {
-    const facts = collectTypeFacts([index('example.types', [resource('Observation', { workflowPatterns: ['event'] })])]);
+    const facts = collectTypeFacts([index('example.types', [resource('Observation', { workflowPatterns: ['event'], category: 'Clinical.Diagnostics' })])]);
     const record = toCatalogRecord(profile('Observation', { workflowPatterns: ['definition'], category: 'Base' }), pkg, context(facts));
-    expect(record.entry).toMatchObject({ workflowPattern: 'definition', category: 'Base', module: 'Diagnostics' });
+    expect(record.entry).toMatchObject({ workflowPattern: 'definition', category: 'Base' });
     // a resource type has only its own patterns
     expect(toCatalogRecord(resource('Observation'), pkg, context(facts)).entry.workflowPattern).toBeNull();
-    // with no facts at all, the documented overrides still apply
-    expect(toCatalogRecord(profile('MeasureReport'), pkg, context(NONE)).entry.workflowPattern).toBe('event');
   });
 
   it('takes the FHIR version from the definition, then the package, then the catalog', () => {

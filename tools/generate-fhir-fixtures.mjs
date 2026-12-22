@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 /**
- * Generates the bundled offline indexes of the FHIR core packages
- * (extension/src/fhir/index-data/).
+ * Generates the test fixtures with the compact indexes of the FHIR core
+ * packages (extension/test/fixtures/fhir/).
  *
- * For each FHIR release with a bundled index (R4 4.0.1, R4B 4.3.0, R5 5.0.0)
- * the tool takes the core package tarball, reads it with the package's own
- * loader (`readFhirPackageArchive`) and writes two compact JSON files:
- *
- *   <package>.json             resource types and profiles
- *   <package>.extensions.json  extension definitions (omitted when there are none)
+ * The extension itself contains no FHIR content: it scans packages at runtime
+ * or at build time. The tests run offline, so they need the result of that
+ * scan for the core packages of R4, R4B and R5. The fixtures are test data
+ * and are not published.
  *
  * Tarballs are downloaded once into a cache directory outside version control
  * (default: <repo>/.cache/fhir-packages, ignored by git; override with
@@ -16,20 +14,21 @@
  * the tool only parses JSON from it and never executes anything.
  *
  * Usage:
- *   node tools/generate-fhir-index.mjs            regenerate the index files
- *   node tools/generate-fhir-index.mjs --check    exit 1 when the committed files differ
+ *   node tools/generate-fhir-fixtures.mjs            write the fixtures
+ *   node tools/generate-fhir-fixtures.mjs --check    exit 1 when the committed files differ
  *
  * Options:
  *   --cache-dir <dir>   tarball cache directory
  *   --registry <url>    registry to download from (default: the configured default registry)
  *   --offline           fail instead of downloading a missing tarball
  *
- * `--check` needs the tarballs (44 MB download on first use), so it is NOT part
- * of `npm run verify`. The offline consistency of the committed files is
- * covered by extension/test/fhir/bundled-index.test.js instead.
+ * Run it after a change to the scanner or to the index format. `--check` needs
+ * the tarballs (44 MB download on first use), so it is NOT part of
+ * `npm run verify`; extension/test/fhir/core-packages.test.js checks the
+ * committed files offline instead.
  *
  * FHIR specification content is published under CC0; see
- * extension/THIRD_PARTY_NOTICES.md.
+ * extension/test/fixtures/fhir/README.md.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -43,7 +42,7 @@ import {
 } from '../extension/src/fhir/index.js';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(repoRoot, 'extension', 'src', 'fhir', 'index-data');
+const outDir = join(repoRoot, 'extension', 'test', 'fixtures', 'fhir');
 
 function parseArguments(argv) {
   const options = {
@@ -84,68 +83,53 @@ async function getTarball(name, version, { cacheDir, registry, offline }) {
   return bytes;
 }
 
-/** One definition per line: stable, compact and reviewable in a diff. */
+/** One definition, type or value set per line: stable, compact and reviewable in a diff. */
 export function serializeIndex(index) {
-  const { definitions, ...header } = index;
+  const { definitions, structures, valueSets, ...header } = index;
   const head = JSON.stringify(header, null, 1).replace(/\n\}$/, '');
-  const lines = definitions.map(definition => `  ${JSON.stringify(definition)}`);
-  return `${head},\n "definitions": [\n${lines.join(',\n')}\n ]\n}\n`;
-}
-
-function split(index) {
-  const pick = kinds => ({
-    ...index,
-    kinds,
-    definitions: index.definitions.filter(definition => kinds.includes(definition.kind))
-  });
-  return { main: pick(['resource', 'profile']), extensions: pick(['extension']) };
+  const lists = Object.entries({ definitions, structures, valueSets })
+    .map(([name, items]) => ` "${name}": [\n${items.map(item => `  ${JSON.stringify(item)}`).join(',\n')}\n ]`);
+  return `${head},\n${lists.join(',\n')}\n}\n`;
 }
 
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   let drift = 0;
-  for (const release of FHIR_RELEASES) {
-    const { corePackage: name, fhirVersion: version } = release;
-    console.log(`${release.release}: ${name}@${version}`);
+  for (const { release, corePackage: name, fhirVersion: version } of FHIR_RELEASES) {
+    console.log(`${release}: ${name}@${version}`);
     const tarball = await getTarball(name, version, options);
     const index = await readFhirPackageArchive(tarball, { name, version });
     if (index.name !== name || index.version !== version) {
       throw new Error(`The tarball contains ${index.name}@${index.version}, expected ${name}@${version}.`);
     }
-    const { main: mainIndex, extensions } = split(index);
-    const outputs = [[`${name}.json`, mainIndex]];
-    if (extensions.definitions.length) outputs.push([`${name}.extensions.json`, extensions]);
-
-    for (const [fileName, content] of outputs) {
-      const file = join(outDir, fileName);
-      const next = serializeIndex(content);
-      const counts = content.kinds
-        .map(kind => `${content.definitions.filter(definition => definition.kind === kind).length} ${kind}`)
-        .join(', ');
-      if (options.check) {
-        const current = existsSync(file) ? readFileSync(file, 'utf8') : null;
-        if (current !== next) {
-          drift += 1;
-          console.log(`  ✖ ${fileName} differs from the generated index`);
-        } else {
-          console.log(`  ✔ ${fileName} (${counts})`);
-        }
-      } else {
-        mkdirSync(outDir, { recursive: true });
-        writeFileSync(file, next);
-        console.log(`  wrote ${fileName} (${counts}, ${Buffer.byteLength(next)} bytes)`);
-      }
+    const fileName = `${name}-${version}.json`;
+    const file = join(outDir, fileName);
+    const next = serializeIndex(index);
+    const counts = [
+      ...index.kinds.map(kind => `${index.definitions.filter(definition => definition.kind === kind).length} ${kind}`),
+      `${index.structures.length} types`,
+      `${index.valueSets.length} value sets`
+    ].join(', ');
+    if (!options.check) {
+      mkdirSync(outDir, { recursive: true });
+      writeFileSync(file, next);
+      console.log(`  wrote ${fileName} (${counts}, ${Buffer.byteLength(next)} bytes)`);
+    } else if (existsSync(file) && readFileSync(file, 'utf8') === next) {
+      console.log(`  ✔ ${fileName} (${counts})`);
+    } else {
+      drift += 1;
+      console.log(`  ✖ ${fileName} differs from the generated index`);
     }
   }
   if (drift) {
-    console.error(`\ngenerate-fhir-index: ${drift} file(s) out of date. Run "npm run fhir:index".`);
+    console.error(`\ngenerate-fhir-fixtures: ${drift} file(s) out of date. Run "npm run fhir:fixtures".`);
     process.exit(1);
   }
 }
 
 if (isMain(import.meta.url)) {
   main().catch(error => {
-    console.error(`generate-fhir-index: ${error.message}`);
+    console.error(`generate-fhir-fixtures: ${error.message}`);
     process.exit(1);
   });
 }

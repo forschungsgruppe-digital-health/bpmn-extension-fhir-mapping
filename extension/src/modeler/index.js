@@ -2,9 +2,9 @@
  * Modeler entry point (`…/modeler`): the composition root of the extension.
  *
  * {@link createDefaultFhirMappingModule} returns one bpmn-js module that wires
- * the parts together: the FHIR catalog with the bundled offline index of the
- * configured FHIR release (R4 by default), the "FHIR mapping" properties-panel
- * group, the `FM` badges and the generated BPMN comments. Everything is
+ * the parts together: the FHIR catalog, which loads and scans the core package
+ * of the configured FHIR release (R4 by default), the "FHIR mapping"
+ * properties-panel group, the `FM` badges and the generated BPMN comments. Everything is
  * configured through `createMappingConfig()` overrides.
  *
  * The parts stay available on their own for hosts that compose differently:
@@ -22,7 +22,8 @@
 import { createMappingConfig } from '../config/mapping-config.js';
 import FhirMappingDiagramModule from '../diagram/index.js';
 import { createFhirCatalog } from '../fhir/catalog.js';
-import { getFhirReleaseLabel, normalizeFhirVersion } from '../fhir/versions.js';
+import { createIndexedDbPackageCache } from '../fhir/package-cache.js';
+import { normalizeFhirVersion } from '../fhir/versions.js';
 import fhirMappingModdleJson from '../moddle/fhir-mapping.json' with { type: 'json' };
 import { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '../properties-panel/error-contract.js';
 import { createFhirMappingPropertiesPanelModule } from '../properties-panel/module.js';
@@ -31,7 +32,9 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
 /** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
 /** @typedef {import('../core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides */
 /** @typedef {import('../fhir/catalog.js').FhirPackageCatalog} FhirPackageCatalog */
+/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('../fhir/package.js').FhirPackageIndex} FhirPackageIndex */
+/** @typedef {import('../fhir/package-sources.js').FhirPackageIndexReference} FhirPackageIndexReference */
 /** @typedef {import('../services/FhirMappingServices.js').FhirCatalogLoading} FhirCatalogLoading */
 
 /**
@@ -43,14 +46,18 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
  * @property {FhirCatalog & FhirCatalogLoading} [catalog] - Catalog to use
  *   instead of the default one. It is used as given until the configuration
  *   is switched at runtime.
- * @property {typeof fetch} [fetch] - Fetch implementation for registry requests of the default catalog.
+ * @property {typeof fetch} [fetch] - Fetch implementation for registry requests of the default
+ *   catalog, for example one that signs in to a private registry. What it loads is not cached unless `cache` is given.
+ * @property {FhirPackageCache | false} [cache] - Persistent cache for package indexes. When
+ *   neither `cache` nor `fetch` is given, the browser's IndexedDB is used; `false` keeps nothing.
  * @property {boolean} [autoLoad=true] - `false` keeps the default catalog from
- *   requesting configured packages that have no bundled index.
- * @property {FhirPackageIndex[]} [indexes] - Pre-built package indexes for the default catalog.
+ *   requesting packages on its own.
+ * @property {Array<FhirPackageIndex | FhirPackageIndexReference>} [indexes] - Package indexes created
+ *   at build time, for the default catalog. Indexes for several FHIR releases may be given.
  * @property {(error: Error, reference: { name: string, version: string }) => void} [onError]
  *   Called when a configured package fails to load.
- * @property {number} [loadTimeout=60000] - Time limit in milliseconds for one
- *   initial package load of the default catalog; `0` switches it off.
+ * @property {number} [loadTimeout=120000] - Time limit in milliseconds for
+ *   loading one configured package of the default catalog; `0` switches it off.
  * @property {boolean} [showBadges=true] - Draw `FM` badges initially.
  * @property {boolean} [showComments=false] - Generate BPMN comments after import when the diagram has none.
  * @property {boolean} [showMappings=true] - Show the mapping list in the properties panel.
@@ -80,7 +87,7 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
  * The options that go to `createFhirCatalog()`; every other key is a display
  * option. `config` is missing because the module supplies it.
  */
-const CATALOG_OPTION_KEYS = [ 'fetch', 'autoLoad', 'indexes', 'onError', 'loadTimeout' ];
+const CATALOG_OPTION_KEYS = [ 'fetch', 'cache', 'autoLoad', 'indexes', 'onError', 'loadTimeout' ];
 
 function assertPlainObject(value, name) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -96,15 +103,6 @@ function assertCatalog(catalog) {
   return catalog;
 }
 
-/** Pre-built indexes of another FHIR release must not leak into a catalog. */
-function indexesFor(indexes, config) {
-  if (!Array.isArray(indexes)) return indexes;
-  const release = getFhirReleaseLabel(config.fhirVersion);
-  return indexes.filter(index => !index?.fhirVersion
-    || index.fhirVersion === config.fhirVersion
-    || getFhirReleaseLabel(index.fhirVersion) === release);
-}
-
 /**
  * Create the switchable `fhirMappingServices` value.
  *
@@ -118,7 +116,6 @@ function indexesFor(indexes, config) {
 function createSwitchableServices({ config, catalog, catalogOptions, eventBus }) {
   const build = (nextConfig) => /** @type {FhirCatalog & FhirCatalogLoading} */ (createFhirCatalog({
     ...catalogOptions,
-    indexes: indexesFor(catalogOptions.indexes, nextConfig),
     config: nextConfig
   }));
 
@@ -173,8 +170,10 @@ function createSwitchableServices({ config, catalog, catalogOptions, eventBus })
  * wired: the default FHIR catalog, the "FHIR mapping" properties-panel group,
  * the `FM` badges and the generated BPMN comments.
  *
- * Without arguments the module uses FHIR R4 (`hl7.fhir.r4.core` 4.0.1) from
- * the bundled offline index and makes no network request. The first argument
+ * Without arguments the module offers what it finds in the core package of
+ * FHIR R4 (`hl7.fhir.r4.core` 4.0.1), which it loads from
+ * `https://packages.fhir.org` on the first visit and from the browser's
+ * IndexedDB afterwards. Pass `indexes` to load nothing from there. The first argument
  * takes the same overrides as `createMappingConfig()`: FHIR version, packages,
  * registry, catalog kinds and annotatable BPMN types.
  *
@@ -232,6 +231,10 @@ export function createDefaultFhirMappingModule(config = {}, options = {}) {
   assertCatalog(catalog);
   if (catalogOptions.indexes !== undefined && !Array.isArray(catalogOptions.indexes)) {
     throw new TypeError('indexes must be an array of FHIR package indexes.');
+  }
+  // An own `fetch` may load with credentials; what it loads is not put on disk unasked.
+  if (catalogOptions.cache === undefined && !catalogOptions.fetch) {
+    catalogOptions.cache = createIndexedDbPackageCache();
   }
   // Validates the display options (and rejects unknown keys) before a modeler exists.
   const propertiesPanelModule = createFhirMappingPropertiesPanelModule(display);

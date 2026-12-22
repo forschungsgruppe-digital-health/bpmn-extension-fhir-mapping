@@ -3,7 +3,10 @@ import { toCatalogRecord } from '../../src/fhir/catalog-entries.js';
 import { searchRecords } from '../../src/fhir/catalog-search.js';
 
 const SD = 'http://example.org/fhir/StructureDefinition';
-const context = { fhirVersion: '4.0.1', typeFacts: new Map() };
+const context = {
+  fhirVersion: '4.0.1',
+  typeFacts: new Map([['Patient', { category: 'Base.Individuals', workflowPatterns: [] }]])
+};
 const pkg = (name, fhirVersion = '4.0.1') => ({ name, version: '1.0.0', fhirVersion, definitions: [] });
 const record = (definition, from = pkg('example.synthetic')) => toCatalogRecord(
   { url: `${SD}/${definition.name}`, type: definition.name, kind: 'resource', ...definition }, from, context
@@ -54,7 +57,7 @@ describe('searchRecords', () => {
 
   it('filters by kind, level, workflow pattern, FHIR version and package', () => {
     expect(names(searchRecords(RECORDS, { kinds: ['extension'] }))).toEqual(['syntheticflag', 'syntheticnote']);
-    expect(names(searchRecords(RECORDS, { levels: ['3'] }))).toEqual(['syntheticflag']); // Patient: Administration
+    expect(names(searchRecords(RECORDS, { levels: ['3'] }))).toEqual(['syntheticflag']); // Patient: Base.Individuals
     expect(names(searchRecords(RECORDS, { workflowPatterns: ['request'] }))).toEqual(['ServiceRequest', 'SyntheticOrder']);
     expect(searchRecords(RECORDS, { workflowPatterns: ['other'] }).total).toBe(RECORDS.length - 2);
     expect(names(searchRecords(RECORDS, { fhirVersion: 'R5' }))).toEqual(['Unrelated']);

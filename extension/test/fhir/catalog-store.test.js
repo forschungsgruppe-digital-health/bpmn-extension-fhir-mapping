@@ -28,7 +28,7 @@ describe('createCatalogStore', () => {
     expect(held.add(ig())).toEqual({ name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 2, source: 'added' });
     expect(held.has('example.synthetic.ig')).toBe(true);
     expect(held.search({ text: 'order' }).entries.map(entry => entry.name)).toEqual(['SyntheticOrder']);
-    expect(held.get(`${SD}/synthetic-order|1.2.3`)).toMatchObject({ name: 'SyntheticOrder', level: 4 });
+    expect(held.get(`${SD}/synthetic-order|1.2.3`)).toMatchObject({ name: 'SyntheticOrder', type: 'ServiceRequest' });
     expect(held.get(42)).toBeUndefined();
 
     // what the store hands out is a copy
@@ -47,7 +47,7 @@ describe('createCatalogStore', () => {
     expect(held.add(ig(), { kinds: ['extension', 'profile'], source: 'registry' })).toMatchObject({ entries: 4, source: 'registry' });
     expect(held.list()).toHaveLength(1);
     expect(held.search().entries.map(entry => entry.kind)).toEqual(['profile', 'profile', 'extension', 'extension']);
-    expect(() => held.add({ name: 'x' })).toThrow(TypeError);
+    expect(() => held.add({ name: 'x' })).toThrow(expect.objectContaining({ kind: 'format' }));
     expect(() => held.add(ig(), { kinds: ['datatype'] })).toThrow(/kinds must be an array of resource, profile, extension/);
     expect(() => held.add(ig(), { kinds: 'profile' })).toThrow(TypeError);
     expect(held.list()).toHaveLength(1); // a rejected package changes nothing
@@ -72,6 +72,24 @@ describe('createCatalogStore', () => {
     held.remove('example.second');
     held.remove('example.first');
     expect(held.get(`${CORE}/SyntheticThing`)).toMatchObject({ fhirVersion: '5.0.0' }); // the only one left
+  });
+
+  it('compares package names without case, as registries do', () => {
+    const held = store();
+    held.add(types('Example.First'));
+    held.add(types('example.first', { description: 'Again.' }));
+    expect(held.list().map(pkg => pkg.name)).toEqual(['example.first']);
+    expect(held.has('EXAMPLE.first')).toBe(true);
+    expect(held.remove('EXAMPLE.first')).toBe(true);
+  });
+
+  it('finds the first package index with a property', () => {
+    const held = store();
+    held.add(types('example.first'));
+    held.add(types('example.r5', {}, '5.0.0'));
+    expect(held.findIndex(index => index.fhirVersion === '5.0.0').name).toBe('example.r5');
+    expect(held.findIndex(() => true).name).toBe('example.first');
+    expect(held.findIndex(() => false)).toBeUndefined();
   });
 
   it('moves a replaced package to the end', () => {
@@ -163,9 +181,9 @@ describe('createCatalogStore', () => {
     const before = snapshot(held);
     const entry = held.get(`${SD}/thing-profile`);
 
-    // a hand-made index: isFhirPackageIndex accepts it, but one definition has no URL
+    // a hand-made index in which one definition has no URL
     const broken = (name, version) => ({
-      formatVersion: 1,
+      ...ig(),
       name,
       version,
       fhirVersion: '4.0.1',
@@ -176,8 +194,8 @@ describe('createCatalogStore', () => {
       ]
     });
     // as a new package, and in place of one that is held
-    expect(() => held.add(broken('example.broken', '1.0.0'))).toThrow(TypeError);
-    expect(() => held.add(broken('example.request', '2.0.0'))).toThrow(TypeError);
+    expect(() => held.add(broken('example.broken', '1.0.0'))).toThrow(expect.objectContaining({ kind: 'format' }));
+    expect(() => held.add(broken('example.request', '2.0.0'))).toThrow(expect.objectContaining({ kind: 'format' }));
     expect(snapshot(held)).toEqual(before);
     expect(held.has('example.broken')).toBe(false);
     expect(held.get(`${SD}/thing-profile`)).toBe(entry);

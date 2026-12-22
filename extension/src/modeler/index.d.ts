@@ -8,24 +8,27 @@ import type {
   FhirMappingConfig,
   FhirMappingConfigOverrides,
   FhirMappingPropertiesConfig,
+  FhirPackageCache,
   FhirPackageRef,
   ModdleDescriptor
 } from '../types.d.ts';
-import type { FhirPackageIndex } from '../fhir/index.d.ts';
+import type { FhirPackageIndex, FhirPackageIndexReference } from '../fhir/index.d.ts';
 
 /** Catalog and display options of `createDefaultFhirMappingModule()`. */
 export interface DefaultFhirMappingModuleOptions extends Partial<FhirMappingPropertiesConfig> {
   /** Catalog to use instead of the default one. */
   catalog?: FhirCatalog & FhirCatalogLoading;
-  /** Fetch implementation for registry requests of the default catalog. */
+  /** Fetch implementation for registry requests of the default catalog. What it loads is not cached unless `cache` is given. */
   fetch?: typeof fetch;
-  /** `false` keeps the default catalog from requesting packages without a bundled index. */
+  /** Persistent cache; the browser's IndexedDB when neither `cache` nor `fetch` is given. `false` keeps nothing. */
+  cache?: FhirPackageCache | false;
+  /** `false` keeps the default catalog from requesting packages on its own. */
   autoLoad?: boolean;
-  /** Pre-built package indexes for the default catalog. */
-  indexes?: FhirPackageIndex[];
+  /** Package indexes created at build time, for one or several FHIR releases. */
+  indexes?: Array<FhirPackageIndex | FhirPackageIndexReference>;
   /** Called when a configured package fails to load. */
   onError?: (error: Error, reference: FhirPackageRef) => void;
-  /** Time limit in milliseconds for one initial package load (default 60000); `0` switches it off. */
+  /** Time limit in milliseconds for loading one configured package (default 120000); `0` switches it off. */
   loadTimeout?: number;
 }
 

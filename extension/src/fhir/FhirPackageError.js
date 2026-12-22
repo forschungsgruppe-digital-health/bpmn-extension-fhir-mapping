@@ -13,17 +13,20 @@
  * - `aborted` — the caller cancelled the request.
  * - `timeout` — the request ran into the configured timeout.
  * - `too-large` — a size guard stopped the download or the unpacking.
- * - `format` — the archive or a file in it is not a readable FHIR package.
+ * - `format` — the archive is not a readable FHIR package, or a package index is
+ *   damaged or was created by another version of this extension.
  * - `argument` — the request itself was malformed (package name, version, registry).
  * - `unsupported` — the runtime lacks a required capability (for example `DecompressionStream`).
+ * - `missing-package` — a core package is needed and the catalog does not hold
+ *   it; `packageName` and `packageVersion` say which one to load.
  *
- * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'format'|'argument'|'unsupported'} FhirPackageErrorKind
+ * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'format'|'argument'|'unsupported'|'missing-package'} FhirPackageErrorKind
  * @category FHIR packages
  */
 
 /**
- * Error thrown by {@link loadFhirPackage}, {@link readFhirPackageArchive} and
- * the registry helpers. Use `kind` to decide how to react; `message` is an
+ * Error thrown by {@link loadFhirPackage}, {@link readFhirPackageArchive}, the
+ * registry helpers and the release facts of a catalog. Use `kind` to decide how to react; `message` is an
  * English sentence suitable for a log or a developer-facing notice.
  *
  * @category FHIR packages

@@ -8,7 +8,8 @@
   ],
   "registry": "https://packages.fhir.org",
   "kinds": [
-    "resource"
+    "resource",
+    "profile"
   ],
   "targetTypes": [
     "bpmn:Process",

@@ -1,16 +1,13 @@
-// Seam between the FHIR catalog and the exporter, with the REAL bundled
-// indexes (no network): the exporter asks `options.catalog.get(url)` for the
+// Seam between the FHIR catalog and the exporter, with the REAL core packages
+// (test/fixtures/fhir, no network): the exporter asks `options.catalog.get(url)` for the
 // workflow pattern and, for a mapping without `resourceType`, for the type.
 
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WORKFLOW_PATTERNS, exportFhir, exportFhirXml } from '../../src/export/index.js';
-import { createFhirCatalog } from '../../src/fhir/index.js';
+import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createModdle, readExample } from '../helpers/moddle.js';
 import { bpmn } from '../export/helpers.js';
 
-const noNetwork = async (url) => {
-  throw new Error(`unexpected network request: ${url}`);
-};
 const EXAMPLES = [ 'minimal-valid.bpmn', 'lab-order.bpmn', 'referral-pathway.bpmn', 'terminology-and-fhir-mapping.bpmn' ];
 const CORE = 'http://hl7.org/fhir/StructureDefinition/';
 
@@ -30,7 +27,7 @@ function process(mappingXml) {
 
 /** Types where the catalog of a release and the built-in table disagree. */
 async function disagreements(fhirVersion) {
-  const catalog = createFhirCatalog({ config: { fhirVersion }, fetch: noNetwork });
+  const catalog = createFixtureCatalog({ config: { fhirVersion } });
   const { entries } = await catalog.search({ kinds: [ 'resource' ] });
   return Object.fromEntries(entries
     .filter(entry => (DEFAULT_WORKFLOW_PATTERNS[entry.type] || null) !== entry.workflowPattern)
@@ -39,7 +36,7 @@ async function disagreements(fhirVersion) {
 
 describe('FHIR export with the real catalog', () => {
   it.each([ '4.0.1', '4.3.0', '5.0.0' ])('writes the same FHIR %s XML for the examples with and without the catalog', async (fhirVersion) => {
-    const catalog = createFhirCatalog({ config: { fhirVersion }, fetch: noNetwork });
+    const catalog = createFixtureCatalog({ config: { fhirVersion } });
     for (const name of EXAMPLES) {
       const definitions = await parse(readExample(name));
       const standalone = await exportFhirXml(definitions, { fhirVersion });
@@ -50,7 +47,7 @@ describe('FHIR export with the real catalog', () => {
   });
 
   it('takes the workflow pattern of every core resource type from the catalog', async () => {
-    const catalog = createFhirCatalog({ fetch: noNetwork });
+    const catalog = createFixtureCatalog();
     for (const [ type, pattern ] of [ [ 'ServiceRequest', 'request' ], [ 'Observation', 'event' ], [ 'PlanDefinition', 'definition' ], [ 'Patient', null ] ]) {
       expect((await catalog.get(CORE + type)).workflowPattern, type).toBe(pattern);
     }
@@ -79,6 +76,7 @@ describe('FHIR export with the real catalog', () => {
       Evidence: 'null -> definition',
       EvidenceVariable: 'null -> definition',
       ImmunizationEvaluation: 'null -> event',
+      MeasureReport: 'event -> null',
       ObservationDefinition: 'definition -> null',
       Provenance: 'null -> event',
       ResearchDefinition: 'null -> definition',
@@ -99,7 +97,7 @@ describe('FHIR export with the real catalog', () => {
     const standalone = await exportFhir(definitions);
     expect(standalone.warnings.map(warning => warning.code)).toContain('mapping-without-type');
 
-    const catalog = createFhirCatalog({ config: { kinds: [ 'resource', 'profile' ] }, fetch: noNetwork });
+    const catalog = createFixtureCatalog();
     const { resources, warnings } = await exportFhir(definitions, { catalog });
     expect(warnings).toEqual([]);
     expect(resources[0].action[0].output).toEqual([
@@ -111,8 +109,7 @@ describe('FHIR export with the real catalog', () => {
     const definitions = await parse(process(
       '<fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="profile" profile="https://example.invalid/fhir/StructureDefinition/synthetic-referral" />'
     ));
-    // The default catalog holds resource types only.
-    const { resources, warnings } = await exportFhir(definitions, { catalog: createFhirCatalog({ fetch: noNetwork }) });
+    const { resources, warnings } = await exportFhir(definitions, { catalog: createFixtureCatalog() });
     expect(warnings).toEqual([]);
     expect(resources.map(resource => resource.resourceType)).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
     expect(resources[1]).toMatchObject({

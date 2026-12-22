@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 const R4 = { name: 'hl7.fhir.r4.core', version: '4.0.1' };
 const SYNTHETIC_IG = { name: 'synthetic.example.ig', version: '0.1.0' };
 
-function resource(name, level, workflowPattern, module) {
+function resource(name, level, workflowPattern) {
   return {
     name,
     type: name,
@@ -11,7 +11,6 @@ function resource(name, level, workflowPattern, module) {
     url: `http://hl7.org/fhir/StructureDefinition/${name}`,
     kind: 'resource',
     level,
-    module,
     workflowPattern,
     fhirVersion: '4.0.1',
     package: R4
@@ -20,15 +19,15 @@ function resource(name, level, workflowPattern, module) {
 
 /** Synthetic catalog content: a few core resource types, one profile, two extensions. */
 export const STUB_ENTRIES = Object.freeze([
-  resource('Bundle', 1, null, 'Foundation'),
-  resource('CapabilityStatement', 2, null, 'Conformance'),
-  resource('Patient', 3, null, 'Administration'),
-  resource('Observation', 4, 'event', 'Diagnostics'),
-  resource('Procedure', 4, 'event', 'Clinical'),
-  resource('ServiceRequest', 4, 'request', 'Workflow'),
-  resource('Task', 4, 'request', 'Workflow'),
-  resource('ActivityDefinition', 5, 'definition', 'Clinical Reasoning'),
-  resource('PlanDefinition', 5, 'definition', 'Clinical Reasoning'),
+  resource('Bundle', 1, null),
+  resource('CapabilityStatement', 2, null),
+  resource('Patient', 3, null),
+  resource('Observation', 4, 'event'),
+  resource('Procedure', 4, 'event'),
+  resource('ServiceRequest', 4, 'request'),
+  resource('Task', 4, 'request'),
+  resource('ActivityDefinition', 5, 'definition'),
+  resource('PlanDefinition', 5, 'definition'),
   {
     name: 'SyntheticVitalSign',
     type: 'Observation',

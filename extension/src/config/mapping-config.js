@@ -3,8 +3,9 @@
  * merges user configuration into it.
  *
  * The defaults live in `mapping-config.json`: FHIR R4 (`4.0.1`) with the core
- * package `hl7.fhir.r4.core`, resource types only, and the list of BPMN
- * element types that can be annotated.
+ * package `hl7.fhir.r4.core`, resource types and profiles, and the list of BPMN
+ * element types that can be annotated. Which resource types and profiles there
+ * are is not configured anywhere; they are read from the packages.
  *
  * ## Default target types
  *
@@ -80,8 +81,8 @@ function freezeConfig(config) {
 }
 
 /**
- * The default configuration: FHIR R4, `hl7.fhir.r4.core`, resource types
- * only, and the default annotatable BPMN element types. Deeply frozen.
+ * The default configuration: FHIR R4, `hl7.fhir.r4.core`, resource types and
+ * profiles, and the default annotatable BPMN element types. Deeply frozen.
  *
  * @type {Readonly<FhirMappingConfig>}
  * @category Configuration
@@ -175,8 +176,9 @@ function resolveTypes(name, value) {
  * - `fhirVersion` without `packages` selects the matching FHIR core package
  *   (see {@link FHIR_CORE_PACKAGES}); for a version without a known core
  *   package, `packages` is required.
- * - `packages` replaces the default list, including the core package: list
- *   the core package yourself when the catalog should contain base resources.
+ * - `packages` replaces the default list, including the core package. List the
+ *   core package as well, unless the catalog needs neither base resources nor
+ *   the level and workflow pattern of profiles, and nothing is exported.
  * - `packages` without `fhirVersion` takes the FHIR version from a listed
  *   core package (for example `hl7.fhir.r5.core` gives `5.0.0`), and falls
  *   back to the default version when no core package is listed. A
@@ -195,7 +197,7 @@ function resolveTypes(name, value) {
  *
  * const config = createMappingConfig({
  *   fhirVersion: '5.0.0',
- *   kinds: ['resource', 'profile'],
+ *   kinds: ['resource', 'profile', 'extension'],
  *   includeTypes: ['bpmn:MessageFlow'],
  *   excludeTypes: ['bpmn:SequenceFlow']
  * });

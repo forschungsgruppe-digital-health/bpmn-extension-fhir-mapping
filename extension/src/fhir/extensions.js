@@ -29,8 +29,8 @@
  *
  * Besides these, `hl7.fhir.uv.extensions.r4` (the FHIR Extensions Pack) holds
  * the current versions of HL7's general-purpose extensions; R4 and R4B core
- * also carry the extensions that were current at their publication, which are
- * part of the bundled index (`kinds: ['extension']`).
+ * also carry the extensions that were current at their publication
+ * (`kinds: ['extension']`).
  *
  * In a diagram, extensions are stored as `fm:FhirExtension` children of an
  * `fm:Mapping`; {@link toFhirExtensionData} converts a catalog entry.

@@ -9,7 +9,7 @@
  * @module fhir/catalog-entries
  */
 
-import { classifyResourceType, getModulesOfResourceType, resolveWorkflowPatterns } from './classification.js';
+import { getLevelOfCategory } from './classification.js';
 import { parseCrossVersionExtensionUrl } from './extensions.js';
 import { FHIR_RELEASES, getFhirReleaseLabel } from './versions.js';
 
@@ -132,42 +132,32 @@ export function changedTypes(a, b) {
 }
 
 /**
- * The resource type an entry is classified by, and the FHIR version to look
- * it up in. A profile inherits from its `type`; an extension from the single
- * resource type its contexts name. Cross-version content that stands in for
- * a resource type the model's release lacks (a profile on `Basic`, or an
- * extension on such a profile) is classified as that type in its own release.
+ * The resource type an entry is classified by. A profile inherits from its
+ * `type`, an extension from the single resource type its contexts name.
+ *
+ * Cross-version content is classified by the type its URL names: it may stand
+ * in for a resource type the model's release lacks, as a profile on some
+ * general-purpose type, and the level of that type says nothing about it.
  *
  * @param {FhirDefinition} definition - Definition to classify.
- * @param {string} fhirVersion - FHIR version the definition is written for.
  * @param {TypeFactLookup} typeFacts - Resource types the packages of the catalog define.
- * @returns {{ type: string, fhirVersion: string } | undefined} The resource
- *   type and its FHIR version; `undefined` when no single resource type applies.
+ * @returns {string | undefined} The resource type; `undefined` when no single
+ *   type applies or no package of the catalog defines it.
  */
-export function classifiedType(definition, fhirVersion, typeFacts) {
-  const isResourceType = type => typeFacts.has(type) || getModulesOfResourceType(type, fhirVersion).length > 0;
+export function classifiedType(definition, typeFacts) {
+  const known = type => (typeFacts.has(type) ? type : undefined);
+  if (definition.kind === 'resource') return definition.type;
   const reference = parseCrossVersionExtensionUrl(definition.url);
-  const foreign = reference && !isResourceType(reference.resourceType)
-    && getModulesOfResourceType(reference.resourceType, `${reference.sourceVersion}.0`).length > 0
-    ? { type: reference.resourceType, fhirVersion: `${reference.sourceVersion}.0` }
-    : undefined;
-  if (definition.kind !== 'extension') {
-    return definition.type === 'Basic' && foreign ? foreign : { type: definition.type, fhirVersion };
-  }
-  const roots = [...new Set((definition.contexts || []).map(context => context.split('.')[0]))]
-    .filter(root => isResourceType(root));
-  if (foreign && roots.every(root => root === 'Basic')) return foreign;
-  if (roots.length === 1) return { type: roots[0], fhirVersion };
-  if (roots.length > 1 || !reference) return undefined;
-  return isResourceType(reference.resourceType)
-    ? { type: reference.resourceType, fhirVersion }
-    : undefined;
+  if (reference) return known(reference.resourceType);
+  if (definition.kind === 'profile') return known(definition.type);
+  const roots = [...new Set((definition.contexts || []).map(context => context.split('.')[0]))].filter(known);
+  return roots.length === 1 ? roots[0] : undefined;
 }
 
 /**
- * Turn a definition of a package index into a catalog entry, classified by
- * specification module, level and workflow pattern, together with the
- * lower-cased fields the search matches against.
+ * Turn a definition of a package index into a catalog entry with level and
+ * workflow pattern, together with the lower-cased fields the search matches
+ * against.
  *
  * @param {FhirDefinition} definition - Definition from `index.definitions`.
  * @param {FhirPackageIndex} index - The package index the definition belongs to.
@@ -180,29 +170,18 @@ export function classifiedType(definition, fhirVersion, typeFacts) {
  */
 export function toCatalogRecord(definition, index, { fhirVersion: catalogFhirVersion, typeFacts }) {
   const fhirVersion = releaseVersion(definition.fhirVersion || index.fhirVersion || catalogFhirVersion);
-  const target = classifiedType(definition, fhirVersion, typeFacts);
-  const type = target?.type;
-  const facts = type && target.fhirVersion === fhirVersion ? typeFacts.get(type) : undefined;
-  const classification = type
-    ? classifyResourceType(type, target.fhirVersion, { category: definition.category || facts?.category })
-    : {};
-  const patterns = definition.workflowPatterns?.length
-    ? definition.workflowPatterns
-    : (definition.kind === 'resource' || !type ? [] : facts?.workflowPatterns || resolveWorkflowPatterns(type));
+  const type = classifiedType(definition, typeFacts);
+  // A resource type speaks for itself; everything else inherits.
+  const facts = type && definition.kind !== 'resource' ? typeFacts.get(type) : undefined;
+  const level = getLevelOfCategory(definition.category || facts?.category);
+  const patterns = definition.workflowPatterns || facts?.workflowPatterns || [];
 
   /** @type {any} */
   const entry = { name: definition.name, type: definition.type, url: definition.url, kind: definition.kind };
   if (definition.title) entry.title = definition.title;
   if (definition.description) entry.description = definition.description;
   if (definition.baseDefinition) entry.baseDefinition = definition.baseDefinition;
-  if (classification.level) {
-    entry.level = classification.level;
-    entry.levelSource = classification.levelSource;
-  }
-  if (classification.module) {
-    entry.module = classification.module;
-    entry.moduleId = classification.moduleId;
-  }
+  if (level) entry.level = level;
   entry.workflowPattern = patterns[0] ?? null;
   if (patterns.length) entry.workflowPatterns = Object.freeze([...patterns]);
   if (definition.maturity) entry.maturity = definition.maturity;

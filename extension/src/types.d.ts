@@ -108,8 +108,8 @@ export interface FhirCatalogEntry {
   title?: string;
   description?: string;
   baseDefinition?: string;
+  /** Derived from the resource-list category of the resource type. */
   level?: 1 | 2 | 3 | 4 | 5;
-  module?: string;
   workflowPattern?: FhirWorkflowPattern | null;
   maturity?: string;
   fhirVersion: string;
@@ -127,12 +127,126 @@ export interface FhirCatalogQuery {
   limit?: number;
 }
 
-/** A searchable collection of FHIR resource types, profiles and extensions. */
+/** Options of the lookups of a catalog; a catalog may ignore them. */
+export interface FhirCatalogLookupOptions {
+  /** Aborted by a caller that no longer needs the result. */
+  signal?: AbortSignal;
+  /** `false` answers from the packages that are there instead of waiting for those still loading. */
+  wait?: boolean;
+}
+
+/**
+ * A searchable collection of FHIR resource types, profiles and extensions.
+ *
+ * `search`, `get` and `listPackages` are required. A catalog that loads
+ * packages has the other members, too. One without `getLoadState` counts as
+ * ready; one without `getReleaseFacts` cannot serve the export.
+ */
 export interface FhirCatalog {
-  /** A caller that no longer needs the result aborts `options.signal`; a catalog may ignore it. */
-  search(query: FhirCatalogQuery, options?: { signal?: AbortSignal }): Promise<{ entries: FhirCatalogEntry[]; total: number }>;
-  get(url: string, options?: { signal?: AbortSignal }): Promise<FhirCatalogEntry | undefined>;
+  search(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<{ entries: FhirCatalogEntry[]; total: number }>;
+  get(url: string, options?: FhirCatalogLookupOptions): Promise<FhirCatalogEntry | undefined>;
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
+  /** Resolves when no package is loading any more; never rejects. */
+  ready?(): Promise<void>;
+  /** The current load state; the same frozen object until it changes. */
+  getLoadState?(): FhirCatalogLoadState;
+  /** Reports every change of the load state or of the package list; returns the function that ends it. */
+  subscribe?(listener: (state: FhirCatalogLoadState) => void): () => void;
+  /** Loads the packages that are `failed` or `waiting`; never rejects. */
+  retry?(): Promise<FhirCatalogLoadState>;
+  /**
+   * What the core package of a FHIR release says about its types; the catalog's own
+   * release when `fhirVersion` is omitted. Rejects with a `FhirPackageError` of kind
+   * `missing-package` when the catalog has no core package of the release.
+   */
+  getReleaseFacts?(fhirVersion?: string, options?: { signal?: AbortSignal }): Promise<FhirReleaseFacts>;
+}
+
+// ─── Loading of FHIR packages ───────────────────────────────
+
+/** Load state of one configured or supplied package. */
+export interface FhirPackageLoadState {
+  readonly name: string;
+  /** As configured; may be `latest` or a wildcard. */
+  readonly version: string;
+  /** `waiting`: not requested, because automatic loading is off or the package was removed. */
+  readonly status: 'waiting' | 'loading' | 'loaded' | 'failed';
+  /** Present for `failed`; a `FhirPackageError` as a rule. */
+  readonly error?: Error;
+}
+
+/** Load state of a catalog; the first status that applies counts. */
+export interface FhirCatalogLoadState {
+  /**
+   * `loading`: at least one package is loading; `failed`: at least one failed, the others
+   * are usable; `idle`: at least one waits for `retry()`; `ready`: all are loaded.
+   */
+  readonly status: 'loading' | 'failed' | 'idle' | 'ready';
+  readonly packages: ReadonlyArray<FhirPackageLoadState>;
+}
+
+/** Asynchronous key-value store for package indexes. A `Map` is one. */
+export interface FhirPackageCache {
+  get(key: string): unknown;
+  set(key: string, index: import('./fhir/index.js').FhirPackageIndex): unknown;
+}
+
+// ─── Facts about a FHIR release ─────────────────────────────
+
+/** What the core package of a FHIR release says about the types it defines. */
+export interface FhirReleaseFacts {
+  readonly fhirVersion: string;
+  readonly package: Readonly<FhirPackageRef>;
+  /** Names of the resource types, sorted. */
+  readonly resourceTypes: ReadonlyArray<string>;
+  getType(type: string): FhirTypeFacts | undefined;
+  /** By the path of the StructureDefinition, for example `PlanDefinition.action.definition[x]`. */
+  getElement(path: string): FhirElementFacts | undefined;
+  /**
+   * The children of a type or of an element with inline children, in the order FHIR XML requires.
+   * Key: element name, a choice expanded to one key per type. Value: `@` for an XML attribute, the
+   * lower-case name of a primitive, `Resource` for an inline resource, otherwise the name to pass
+   * to `getXmlElements` for the children.
+   */
+  getXmlElements(parent: string): ReadonlyMap<string, string> | undefined;
+}
+
+/** A resource type or complex data type of a FHIR release. */
+export interface FhirTypeFacts {
+  readonly name: string;
+  readonly kind: 'resource' | 'complex-type';
+  readonly abstract: boolean;
+  /** Every element below the type, at any depth, in snapshot order. */
+  readonly elements: ReadonlyArray<FhirElementFacts>;
+  readonly workflowPattern: FhirWorkflowPattern | null;
+  readonly workflowPatterns: ReadonlyArray<FhirWorkflowPattern>;
+  readonly level?: 1 | 2 | 3 | 4 | 5;
+  readonly category?: string;
+}
+
+/** An element of a type, from the snapshot of its StructureDefinition. */
+export interface FhirElementFacts {
+  /** Full path; a choice keeps its `[x]`. */
+  readonly path: string;
+  /** Allowed types; empty for a `contentReference`. `targets`: core type names or profile URLs. */
+  readonly types: ReadonlyArray<{ readonly code: string; readonly targets: ReadonlyArray<string> }>;
+  readonly repeats: boolean;
+  /** `true` for an attribute in FHIR XML. */
+  readonly attribute: boolean;
+  /** Path of the element whose content this one repeats. */
+  readonly contentReference?: string;
+  readonly binding?: FhirElementBinding;
+}
+
+/** Value set of a `code` element. */
+export interface FhirElementBinding {
+  /** Canonical URL without version. */
+  readonly valueSet: string;
+  readonly strength: 'required' | 'extensible' | 'preferred' | 'example';
+  /** Absent when the package does not enumerate the codes. */
+  readonly codes?: ReadonlyArray<string>;
+  /** The same codes, by code system. */
+  readonly systems?: ReadonlyArray<{ readonly system: string; readonly codes: ReadonlyArray<string> }>;
 }
 
 // ─── Configuration ──────────────────────────────────────────

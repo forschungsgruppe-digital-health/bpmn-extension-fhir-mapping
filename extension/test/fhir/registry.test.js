@@ -155,31 +155,29 @@ describe('loadFhirPackage', () => {
     expect(calls).toEqual([`${BASE}/${NAME}`, `${BASE}/${NAME}/1.10.0`]);
   });
 
-  it('caches results per registry, package, version and options', async () => {
+  it('keeps what the global fetch loads, per registry, package and version', async () => {
     const { fetch, calls } = fakeRegistry({
       [url]: syntheticIgTarball(),
       [`https://registry.example.org/${NAME}/1.2.3`]: syntheticIgTarball()
     });
-    const first = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
-    expect(await loadFhirPackage({ name: NAME, version: '1.2.3', fetch })).toBe(first);
+    vi.stubGlobal('fetch', fetch);
+    const first = await loadFhirPackage({ name: NAME, version: '1.2.3' });
+    expect(await loadFhirPackage({ name: NAME, version: '1.2.3' })).toBe(first);
     expect(calls).toHaveLength(1);
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, kinds: ['profile'] });
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, registry: 'https://registry.example.org' });
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, cache: false });
-    expect(calls).toHaveLength(4);
+    await loadFhirPackage({ name: NAME, version: '1.2.3', registry: 'https://registry.example.org' });
+    await loadFhirPackage({ name: NAME, version: '1.2.3', cache: false });
+    expect(calls).toHaveLength(3);
     clearFhirPackageCache();
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
-    expect(calls).toHaveLength(5);
+    await loadFhirPackage({ name: NAME, version: '1.2.3' });
+    expect(calls).toHaveLength(4);
   });
 
-  it('shares one download between concurrent calls', async () => {
-    const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
-    const [a, b] = await Promise.all([
-      loadFhirPackage({ name: NAME, version: '1.2.3', fetch }),
-      loadFhirPackage({ name: NAME, version: '1.2.3', fetch })
-    ]);
-    expect(a).toBe(b);
-    expect(calls).toHaveLength(1);
+  it('returns an index nobody can change', async () => {
+    const index = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch: fakeRegistry({ [url]: syntheticIgTarball() }).fetch });
+    expect(() => index.definitions.push({})).toThrow(TypeError);
+    expect(() => {
+      index.definitions[0].name = 'Changed';
+    }).toThrow(TypeError);
   });
 
   it('does not cache failures', async () => {

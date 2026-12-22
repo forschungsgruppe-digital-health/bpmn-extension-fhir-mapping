@@ -13,7 +13,7 @@
 
 import { changedTypes, collectTypeFacts, releaseKey, releaseVersion, sameRelease, toCatalogRecord } from './catalog-entries.js';
 import { searchRecords } from './catalog-search.js';
-import { isFhirPackageIndex } from './package.js';
+import { assertFhirPackageIndex } from './package.js';
 
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
@@ -31,7 +31,9 @@ export const CATALOG_KINDS = /** @type {ReadonlyArray<FhirCatalogKind>} */ (Obje
  * @property {string} version - Package version.
  * @property {string} fhirVersion - FHIR version of the package.
  * @property {number} [entries] - Number of catalog entries the package contributes.
- * @property {'bundled'|'registry'|'added'} [source] - Where the package came from.
+ * @property {'registry'|'added'} [source] - Where the package came from:
+ *   `registry` for a package loaded from the registry or its cache, `added` for
+ *   an index the application supplied.
  * @category FHIR catalog
  */
 
@@ -39,7 +41,7 @@ export const CATALOG_KINDS = /** @type {ReadonlyArray<FhirCatalogKind>} */ (Obje
  * The synchronous package store behind a catalog.
  *
  * @typedef {object} CatalogStore
- * @property {(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[], source?: 'bundled'|'registry'|'added' }) => FhirCatalogPackage} add
+ * @property {(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[], source?: 'registry'|'added' }) => FhirCatalogPackage} add
  *   Adds a package index, replacing a package of the same name. The package goes to the end of the precedence order.
  *   Throws, and leaves the store as it was, when the index or one of its definitions is malformed.
  * @property {(name: string) => boolean} remove - Removes a package; `true` when it was present.
@@ -49,6 +51,8 @@ export const CATALOG_KINDS = /** @type {ReadonlyArray<FhirCatalogKind>} */ (Obje
  * @property {() => FhirCatalogPackage[]} list - The packages held, in precedence order.
  * @property {(query?: FhirCatalogQuery) => { entries: any[], total: number }} search - Finds entries.
  * @property {(url: unknown) => any} get - Looks up one entry by canonical URL; a `|version` suffix is ignored.
+ * @property {(accept: (index: FhirPackageIndex) => boolean) => FhirPackageIndex | undefined} findIndex -
+ *   The first package index, in precedence order, that `accept` approves of.
  */
 
 /**
@@ -76,6 +80,8 @@ export const CATALOG_KINDS = /** @type {ReadonlyArray<FhirCatalogKind>} */ (Obje
  * @returns {CatalogStore} The store.
  */
 export function createCatalogStore({ fhirVersion, kinds: defaultKinds }) {
+  // Registries treat package names without regard to case.
+  const keyOf = name => String(name).toLowerCase();
   /** @type {Map<string, StoredPackage>} */
   let packages = new Map();
   /**
@@ -129,7 +135,7 @@ export function createCatalogStore({ fhirVersion, kinds: defaultKinds }) {
       .filter(stored => stored === added || changed.some(type => stored.asked.has(type)))
       .map(stored => ({ stored, ...build(stored, facts) }));
 
-    packages = new Map(next.map(stored => [stored.index.name, stored]));
+    packages = new Map(next.map(stored => [keyOf(stored.index.name), stored]));
     typeFacts = facts;
     for (const { stored, records, asked } of rebuilt) {
       stored.records = records;
@@ -158,9 +164,7 @@ export function createCatalogStore({ fhirVersion, kinds: defaultKinds }) {
 
   return {
     add(index, { kinds, source = 'added' } = {}) {
-      if (!isFhirPackageIndex(index)) {
-        throw new TypeError('addPackage expects a FHIR package index, as returned by loadFhirPackage().');
-      }
+      assertFhirPackageIndex(index);
       if (kinds !== undefined && (!Array.isArray(kinds) || kinds.some(kind => !CATALOG_KINDS.includes(kind)))) {
         throw new TypeError(`kinds must be an array of ${CATALOG_KINDS.join(', ')}.`);
       }
@@ -179,24 +183,29 @@ export function createCatalogStore({ fhirVersion, kinds: defaultKinds }) {
         asked: new Set()
       };
       // a package of the same name is replaced; the new one goes to the end
-      hold([...[...packages.values()].filter(held => held.index.name !== index.name), stored], stored);
+      hold([...[...packages.values()].filter(held => keyOf(held.index.name) !== keyOf(index.name)), stored], stored);
       return { ...stored.info };
     },
 
     remove(name) {
-      if (!packages.has(name)) return false;
-      hold([...packages.values()].filter(held => held.index.name !== name));
+      if (!packages.has(keyOf(name))) return false;
+      hold([...packages.values()].filter(held => keyOf(held.index.name) !== keyOf(name)));
       return true;
     },
 
     has(name) {
-      return packages.has(name);
+      return packages.has(keyOf(name));
     },
 
     prioritize(names) {
-      const rank = name => (names.includes(name) ? names.indexOf(name) : names.length);
+      const keys = names.map(keyOf);
+      const rank = name => (keys.includes(keyOf(name)) ? keys.indexOf(keyOf(name)) : keys.length);
       // the sort is stable: packages that are not named keep their order
       hold([...packages.values()].sort((a, b) => rank(a.index.name) - rank(b.index.name)));
+    },
+
+    findIndex(accept) {
+      return [...packages.values()].map(stored => stored.index).find(accept);
     },
 
     list() {

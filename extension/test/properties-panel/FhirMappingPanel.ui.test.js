@@ -274,7 +274,7 @@ describe('FHIR mapping properties panel', () => {
           { name: 'hl7.fhir.r5.core', version: '5.0.0', fhirVersion: '5.0.0' }
         ]
       });
-      const context = createContext({ catalog, config: createMappingConfig() });
+      const context = createContext({ catalog, config: createMappingConfig({ kinds: [ 'resource' ] }) });
       render(h(MappingListEntry, { element: context.element }));
       await openSearch();
 
