@@ -4,7 +4,8 @@
   "description": "Annotate BPMN process models with HL7 FHIR resources and profiles as mapping targets",
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "bin": {
     "fdh-fhir-index": "./src/cli/generate-fhir-index.js"

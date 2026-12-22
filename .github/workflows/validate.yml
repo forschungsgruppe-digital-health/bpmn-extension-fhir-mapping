@@ -49,8 +49,8 @@ jobs:
             exit 1
           fi
 
-      - name: Run tests
-        run: npm test
+      - name: Run tests with the coverage gate (80 %)
+        run: npm run test:coverage
 
       - name: Build demo app
         run: npm run build

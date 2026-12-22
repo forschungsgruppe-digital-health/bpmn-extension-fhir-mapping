@@ -23,6 +23,10 @@ Run `npm run verify` before proposing a commit or pull request
   `docs:namespace:check`), and namespace consistency (`check:namespace`)
 - `npm test` — Vitest suite
 
+`npm run test:coverage` runs the same suite with the coverage gate: statements,
+branches, functions and lines of `extension/src/` and the lint plugin must each
+stay at 80 % or above. It runs in CI and is not part of `verify`.
+
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
 moddle descriptor.
