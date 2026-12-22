@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 //
-// Validate every example diagram against BPMN core (BPMN20.xsd) AND the
-// extension's own XSD, in a single pass.
+// Validate diagrams against BPMN core (BPMN20.xsd) AND the extension's own
+// XSD, in a single pass.
+//
+// Usage: node tools/validate-xsd-ext.mjs [file.bpmn ...]
+// With no arguments every diagram of the default conformance set is checked
+// (tools/bpmn-files.mjs). With `.bpmn` arguments only those are; a named file
+// that does not exist is an error, as in the other conformance checks.
 //
 // HOW: the BPMN20.xsd declares <extensionElements> with an <xsd:any
 // processContents="lax"> wildcard — a validator checks foreign-namespace
@@ -22,9 +27,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generateXsd, extensionTags } from './moddle-to-xsd.mjs';
-import { resolveBpmnFiles } from './bpmn-files.mjs';
+import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 
 const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+
+// Resolved before anything else: a named file that is missing fails the run
+// whatever else is installed, and before the temporary directory exists
+// (process.exit() would skip its cleanup).
+const argv = process.argv.slice(2);
+const files = resolveBpmnFilesOrExit('xsd-ext', argv);
+const scoped = argv.some((a) => a.endsWith('.bpmn'));
 
 const bpmnXsd = fileURLToPath(
   new URL('../node_modules/bpmn-moddle/resources/bpmn/xsd/BPMN20.xsd', import.meta.url)
@@ -108,9 +120,8 @@ try {
   }
 
   if (exitCode === 0) {
-    const files = resolveBpmnFiles();
     if (!files.length) {
-      console.error('No example diagrams found under examples/.');
+      console.error('xsd-ext: no .bpmn files found — nothing was validated.');
       exitCode = 1;
     } else {
       for (const file of files) {
@@ -126,7 +137,10 @@ try {
       }
 
       if (!failed) {
-        console.log(`All examples are valid against BPMN core + the ${descriptor.prefix} extension XSD.`);
+        console.log(
+          `All ${scoped ? `${files.length} named file(s)` : 'examples'} are valid against ` +
+            `BPMN core + the ${descriptor.prefix} extension XSD.`
+        );
       }
       exitCode = failed ? 1 : 0;
     }
