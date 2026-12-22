@@ -511,7 +511,11 @@ export type WorkflowPattern = 'definition' | 'request' | 'event' | null;
 export interface FhirExportOptions {
   /** Catalog that holds the core package of the release to write; the export waits for it. */
   catalog: Pick<FhirCatalog, 'get' | 'getReleaseFacts' | 'getTypeFacts'>;
-  /** The release to write in any spelling (`R4`, `4.0.1`); the default version of the catalog when omitted. R5 is experimental. */
+  /**
+   * The release to write in any spelling (`R4`, `4.0.1`), or the full version of a release outside
+   * `FHIR_RELEASES`; the default version of the catalog when omitted. Any release but R4 and R4B is
+   * experimental.
+   */
   fhirVersion?: string;
   /** Workflow pattern lookup; takes precedence over the FHIR packages. `undefined` falls through. */
   getWorkflowPattern?: (

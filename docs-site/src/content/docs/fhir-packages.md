@@ -67,7 +67,8 @@ package management on top:
 | `listPackages()` | Packages loaded so far, with entry count and source (`registry`, `added`) |
 | `ready()` | Resolves when no package is loading any more |
 | `getLoadState()`, `subscribe(listener)`, `retry()` | The state of the packages and FHIR versions; load again what failed |
-| `getReleaseFacts(fhirVersion)` | How a FHIR release builds its types |
+| `getReleaseFacts(fhirVersion)` | How a FHIR release builds its types, from its core package |
+| `getTypeFacts(type, { fhirVersion })` | One type, from the core package or another loaded package that defines it |
 | `loadPackage(ref)` | Load a further package and add it |
 | `addPackage(index)`, `removePackage(name)` | Add a package index that is already at hand; remove a package |
 | `getLoadErrors()` | Configured packages that could not be loaded |

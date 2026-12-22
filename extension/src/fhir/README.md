@@ -41,6 +41,7 @@ returns a `FhirCatalog` with package management on top:
 | `getLoadState()`, `subscribe(listener)` | How far the configured packages are, for a user interface |
 | `retry()` | Load the packages that failed or were held back |
 | `getReleaseFacts(fhirVersion, { signal })` | How a FHIR release builds its types, see [Release facts](#release-facts) |
+| `getTypeFacts(type, { fhirVersion, signal })` | One type, from the core package or another package that defines it |
 | `loadPackage(ref, { kinds, signal })` | Load a further package and add it |
 | `addPackage(index, { kinds })` | Add a package index that is already at hand |
 | `removePackage(name)` | Remove a package |
@@ -105,7 +106,9 @@ await catalog.setFhirVersions(['R5', 'R4B']);        // loads R4B; R4 stays load
   accepted. `normalizeFhirVersion()` is the one function that decides this, from
   the one release table in `versions.js`. Entries, packages and the load state
   state the full version of the release (`4.0.1` also for a package written for
-  `4.0.0`).
+  `4.0.0`). A release that is not in the table has no label: it is shown, and
+  asked for, by its full version (`6.0.0-ballot3`), and its core package has to be
+  named in `packages`.
 - **One result per URL.** The core resource types have the same URL in every
   release. A search result has the fields of the first active version that meets
   the criteria, and `releases` with the entry of every version searched.
@@ -196,7 +199,7 @@ that are not part of the public API:
 | `registry.js` | Requests, sharing of downloads and memory, retries |
 | `package-cache.js` | Persistent caches: the key, checks on what a cache returns, the IndexedDB implementation |
 | `package.js`, `definitions.js`, `structures.js` | The scan: from the files of a package to its compact index |
-| `release-facts.js` | Questions to the index of a core package |
+| `release-facts.js` | Questions to a package index about the types it defines |
 | `catalog-store.js` | Synchronous store of the packages held: precedence, visible entries per FHIR release, `search`, `facets` and `get`. Everything it answers is derived from the packages it holds at that moment |
 | `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
 | `catalog-search.js` | Pure filtering, ranking and counting of entries |
@@ -274,8 +277,16 @@ facts.getElement('PlanDefinition.action.linkId');                // undefined be
 facts.getXmlElements('Coding');                                  // Map: child element → type, in schema order
 ```
 
-`createFhirReleaseFacts(index)` does the same for a package index without a
-catalog. Codes are known where the package itself enumerates the value set; a
+The core package of a release that is not in the release table is recognised by
+its content: it defines the type all resources are based on.
+
+Another package can define resource types, too. `getTypeFacts(type, { fhirVersion })`
+gives the facts of one type: from the core package, else from the first package of
+the release that defines the type, else `undefined`. It works without a core
+package. A type whose definition has no snapshot has no `elements`.
+
+`createFhirReleaseFacts(index)` does the same as `getReleaseFacts()` for a package
+index without a catalog. Codes are known where the package itself enumerates the value set; a
 binding to all languages, currencies or MIME types has a `valueSet` and no `codes`.
 
 ## Loading packages

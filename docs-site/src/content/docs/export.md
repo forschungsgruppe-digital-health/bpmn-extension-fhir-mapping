@@ -51,7 +51,7 @@ functions are also exported from the main entry point.
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `catalog` | required | The [`FhirCatalog`](/api/interfaces/fhircatalog/) with the core package of the release to write |
-| `fhirVersion` | default version of the catalog: its first active FHIR version | `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5` |
+| `fhirVersion` | default version of the catalog: its first active FHIR version | `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5`; for another release its full version |
 | `getWorkflowPattern(type, mapping)` | — | Workflow pattern of a target, instead of the one in the FHIR package |
 | `canonicalBase` | `targetNamespace` of the definitions if it is an http(s) URL | Base of the canonical URLs |
 | `identifierSystem` | `targetNamespace` | System of the identifiers that carry BPMN ids |
@@ -59,7 +59,8 @@ functions are also exported from the main entry point.
 | `date` | omitted | Omitted by default so that the output does not depend on the export time |
 | `includeTerminology` | `false` | Also write the `mt:` annotations of a flow node to `action.code` |
 
-**R5 is supported experimentally** and says so with a warning.
+**R5 is supported experimentally**, and so is any other release whose core package the catalog
+holds. A warning says so.
 
 The export reads what it has to know about the FHIR release — element order, workflow
 patterns, allowed codes — from the [core package](/fhir-packages/) of that release. Without
@@ -71,9 +72,11 @@ the package is still loading, the export waits for it.
 One call writes one FHIR release. For each element the export uses the mappings of that
 release and those without `fhirVersion`. A mapping of another release is left out, with a
 warning unless a mapping with the same type and role is exported. If the element has only
-mappings of other releases, these are exported with a warning. A type the release does not
-define is always left out, with a warning. Call the export once per release to get several
-documents.
+mappings of other releases, those whose type the release defines are exported, and the others
+left out, both with a warning. Call the export once per release to get several documents.
+
+A mapping for the release to a type that another package than the core package defines is
+exported with a warning: FHIR allows only the types of the release in a `DataRequirement`.
 
 ## What is written
 
@@ -134,9 +137,10 @@ warning names the BPMN element it is about. Examples:
 | `mapping-not-exported` | Mapping on an element the export has no rule for |
 | `role-defaulted` | Mapping without role: exported as output |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
-| `other-version-not-exported` | Mapping of another FHIR release, left out because the element has others for this one |
-| `type-not-in-release` | Mapping to a type the release does not define, left out |
-| `experimental-fhir-release` | Export to R5 |
+| `other-version-not-exported` | Mapping of another FHIR release, left out in favour of another mapping of the element |
+| `type-not-in-release` | Mapping of another FHIR release to a type this one does not define, left out |
+| `type-not-in-core-package` | Mapping to a type of another package, or of none: exported, but a validator rejects it |
+| `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
 
 Diagram interchange, text annotations (including [generated comments](/diagram/)) and data
 objects without mappings are not exported and not reported.

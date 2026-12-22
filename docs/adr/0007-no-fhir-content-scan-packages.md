@@ -30,12 +30,18 @@ enums for FHIR resources in the extension code."
 **The requirement**
 
 1. **The published package contains no FHIR content** and no list of resource
-   types. Four things remain, because they are not content of a FHIR package or
-   the code cannot do without them: the table of FHIR releases (version, label,
-   name of the core package); the names of the resources the export itself writes
-   (`Bundle`, `PlanDefinition`, `ActivityDefinition`, `ConceptMap`); the names of
-   the conformance resources the scanner reads (`StructureDefinition`,
-   `ValueSet`, `CodeSystem`); and the words for kinds and workflow patterns.
+   types. The code still names the following, each for a reason:
+
+   | What | Why it remains |
+   |---|---|
+   | The table of FHIR releases: version, label, name of the core package | It says which package to load for a FHIR version; no package says that |
+   | The resources the export writes (`Bundle`, `PlanDefinition`, `ActivityDefinition`, `ConceptMap`), with their elements and the codes it puts there | The export is a program that writes these documents. Where releases differ, it asks the core package which elements and codes there are |
+   | The conformance resources the scanner reads (`StructureDefinition`, `ValueSet`, `CodeSystem`) and the elements it reads in them | They are the format of a FHIR package |
+   | The words for kinds and workflow patterns | They are the vocabulary of the catalog, and the export has one rule per pattern |
+   | Data types a fixed value can have: `code`, `Coding`, `CodeableConcept`, the boolean, number, date and time types; `xhtml` | The export writes a value by the rules of its type, for example `system\|code` for a coding. It cannot write `xhtml` and says so |
+   | The base types `Resource`, `DomainResource`, `Element`, `BackboneElement` and `Extension` | Only a core package defines `Resource`; an extension for a base type applies to every resource type; `Element` and `BackboneElement` mark elements that are defined in place; the scanner recognises extensions by their type |
+   | Three cross-version extensions of HL7 for elements of `PlanDefinition` | The export writes them where the release does not have the R5 element |
+   | The names and versions of known extension packages (`FHIR_EXTENSION_PACKAGES`) | A list of recommendations for applications, by `getFhirExtensionPackages()`. It names packages, not their content, and nothing in it is loaded unless the application asks for it |
 2. **Packages are scanned automatically.** The core package of every active FHIR
    version and the configured packages are loaded and scanned when the catalog is
    created. What is found can be selected.
@@ -46,7 +52,8 @@ enums for FHIR resources in the extension code."
    the specification's front page a resource type belongs.
 4. **A check enforces this.** `npm run check:fhir-names`, part of `npm run
    verify`, fails when code or data in `extension/src` or `extension/lint` names
-   a FHIR resource type that is not in the short list of item 1.
+   a FHIR resource type other than the seven of item 1. It does not look for data
+   types, elements or packages.
 
 **Choices of the implementation** — these follow from the requirement, but could
 be made differently:
@@ -69,8 +76,12 @@ browser scan the packages at build time, with the Vite plugin or the
 
 ## Consequences
 
-- A new FHIR release or package needs no new code for the catalog: its content,
-  categories and patterns appear once it is loaded.
+- A new FHIR package needs no new code: its content, categories and patterns
+  appear once it is loaded. The same holds for a new FHIR release when the
+  configuration names its full version and its core package. The export writes
+  such a release as experimental, provided its core package still states what the
+  export asks for. A row in the release table adds the label and loads the core
+  package without naming it.
 - The package needs no notice for third-party FHIR content and gets smaller.
 - **The first use needs the registry.** Without build-time indexes, the browser
   of every user requests the core package from a public server

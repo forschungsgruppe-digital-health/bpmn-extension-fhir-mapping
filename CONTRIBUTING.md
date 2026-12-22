@@ -184,8 +184,9 @@ The extension contains no FHIR content and no list of FHIR resource types
 ([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). When the code needs
 to know something about a resource type, take it from the loaded packages: the
 catalog for what can be selected, `getReleaseFacts()` for how a release builds
-its types. `npm run check:fhir-names` fails when a resource type is named in the
-code or data of `extension/src` or `extension/lint`; comments may name them.
+its types, `getTypeFacts()` for a type of any loaded package.
+`npm run check:fhir-names` fails when a resource type is named in the code or
+data of `extension/src` or `extension/lint`; comments may name them.
 
 Ask a maintainer before you
 

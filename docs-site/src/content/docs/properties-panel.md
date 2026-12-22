@@ -62,7 +62,8 @@ Filters and grouping are state of the panel; nothing of it is stored in the diag
 
 ## Editing a mapping
 
-**Edit** opens a mapping. Every change is one undoable step.
+**Edit** opens a mapping. Every change is one undoable step; a text is applied when you leave
+its field or press Enter.
 
 - **Label**, **role** (`input`, `output`, `performs`, `creates`, `updates`, `reads` or
   `subject`, which the [export](/export/#mappings) reads as input or output), **kind** and
@@ -72,8 +73,8 @@ Filters and grouping are state of the panel; nothing of it is stored in the diag
   cross-version extension. See [FHIR packages](/fhir-packages/#fhir-extensions-and-backports).
 - **Element mappings**: a FHIR element path with a fixed value and its datatype, or a
   binding to a terminology annotation of the same BPMN element (`annotationRef`). Paths and
-  datatypes are suggested from the core package of the mapping's FHIR version. The
-  annotations of [bpmn-extension-medical-terminology](/compatibility/) on the element are
+  datatypes are suggested from the loaded package that defines the type for the mapping's FHIR
+  version. The annotations of [bpmn-extension-medical-terminology](/compatibility/) on the element are
   offered when there are any; a binding whose annotation no longer exists is marked.
 
 A mapping does not depend on the catalog. Its FHIR version, package or resource type may be
@@ -143,7 +144,7 @@ The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(quer
 | `getLoadState()`, `subscribe(listener)` | The load state is shown and followed; without them the catalog counts as ready |
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
 | `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them |
-| `getReleaseFacts(fhirVersion)` | Suggestions for element paths and datatypes |
+| `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths and datatypes |
 
 ## Properties the panel keeps
 

@@ -13,10 +13,10 @@ drops one silently. The `fm:` data in the BPMN file stays the only stored form
 of the mappings; nothing is read back from FHIR.
 
 One call writes one FHIR release: R4 (4.0.1), R4B (4.3.0) or, **experimentally**,
-R5 (5.0.0). What the export has to know about the release — element order,
-workflow patterns, allowed codes and references — it reads from the core package
-of that release through the [FHIR catalog](#fhir-catalog). The extension carries
-no tables of FHIR content.
+R5 (5.0.0) and any other release whose core package the catalog holds. What the
+export has to know about the release — element order, workflow patterns, allowed
+codes and references — it reads from that core package through the
+[FHIR catalog](#fhir-catalog). The extension carries no tables of FHIR content.
 
 ## API
 
@@ -52,7 +52,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | Option | Default | Meaning |
 |---|---|---|
 | `catalog` | required | The [FHIR catalog](#fhir-catalog) with the core package of the release |
-| `fhirVersion` | default version of the catalog: its first active FHIR version | The release to write: `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5`. Another release is a `RangeError` |
+| `fhirVersion` | default version of the catalog: its first active FHIR version | The release to write: `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5`; for another release its full version. A value that is no FHIR version is a `RangeError` |
 | `getWorkflowPattern(type, mapping)` | — | Workflow pattern of a target, instead of the one in the FHIR package; return `undefined` to use the package |
 | `canonicalBase` | `targetNamespace` of the definitions if it is an http(s) URL, else `http://example.org/fhir` with a warning | Base of the canonical URLs: `<base>/PlanDefinition/<id>` |
 | `identifierSystem` | `targetNamespace` | `Identifier.system` of the identifiers that carry BPMN ids |
@@ -64,8 +64,9 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 ### FHIR catalog
 
 The export asks the catalog of `createFhirCatalog()` for the facts of the
-release (`getReleaseFacts()`), and for profiles (`get()`). It waits until the
-packages are loaded.
+release (`getReleaseFacts()`), for types the core package does not define
+(`getTypeFacts()`), and for profiles (`get()`). It waits until the packages are
+loaded.
 
 Without the core package of the release the export fails with a
 `FhirPackageError` of kind `missing-package` that names the package, for example
@@ -81,15 +82,27 @@ release; call the export once per release to get several documents. For each
 element it chooses:
 
 1. The element has mappings for the release, or mappings without `fhirVersion`:
-   only these are exported. A mapping of another release is left out. That is
-   reported (`other-version-not-exported`), unless a mapping with the same type
-   and role is exported.
-2. The element has only mappings of other releases: these are exported and
-   reported (`fhir-version-mismatch`). Of several mappings with the same type
-   and role for different releases, only those of the first release are used.
+   all of these are exported, and only these. A mapping of another release is
+   left out. That is reported (`other-version-not-exported`), unless a mapping
+   with the same type and role is exported.
+2. The element has only mappings of other releases: those whose type the core
+   package of the release defines are exported and reported
+   (`fhir-version-mismatch`), the others are left out and reported
+   (`type-not-in-release`). For example, `Transport` exists only in R5. Of
+   several mappings with the same type and role for different releases, only
+   those of the first release are used. One that is left out is reported
+   (`other-version-not-exported`) if its label, profile, extensions or element
+   mappings differ from those of the mapping exported.
 
-In both cases a mapping whose type the release does not define is left out and
-reported (`type-not-in-release`). For example, `Transport` exists only in R5.
+### Types from other packages
+
+A FHIR package other than the core package can define resource types of its own.
+A mapping for the release to such a type is exported like any other, by the
+workflow pattern its package states, and reported (`type-not-in-core-package`):
+`DataRequirement.type` is bound to the types of the FHIR release, so a FHIR
+validator rejects the result, although it is valid by the XML schema. The same
+happens to a type that no loaded package defines; it has no workflow pattern and
+becomes a data requirement.
 
 ### Workflow pattern of a target
 
@@ -330,11 +343,12 @@ Every warning is `{ code, elementId?, message }`.
 | `role-defaulted` | Mapping of a flow node without role: exported as output |
 | `unknown-role` | Role token other than `input`, `output`, `performs`, `creates`, `updates`, `reads`, `subject` |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
-| `other-version-not-exported` | Mapping of another FHIR release, left out because the element has others for this one |
-| `type-not-in-release` | Mapping to a type the release does not define, left out |
-| `catalog-lookup-failed` | The catalog could not look up a profile; the export uses only what the mapping itself states |
+| `other-version-not-exported` | Mapping of another FHIR release, left out because the element has others for this one, or because one with the same type and role, but other content, is exported |
+| `type-not-in-release` | Mapping of another FHIR release to a type this one does not define, left out |
+| `type-not-in-core-package` | Mapping for this release to a type its core package does not define: exported, but not valid by the rules of FHIR |
+| `catalog-lookup-failed` | The catalog could not look up a profile or a type; the export uses only what the mapping itself states |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
-| `experimental-fhir-release` | Export to R5 |
+| `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
 | `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
 
 ## Not exported, without warning

@@ -24,7 +24,7 @@ _Defines technical and domain terms as they are used in this repository._
 | **Category** | Row of the specification's resource list a resource type belongs to, as group and subgroup, for example `Clinical.Diagnostics`; stated in its `StructureDefinition`. |
 | **Core package** | The FHIR package with the specification of one release, for example `hl7.fhir.r4.core`. Every active FHIR version loads its own. |
 | **Compact index** | What the scanner keeps of a FHIR package: definitions, elements of the types and codes of bound value sets (`FhirPackageIndex`). |
-| **Release facts** | The structure of the types of a FHIR release as its core package states it; the export reads them (`getReleaseFacts()`). |
+| **Release facts** | The structure of the types of a FHIR release as its core package states it; the export reads them (`getReleaseFacts()`). `getTypeFacts()` gives those of one type, also of a type another package defines. |
 | **Active FHIR version** | A FHIR version whose content the catalog offers. Several can be active; the first is the default for new mappings and the export. |
 | **Facet** | The values a search can be filtered by in one respect, with the number of results for each, as they occur in the loaded packages. |
 | **FMM** | FHIR Maturity Model: a rating from 0 to 5, or normative, of how mature a resource is. Shown as metadata. |
