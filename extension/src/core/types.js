@@ -123,29 +123,109 @@
  * @property {string} [title] - `StructureDefinition.title`.
  * @property {string} [description] - `StructureDefinition.description`.
  * @property {string} [baseDefinition] - Canonical URL of the base definition.
- * @property {1|2|3|4|5} [level] - Level derived from the resource-list category
- *   of the resource type; absent when the package states no category.
- * @property {'definition'|'request'|'event'|null} [workflowPattern] - Pattern of
- *   the FHIR Workflow module the resource follows; `null` when it follows none.
- * @property {string} [maturity] - FHIR Maturity Model level or standards status.
+ * @property {string} [category] - Category in the resource list of the
+ *   specification, as group and subgroup (`Clinical.Diagnostics`). A profile or
+ *   extension has the category of its resource type. Absent when the packages state none.
+ * @property {string|null} [workflowPattern] - The first of `workflowPatterns`;
+ *   `null` when there is none.
+ * @property {ReadonlyArray<string>} [workflowPatterns] - Patterns of the FHIR Workflow
+ *   module the resource type follows, in lower case: `definition`, `request`,
+ *   `event`, or whatever else a package states.
+ * @property {string} [maturity] - FHIR Maturity Model level, for example `3`.
+ * @property {string} [standardsStatus] - Standards status, for example `trial-use`.
+ * @property {ReadonlyArray<string>} [contexts] - For an extension: the element paths it may be used on.
  * @property {string} fhirVersion - FHIR version of the definition.
  * @property {{ name: string, version: string }} package - Package the entry was loaded from.
  * @category Core types
  */
 
 /**
+ * A search result: the definitions of one canonical URL. A core resource type
+ * has the same URL in every FHIR release, so it is one result, whatever number
+ * of FHIR versions is searched.
+ *
+ * The fields of the entry itself are those of the first release that meets the
+ * criteria. `releases` has the definition of every release searched, also of
+ * those that do not meet them — a resource type may follow a workflow pattern
+ * in one release only. To map several versions at once, convert the entries of
+ * the chosen releases with `toFhirMappingData()`.
+ *
+ * @typedef {FhirCatalogEntry & { releases: ReadonlyArray<FhirCatalogEntry> }} FhirCatalogMatch -
+ *   Catalog entry with its counterparts; `releases` has at least one item, in the order of the FHIR versions.
+ * @category Core types
+ */
+
+/**
  * Search and filter criteria for a FHIR catalog. All criteria are optional and
- * are combined with AND; the values within one array criterion with OR.
+ * are combined with AND; the values within one array criterion with OR. An
+ * empty array selects nothing. `null` selects the entries that do not state a
+ * value for the criterion.
+ *
+ * Which values there are depends on the packages; `facets()` of the catalog
+ * lists them.
  *
  * @typedef {object} FhirCatalogQuery - Query accepted by {@link FhirCatalog}.
- * @property {string} [text] - Free text matched against name, title, type and URL.
- * @property {Array<'resource'|'profile'|'extension'>} [kinds] - Entry kinds to include.
- * @property {number[]} [levels] - Specification levels (1–5) to include.
- * @property {Array<'definition'|'request'|'event'|'other'>} [workflowPatterns] -
- *   Workflow patterns to include; `other` selects entries without a pattern.
- * @property {string} [fhirVersion] - Restrict to one FHIR version.
- * @property {string[]} [packages] - Restrict to package names.
- * @property {number} [limit] - Maximum number of entries to return.
+ * @property {string} [text] - Free text matched against name, title, type, URL and description.
+ * @property {ReadonlyArray<'resource'|'profile'|'extension'>} [kinds] - Entry kinds.
+ * @property {ReadonlyArray<string|null>} [categories] - Categories: a group (`Clinical`,
+ *   with everything in it) or a group and subgroup (`Clinical.Diagnostics`).
+ * @property {ReadonlyArray<string|null>} [workflowPatterns] - Workflow patterns.
+ * @property {ReadonlyArray<string|null>} [maturities] - FHIR Maturity Model levels.
+ * @property {ReadonlyArray<string|null>} [standardsStatuses] - Standards statuses.
+ * @property {ReadonlyArray<string>} [types] - Types; for a profile the resource type it constrains.
+ * @property {ReadonlyArray<string>} [packages] - Package names.
+ * @property {ReadonlyArray<string>} [fhirVersions] - FHIR versions in any spelling; the
+ *   active ones when omitted. A version named here is searched even when it is not active.
+ * @property {number} [limit] - Maximum number of results to return.
+ * @category Core types
+ */
+
+/**
+ * A value the content of a catalog can be filtered by.
+ *
+ * @typedef {object} FhirCatalogFacetValue - Value of a filter with its count.
+ * @property {string|null} value - Value for the criterion of the same name in
+ *   {@link FhirCatalogQuery}; `null` stands for "not stated" and comes last.
+ * @property {number} count - Number of results when this value alone is chosen for the criterion.
+ * @property {string} [label] - Short name where it differs from the value: the
+ *   subgroup of a category, the release of a FHIR version (`R4`).
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} [values] - The subgroups of a category group.
+ * @category Core types
+ */
+
+/**
+ * What the content of a catalog can be filtered by. Every property except
+ * `total` is a criterion of {@link FhirCatalogQuery} and lists the values that
+ * occur in the packages of the active FHIR versions — also those with the
+ * count 0, so that a list of filters does not change its length while the user
+ * filters.
+ *
+ * A count takes every other criterion of the query and its text into account,
+ * but not the criterion itself: the numbers next to a filter say what choosing
+ * another value would find.
+ *
+ * @typedef {object} FhirCatalogFacets - Result of `facets()`.
+ * @property {number} total - Number of results of the query, as `search()` reports it.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} kinds - Resource, profile, extension.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} categories - Category groups, each with its subgroups in `values`.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} workflowPatterns - Definition, request, event, then others.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} maturities - FHIR Maturity Model levels.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} standardsStatuses - Standards statuses.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} types - Types. With `kinds: ['profile']`
+ *   in the query, those with a count are the resource types that have profiles.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} packages - Package names.
+ * @property {ReadonlyArray<FhirCatalogFacetValue>} fhirVersions - The active FHIR versions, the default first.
+ * @category Core types
+ */
+
+/**
+ * How a lookup deals with packages that are still loading. A catalog may ignore it.
+ *
+ * @typedef {object} FhirCatalogLookupOptions - Options of `search()`, `facets()` and `get()`.
+ * @property {AbortSignal} [signal] - Aborted by a caller that no longer needs the result.
+ * @property {boolean} [wait] - `false` answers from the packages that are there; the
+ *   caller asks again when `subscribe` reports a change. By default the catalog
+ *   waits for the packages of the FHIR versions concerned.
  * @category Core types
  */
 
@@ -156,43 +236,53 @@
  * `search`, `get` and `listPackages` are required. The other members are what
  * `createFhirCatalog()` adds for catalogs that load packages; a consumer checks
  * for them before it uses them. A catalog without `getLoadState` counts as
- * ready; one without `getReleaseFacts` cannot serve the export.
+ * ready, one without `fhirVersions` offers what it has, one without `facets`
+ * has no filters, and one without `getReleaseFacts` cannot serve the export.
  *
  * @typedef {object} FhirCatalog - Contract between FHIR package loading and its consumers.
- * @property {(query: FhirCatalogQuery, options?: { signal?: AbortSignal, wait?: boolean }) => Promise<{ entries: FhirCatalogEntry[], total: number }>} search
- *   Finds entries; `total` is the number of matches before `limit` is applied.
- *   Waits while packages are loading. With `wait: false` it answers from the
- *   packages that are there; the caller then searches again when `subscribe`
- *   reports a change. A caller that no longer needs the result aborts
- *   `options.signal`; a catalog may ignore both options.
- * @property {(url: string, options?: { signal?: AbortSignal, wait?: boolean }) => Promise<FhirCatalogEntry|undefined>} get
- *   Looks up one entry by canonical URL; `options` as for `search`.
+ * @property {(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<{ entries: FhirCatalogMatch[], total: number }>} search
+ *   Finds entries, one result per canonical URL; `total` is the number of
+ *   results before `limit` is applied.
+ * @property {(url: string, options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }) => Promise<FhirCatalogEntry|undefined>} get
+ *   Looks up one entry by canonical URL. Several FHIR versions may define it:
+ *   the first of `options.fhirVersions` that does answers, by default the first
+ *   active one. A caller that needs a certain version names it.
  * @property {() => Array<{ name: string, version: string, fhirVersion: string }>} listPackages
  *   Lists the packages the catalog holds at the moment.
+ * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} [facets]
+ *   Lists the values the content can be filtered by, with counts.
+ * @property {string} [fhirVersion] - The first active FHIR version: the default
+ *   for new mappings and the export.
+ * @property {ReadonlyArray<string>} [fhirVersions] - The active FHIR versions,
+ *   the default first. The same array until it changes.
+ * @property {(fhirVersions: ReadonlyArray<string>) => Promise<FhirCatalogLoadState>} [setFhirVersions]
+ *   Activates these FHIR versions, in any spelling, and deactivates all others.
+ *   Takes effect at once, loads what is missing, and resolves when nothing is
+ *   loading any more. Rejects with a `TypeError` for a version that cannot be activated.
  * @property {() => Promise<void>} [ready]
  *   Resolves when no package is loading any more — loaded or failed. Never rejects.
  * @property {() => FhirCatalogLoadState} [getLoadState]
  *   The current load state. Returns the same frozen object until it changes.
  * @property {(listener: (state: FhirCatalogLoadState) => void) => () => void} [subscribe]
- *   Calls `listener` after every change of the load state or of the package
- *   list. Returns the function that ends the subscription.
+ *   Calls `listener` after every change of the load state, of the active FHIR
+ *   versions or of the package list. Returns the function that ends the subscription.
  * @property {() => Promise<FhirCatalogLoadState>} [retry]
  *   Loads the packages of the load state that are `failed` or `waiting`, also
  *   when automatic loading is switched off. Resolves with the state after the
  *   attempt and never rejects.
  * @property {(fhirVersion?: string, options?: { signal?: AbortSignal }) => Promise<FhirReleaseFacts>} [getReleaseFacts]
- *   What the core package of a FHIR release says about its types; the
- *   catalog's own release when `fhirVersion` is omitted. Waits while packages
- *   are loading and makes no request of its own. Rejects with a
- *   `FhirPackageError` of kind `missing-package` that names the core package
- *   in `packageName` and `packageVersion` when the catalog has none for the release.
+ *   What the core package of a FHIR release says about its types; the default
+ *   release when `fhirVersion` is omitted. Waits while packages are loading and
+ *   makes no request of its own. Rejects with a `FhirPackageError` of kind
+ *   `missing-package` that names the core package in `packageName` and
+ *   `packageVersion` when the catalog has none for the release.
  * @category Core types
  */
 
 // ─── Loading of FHIR packages ───────────────────────────────
 
 /**
- * Load state of one package a catalog starts from.
+ * Load state of one package a catalog needs for its active FHIR versions.
  *
  * - `waiting` — not requested: automatic loading is switched off, or the package was removed.
  * - `loading` — being fetched, read from the cache or scanned.
@@ -202,14 +292,30 @@
  * @typedef {object} FhirPackageLoadState - State of one configured or supplied package.
  * @property {string} name - Package name.
  * @property {string} version - Version as configured; may be `latest` or a wildcard.
+ * @property {string} [fhirVersion] - FHIR version of the package; absent as long as it is not known.
  * @property {'waiting'|'loading'|'loaded'|'failed'} status - Where the package is.
  * @property {Error} [error] - Reason of the failure, a `FhirPackageError` as a rule.
  * @category Core types
  */
 
 /**
- * Load state of a catalog, summarised over its packages. The first state that
- * applies counts:
+ * A FHIR version the user can activate: a supported release, or one that a
+ * package of the catalog is written for.
+ *
+ * - `idle` — its packages are not loaded; activating the version loads them.
+ * - `loading`, `failed`, `ready` — as in {@link FhirCatalogLoadState}, for the packages of this version.
+ *
+ * @typedef {object} FhirVersionLoadState - State of one FHIR version.
+ * @property {string} fhirVersion - FHIR version, for example `4.0.1`.
+ * @property {string} [release] - Release label, for example `R4`.
+ * @property {boolean} active - Whether the catalog offers the entries of this version.
+ * @property {'loading'|'failed'|'idle'|'ready'} status - Where its packages are.
+ * @category Core types
+ */
+
+/**
+ * Load state of a catalog, summarised over the packages of its active FHIR
+ * versions. The first state that applies counts:
  *
  * - `loading` — at least one package is loading.
  * - `failed` — at least one package failed; the others are usable.
@@ -218,8 +324,11 @@
  *
  * @typedef {object} FhirCatalogLoadState - Immutable snapshot returned by `getLoadState()`.
  * @property {'loading'|'failed'|'idle'|'ready'} status - Summary.
- * @property {ReadonlyArray<Readonly<FhirPackageLoadState>>} packages - One entry per
- *   package: the configured ones in configuration order, then the supplied ones.
+ * @property {ReadonlyArray<Readonly<FhirVersionLoadState>>} versions - Every FHIR version
+ *   that can be activated, oldest supported release first.
+ * @property {ReadonlyArray<Readonly<FhirPackageLoadState>>} packages - The packages of the
+ *   active FHIR versions and those whose version is not known yet: the
+ *   configured ones in configuration order, then the others.
  * @category Core types
  */
 
@@ -273,11 +382,10 @@
  * @property {boolean} abstract - `true` for a type without instances of its own.
  * @property {ReadonlyArray<FhirElementFacts>} elements - Every element below the
  *   type, at any depth, in the order of the snapshot.
- * @property {'definition'|'request'|'event'|null} workflowPattern - The first of
+ * @property {string|null} workflowPattern - The first of
  *   `workflowPatterns`; `null` when the type follows none.
- * @property {ReadonlyArray<'definition'|'request'|'event'>} workflowPatterns - Workflow
- *   patterns of a resource type, in the order definition, request, event.
- * @property {1|2|3|4|5} [level] - Level derived from `category`.
+ * @property {ReadonlyArray<string>} workflowPatterns - Workflow patterns of a
+ *   resource type, in the order definition, request, event, others.
  * @property {string} [category] - Resource-list category, for example `Clinical.Diagnostics`.
  * @category Core types
  */
@@ -335,8 +443,9 @@
  * Resolved configuration of the extension.
  *
  * @typedef {object} FhirMappingConfig - Result of `createMappingConfig()`.
- * @property {string} fhirVersion - FHIR version new mappings are created for.
- * @property {FhirPackageRef[]} packages - FHIR packages to load.
+ * @property {ReadonlyArray<string>} fhirVersions - The active FHIR versions, the default first.
+ * @property {string} fhirVersion - The first of `fhirVersions`: the default for new mappings and the export.
+ * @property {FhirPackageRef[]} packages - FHIR packages to load, including the core packages of the active versions.
  * @property {string} registry - Base URL of the npm-compatible FHIR package registry.
  * @property {Array<'resource'|'profile'|'extension'>} kinds - Definition kinds the packages contribute to the catalog.
  * @property {string[]} targetTypes - BPMN element types that can be annotated.
@@ -349,9 +458,12 @@
  * back to the defaults.
  *
  * @typedef {object} FhirMappingConfigOverrides - Argument of `createMappingConfig()`.
- * @property {string} [fhirVersion] - FHIR version, for example `5.0.0`.
- * @property {Array<FhirPackageRef|string>} [packages] - Packages to load, as
- *   objects or as `name@version` strings. Replaces the default list.
+ * @property {ReadonlyArray<string>} [fhirVersions] - The active FHIR versions, the
+ *   default first. `R4`, `4.0` and `4.0.1` mean the same.
+ * @property {string} [fhirVersion] - Short form of `fhirVersions` for a single version.
+ * @property {ReadonlyArray<FhirPackageRef|string>} [packages] - Packages to load, as
+ *   objects or as `name@version` strings. The core packages of the active
+ *   versions are added when they are not listed.
  * @property {string} [registry] - Registry base URL.
  * @property {Array<'resource'|'profile'|'extension'>} [kinds] - Definition kinds to offer; resource types and profiles when omitted.
  * @property {string[]} [targetTypes] - Replaces the default annotatable BPMN types.

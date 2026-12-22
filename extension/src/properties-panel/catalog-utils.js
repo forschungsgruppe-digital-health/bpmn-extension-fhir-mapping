@@ -95,9 +95,10 @@ export function buildCatalogQuery({
 
   if (levels?.length) query.levels = [ ...levels ].sort((first, second) => first - second);
   if (workflowPatterns?.length) {
-    query.workflowPatterns = /** @type {FhirCatalogQuery['workflowPatterns']} */ ([ ...workflowPatterns ]);
+    // the catalog calls "without a pattern" null
+    query.workflowPatterns = workflowPatterns.map(pattern => (pattern === 'other' ? null : pattern));
   }
-  if (fhirVersion) query.fhirVersion = fhirVersion;
+  if (fhirVersion) query.fhirVersions = [ fhirVersion ];
   if (Number.isSafeInteger(limit) && limit > 0) query.limit = limit;
   return query;
 }

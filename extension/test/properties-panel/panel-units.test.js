@@ -69,8 +69,8 @@ describe('catalog query and grouping', () => {
       text: 'obs',
       kinds: [ 'profile' ],
       levels: [ 4, 5 ],
-      workflowPatterns: [ 'event', 'other' ],
-      fhirVersion: '4.0.1',
+      workflowPatterns: [ 'event', null ],
+      fhirVersions: [ '4.0.1' ],
       limit: 20
     });
     expect(buildCatalogQuery().kinds).toEqual([ 'resource', 'profile', 'extension' ]);

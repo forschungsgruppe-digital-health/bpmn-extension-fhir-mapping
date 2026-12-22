@@ -283,7 +283,7 @@ function describeFailure({ name, version }, registry, retries, error) {
  *   `[]` for none. Every installed FHIR package when omitted.
  * @param {string[]} [options.exclude] - Names of installed packages to leave out.
  * @param {string[]} [options.fetchPackages] - Packages to fetch, as `name@version`.
- * @param {string} [options.registry] - Registry base URL; `https://packages.fhir.org` when omitted.
+ * @param {string} [options.registry] - Registry base URL; `https://packages2.fhir.org/packages` when omitted.
  * @param {string} [options.cacheDirectory] - Where fetched indexes are kept;
  *   `node_modules/.cache/fdh-fhir-packages` when omitted. With an own `fetch`, nothing is kept
  *   unless a directory is given.

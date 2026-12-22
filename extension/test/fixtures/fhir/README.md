@@ -11,9 +11,9 @@ package.
 | `hl7.fhir.r4b.core-4.3.0.json` | `hl7.fhir.r4b.core` 4.3.0 |
 | `hl7.fhir.r5.core-5.0.0.json` | `hl7.fhir.r5.core` 5.0.0 |
 
-Source: <https://packages.fhir.org>. The files hold names, canonical URLs,
-shortened descriptions, element structures and the codes bound to `code`
-elements. The FHIR specification is published under
+Source: <https://packages2.fhir.org/packages>, the default registry. The files
+hold names, canonical URLs, shortened descriptions, element structures and the
+codes bound to `code` elements. The FHIR specification is published under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 (<https://hl7.org/fhir/license.html>).
 

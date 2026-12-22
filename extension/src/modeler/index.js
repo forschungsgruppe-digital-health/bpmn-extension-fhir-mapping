@@ -56,7 +56,7 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
  *   at build time, for the default catalog. Indexes for several FHIR releases may be given.
  * @property {(error: Error, reference: { name: string, version: string }) => void} [onError]
  *   Called when a configured package fails to load.
- * @property {number} [loadTimeout=120000] - Time limit in milliseconds for
+ * @property {number} [loadTimeout=300000] - Time limit in milliseconds for
  *   loading one configured package of the default catalog; `0` switches it off.
  * @property {boolean} [showBadges=true] - Draw `FM` badges initially.
  * @property {boolean} [showComments=false] - Generate BPMN comments after import when the diagram has none.
@@ -172,8 +172,8 @@ function createSwitchableServices({ config, catalog, catalogOptions, eventBus })
  *
  * Without arguments the module offers what it finds in the core package of
  * FHIR R4 (`hl7.fhir.r4.core` 4.0.1), which it loads from
- * `https://packages.fhir.org` on the first visit and from the browser's
- * IndexedDB afterwards. Pass `indexes` to load nothing from there. The first argument
+ * `https://packages2.fhir.org/packages` on the first visit and from the
+ * browser's IndexedDB afterwards. Pass `indexes` to load nothing from there. The first argument
  * takes the same overrides as `createMappingConfig()`: FHIR version, packages,
  * registry, catalog kinds and annotatable BPMN types.
  *

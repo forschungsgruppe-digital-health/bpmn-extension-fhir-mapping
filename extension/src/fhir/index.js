@@ -13,8 +13,8 @@
  * - **Cache** — {@link createIndexedDbPackageCache} keeps the indexes in the browser.
  * - **Release facts** — {@link createFhirReleaseFacts} tells how a FHIR release
  *   builds its types: elements in order, bindings, reference targets.
- * - **Classification** — level (1–5) and workflow pattern (definition, request,
- *   event) are read from the package; {@link getLevelOfCategory} derives the level.
+ * - **FHIR versions** — {@link normalizeFhirVersion} understands every spelling
+ *   of a FHIR version; {@link FHIR_RELEASES} is the table of the supported releases.
  * - **Extensions** — entries of kind `extension`, cross-version extension URLs
  *   and the known extension and backport packages.
  *
@@ -24,7 +24,7 @@
  * @module fhir
  *
  * @categoryDescription FHIR catalog
- * Searching resource types, profiles and extensions; levels and workflow patterns.
+ * Searching, grouping and filtering resource types, profiles and extensions.
  *
  * @categoryDescription FHIR packages
  * Loading, scanning and caching FHIR packages, and what they say about a FHIR release.
@@ -34,7 +34,6 @@
  */
 
 export { createFhirCatalog, toFhirMappingData } from './catalog.js';
-export { FHIR_LEVELS, getLevelOfCategory } from './classification.js';
 export { createFhirReleaseFacts } from './release-facts.js';
 export { createIndexedDbPackageCache } from './package-cache.js';
 export {
@@ -43,6 +42,7 @@ export {
   getFhirRelease,
   getFhirReleaseLabel,
   getFhirVersionOfCorePackage,
+  isSameFhirRelease,
   isSupportedFhirVersion,
   normalizeFhirVersion
 } from './versions.js';

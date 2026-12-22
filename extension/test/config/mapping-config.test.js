@@ -4,16 +4,18 @@ import {
   DEFAULT_MAPPING_CONFIG,
   FHIR_CORE_PACKAGES,
   createMappingConfig,
-  isMappingTarget
+  isMappingTarget,
+  withFhirVersions
 } from '../../src/config/mapping-config.js';
 import { createModdle } from '../helpers/moddle.js';
 
 describe('default mapping configuration', () => {
   it('targets FHIR R4 with the core package, resource types and profiles', () => {
+    expect(DEFAULT_MAPPING_CONFIG.fhirVersions).toEqual(['4.0.1']);
     expect(DEFAULT_MAPPING_CONFIG.fhirVersion).toBe('4.0.1');
     expect(DEFAULT_MAPPING_CONFIG.packages).toEqual([{ name: 'hl7.fhir.r4.core', version: '4.0.1' }]);
     expect(DEFAULT_MAPPING_CONFIG.kinds).toEqual(['resource', 'profile']);
-    expect(DEFAULT_MAPPING_CONFIG.registry).toBe('https://packages.fhir.org');
+    expect(DEFAULT_MAPPING_CONFIG.registry).toBe('https://packages2.fhir.org/packages');
     expect(DEFAULT_MAPPING_CONFIG.excludeTypes).toEqual([]);
     expect(createMappingConfig()).toEqual(DEFAULT_MAPPING_CONFIG);
   });
@@ -46,6 +48,7 @@ describe('default mapping configuration', () => {
 
   it('is deeply frozen', () => {
     expect(Object.isFrozen(DEFAULT_MAPPING_CONFIG)).toBe(true);
+    expect(Object.isFrozen(DEFAULT_MAPPING_CONFIG.fhirVersions)).toBe(true);
     expect(Object.isFrozen(DEFAULT_MAPPING_CONFIG.packages)).toBe(true);
     expect(Object.isFrozen(DEFAULT_MAPPING_CONFIG.packages[0])).toBe(true);
     expect(Object.isFrozen(DEFAULT_MAPPING_CONFIG.targetTypes)).toBe(true);
@@ -58,6 +61,54 @@ describe('createMappingConfig', () => {
     for (const [fhirVersion, name] of Object.entries(FHIR_CORE_PACKAGES)) {
       expect(createMappingConfig({ fhirVersion }).packages).toEqual([{ name, version: fhirVersion }]);
     }
+  });
+
+  it('accepts every spelling of a FHIR version, and one or several of them', () => {
+    for (const spelling of ['R4', ' r4 ', '4.0', '4.0.0', '4.0.1']) {
+      expect(createMappingConfig({ fhirVersion: spelling })).toEqual(DEFAULT_MAPPING_CONFIG);
+      expect(createMappingConfig({ fhirVersions: [spelling] })).toEqual(DEFAULT_MAPPING_CONFIG);
+    }
+    // the first one is the default; each has its core package
+    const several = createMappingConfig({ fhirVersions: ['R5', '4.0', 'R4B', '4.0.1'] });
+    expect(several.fhirVersions).toEqual(['5.0.0', '4.0.1', '4.3.0']);
+    expect(several.fhirVersion).toBe('5.0.0');
+    expect(several.packages.map(pkg => pkg.name)).toEqual(['hl7.fhir.r5.core', 'hl7.fhir.r4.core', 'hl7.fhir.r4b.core']);
+  });
+
+  it('comes out the same when a resolved configuration is passed again', () => {
+    for (const overrides of [
+      {},
+      { fhirVersions: ['R5', 'R4'], packages: ['example.synthetic.ig@1.2.3', 'hl7.fhir.r4.core@latest'], excludeTypes: ['bpmn:Task'] },
+      { fhirVersion: '6.0.0-ballot2', packages: ['hl7.fhir.r6.core@6.0.0-ballot2'] }
+    ]) {
+      const config = createMappingConfig(overrides);
+      expect(createMappingConfig(config)).toEqual(config);
+      expect(createMappingConfig({ ...config, kinds: ['extension'] }).kinds).toEqual(['extension']);
+    }
+  });
+
+  it('loads the core package of every active version besides what is listed', () => {
+    const names = overrides => createMappingConfig(overrides).packages.map(pkg => `${pkg.name}@${pkg.version}`);
+    expect(names({ packages: [] })).toEqual(['hl7.fhir.r4.core@4.0.1']);
+    expect(names({ packages: ['example.synthetic.ig@1.2.3'] })).toEqual(['hl7.fhir.r4.core@4.0.1', 'example.synthetic.ig@1.2.3']);
+    // a listed core package keeps its place and its version
+    expect(names({ fhirVersions: ['R4', 'R5'], packages: ['example.synthetic.ig@1.2.3', 'hl7.fhir.r4.core@latest'] }))
+      .toEqual(['hl7.fhir.r5.core@5.0.0', 'example.synthetic.ig@1.2.3', 'hl7.fhir.r4.core@latest']);
+    // one of another version is loaded as well, but its version is not active
+    expect(createMappingConfig({ fhirVersion: 'R4', packages: ['hl7.fhir.r5.core@5.0.0'] })).toMatchObject({
+      fhirVersions: ['4.0.1'], packages: [{ name: 'hl7.fhir.r4.core' }, { name: 'hl7.fhir.r5.core' }]
+    });
+  });
+
+  it('switches the FHIR versions and keeps everything else', () => {
+    const config = createMappingConfig({ fhirVersions: ['R4', 'R4B'], packages: ['example.synthetic.ig@1.2.3'], kinds: ['profile'] });
+    const switched = withFhirVersions(config, ['R5', '4.3']);
+    expect(switched.packages.map(pkg => pkg.name)).toEqual(['hl7.fhir.r5.core', 'hl7.fhir.r4b.core', 'example.synthetic.ig']);
+    expect(switched).toMatchObject({ fhirVersions: ['5.0.0', '4.3.0'], fhirVersion: '5.0.0', kinds: ['profile'] });
+    expect(Object.isFrozen(switched)).toBe(true);
+    expect(withFhirVersions(switched, config.fhirVersions)).toEqual(config);
+    expect(() => withFhirVersions(config, [])).toThrow(TypeError);
+    expect(() => withFhirVersions(config, ['four'])).toThrow(TypeError);
   });
 
   it('requires packages for a version without a known core package', () => {
@@ -86,13 +137,14 @@ describe('createMappingConfig', () => {
     expect(config.fhirVersion).toBe('4.0.1');
   });
 
-  it('takes the FHIR version from a listed core package', () => {
+  it('takes the FHIR versions from the listed core packages when none is given', () => {
     const r5 = createMappingConfig({ packages: ['hl7.fhir.r5.core@5.0.0'] });
     expect(r5.fhirVersion).toBe('5.0.0');
     expect(r5.packages).toEqual([{ name: 'hl7.fhir.r5.core', version: '5.0.0' }]);
 
-    // agreeing values pass; without a core package the default version stays
-    expect(createMappingConfig({ fhirVersion: '5.0.0', packages: ['hl7.fhir.r5.core@5.0.0'] }).fhirVersion).toBe('5.0.0');
+    expect(createMappingConfig({ packages: ['hl7.fhir.r4b.core@4.3.0', 'hl7.fhir.r4.core@4.0.1'] }).fhirVersions).toEqual(['4.3.0', '4.0.1']);
+
+    // without a core package the default version stays
     expect(createMappingConfig({ packages: ['example.synthetic.ig@0.0.1'] }).fhirVersion).toBe('4.0.1');
     expect(createMappingConfig({ fhirVersion: '5.0.0', packages: ['example.synthetic.ig@0.0.1'] }).fhirVersion).toBe('5.0.0');
   });
@@ -130,15 +182,19 @@ describe('createMappingConfig', () => {
     overrides.targetTypes.push('bpmn:Lane');
     overrides.packages[0].version = '2.0.0';
     expect(config.targetTypes).toEqual(['bpmn:Task']);
-    expect(config.packages[0].version).toBe('1.0.0');
+    expect(config.packages).toContainEqual({ name: 'a.b', version: '1.0.0' });
   });
 
   it.each([
     ['a non-object', 'R4', /must be an object/],
     ['an array', [], /must be an object/],
-    ['unknown keys', { fhirVersions: '4.0.1' }, /Unknown mapping configuration key\(s\): fhirVersions/],
-    ['a release label instead of a version', { fhirVersion: 'R4' }, /fhirVersion must be/],
-    ['an empty package list', { packages: [] }, /non-empty array/],
+    ['unknown keys', { fhirversions: ['4.0.1'], level: 1 }, /Unknown mapping configuration key\(s\): fhirversions, level/],
+    ['a fhirVersion that names no version', { fhirVersion: 'latest' }, /fhirVersion must be/],
+    ['a release nobody knows', { fhirVersions: ['R4', 'R9'] }, /fhirVersions must be/],
+    ['a single version as fhirVersions', { fhirVersions: '4.0.1' }, /fhirVersions must be a non-empty array/],
+    ['an empty list of versions', { fhirVersions: [] }, /non-empty array/],
+    ['a fhirVersion that is not the first of fhirVersions', { fhirVersion: 'R5', fhirVersions: ['R4', 'R5'] }, /not the first of fhirVersions/],
+    ['packages that are not an array', { packages: 'a.b@1.0.0' }, /must be an array/],
     ['a package without version', { packages: ['hl7.fhir.r4.core'] }, /name@version/],
     ['a package object without name', { packages: [{ version: '1.0.0' }] }, /name@version/],
     ['a duplicate package', { packages: ['a.b@1.0.0', 'a.b@2.0.0'] }, /same package twice/],
@@ -148,10 +204,6 @@ describe('createMappingConfig', () => {
     ['a registry with a fragment', { registry: 'https://example.invalid/fhir#f' }, /without query string/],
     ['a registry with an empty query', { registry: 'https://example.invalid/fhir?' }, /without query string/],
     ['a registry with credentials', { registry: 'https://user:secret@example.invalid' }, /credentials/],
-    ['a fhirVersion that contradicts a listed core package',
-      { fhirVersion: '4.0.1', packages: ['hl7.fhir.r5.core@5.0.0'] }, /contradicts/],
-    ['core packages of different FHIR versions',
-      { packages: ['hl7.fhir.r4.core@4.0.1', 'hl7.fhir.r5.core@5.0.0'] }, /different FHIR versions/],
     ['a registry with another scheme', { registry: 'ftp://example.invalid' }, /http\(s\) URL/],
     ['unknown kinds', { kinds: ['valueset'] }, /kinds must be/],
     ['empty kinds', { kinds: [] }, /kinds must be/],

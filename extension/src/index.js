@@ -125,7 +125,19 @@ import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'jso
  */
 
 /**
- * Load state of a catalog and of each package it starts from.
+ * A search result: the definitions of one canonical URL in every FHIR version searched.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogMatch} FhirCatalogMatch
+ */
+
+/**
+ * The values the content of a catalog can be filtered by, with counts.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogFacets} FhirCatalogFacets
+ */
+
+/**
+ * Load state of a catalog, of its FHIR versions and of each package they need.
  *
  * @typedef {import('./core/types.js').FhirCatalogLoadState} FhirCatalogLoadState
  */

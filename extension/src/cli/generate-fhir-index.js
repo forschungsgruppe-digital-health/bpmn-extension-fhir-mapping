@@ -35,7 +35,7 @@ Packages:
   --kinds <list>             Comma-separated kinds: resource,profile,extension (default: all)
 
 Registry (used with --fetch only):
-  --registry <url>           Registry base URL (default: https://packages.fhir.org)
+  --registry <url>           Registry base URL (default: https://packages2.fhir.org/packages)
   --cache-dir <directory>    Where fetched indexes are kept (default: node_modules/.cache/fdh-fhir-packages)
   --retries <number>         How often to repeat a failed download (default: 3)
 

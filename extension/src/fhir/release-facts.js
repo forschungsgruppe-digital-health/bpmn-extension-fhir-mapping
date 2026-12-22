@@ -12,10 +12,9 @@
  * @module fhir/release-facts
  */
 
-import { getLevelOfCategory } from './classification.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { assertFhirPackageIndex } from './package.js';
-import { getFhirVersionOfCorePackage } from './versions.js';
+import { getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
 
 /** @typedef {import('../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
@@ -136,7 +135,6 @@ export function createFhirReleaseFacts(index) {
         elements: Object.freeze(structure.elements.map(row => decodeRow(name, row, bindings))),
         workflowPattern: definition?.workflowPatterns?.[0] ?? null,
         workflowPatterns: Object.freeze([...(definition?.workflowPatterns || [])]),
-        ...(getLevelOfCategory(definition?.category) ? { level: getLevelOfCategory(definition?.category) } : {}),
         ...(definition?.category ? { category: definition.category } : {})
       }));
     }
@@ -146,7 +144,7 @@ export function createFhirReleaseFacts(index) {
   const typeOf = path => (typeof path === 'string' ? getType(path.split('.')[0]) : undefined);
 
   return Object.freeze({
-    fhirVersion: index.fhirVersion || getFhirVersionOfCorePackage(index.name) || '',
+    fhirVersion: normalizeFhirVersion(index.fhirVersion) || getFhirVersionOfCorePackage(index.name) || '',
     package: Object.freeze({ name: index.name, version: index.version }),
     resourceTypes: Object.freeze([...definitions.keys()].sort()),
     getType,

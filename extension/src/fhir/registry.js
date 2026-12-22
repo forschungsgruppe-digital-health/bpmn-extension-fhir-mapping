@@ -1,14 +1,14 @@
 /**
  * Loading FHIR packages from an npm-style FHIR package registry.
  *
- * The default registry is `https://packages.fhir.org` (the same service as
- * `https://packages.simplifier.net`). Any registry that answers
+ * The default registry is `https://packages2.fhir.org/packages`. It redirects
+ * package downloads to `https://packages-cdn.fhir.org`, so a content security
+ * policy has to allow both hosts (`connect-src`). Any registry that answers
  * `GET {registry}/{name}` with an npm-style version listing and
  * `GET {registry}/{name}/{version}` with the package tarball works, for
- * example `https://packages2.fhir.org/packages` or a private registry. All of
- * these send CORS headers that allow a browser `fetch` without a proxy, as
- * long as the request carries no custom headers — which is why this module
- * sends none.
+ * example `https://packages.fhir.org` or a private registry. The public ones
+ * send CORS headers that allow a browser `fetch` without a proxy, as long as
+ * the request carries no custom headers — which is why this module sends none.
  *
  * @module fhir/registry
  */
@@ -23,7 +23,7 @@ import { readFhirPackageArchive } from './package.js';
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
 
 /**
- * The registry used when none is configured: `https://packages.fhir.org`.
+ * The registry used when none is configured: `https://packages2.fhir.org/packages`.
  *
  * @type {string}
  * @category FHIR packages
@@ -37,11 +37,11 @@ export const DEFAULT_FHIR_REGISTRY = DEFAULT_MAPPING_CONFIG.registry;
  * @category FHIR packages
  */
 export const FHIR_REGISTRIES = Object.freeze({
-  /** HL7's primary registry, operated by Firely. */
+  /** The registry operated by Firely; its core package of R4 is 12 MB instead of 4.5 MB. */
   fhir: 'https://packages.fhir.org',
   /** The same service under its Simplifier name. */
   simplifier: 'https://packages.simplifier.net',
-  /** HL7's secondary registry; smaller R4 core tarball, also serves `latest`. */
+  /** HL7's own registry, the default. Package names are case-sensitive here. */
   fhir2: 'https://packages2.fhir.org/packages'
 });
 

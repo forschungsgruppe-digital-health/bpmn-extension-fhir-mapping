@@ -64,13 +64,13 @@ export const STUB_ENTRIES = Object.freeze([
 
 export function matchesQuery(entry, query = {}) {
   const text = (query.text || '').toLowerCase();
-  const pattern = entry.workflowPattern || 'other';
+  const pattern = entry.workflowPattern || null;
   return (!text || [ entry.name, entry.title, entry.type, entry.url ]
     .some(value => (value || '').toLowerCase().includes(text)))
     && (!query.kinds || query.kinds.includes(entry.kind))
     && (!query.levels || query.levels.includes(entry.level))
     && (!query.workflowPatterns || query.workflowPatterns.includes(pattern))
-    && (!query.fhirVersion || entry.fhirVersion === query.fhirVersion)
+    && (!query.fhirVersions || query.fhirVersions.includes(entry.fhirVersion))
     && (!query.packages || query.packages.includes(entry.package.name));
 }
 
@@ -91,7 +91,7 @@ export function createStubCatalog({ loadable = false, entries = STUB_ENTRIES, pa
     search: vi.fn(async (query = {}) => {
       const matches = entries.filter(entry => matchesQuery(entry, query));
       return {
-        entries: query.limit ? matches.slice(0, query.limit) : matches,
+        entries: (query.limit ? matches.slice(0, query.limit) : matches).map(entry => ({ ...entry, releases: [ entry ] })),
         total: matches.length
       };
     }),

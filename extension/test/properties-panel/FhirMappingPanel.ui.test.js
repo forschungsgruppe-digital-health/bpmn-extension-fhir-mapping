@@ -280,7 +280,7 @@ describe('FHIR mapping properties panel', () => {
 
       expect(screen.queryByRole('group', { name: 'Kind' })).toBeNull();
       expect(catalog.search).toHaveBeenLastCalledWith(
-        { kinds: [ 'resource' ], fhirVersion: '4.0.1', limit: 50 },
+        { kinds: [ 'resource' ], fhirVersions: [ '4.0.1' ], limit: 50 },
         expect.anything()
       );
       expect(optionNames()).not.toContain('SyntheticVitalSign');
@@ -291,7 +291,7 @@ describe('FHIR mapping properties panel', () => {
       fireEvent.change(versions, { target: { value: '5.0.0' } });
       await waitFor(() => expect(screen.getByRole('status').textContent).toBe('No matching FHIR definitions found.'));
       expect(catalog.search).toHaveBeenLastCalledWith(
-        { kinds: [ 'resource' ], fhirVersion: '5.0.0', limit: 50 },
+        { kinds: [ 'resource' ], fhirVersions: [ '5.0.0' ], limit: 50 },
         expect.anything()
       );
     });

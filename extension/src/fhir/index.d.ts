@@ -5,9 +5,11 @@
 import type {
   FhirCatalog,
   FhirCatalogEntry,
+  FhirCatalogFacets,
   FhirCatalogKind,
   FhirCatalogLoadState,
   FhirCatalogLookupOptions,
+  FhirCatalogMatch,
   FhirCatalogQuery,
   FhirExtensionData,
   FhirMappingConfig,
@@ -18,8 +20,6 @@ import type {
   FhirReleaseFacts,
   FhirWorkflowPattern
 } from '../types.d.ts';
-
-export type FhirLevel = 1 | 2 | 3 | 4 | 5;
 
 // ─── Versions ───────────────────────────────────────────────
 
@@ -33,17 +33,14 @@ export interface FhirRelease {
 export declare const FHIR_RELEASES: ReadonlyArray<Readonly<FhirRelease>>;
 /** `['4.0.1', '4.3.0', '5.0.0']` — the versions of the supported FHIR releases. */
 export declare const SUPPORTED_FHIR_VERSIONS: ReadonlyArray<string>;
-export declare function normalizeFhirVersion(value: string): string | undefined;
+/** Every spelling of a supported release (`R4`, `4.0`, `4.0.1`) gives the version of the release. */
+export declare function normalizeFhirVersion(value: unknown): string | undefined;
+/** Whether two versions, in any spelling, belong to one FHIR release. */
+export declare function isSameFhirRelease(a: string | undefined, b: string | undefined): boolean;
 export declare function getFhirReleaseLabel(fhirVersion: string): string | undefined;
 export declare function getFhirRelease(fhirVersion: string): Readonly<FhirRelease> | undefined;
 export declare function isSupportedFhirVersion(fhirVersion: string): boolean;
 export declare function getFhirVersionOfCorePackage(packageName: string): string | undefined;
-
-// ─── Classification ─────────────────────────────────────────
-
-export declare const FHIR_LEVELS: ReadonlyArray<Readonly<{ level: FhirLevel; description: string }>>;
-/** Level of a resource type, derived from its resource-list category. */
-export declare function getLevelOfCategory(category: string | undefined): FhirLevel | undefined;
 
 // ─── Packages ───────────────────────────────────────────────
 
@@ -234,18 +231,6 @@ export declare function summarizeStructureDefinition(
 
 // ─── Catalog ────────────────────────────────────────────────
 
-/** A catalog entry as `createFhirCatalog()` produces it: the contract plus optional details. */
-export interface FhirCatalogEntryWithDetails extends FhirCatalogEntry {
-  level?: FhirLevel;
-  /** Resource-list category, for example `Clinical.Diagnostics`. */
-  category?: string;
-  /** All workflow patterns; `workflowPattern` is the first. */
-  workflowPatterns?: ReadonlyArray<FhirWorkflowPattern>;
-  standardsStatus?: string;
-  /** For an extension: the element paths it may be used on. */
-  contexts?: ReadonlyArray<string>;
-}
-
 export interface FhirCatalogPackage {
   name: string;
   version: string;
@@ -258,14 +243,15 @@ export interface FhirCatalogPackage {
 /** The catalog returned by `createFhirCatalog()`: `FhirCatalog` plus package management. */
 export interface FhirPackageCatalog extends FhirCatalog {
   readonly fhirVersion: string;
+  readonly fhirVersions: ReadonlyArray<string>;
+  setFhirVersions(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
   readonly kinds: ReadonlyArray<FhirCatalogKind>;
   /** Waits while packages are loading, at most until `options.signal` aborts (rejects with kind `aborted`). */
   search(
     query?: FhirCatalogQuery,
     options?: FhirCatalogLookupOptions
-  ): Promise<{ entries: FhirCatalogEntryWithDetails[]; total: number }>;
-  /** Prefers the definition of the catalog's own FHIR release. */
-  get(url: string, options?: FhirCatalogLookupOptions): Promise<FhirCatalogEntryWithDetails | undefined>;
+  ): Promise<{ entries: FhirCatalogMatch[]; total: number }>;
+  facets(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;
   listPackages(): FhirCatalogPackage[];
   ready(): Promise<void>;
   getLoadState(): FhirCatalogLoadState;
@@ -293,7 +279,7 @@ export interface CreateFhirCatalogOptions {
   /** Indexes created by `fdh-fhir-index` or the Vite plugin, complete or loaded on demand. */
   indexes?: Array<FhirPackageIndex | FhirPackageIndexReference>;
   onError?: (error: Error, reference: FhirPackageRef) => void;
-  /** Time limit in ms for loading one configured or supplied package. Default 120000; `0` waits without limit. */
+  /** Time limit in ms for loading one configured or supplied package. Default 300000; `0` waits without limit. */
   loadTimeout?: number;
 }
 
@@ -328,7 +314,7 @@ export declare function parseCrossVersionExtensionUrl(url: string): CrossVersion
 export declare function isCrossVersionExtensionUrl(url: string): boolean;
 export declare function buildCrossVersionExtensionUrl(options: { path: string; sourceVersion: string }): string;
 export declare function extensionAppliesTo(
-  entry: FhirCatalogEntry & { contexts?: ReadonlyArray<string> },
+  entry: FhirCatalogEntry,
   resourceType: string
 ): boolean;
 export declare function toFhirExtensionData(entry: FhirCatalogEntry): FhirExtensionData;

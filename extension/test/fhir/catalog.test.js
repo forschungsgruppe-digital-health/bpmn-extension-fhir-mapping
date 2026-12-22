@@ -20,7 +20,7 @@ import {
 import { createFixtureCatalog, noNetwork, readCoreIndex } from '../helpers/fhir-fixtures.js';
 
 const CORE = 'http://hl7.org/fhir/StructureDefinition';
-const IG_URL = 'https://packages.fhir.org/example.synthetic.ig/1.2.3';
+const IG_URL = 'https://packages2.fhir.org/packages/example.synthetic.ig/1.2.3';
 const syntheticIndex = () => createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources());
 /** The same index as a reference that is loaded on demand. */
 const lazily = index => ({ name: index.name, version: index.version, load: async () => ({ default: index }) });
@@ -35,6 +35,7 @@ describe('createFhirCatalog – defaults', () => {
   it('offers the resource types and profiles found in the R4 core package', async () => {
     const catalog = createFixtureCatalog();
     expect(catalog.fhirVersion).toBe('4.0.1');
+    expect(catalog.fhirVersions).toEqual(['4.0.1']);
     expect(catalog.kinds).toEqual(['resource', 'profile']);
     // a supplied index is there at once
     expect(catalog.listPackages()).toEqual([
@@ -59,7 +60,6 @@ describe('createFhirCatalog – defaults', () => {
       kind: 'resource',
       description: expect.stringContaining('request for service'),
       baseDefinition: `${CORE}/DomainResource`,
-      level: 4,
       workflowPattern: 'request',
       workflowPatterns: ['request'],
       maturity: '2',
@@ -74,25 +74,28 @@ describe('createFhirCatalog – defaults', () => {
     expect(await catalog.get(undefined)).toBeUndefined();
   });
 
-  it('takes level and pattern from the package only', async () => {
+  it('takes category and pattern from the package only', async () => {
     const catalog = createFixtureCatalog();
-    expect(await catalog.get(`${CORE}/Communication`)).toMatchObject({ level: 4, workflowPattern: 'event' });
+    expect(await catalog.get(`${CORE}/Communication`)).toMatchObject({ category: 'Clinical.Request & Response', workflowPattern: 'event' });
     const patient = await catalog.get(`${CORE}/Patient`);
-    expect(patient).toMatchObject({ level: 3, category: 'Base.Individuals', workflowPattern: null });
+    expect(patient).toMatchObject({ category: 'Base.Individuals', workflowPattern: null });
     expect(patient.workflowPatterns).toBeUndefined();
     const task = await catalog.get(`${CORE}/Task`);
     expect(task).toMatchObject({ workflowPattern: 'request', workflowPatterns: ['request', 'event'] });
     // the package names no pattern for it, although the specification's workflow page does
     expect(await catalog.get(`${CORE}/MeasureReport`)).toMatchObject({ workflowPattern: null });
-    // no category in the package: no level
+    // nor a category, here
     const r4b = createFixtureCatalog({ config: { fhirVersion: '4.3.0' } });
-    expect(await r4b.get(`${CORE}/ResearchDefinition`)).not.toHaveProperty('level');
+    expect(await r4b.get(`${CORE}/ResearchDefinition`)).not.toHaveProperty('category');
   });
 
   it('accepts a resolved configuration, overrides, or nothing', () => {
     expect(createFixtureCatalog({ config: createMappingConfig({ fhirVersion: '5.0.0' }) }).fhirVersion).toBe('5.0.0');
     expect(createFixtureCatalog({ config: { kinds: ['resource'] } }).kinds).toEqual(['resource']);
     expect(() => createFhirCatalog({ config: { fhirVersion: 'four' } })).toThrow(TypeError);
+    // a configuration put together by hand is checked like any other
+    const { targetTypes, excludeTypes } = createMappingConfig();
+    expect(() => createFhirCatalog({ config: { targetTypes, excludeTypes, packages: [{ name: 'example.synthetic.ig' }] } })).toThrow(TypeError);
   });
 });
 
@@ -131,37 +134,56 @@ describe('createFhirCatalog – search', () => {
     expect(names(await catalog.search({ text: 'structuredefinition/task' }))).toEqual(['Task']);
   });
 
-  it('filters by level', async () => {
-    const counts = {};
-    for (const level of [1, 2, 3, 4, 5]) counts[level] = (await catalog.search({ levels: [level] })).total;
-    expect(Object.values(counts).reduce((sum, value) => sum + value, 0)).toBe(146);
-    expect(counts[4]).toBeGreaterThan(counts[1]);
-    const foundation = await catalog.search({ levels: [1] });
-    expect(names(foundation)).toContain('Bundle');
-    expect(names(foundation)).not.toContain('Patient');
-    expect((await catalog.search({ levels: [1, 3] })).total).toBe(counts[1] + counts[3]);
-    expect((await catalog.search({ levels: [] })).total).toBe(0);
+  it('filters by category: a group or one of its subgroups', async () => {
+    const { categories, total } = await catalog.facets();
+    // the groups are what the package states; every resource type of R4 has one
+    expect(categories.map(group => [group.value, group.count])).toEqual([
+      ['Base', 26], ['Clinical', 39], ['Financial', 16], ['Foundation', 30], ['Specialized', 35]
+    ]);
+    expect(categories.reduce((sum, group) => sum + group.count, 0)).toBe(total);
+    for (const group of categories) {
+      expect(group.values.reduce((sum, subgroup) => sum + subgroup.count, 0)).toBe(group.count);
+      expect((await catalog.search({ categories: [group.value] })).total).toBe(group.count);
+    }
+    expect(names(await catalog.search({ categories: ['Clinical.Diagnostics'] }))).toContain('Observation');
+    expect(names(await catalog.search({ categories: ['Clinical.Request & Response'] }))).toContain('Communication');
+    expect((await catalog.search({ categories: [null] })).total).toBe(0);
   });
 
-  it('filters by workflow pattern, including "other"', async () => {
+  it('filters by workflow pattern, including those that state none', async () => {
     const definition = await catalog.search({ workflowPatterns: ['definition'] });
     const request = await catalog.search({ workflowPatterns: ['request'] });
     const event = await catalog.search({ workflowPatterns: ['event'] });
-    const other = await catalog.search({ workflowPatterns: ['other'] });
-    expect([definition.total, request.total, event.total, other.total]).toEqual([12, 17, 37, 81]);
+    const none = await catalog.search({ workflowPatterns: [null] });
+    expect([definition.total, request.total, event.total, none.total]).toEqual([12, 17, 37, 81]);
+    expect((await catalog.facets()).workflowPatterns).toEqual([
+      { value: 'definition', count: 12 }, { value: 'request', count: 17 }, { value: 'event', count: 37 }, { value: null, count: 81 }
+    ]);
     // Task follows two patterns and is found under both
     expect(names(request)).toContain('Task');
     expect(names(event)).toContain('Task');
-    expect(names(other)).toContain('Patient');
-    expect(other.entries.every(entry => entry.workflowPattern === null)).toBe(true);
+    expect(names(none)).toContain('Patient');
+    expect(none.entries.every(entry => entry.workflowPattern === null)).toBe(true);
     expect((await catalog.search({ workflowPatterns: ['request', 'event'] })).total).toBe(17 + 37 - 1);
   });
 
+  it('counts what the other criteria leave', async () => {
+    const facets = await catalog.facets({ text: 'request', workflowPatterns: ['request'] });
+    expect(facets.total).toBe((await catalog.search({ text: 'request', workflowPatterns: ['request'] })).total);
+    expect(facets.workflowPatterns.find(({ value }) => value === 'event').count)
+      .toBe((await catalog.search({ text: 'request', workflowPatterns: ['event'] })).total);
+    expect(facets.fhirVersions).toEqual([{ value: '4.0.1', label: 'R4', count: facets.total }]);
+    // nothing disappears from a filter while the user types
+    const nothing = await catalog.facets({ text: 'zzz-no-such-thing' });
+    expect(nothing.total).toBe(0);
+    expect(nothing.maturities.map(({ value }) => value)).toEqual(facets.maturities.map(({ value }) => value));
+  });
+
   it('combines criteria with AND and applies limit after counting', async () => {
-    const result = await catalog.search({ text: 'request', workflowPatterns: ['request'], levels: [4], limit: 3 });
+    const result = await catalog.search({ text: 'request', workflowPatterns: ['request'], categories: ['Clinical'], limit: 3 });
     expect(result.entries).toHaveLength(3);
     expect(result.total).toBeGreaterThan(3);
-    expect(result.entries.every(entry => entry.level === 4 && entry.workflowPatterns.includes('request'))).toBe(true);
+    expect(result.entries.every(entry => entry.category.startsWith('Clinical.') && entry.workflowPatterns.includes('request'))).toBe(true);
     expect((await catalog.search({ limit: 0 })).entries).toEqual([]);
     expect((await catalog.search({ limit: -1 })).entries).toHaveLength(146);
   });
@@ -169,11 +191,9 @@ describe('createFhirCatalog – search', () => {
   it('filters by kind, FHIR version and package', async () => {
     expect((await catalog.search({ kinds: ['profile'] })).total).toBe(0);
     expect((await catalog.search({ kinds: ['resource', 'profile'] })).total).toBe(146);
-    expect((await catalog.search({ fhirVersion: '4.0.1' })).total).toBe(146);
-    expect((await catalog.search({ fhirVersion: 'R4' })).total).toBe(146);
-    expect((await catalog.search({ fhirVersion: '5.0.0' })).total).toBe(0);
+    for (const spelling of ['4.0.1', 'R4', '4.0']) expect((await catalog.search({ fhirVersions: [spelling] })).total).toBe(146);
+    for (const fhirVersions of [['5.0.0'], ['nonsense'], []]) expect((await catalog.search({ fhirVersions })).total).toBe(0);
     expect((await catalog.search({ packages: ['hl7.fhir.r4.core'] })).total).toBe(146);
-    expect((await catalog.search({ packages: ['hl7.fhir.r4.core@4.0.1'] })).total).toBe(146);
     expect((await catalog.search({ packages: ['example.synthetic.ig'] })).total).toBe(0);
   });
 });
@@ -185,26 +205,26 @@ describe('createFhirCatalog – FHIR versions', () => {
       { name: 'hl7.fhir.r5.core', version: '5.0.0', fhirVersion: '5.0.0', entries: 158, source: 'added' }
     ]);
     expect(await r5.get(`${CORE}/Transport`)).toMatchObject({
-      level: 4, workflowPattern: 'request', workflowPatterns: ['request', 'event']
+      category: 'Base.Workflow', workflowPattern: 'request', workflowPatterns: ['request', 'event']
     });
     expect(await r5.get(`${CORE}/DeviceUseStatement`)).toBeUndefined();
 
     const r4b = createFixtureCatalog({ config: { fhirVersion: '4.3.0', kinds: ['resource'] } });
     expect((await r4b.search({})).total).toBe(141);
-    expect(await r4b.get(`${CORE}/MedicinalProductDefinition`)).toMatchObject({ category: 'Specialized.Medication Definition', level: 5 });
+    expect(await r4b.get(`${CORE}/MedicinalProductDefinition`)).toMatchObject({ category: 'Specialized.Medication Definition' });
   });
 
   it('offers the core profiles and extensions when the configuration asks for them', async () => {
     const catalog = createFixtureCatalog({ config: { kinds: ['resource', 'profile', 'extension'] } });
     await catalog.ready();
-    expect(catalog.listPackages()[0].entries).toBe(146 + 43 + 396);
+    expect(catalog.listPackages()[0].entries).toBe(146 + 43 + 393);
     expect((await catalog.search({ kinds: ['profile'] })).total).toBe(43);
     const bp = await catalog.get(`${CORE}/bp`);
-    // a profile inherits level and pattern from its resource type
-    expect(bp).toMatchObject({ kind: 'profile', type: 'Observation', level: 4, workflowPattern: 'event' });
+    // a profile inherits category and pattern from its resource type
+    expect(bp).toMatchObject({ kind: 'profile', type: 'Observation', category: 'Clinical.Diagnostics', workflowPattern: 'event' });
     const birthPlace = await catalog.get(`${CORE}/patient-birthPlace`);
     // an extension inherits from the resource type of its context
-    expect(birthPlace).toMatchObject({ kind: 'extension', contexts: ['Patient'], level: 3, workflowPattern: null });
+    expect(birthPlace).toMatchObject({ kind: 'extension', contexts: ['Patient'], category: 'Base.Individuals', workflowPattern: null });
     // relevance first; at equal relevance resources rank before profiles before extensions
     const patient = (await catalog.search({ text: 'patient' })).entries;
     expect(patient[0]).toMatchObject({ kind: 'resource', name: 'Patient' });
@@ -218,7 +238,7 @@ describe('createFhirCatalog – FHIR versions', () => {
     const result = await catalog.search({});
     expect(result.total).toBe(43);
     // classification still works without resource entries in the catalog
-    expect(result.entries.find(entry => entry.url === `${CORE}/bp`)).toMatchObject({ level: 4, workflowPattern: 'event' });
+    expect(result.entries.find(entry => entry.url === `${CORE}/bp`)).toMatchObject({ category: 'Clinical.Diagnostics', workflowPattern: 'event' });
   });
 });
 
@@ -232,12 +252,12 @@ describe('createFhirCatalog – packages at runtime', () => {
     expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r4.core', 'example.synthetic.ig']);
 
     const mine = await catalog.search({ packages: ['example.synthetic.ig'] });
-    expect(mine.entries.map(entry => [entry.kind, entry.name, entry.level, entry.workflowPattern])).toEqual([
-      ['profile', 'SyntheticLabObservation', 4, 'event'],
-      ['profile', 'SyntheticOrder', 4, 'request'], // no own mapping: inherited from ServiceRequest
+    expect(mine.entries.map(entry => [entry.kind, entry.name, entry.category, entry.workflowPattern])).toEqual([
+      ['profile', 'SyntheticLabObservation', 'Clinical.Diagnostics', 'event'],
+      ['profile', 'SyntheticOrder', 'Clinical.Care Provision', 'request'], // no own mapping: inherited from ServiceRequest
       // context "Element" names no resource type: no classification rather than a guess
       ['extension', 'syntheticanywhere', undefined, null],
-      ['extension', 'syntheticpriority', 4, 'request']
+      ['extension', 'syntheticpriority', 'Clinical.Care Provision', 'request']
     ]);
     expect(mine.entries[0]).toMatchObject({
       title: 'Synthetic Laboratory Observation',
@@ -248,7 +268,7 @@ describe('createFhirCatalog – packages at runtime', () => {
 
     // searchable together with the core entries; title matches count
     expect(names(await catalog.search({ text: 'laboratory' }))[0]).toBe('SyntheticLabObservation');
-    expect((await catalog.search({ kinds: ['profile'], workflowPatterns: ['request'], levels: [4] })).entries.map(entry => entry.name))
+    expect((await catalog.search({ kinds: ['profile'], workflowPatterns: ['request'], categories: ['Clinical'] })).entries.map(entry => entry.name))
       .toContain('SyntheticOrder');
     // a profile is found by the name of its resource type
     expect(names(await catalog.search({ text: 'servicerequest', kinds: ['profile'] }))).toContain('SyntheticOrder');
@@ -280,14 +300,15 @@ describe('createFhirCatalog – packages at runtime', () => {
   });
 
   it('classifies a profile of an IG added before the core types are known', async () => {
-    const catalog = createFhirCatalog({ config: { packages: ['example.synthetic.ig@1.2.3'], kinds: ['profile'] }, indexes: [syntheticIndex()] });
+    const catalog = createFhirCatalog({ config: { kinds: ['profile'] }, autoLoad: false, indexes: [syntheticIndex()] });
     const url = 'http://example.org/fhir/StructureDefinition/synthetic-order';
-    // nothing says what a ServiceRequest is: no level and no pattern rather than a guess …
+    // nothing says what a ServiceRequest is: no category and no pattern rather than a guess …
     expect(await catalog.get(url)).toMatchObject({ type: 'ServiceRequest', workflowPattern: null });
-    expect(await catalog.get(url)).not.toHaveProperty('level');
+    expect(await catalog.get(url)).not.toHaveProperty('category');
     // … until the core package is there
     catalog.addPackage(readCoreIndex());
-    expect(await catalog.get(url)).toMatchObject({ level: 4, workflowPattern: 'request' });
+    expect(await catalog.get(url)).toMatchObject({ category: 'Clinical.Care Provision', workflowPattern: 'request' });
+    expect(catalog.getLoadState().status).toBe('ready'); // the core package is what was missing
   });
 
   it('loads a package from the configured registry', async () => {
@@ -304,7 +325,7 @@ describe('createFhirCatalog – packages at runtime', () => {
     // a supplied package comes from its index, not from the registry
     await catalog.loadPackage('hl7.fhir.r4.core@4.0.1', { kinds: ['resource', 'profile', 'extension'] });
     expect(calls).toHaveLength(2);
-    expect(catalog.listPackages().find(pkg => pkg.name === 'hl7.fhir.r4.core')).toMatchObject({ entries: 585, source: 'added' });
+    expect(catalog.listPackages().find(pkg => pkg.name === 'hl7.fhir.r4.core')).toMatchObject({ entries: 582, source: 'added' });
   });
 
   it('takes a supplied core package for "latest", or when no version is asked for', async () => {
@@ -324,7 +345,7 @@ describe('createFhirCatalog – packages at runtime', () => {
     const { fetch, calls } = fakeRegistry({});
     const catalog = createFhirCatalog({ config: { packages: ['hl7.fhir.r4.core@latest'] }, fetch });
     await catalog.ready();
-    expect(calls).toEqual(['https://packages.fhir.org/hl7.fhir.r4.core/4.0.1']);
+    expect(calls).toEqual(['https://packages2.fhir.org/packages/hl7.fhir.r4.core/4.0.1']);
   });
 
   it('loads configured packages in the background and reports failures without breaking', async () => {
@@ -341,7 +362,7 @@ describe('createFhirCatalog – packages at runtime', () => {
     expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r4.core']);
     // search waits for the configured packages
     expect((await catalog.search({ kinds: ['profile'], packages: ['example.synthetic.ig'] })).total).toBe(2);
-    expect(calls.sort()).toEqual(['https://packages.fhir.org/example.missing/9.9.9', IG_URL]);
+    expect(calls.sort()).toEqual(['https://packages2.fhir.org/packages/example.missing/9.9.9', IG_URL]);
     expect(catalog.listPackages().map(pkg => [pkg.name, pkg.source])).toEqual([
       ['hl7.fhir.r4.core', 'added'],
       ['example.synthetic.ig', 'registry']
@@ -375,7 +396,7 @@ describe('createFhirCatalog – packages at runtime', () => {
     expect(catalog.listPackages()).toEqual([]);
     catalog.addPackage(createFhirPackageIndex(
       { name: 'example.shadow', version: '0.0.1', fhirVersions: ['5.0.0'] },
-      [resourceDefinition('Observation', { description: 'Synthetic shadow.' }), resourceDefinition('SyntheticThing')]
+      ['Observation', 'SyntheticThing'].map(type => resourceDefinition(type, { fhirVersion: '5.0.0', description: 'Synthetic shadow.' }))
     ));
     await catalog.ready();
     expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r5.core', 'example.shadow']);
@@ -405,26 +426,6 @@ describe('createFhirCatalog – packages at runtime', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('serves a configured reference without a version from a pre-built index, as loadPackage() does', async () => {
-    // createMappingConfig() requires a version, so only a configuration that
-    // was assembled by hand gets here. Such a reference accepts the index of
-    // any version, at once and without a request; it is not held back as
-    // "example.synthetic.ig@undefined" when autoLoad is off.
-    const config = Object.freeze({
-      ...createMappingConfig({ kinds: ['resource', 'profile'] }),
-      packages: Object.freeze([Object.freeze({ name: 'example.synthetic.ig' })])
-    });
-    for (const autoLoad of [true, false]) {
-      const catalog = createFhirCatalog({ config, fetch: noNetwork, autoLoad, indexes: [syntheticIndex()] });
-      expect(catalog.listPackages()).toEqual([
-        { name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 2, source: 'added' }
-      ]);
-      await catalog.ready();
-      expect(catalog.getLoadErrors()).toEqual([]);
-      await expect(catalog.loadPackage('example.synthetic.ig')).resolves.toMatchObject({ version: '1.2.3', source: 'added' });
-    }
-  });
-
   it('adds pre-built indexes of packages that are not configured', async () => {
     const catalog = createFixtureCatalog({ indexes: [syntheticIndex()] });
     expect((await catalog.search({ packages: ['example.synthetic.ig'] })).total).toBe(2);
@@ -449,16 +450,17 @@ describe('createFhirCatalog – packages at runtime', () => {
     const catalog = createFixtureCatalog({ config: { kinds: ['resource', 'profile', 'extension'] } });
     catalog.addPackage(xver);
     const classified = async () => (await catalog.search({ packages: ['example.synthetic.xver'] })).entries
-      .map(entry => [entry.kind, entry.type, entry.level, entry.workflowPattern]);
-    expect(await classified()).toEqual([
-      // R4 has no Transport, and the level of Basic would say nothing about it
+      .map(entry => [entry.kind, entry.type, entry.category, entry.workflowPattern]);
+    const expected = [
+      // R4 has no Transport, and the category of Basic would say nothing about it
       ['profile', 'Basic', undefined, null],
-      ['extension', 'Extension', 3, null], // Patient, from the URL
-      ['extension', 'Extension', 5, 'definition'] // PlanDefinition
-    ]);
-    // with the R5 core package at hand, Transport is known
+      ['extension', 'Extension', 'Base.Individuals', null], // Patient, from the URL
+      ['extension', 'Extension', 'Specialized.Definitional Artifacts', 'definition'] // PlanDefinition
+    ];
+    expect(await classified()).toEqual(expected);
+    // what R5 says about Transport does not reach a package written for R4
     await catalog.loadPackage('hl7.fhir.r5.core');
-    expect((await classified())[0]).toEqual(['profile', 'Basic', 4, 'request']);
+    expect(await classified()).toEqual(expected);
   });
 });
 
@@ -494,7 +496,7 @@ describe('createFhirCatalog – review regressions', () => {
   it('does not let a registry replace a loaded package under a forged name', async () => {
     const forged = tgz(packageEntries({ name: 'hl7.fhir.r4.core', version: '4.0.1' }, [structureDefinition({ id: 'forged' })]));
     const { fetch } = fakeRegistry({
-      'https://packages.fhir.org/some.ig/1.0.0': forged,
+      'https://packages2.fhir.org/packages/some.ig/1.0.0': forged,
       [IG_URL]: forged
     });
     const catalog = createFixtureCatalog({ fetch });
@@ -604,16 +606,16 @@ describe('createFhirCatalog – review regressions', () => {
       { name: 'example.synthetic.profiles', version: '0.0.1', fhirVersions: ['4.0.1'] },
       [structureDefinition({ id: 'thing-profile', name: 'ThingProfile', type: 'SyntheticThing' })]
     );
-    const request = { workflow: 'Request', category: 'Clinical.Care Provision' };
+    const request = { workflow: 'Request', category: 'Synthetic.One' };
 
     it('forgets the resource types of a removed package', async () => {
       const used = createFixtureCatalog({ config: { kinds: ['resource', 'profile'] } });
       used.addPackage(types('1.0.0', request));
       used.addPackage(profiles());
-      expect(await used.get(THING)).toMatchObject({ level: 4, workflowPattern: 'request' });
+      expect(await used.get(THING)).toMatchObject({ category: 'Synthetic.One', workflowPattern: 'request' });
       used.removePackage('example.synthetic.types');
       expect(await used.get(THING)).toMatchObject({ workflowPattern: null });
-      expect((await used.get(THING)).level).toBeUndefined();
+      expect((await used.get(THING)).category).toBeUndefined();
 
       // removed before the profile arrives: the same answer as a catalog that never saw the package
       const history = createFixtureCatalog({ config: { kinds: ['resource', 'profile'] } });
@@ -630,8 +632,8 @@ describe('createFhirCatalog – review regressions', () => {
       const catalog = createFixtureCatalog({ config: { kinds: ['resource', 'profile'] } });
       catalog.addPackage(types('1.0.0', request));
       catalog.addPackage(profiles());
-      catalog.addPackage(types('2.0.0', { workflow: 'Event', category: 'Clinical.Care Provision' }));
-      expect(await catalog.get(THING)).toMatchObject({ level: 4, workflowPattern: 'event' });
+      catalog.addPackage(types('2.0.0', { workflow: 'Event', category: 'Synthetic.Two' }));
+      expect(await catalog.get(THING)).toMatchObject({ category: 'Synthetic.Two', workflowPattern: 'event' });
     });
 
     it('lets a configured package speak for a resource type that a package added meanwhile also defines', async () => {
@@ -645,24 +647,6 @@ describe('createFhirCatalog – review regressions', () => {
       expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r4.core', 'example.shadow']);
       expect(await catalog.get(`${CORE}/bp`)).toMatchObject({ kind: 'profile', type: 'Observation', workflowPattern: 'event' });
     });
-  });
-
-  it('keeps the definitions of different FHIR releases apart', async () => {
-    const catalog = createFixtureCatalog({ config: { kinds: ['resource'] } });
-    const added = await catalog.loadPackage('hl7.fhir.r5.core@5.0.0');
-    const r5 = await catalog.search({ fhirVersion: '5.0.0', kinds: ['resource'] });
-    expect(r5.total).toBe(added.entries);
-    expect(r5.total).toBe(158);
-    expect((await catalog.search({ fhirVersion: '5.0.0', text: 'Observation' })).entries[0])
-      .toMatchObject({ name: 'Observation', fhirVersion: '5.0.0', package: { name: 'hl7.fhir.r5.core' } });
-    expect((await catalog.search({ fhirVersion: '4.0.1', kinds: ['resource'] })).total).toBe(146);
-    // get() prefers the release of the catalog
-    expect(await catalog.get(`${CORE}/Observation`)).toMatchObject({ fhirVersion: '4.0.1' });
-    expect(await catalog.get(`${CORE}/ActorDefinition`)).toMatchObject({ fhirVersion: '5.0.0' });
-
-    const r5Catalog = createFixtureCatalog({ config: { fhirVersion: '5.0.0' } });
-    await r5Catalog.loadPackage('hl7.fhir.r4.core@4.0.1');
-    expect(await r5Catalog.get(`${CORE}/Observation`)).toMatchObject({ fhirVersion: '5.0.0' });
   });
 
   it('shows a package of a supported release under the version of that release', async () => {

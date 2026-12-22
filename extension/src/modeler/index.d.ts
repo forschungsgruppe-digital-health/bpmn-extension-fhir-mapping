@@ -28,7 +28,7 @@ export interface DefaultFhirMappingModuleOptions extends Partial<FhirMappingProp
   indexes?: Array<FhirPackageIndex | FhirPackageIndexReference>;
   /** Called when a configured package fails to load. */
   onError?: (error: Error, reference: FhirPackageRef) => void;
-  /** Time limit in milliseconds for loading one configured package (default 120000); `0` switches it off. */
+  /** Time limit in milliseconds for loading one configured package (default 300000); `0` switches it off. */
   loadTimeout?: number;
 }
 

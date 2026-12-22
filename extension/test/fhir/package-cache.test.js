@@ -10,9 +10,10 @@ import {
 import { getPackageCacheKey, readCachedIndex } from '../../src/fhir/package-cache.js';
 import { SYNTHETIC_IG, fakeRegistry, syntheticIgResources, syntheticIgTarball } from './helpers/packages.js';
 import { fakeIndexedDb } from './helpers/indexed-db.js';
+import { readCoreIndex } from '../helpers/fhir-fixtures.js';
 
 const NAME = 'example.synthetic.ig';
-const REGISTRY = 'https://packages.fhir.org';
+const REGISTRY = 'https://packages2.fhir.org/packages';
 const KEY = `2|${REGISTRY}|${NAME}|1.2.3`;
 const url = `${REGISTRY}/${NAME}/1.2.3`;
 const reference = { name: NAME, version: '1.2.3' };
@@ -170,10 +171,10 @@ describe('own fetch', () => {
     stubGlobal({});
     const signedIn = fakeRegistry({ [url]: syntheticIgTarball() });
     const config = { packages: [`${NAME}@1.2.3`] };
-    const own = createFhirCatalog({ config, fetch: signedIn.fetch });
+    const own = createFhirCatalog({ config, indexes: [readCoreIndex()], fetch: signedIn.fetch });
     await own.ready();
     expect(own.getLoadState().status).toBe('ready');
-    const other = createFhirCatalog({ config });
+    const other = createFhirCatalog({ config, indexes: [readCoreIndex()] });
     await other.ready();
     expect(other.getLoadErrors()).toMatchObject([{ error: { kind: 'not-found' } }]);
   });
@@ -232,7 +233,8 @@ describe('concurrent loads', () => {
   it('are shared by catalogs with their default time limits', async () => {
     const { calls } = stubGlobal();
     const config = { packages: [`${NAME}@1.2.3`] };
-    const catalogs = [createFhirCatalog({ config }), createFhirCatalog({ config, loadTimeout: 5000 }), createFhirCatalog({ config, loadTimeout: 0 })];
+    const catalogs = [{}, { loadTimeout: 5000 }, { loadTimeout: 0 }]
+      .map(options => createFhirCatalog({ config, indexes: [readCoreIndex()], ...options }));
     await Promise.all(catalogs.map(catalog => catalog.ready()));
     expect(catalogs.map(catalog => catalog.getLoadState().status)).toEqual(['ready', 'ready', 'ready']);
     expect(calls).toHaveLength(1);

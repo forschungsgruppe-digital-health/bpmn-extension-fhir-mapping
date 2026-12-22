@@ -66,7 +66,7 @@ function createProject() {
 }
 
 const REMOTE = 'example.synthetic.remote';
-const REMOTE_URL = `https://packages.fhir.org/${REMOTE}/2.0.0`;
+const REMOTE_URL = `https://packages2.fhir.org/packages/${REMOTE}/2.0.0`;
 /** A package that only the registry has. */
 const remoteTarball = () => tgz(packageEntries(
   { ...SYNTHETIC_IG, name: REMOTE, version: '2.0.0' }, [structureDefinition({ id: 'remote', name: 'RemoteProfile' })]
@@ -167,7 +167,7 @@ describe('createFilePackageCache', () => {
     const directory = join(createRoot(), 'cache', 'fhir');
     const cache = createFilePackageCache(directory);
     const index = createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources());
-    const key = '2|https://packages.fhir.org|example.synthetic.ig|1.2.3';
+    const key = '2|https://packages2.fhir.org/packages|example.synthetic.ig|1.2.3';
     await expect(cache.get(key)).resolves.toBeUndefined();
     await cache.set(key, index);
     await expect(cache.get(key)).resolves.toEqual(index);
@@ -216,7 +216,7 @@ describe('loadFhirPackageIndexes', () => {
 
   it('reads an installed package of the version asked for from disk, and prefers a fetched other version', async () => {
     const newer = tgz(packageEntries({ ...SYNTHETIC_IG, version: '2.0.0' }, []));
-    const { fetch, calls } = fakeRegistry({ 'https://packages.fhir.org/example.synthetic.ig/2.0.0': newer });
+    const { fetch, calls } = fakeRegistry({ 'https://packages2.fhir.org/packages/example.synthetic.ig/2.0.0': newer });
     const root = createProject();
     expect(names(await loadFhirPackageIndexes({ root, fetch, packages: [], fetchPackages: ['example.synthetic.ig@1.2.3'] })))
       .toEqual(['example.synthetic.ig@1.2.3']);
@@ -240,7 +240,7 @@ describe('loadFhirPackageIndexes', () => {
   it('fails with a message that says what to do', async () => {
     const load = (fetch, extra) => loadFhirPackageIndexes({ root: createRoot(), fetchPackages: [`${REMOTE}@2.0.0`], fetch, retries: 0, ...extra });
     await expect(load(fakeRegistry({}).fetch)).rejects.toThrow(
-      /^Could not fetch the FHIR package example\.synthetic\.remote@2\.0\.0 from https:\/\/packages\.fhir\.org: .* Check the package name and the version\.$/
+      /^Could not fetch the FHIR package example\.synthetic\.remote@2\.0\.0 from https:\/\/packages2\.fhir\.org\/packages: .* Check the package name and the version\.$/
     );
     await expect(load(async () => { throw new TypeError('synthetic'); })).rejects.toThrow(/\(1 attempts?\).*Check the network and proxy settings/);
     await expect(load(() => new Promise(() => {}), { timeout: 10 })).rejects.toThrow(/timed out|in time/);

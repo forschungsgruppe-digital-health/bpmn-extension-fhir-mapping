@@ -7,7 +7,7 @@ export interface FhirMappingVitePluginOptions {
   exclude?: string[];
   /** Packages to fetch from the registry at build time, as `name@version`. */
   fetchPackages?: string[];
-  /** Registry base URL; `https://packages.fhir.org` when omitted. */
+  /** Registry base URL; `https://packages2.fhir.org/packages` when omitted. */
   registry?: string;
   /** Where fetched indexes are kept; `node_modules/.cache/fdh-fhir-packages` when omitted. */
   cacheDirectory?: string;

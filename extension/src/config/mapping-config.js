@@ -2,10 +2,11 @@
  * Default configuration of the FHIR mapping extension and the function that
  * merges user configuration into it.
  *
- * The defaults live in `mapping-config.json`: FHIR R4 (`4.0.1`) with the core
- * package `hl7.fhir.r4.core`, resource types and profiles, and the list of BPMN
- * element types that can be annotated. Which resource types and profiles there
- * are is not configured anywhere; they are read from the packages.
+ * The defaults live in `mapping-config.json`: FHIR R4 (`4.0.1`), whose core
+ * package `hl7.fhir.r4.core` follows from the release table, the registry,
+ * resource types and profiles, and the list of BPMN element types that can be
+ * annotated. Which resource types and profiles there are is not configured
+ * anywhere; they are read from the packages.
  *
  * ## Default target types
  *
@@ -34,6 +35,13 @@
  * @module mapping-config
  */
 
+import {
+  FHIR_RELEASES,
+  getFhirRelease,
+  getFhirVersionOfCorePackage,
+  isSameFhirRelease,
+  normalizeFhirVersions
+} from '../fhir/versions.js';
 import defaults from './mapping-config.json' with { type: 'json' };
 
 /** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
@@ -43,35 +51,27 @@ import defaults from './mapping-config.json' with { type: 'json' };
 /** @typedef {import('../core/types.js').DiagramElement} DiagramElement */
 
 /**
- * FHIR core packages by FHIR version. Used to pick the package when only
- * `fhirVersion` is configured.
+ * FHIR core packages by FHIR version, from the release table
+ * (`FHIR_RELEASES`). Every active FHIR version loads its core package.
  *
  * @type {Readonly<Record<string, string>>}
  * @category Configuration
  */
-export const FHIR_CORE_PACKAGES = Object.freeze({
-  '3.0.2': 'hl7.fhir.r3.core',
-  '4.0.1': 'hl7.fhir.r4.core',
-  '4.3.0': 'hl7.fhir.r4b.core',
-  '5.0.0': 'hl7.fhir.r5.core'
-});
-
-/** FHIR version by core package name (reverse of {@link FHIR_CORE_PACKAGES}). */
-const CORE_PACKAGE_VERSIONS = Object.freeze(Object.fromEntries(
-  Object.entries(FHIR_CORE_PACKAGES).map(([fhirVersion, name]) => [name, fhirVersion])
+export const FHIR_CORE_PACKAGES = Object.freeze(Object.fromEntries(
+  FHIR_RELEASES.map(release => [release.fhirVersion, release.corePackage])
 ));
 
 const CATALOG_KINDS = ['resource', 'profile', 'extension'];
-const FHIR_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const MODDLE_QNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z][A-Za-z0-9]*$/;
 const KNOWN_KEYS = new Set([
-  'fhirVersion', 'packages', 'registry', 'kinds', 'targetTypes', 'includeTypes', 'excludeTypes'
+  'fhirVersions', 'fhirVersion', 'packages', 'registry', 'kinds', 'targetTypes', 'includeTypes', 'excludeTypes'
 ]);
 
 function freezeConfig(config) {
   return Object.freeze({
-    fhirVersion: config.fhirVersion,
+    fhirVersions: Object.freeze([...config.fhirVersions]),
+    fhirVersion: config.fhirVersions[0],
     packages: Object.freeze(config.packages.map(pkg => Object.freeze({ ...pkg }))),
     registry: config.registry,
     kinds: Object.freeze([...config.kinds]),
@@ -80,24 +80,31 @@ function freezeConfig(config) {
   });
 }
 
-/**
- * The default configuration: FHIR R4, `hl7.fhir.r4.core`, resource types and
- * profiles, and the default annotatable BPMN element types. Deeply frozen.
- *
- * @type {Readonly<FhirMappingConfig>}
- * @category Configuration
- */
-export const DEFAULT_MAPPING_CONFIG = freezeConfig({ ...defaults, excludeTypes: [] });
-
 function unique(values) {
   return [...new Set(values)];
 }
 
-function resolveFhirVersion(value) {
-  if (typeof value !== 'string' || !FHIR_VERSION_PATTERN.test(value)) {
-    throw new TypeError('fhirVersion must be a FHIR version such as "4.0.1".');
+/** The active FHIR versions: as configured, else those of the listed core packages, else the default. */
+function resolveFhirVersions({ fhirVersions, fhirVersion }, packages) {
+  if (fhirVersions === undefined && fhirVersion === undefined) {
+    const listed = packages.map(pkg => getFhirVersionOfCorePackage(pkg.name)).filter(Boolean);
+    return listed.length ? listed : defaults.fhirVersions;
   }
-  return value;
+  const single = fhirVersion === undefined ? undefined : normalizeFhirVersions([fhirVersion], 'fhirVersion')[0];
+  if (fhirVersions === undefined) return [single];
+  const versions = normalizeFhirVersions(fhirVersions);
+  if (single !== undefined && !isSameFhirRelease(single, versions[0])) {
+    throw new TypeError(`fhirVersion "${fhirVersion}" is not the first of fhirVersions (${versions.join(', ')}); give one of the two.`);
+  }
+  return versions;
+}
+
+/** The packages to load: the core package of every active version, then what is configured. */
+function addCorePackages(packages, fhirVersions) {
+  const missing = fhirVersions.map(getFhirRelease)
+    .filter(release => release && !packages.some(pkg => pkg.name === release.corePackage))
+    .map(release => ({ name: release.corePackage, version: release.fhirVersion }));
+  return [...missing, ...packages];
 }
 
 function resolvePackage(entry) {
@@ -120,9 +127,7 @@ function resolvePackage(entry) {
 }
 
 function resolvePackages(value) {
-  if (!Array.isArray(value) || !value.length) {
-    throw new TypeError('packages must be a non-empty array.');
-  }
+  if (!Array.isArray(value)) throw new TypeError('packages must be an array.');
   const packages = value.map(resolvePackage);
   const names = packages.map(pkg => pkg.name);
   if (unique(names).length !== names.length) {
@@ -173,22 +178,25 @@ function resolveTypes(name, value) {
 /**
  * Merge user configuration into the defaults and validate the result.
  *
- * - `fhirVersion` without `packages` selects the matching FHIR core package
- *   (see {@link FHIR_CORE_PACKAGES}); for a version without a known core
- *   package, `packages` is required.
- * - `packages` replaces the default list, including the core package. List the
- *   core package as well, unless the catalog needs neither base resources nor
- *   the level and workflow pattern of profiles, and nothing is exported.
- * - `packages` without `fhirVersion` takes the FHIR version from a listed
- *   core package (for example `hl7.fhir.r5.core` gives `5.0.0`), and falls
- *   back to the default version when no core package is listed. A
- *   `fhirVersion` that contradicts a listed core package is rejected.
+ * - `fhirVersions` names the active FHIR versions. The first one is the default
+ *   for new mappings and for the export. `fhirVersion` is the short form for a
+ *   single one. Every spelling is accepted (`R4`, `4.0`, `4.0.1`); the result
+ *   has the full version.
+ * - Every active version loads its core package (see {@link FHIR_CORE_PACKAGES});
+ *   it does not have to be listed. For a version without a known core package,
+ *   `packages` is required.
+ * - `packages` lists what is loaded besides, for example implementation
+ *   guides. A core package may be listed to fix its place in the order or its
+ *   version. When no FHIR version is given, the listed core packages decide
+ *   which versions are active.
  * - `registry` is trimmed and normalised to a base URL without trailing
  *   slash; a query string, fragment or credentials are rejected.
  * - `targetTypes` replaces the default annotatable types; `includeTypes` adds
  *   to them and `excludeTypes` removes from them.
  *
- * @param {FhirMappingConfigOverrides} [overrides] - User configuration.
+ * A resolved configuration can be passed again and comes out the same.
+ *
+ * @param {FhirMappingConfigOverrides | FhirMappingConfig} [overrides] - User configuration.
  * @returns {Readonly<FhirMappingConfig>} The resolved, frozen configuration.
  * @throws {TypeError} When a value is malformed or a key is unknown.
  * @example
@@ -196,11 +204,13 @@ function resolveTypes(name, value) {
  * import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  *
  * const config = createMappingConfig({
- *   fhirVersion: '5.0.0',
- *   kinds: ['resource', 'profile', 'extension'],
+ *   fhirVersions: ['R4', 'R5'],
+ *   packages: ['de.basisprofil.r4@1.5.0'],
  *   includeTypes: ['bpmn:MessageFlow'],
  *   excludeTypes: ['bpmn:SequenceFlow']
  * });
+ * config.fhirVersion;   // '4.0.1'
+ * config.packages;      // the core packages of R4 and R5, then the implementation guide
  * ```
  * @category Configuration
  */
@@ -212,52 +222,56 @@ export function createMappingConfig(overrides = {}) {
   if (unknown.length) {
     throw new TypeError(`Unknown mapping configuration key(s): ${unknown.join(', ')}.`);
   }
+  const { packages: listed = [], ...given } = /** @type {FhirMappingConfigOverrides} */ (overrides);
 
-  let fhirVersion;
-  let packages;
-  if (overrides.packages !== undefined) {
-    packages = resolvePackages(overrides.packages);
-    // A listed FHIR core package fixes the FHIR version of the configuration.
-    const coreVersions = unique(
-      packages.map(pkg => CORE_PACKAGE_VERSIONS[pkg.name]).filter(Boolean)
-    );
-    if (coreVersions.length > 1) {
-      throw new TypeError('packages must not list FHIR core packages of different FHIR versions.');
-    }
-    if (overrides.fhirVersion === undefined) {
-      fhirVersion = coreVersions[0] ?? DEFAULT_MAPPING_CONFIG.fhirVersion;
-    } else {
-      fhirVersion = resolveFhirVersion(overrides.fhirVersion);
-      if (coreVersions.length && coreVersions[0] !== fhirVersion) {
-        throw new TypeError(
-          `fhirVersion "${fhirVersion}" contradicts the configured FHIR core package for ${coreVersions[0]}.`
-        );
-      }
-    }
-  } else {
-    fhirVersion = resolveFhirVersion(overrides.fhirVersion ?? DEFAULT_MAPPING_CONFIG.fhirVersion);
-    if (!FHIR_CORE_PACKAGES[fhirVersion]) {
-      throw new TypeError(
-        `No FHIR core package is known for fhirVersion "${fhirVersion}"; configure "packages" explicitly.`
-      );
-    }
-    packages = [{ name: FHIR_CORE_PACKAGES[fhirVersion], version: fhirVersion }];
+  const packages = resolvePackages(listed);
+  const fhirVersions = resolveFhirVersions(given, packages);
+  const unsupported = fhirVersions.find(fhirVersion => !getFhirRelease(fhirVersion));
+  if (unsupported && !packages.length) {
+    throw new TypeError(`No FHIR core package is known for fhirVersion "${unsupported}"; configure "packages" explicitly.`);
   }
-
-  const excludeTypes = resolveTypes('excludeTypes', overrides.excludeTypes ?? []);
+  const excludeTypes = resolveTypes('excludeTypes', given.excludeTypes ?? []);
   const targetTypes = unique([
-    ...resolveTypes('targetTypes', overrides.targetTypes ?? DEFAULT_MAPPING_CONFIG.targetTypes),
-    ...resolveTypes('includeTypes', overrides.includeTypes ?? [])
+    ...resolveTypes('targetTypes', given.targetTypes ?? defaults.targetTypes),
+    ...resolveTypes('includeTypes', given.includeTypes ?? [])
   ]).filter(type => !excludeTypes.includes(type));
 
   return freezeConfig({
-    fhirVersion,
-    packages,
-    registry: resolveRegistry(overrides.registry ?? DEFAULT_MAPPING_CONFIG.registry),
-    kinds: resolveKinds(overrides.kinds ?? DEFAULT_MAPPING_CONFIG.kinds),
+    fhirVersions,
+    packages: addCorePackages(packages, fhirVersions),
+    registry: resolveRegistry(given.registry ?? defaults.registry),
+    kinds: resolveKinds(given.kinds ?? defaults.kinds),
     targetTypes,
     excludeTypes
   });
+}
+
+/**
+ * The default configuration: FHIR R4 with its core package, resource types and
+ * profiles, and the default annotatable BPMN element types. Deeply frozen.
+ *
+ * @type {Readonly<FhirMappingConfig>}
+ * @category Configuration
+ */
+export const DEFAULT_MAPPING_CONFIG = createMappingConfig();
+
+/**
+ * The same configuration with other active FHIR versions, for switching at
+ * runtime. The core packages follow the versions; every other package and
+ * setting stays.
+ *
+ * @param {FhirMappingConfig} config - Resolved configuration.
+ * @param {ReadonlyArray<string>} fhirVersions - Active versions in any spelling, the default first.
+ * @returns {Readonly<FhirMappingConfig>} A new resolved configuration.
+ * @throws {TypeError} When `fhirVersions` is not a list of FHIR versions.
+ */
+export function withFhirVersions(config, fhirVersions) {
+  const versions = normalizeFhirVersions(fhirVersions);
+  const kept = config.packages.filter(pkg => {
+    const version = getFhirVersionOfCorePackage(pkg.name);
+    return !version || versions.includes(version);
+  });
+  return freezeConfig({ ...config, fhirVersions: versions, packages: addCorePackages(kept, versions) });
 }
 
 /**

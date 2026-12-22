@@ -17,7 +17,7 @@ const INDEX_PREFIX = `${VIRTUAL_MODULE_ID}/`;
  *   installed FHIR package when omitted, `[]` for none.
  * @property {string[]} [exclude] - Installed packages to leave out.
  * @property {string[]} [fetchPackages] - Packages to fetch from the registry at build time, as `name@version`.
- * @property {string} [registry] - Registry base URL; `https://packages.fhir.org` when omitted.
+ * @property {string} [registry] - Registry base URL; `https://packages2.fhir.org/packages` when omitted.
  * @property {string} [cacheDirectory] - Where fetched indexes are kept;
  *   `node_modules/.cache/fdh-fhir-packages` when omitted.
  * @property {typeof fetch} [fetch] - Fetch implementation, for example one that signs in to a private registry.

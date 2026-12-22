@@ -38,7 +38,7 @@ export declare function buildFhirPackageIndexes(
 export interface LoadFhirPackageIndexesOptions extends FhirPackageDiscoveryOptions {
   /** Packages to fetch from the registry, as `name@version`. Nothing is requested when omitted. */
   fetchPackages?: string[];
-  /** Registry base URL; `https://packages.fhir.org` when omitted. */
+  /** Registry base URL; `https://packages2.fhir.org/packages` when omitted. */
   registry?: string;
   /** Where fetched indexes are kept; `node_modules/.cache/fdh-fhir-packages` when omitted. */
   cacheDirectory?: string;

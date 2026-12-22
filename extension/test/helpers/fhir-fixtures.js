@@ -35,7 +35,7 @@ export async function noNetwork(url) {
  * The real catalog, ready at once and without any request.
  *
  * Takes the options of `createFhirCatalog()`. The core packages of all three
- * releases are supplied: the catalog holds the one of its own FHIR version,
+ * releases are supplied: the catalog holds those of its active FHIR versions,
  * the others are answered by `loadPackage()` and `getReleaseFacts()`.
  */
 export function createFixtureCatalog(options = {}) {

@@ -23,7 +23,7 @@
  *   --offline           fail instead of downloading a missing tarball
  *
  * Run it after a change to the scanner or to the index format. `--check` needs
- * the tarballs (44 MB download on first use), so it is NOT part of
+ * the tarballs (36 MB download on first use), so it is NOT part of
  * `npm run verify`; extension/test/fhir/core-packages.test.js checks the
  * committed files offline instead.
  *

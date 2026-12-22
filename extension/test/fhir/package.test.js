@@ -222,8 +222,8 @@ describe('readFhirPackageArchive', () => {
 
   it('keeps a deviating fhirVersion on the definition and removes duplicates', async () => {
     const resources = [
-      structureDefinition({ id: 'a', fhirVersion: '4.0.0' }),
-      structureDefinition({ id: 'b' }),
+      structureDefinition({ id: 'a', fhirVersion: '5.0.0-ballot' }),
+      structureDefinition({ id: 'b', fhirVersion: '4.0.0' }), // the release of the package
       structureDefinition({ id: 'b', name: 'Duplicate' })
     ];
     const index = await readFhirPackageArchive(tgz([
@@ -232,7 +232,7 @@ describe('readFhirPackageArchive', () => {
       { name: 'package/b.json', content: JSON.stringify(resources[1]) },
       { name: 'package/c.json', content: JSON.stringify(resources[2]) }
     ]));
-    expect(index.definitions.map(definition => definition.fhirVersion)).toEqual(['4.0.0', undefined]);
+    expect(index.definitions.map(definition => definition.fhirVersion)).toEqual(['5.0.0', undefined]);
   });
 });
 

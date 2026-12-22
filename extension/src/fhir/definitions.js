@@ -8,7 +8,8 @@
  * @module fhir/definitions
  */
 
-import { normalizeResourceCategory, orderWorkflowPatterns } from './classification.js';
+import { normalizeCategory, readWorkflowPatterns } from './classification.js';
+import { normalizeFhirVersion } from './versions.js';
 
 /** @typedef {'resource'|'profile'|'extension'} FhirCatalogKind */
 
@@ -26,11 +27,11 @@ import { normalizeResourceCategory, orderWorkflowPatterns } from './classificati
  * @property {string} [title] - `StructureDefinition.title`.
  * @property {string} [description] - `StructureDefinition.description`, shortened.
  * @property {string} [baseDefinition] - Canonical URL of the base definition.
- * @property {string} [fhirVersion] - `StructureDefinition.fhirVersion`, kept only when it differs from the package's.
+ * @property {string} [fhirVersion] - Release of `StructureDefinition.fhirVersion`, kept only when it differs from the package's.
  * @property {string} [category] - Resource-list category (`structuredefinition-category`), for example `Clinical.Diagnostics`.
- * @property {string} [maturity] - FHIR Maturity Model level (`structuredefinition-fmm`), `0` to `5`.
+ * @property {string} [maturity] - FHIR Maturity Model level (`structuredefinition-fmm`), for example `3`.
  * @property {string} [standardsStatus] - `structuredefinition-standards-status`, for example `normative`.
- * @property {Array<'definition'|'request'|'event'>} [workflowPatterns] - Workflow patterns the definition maps its root element to.
+ * @property {string[]} [workflowPatterns] - Workflow patterns the definition maps its root element to, for example `request`.
  * @property {string[]} [contexts] - For an extension: the element paths it may be used on.
  * @category FHIR packages
  */
@@ -69,9 +70,9 @@ function extensionValue(resource, name) {
 function rootWorkflowPatterns(resource) {
   const root = resource.snapshot?.element?.[0] || resource.differential?.element?.[0];
   if (!root || !Array.isArray(root.mapping) || String(root.path || '').includes('.')) return [];
-  return root.mapping
+  return readWorkflowPatterns(root.mapping
     .filter(mapping => mapping?.identity === 'workflow' && typeof mapping.map === 'string')
-    .flatMap(mapping => mapping.map.split(','));
+    .map(mapping => mapping.map));
 }
 
 function contextsOf(resource) {
@@ -131,7 +132,7 @@ export function getStructureDefinitionKind(resource) {
  * @param {object} [options] - Options.
  * @param {ReadonlyArray<FhirCatalogKind>} [options.kinds] - Kinds to keep; all three when omitted.
  * @param {number} [options.descriptionLength] - Maximum description length; `0` drops descriptions.
- * @param {string} [options.packageFhirVersion] - FHIR version of the package; an equal `fhirVersion` is not stored.
+ * @param {string} [options.packageFhirVersion] - FHIR version of the package; a `fhirVersion` of the same release is not stored.
  * @returns {FhirDefinition | undefined} The compact definition, or `undefined`
  *   when the resource is not a selectable StructureDefinition or not of a requested kind.
  * @category FHIR packages
@@ -156,18 +157,19 @@ export function summarizeStructureDefinition(resource, options = {}) {
   if (description) definition.description = description;
   const baseDefinition = text(resource.baseDefinition);
   if (baseDefinition) definition.baseDefinition = baseDefinition;
-  const fhirVersion = text(resource.fhirVersion);
-  if (fhirVersion && fhirVersion !== packageFhirVersion) definition.fhirVersion = fhirVersion;
+  const fhirVersion = normalizeFhirVersion(resource.fhirVersion);
+  if (fhirVersion && fhirVersion !== normalizeFhirVersion(packageFhirVersion)) definition.fhirVersion = fhirVersion;
 
-  const category = normalizeResourceCategory(extensionValue(resource, 'category'));
-  if (category && kind === 'resource') definition.category = category;
-  const fmm = extensionValue(resource, 'fmm');
-  if (Number.isInteger(fmm)) definition.maturity = String(fmm);
+  const category = normalizeCategory(extensionValue(resource, 'category'));
+  if (category) definition.category = category;
+  // an integer in the core packages, a string in some guides
+  const maturity = text(String(extensionValue(resource, 'fmm') ?? ''));
+  if (maturity) definition.maturity = maturity;
   const status = text(extensionValue(resource, 'standards-status'));
   if (status) definition.standardsStatus = status;
 
   if (kind !== 'extension') {
-    const patterns = orderWorkflowPatterns(rootWorkflowPatterns(resource));
+    const patterns = rootWorkflowPatterns(resource);
     if (patterns.length) definition.workflowPatterns = patterns;
   } else {
     const contexts = contextsOf(resource);

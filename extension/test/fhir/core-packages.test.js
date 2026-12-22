@@ -12,7 +12,7 @@ const count = (index, kind) => index.definitions.filter(definition => definition
 
 describe('indexes of the core packages', () => {
   it.each([
-    ['4.0.1', 'hl7.fhir.r4.core', 146, 43, 396, 189],
+    ['4.0.1', 'hl7.fhir.r4.core', 146, 43, 393, 189],
     ['4.3.0', 'hl7.fhir.r4b.core', 141, 40, 398, 186],
     ['5.0.0', 'hl7.fhir.r5.core', 158, 63, 0, 209]
   ])('are complete for FHIR %s', (fhirVersion, name, resources, profiles, extensions, types) => {
@@ -46,13 +46,13 @@ describe('createFhirReleaseFacts', () => {
   it('describes a type', () => {
     expect(r4.getType('Task')).toMatchObject({
       name: 'Task', kind: 'resource', abstract: false,
-      workflowPattern: 'request', workflowPatterns: ['request', 'event'], category: 'Base.Workflow', level: 4
+      workflowPattern: 'request', workflowPatterns: ['request', 'event'], category: 'Base.Workflow'
     });
-    expect(r4.getType('Patient')).toMatchObject({ workflowPattern: null, workflowPatterns: [], level: 3 });
+    expect(r4.getType('Patient')).toMatchObject({ workflowPattern: null, workflowPatterns: [], category: 'Base.Individuals' });
     expect(r4.getType('Coding')).toMatchObject({ kind: 'complex-type', workflowPattern: null });
-    expect(r4.getType('Coding')).not.toHaveProperty('level');
+    expect(r4.getType('Coding')).not.toHaveProperty('category');
     expect(r4.getType('DomainResource')).toMatchObject({ abstract: true });
-    expect(r4b.getType('ResearchDefinition')).not.toHaveProperty('level'); // ships without a category
+    expect(r4b.getType('ResearchDefinition')).not.toHaveProperty('category'); // ships without one
     for (const name of ['Nonexistent', 'constructor', '', undefined]) expect(r4.getType(name)).toBeUndefined();
     expect(r4.getType('Task')).toBe(r4.getType('Task'));
     expect(r4.getType('Task').elements.length).toBeGreaterThan(30);

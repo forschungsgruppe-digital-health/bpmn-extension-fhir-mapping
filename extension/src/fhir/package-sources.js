@@ -29,7 +29,7 @@ import { FHIR_RELEASES } from './versions.js';
  * @property {string} name - Package name.
  * @property {string} version - Package version.
  * @property {string} [fhirVersion] - FHIR version of the package. State it when the application
- *   supplies packages for several releases: a catalog adds only those for its own.
+ *   supplies packages for several releases: a catalog adds only those for its active FHIR versions.
  * @property {() => Promise<FhirPackageIndex | { default: FhirPackageIndex }>} load - Loads the
  *   index; may return a module with the index as default export, as `import()` does.
  * @category FHIR packages

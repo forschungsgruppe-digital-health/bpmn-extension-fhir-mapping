@@ -22,8 +22,8 @@ import {
 // Loading, load state, retry and release facts of the catalog.
 
 const CORE = 'http://hl7.org/fhir/StructureDefinition';
-const CORE_URL = 'https://packages.fhir.org/hl7.fhir.r4.core/4.0.1';
-const IG_URL = 'https://packages.fhir.org/example.synthetic.ig/1.2.3';
+const CORE_URL = 'https://packages2.fhir.org/packages/hl7.fhir.r4.core/4.0.1';
+const IG_URL = 'https://packages2.fhir.org/packages/example.synthetic.ig/1.2.3';
 const syntheticIndex = () => createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources());
 
 /** A small archive under the name of the R4 core package, with types nobody has listed anywhere. */
@@ -60,8 +60,14 @@ describe('automatic loading', () => {
     vi.stubGlobal('fetch', fetch);
     const catalog = createFhirCatalog();
     expect(catalog.listPackages()).toEqual([]);
+    const core = { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1' };
+    const versions = status => [
+      { fhirVersion: '4.0.1', release: 'R4', active: true, status },
+      { fhirVersion: '4.3.0', release: 'R4B', active: false, status: 'idle' },
+      { fhirVersion: '5.0.0', release: 'R5', active: false, status: 'idle' }
+    ];
     expect(catalog.getLoadState()).toEqual({
-      status: 'loading', packages: [{ name: 'hl7.fhir.r4.core', version: '4.0.1', status: 'loading' }]
+      status: 'loading', versions: versions('loading'), packages: [{ ...core, status: 'loading' }]
     });
     // an answer from what is there, for a user interface that does not wait
     await expect(catalog.search({}, { wait: false })).resolves.toEqual({ entries: [], total: 0 });
@@ -69,14 +75,14 @@ describe('automatic loading', () => {
 
     // search() waits; no other call is needed
     const { entries } = await catalog.search({});
-    expect(entries.map(entry => [entry.kind, entry.name, entry.level, entry.workflowPattern])).toEqual([
-      ['resource', 'SyntheticEvent', 4, 'event'],
+    expect(entries.map(entry => [entry.kind, entry.name, entry.category, entry.workflowPattern])).toEqual([
+      ['resource', 'SyntheticEvent', 'Clinical.Diagnostics', 'event'],
       ['resource', 'SyntheticRequest', undefined, null],
-      ['profile', 'SyntheticEventProfile', 4, 'event']
+      ['profile', 'SyntheticEventProfile', 'Clinical.Diagnostics', 'event']
     ]);
     expect(calls).toEqual([CORE_URL]);
     expect(catalog.getLoadState()).toEqual({
-      status: 'ready', packages: [{ name: 'hl7.fhir.r4.core', version: '4.0.1', status: 'loaded' }]
+      status: 'ready', versions: versions('ready'), packages: [{ ...core, status: 'loaded' }]
     });
   });
 
@@ -88,7 +94,7 @@ describe('automatic loading', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('adds supplied packages for its own release and keeps the others ready', async () => {
+  it('adds supplied packages for its active versions and keeps the others ready', async () => {
     const guide = version => createFhirPackageIndex({ ...SYNTHETIC_IG, name: `example.guide.${version[0]}`, fhirVersions: [version] }, []);
     const load = vi.fn(async () => guide('5.0.0'));
     const indexes = [
@@ -171,7 +177,7 @@ describe('load state', () => {
     const catalog = createFixtureCatalog();
     const state = catalog.getLoadState();
     expect(catalog.getLoadState()).toBe(state);
-    expect(Object.isFrozen(state) && Object.isFrozen(state.packages) && Object.isFrozen(state.packages[0])).toBe(true);
+    for (const value of [state, state.packages, state.packages[0], state.versions, state.versions[0]]) expect(Object.isFrozen(value)).toBe(true);
     const listener = vi.fn();
     catalog.subscribe(listener);
     catalog.addPackage(syntheticIndex());
@@ -203,7 +209,7 @@ describe('load state', () => {
   it('is "idle" while autoLoad: false holds packages back, and retry() is the way to load them', async () => {
     const { fetch, calls } = fakeRegistry({ [CORE_URL]: syntheticCore() });
     const catalog = createFhirCatalog({ fetch, autoLoad: false });
-    expect(catalog.getLoadState()).toEqual({
+    expect(catalog.getLoadState()).toMatchObject({
       status: 'idle', packages: [{ name: 'hl7.fhir.r4.core', version: '4.0.1', status: 'waiting' }]
     });
     expect((await catalog.search({})).total).toBe(0);

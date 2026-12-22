@@ -4,18 +4,30 @@
  * @module fhir/catalog
  */
 
-import { DEFAULT_MAPPING_CONFIG, createMappingConfig } from '../config/mapping-config.js';
+import { createMappingConfig } from '../config/mapping-config.js';
 import { untilAborted } from './abort.js';
-import { sameRelease } from './catalog-entries.js';
-import { CATALOG_KINDS, createCatalogStore } from './catalog-store.js';
+import { CATALOG_KINDS } from './catalog-search.js';
+import { createCatalogStore } from './catalog-store.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { assertFhirPackageIndex } from './package.js';
 import { createSourceResolver, isIndexReference, registrySource, suppliedSource } from './package-sources.js';
 import { createFhirReleaseFacts, describesFhirRelease } from './release-facts.js';
-import { FHIR_RELEASES, getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
+import {
+  SUPPORTED_FHIR_VERSIONS,
+  getFhirRelease,
+  getFhirReleaseLabel,
+  getFhirVersionOfCorePackage,
+  isSameFhirRelease,
+  normalizeFhirVersion,
+  normalizeFhirVersions
+} from './versions.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
+/** @typedef {import('../core/types.js').FhirCatalogEntry} FhirCatalogEntry */
+/** @typedef {import('../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
 /** @typedef {import('../core/types.js').FhirCatalogLoadState} FhirCatalogLoadState */
+/** @typedef {import('../core/types.js').FhirCatalogLookupOptions} FhirCatalogLookupOptions */
+/** @typedef {import('../core/types.js').FhirCatalogMatch} FhirCatalogMatch */
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
 /** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
 /** @typedef {import('../core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides */
@@ -29,61 +41,58 @@ import { FHIR_RELEASES, getFhirVersionOfCorePackage, normalizeFhirVersion } from
 /** @typedef {import('./catalog-store.js').FhirCatalogPackage} FhirCatalogPackage */
 
 /**
- * A catalog entry as this implementation produces it: the `FhirCatalogEntry`
- * contract plus optional detail fields.
- *
- * @typedef {import('../core/types.js').FhirCatalogEntry & FhirCatalogEntryDetails} FhirCatalogEntryWithDetails
- * @category FHIR catalog
- */
-
-/**
- * Optional fields a catalog entry carries beyond the `FhirCatalogEntry` contract.
- *
- * @typedef {object} FhirCatalogEntryDetails - Additional facts about a catalog entry.
- * @property {string} [category] - Resource-list category of the resource type, for example `Clinical.Diagnostics`.
- * @property {ReadonlyArray<'definition'|'request'|'event'>} [workflowPatterns] - All
- *   workflow patterns; `workflowPattern` is the first. `Task` has `['request', 'event']`.
- * @property {string} [standardsStatus] - Standards status, for example `normative` or `trial-use`.
- * @property {ReadonlyArray<string>} [contexts] - For an extension: the element paths it may be used on.
- * @category FHIR catalog
- */
-
-/**
  * The catalog returned by {@link createFhirCatalog}: every member of the
  * `FhirCatalog` contract plus package management.
  *
- * @typedef {object} FhirPackageCatalog - A `FhirCatalog` whose packages can change at runtime.
- * @property {string} fhirVersion - FHIR version the catalog was created for.
+ * @typedef {object} FhirPackageCatalog - A `FhirCatalog` whose packages and FHIR versions can change at runtime.
+ * @property {string} fhirVersion - The first active FHIR version: the default for new mappings and the export.
+ * @property {ReadonlyArray<string>} fhirVersions - The active FHIR versions, normalised.
+ * @property {(fhirVersions: ReadonlyArray<string>) => Promise<FhirCatalogLoadState>} setFhirVersions
+ *   Activates these FHIR versions and deactivates all others. Takes effect at
+ *   once; the promise resolves when the packages of the active versions are
+ *   loaded or have failed. A newly activated version loads its core package and
+ *   the supplied packages written for it. Packages stay loaded when their
+ *   version is deactivated; only their entries are hidden. Rejects with a
+ *   `TypeError`, and changes nothing, for a value that names no FHIR version and
+ *   for a release the catalog knows no package for.
  * @property {ReadonlyArray<FhirCatalogKind>} kinds - Entry kinds the catalog holds.
- * @property {(query?: FhirCatalogQuery, options?: { signal?: AbortSignal, wait?: boolean }) => Promise<{ entries: FhirCatalogEntryWithDetails[], total: number }>} search
- *   Finds entries. Waits while packages are loading, at most until `signal`
- *   aborts (the promise then rejects with a `FhirPackageError` of kind
- *   `aborted`); `wait: false` answers at once from the packages that are there.
- *   `total` counts the matches before `limit`.
- * @property {(url: string, options?: { signal?: AbortSignal, wait?: boolean }) => Promise<FhirCatalogEntryWithDetails | undefined>} get
- *   Looks up one entry by canonical URL; a `|version` suffix is ignored. When
- *   packages of several FHIR releases define the URL, the definition of the
- *   catalog's own release is preferred. `options` as for `search`.
+ * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<{ entries: FhirCatalogMatch[], total: number }>} search
+ *   Finds entries, one result per canonical URL whatever number of FHIR
+ *   versions defines it. Waits while packages of the versions searched are
+ *   loading, at most until `signal` aborts (the promise then rejects with a
+ *   `FhirPackageError` of kind `aborted`); `wait: false` answers at once from
+ *   the packages that are there. `total` counts the results before `limit`.
+ * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} facets
+ *   The values the content can be filtered by, with the number of results for
+ *   each. `query` and `options` as for `search`; `limit` has no effect.
+ * @property {(url: string, options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }) => Promise<FhirCatalogEntry | undefined>} get
+ *   Looks up one entry by canonical URL; a `|version` suffix is ignored. The
+ *   first FHIR version that defines the URL answers: of `fhirVersions`, else of
+ *   the active ones.
  * @property {() => FhirCatalogPackage[]} listPackages
- *   Lists the packages the catalog holds, in precedence order.
+ *   Lists the packages the catalog holds, including those of FHIR versions
+ *   that are not active: by FHIR version and, within one, in precedence order.
  * @property {() => Promise<void>} ready
- *   Resolves when no package is loading any more; never rejects.
+ *   Resolves when no package of an active FHIR version is loading any more; never rejects.
  * @property {() => FhirCatalogLoadState} getLoadState
  *   The current load state; the same frozen object until it changes.
  * @property {(listener: (state: FhirCatalogLoadState) => void) => () => void} subscribe
- *   Reports every change of the load state or of the package list. Returns the
- *   function that ends the subscription.
+ *   Reports every change of the load state, of the active FHIR versions and of
+ *   the package list. Returns the function that ends the subscription.
  * @property {() => Promise<FhirCatalogLoadState>} retry
- *   Loads the packages that failed or were not requested yet. Never rejects;
- *   resolves with the load state after the attempt.
+ *   Loads the packages of the active FHIR versions that failed or were not
+ *   requested yet. Never rejects; resolves with the load state after the attempt.
  * @property {(fhirVersion?: string, options?: { signal?: AbortSignal }) => Promise<FhirReleaseFacts>} getReleaseFacts
  *   What the core package of a FHIR release says about its types; see
- *   {@link createFhirReleaseFacts}. Rejects with kind `missing-package` when
- *   neither the catalog nor the supplied indexes hold that core package.
+ *   {@link createFhirReleaseFacts}. The release does not have to be active.
+ *   Rejects with kind `missing-package` when neither the catalog nor the
+ *   supplied indexes hold that core package.
  * @property {(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[] }) => FhirCatalogPackage} addPackage
  *   Adds a package index that is at hand, replacing a package of the same name.
  * @property {(reference: { name: string, version?: string } | string, options?: { kinds?: FhirCatalogKind[], signal?: AbortSignal }) => Promise<FhirCatalogPackage>} loadPackage
- *   Loads a package from the supplied indexes, the cache or the registry and adds it.
+ *   Loads a package from the supplied indexes, the cache or the registry and
+ *   adds it. When it is written for a FHIR version that is not active, its
+ *   entries show once that version is activated.
  * @property {(name: string) => boolean} removePackage
  *   Removes a package; `true` when it was present.
  * @property {() => Array<{ package: FhirPackageRef, error: Error }>} getLoadErrors
@@ -92,12 +101,13 @@ import { FHIR_RELEASES, getFhirVersionOfCorePackage, normalizeFhirVersion } from
  */
 
 /**
- * A package the catalog starts from.
+ * A package the catalog loads on its own.
  *
- * @typedef {object} InitialPackage
+ * @typedef {object} TrackedPackage
  * @property {FhirPackageRef} reference - Package name and version as configured.
+ * @property {string | undefined} fhirVersion - FHIR version as far as it is known before the package is loaded.
  * @property {ResolvedPackageSource} source - Where the package comes from.
- * @property {boolean} loading - Whether an attempt is under way.
+ * @property {Promise<void> | undefined} run - The attempt under way; does not reject.
  * @property {Error | undefined} error - Why the last attempt failed.
  */
 
@@ -111,17 +121,11 @@ function parseReference(reference) {
   return { name: reference?.name, version: reference?.version };
 }
 
-/** Default time limit for loading one package: enough for 17 MB at about 1.2 Mbit/s. */
-const DEFAULT_LOAD_TIMEOUT = 120000;
-
-/** The configuration as given when it is already resolved, otherwise resolved from overrides. */
-function resolveConfig(config) {
-  if (config === undefined) return DEFAULT_MAPPING_CONFIG;
-  return /** @type {FhirMappingConfig} */ (
-    Object.isFrozen(config) && Array.isArray(config.targetTypes) && Array.isArray(config.packages)
-      ? config
-      : createMappingConfig(/** @type {FhirMappingConfigOverrides} */ (config)));
-}
+/**
+ * Default time limit for loading one package. The core packages of three
+ * releases are 36 MB and load side by side; this is enough at 1 Mbit/s.
+ */
+const DEFAULT_LOAD_TIMEOUT = 300000;
 
 function resolveIndexes(indexes = []) {
   if (!Array.isArray(indexes)) throw new TypeError('indexes must be an array of FHIR package indexes.');
@@ -143,10 +147,23 @@ function toReleaseFacts(index) {
   return facts;
 }
 
+/** The first status that applies to a set of packages. */
+function summarize(packages) {
+  const some = status => packages.some(candidate => candidate.status === status);
+  return some('loading') ? 'loading' : some('failed') ? 'failed' : some('waiting') ? 'idle' : 'ready';
+}
+
+/** Whether two lists of plain objects say the same. */
+function sameItems(a, b) {
+  return a.length === b.length && a.every((item, position) => {
+    const other = b[position];
+    const keys = Object.keys(item);
+    return keys.length === Object.keys(other).length && keys.every(key => item[key] === other[key]);
+  });
+}
+
 function sameState(a, b) {
-  return a.status === b.status && a.packages.length === b.packages.length
-    && a.packages.every((state, position) => state.status === b.packages[position].status
-      && state.error === b.packages[position].error);
+  return a.status === b.status && sameItems(a.versions, b.versions) && sameItems(a.packages, b.packages);
 }
 
 /**
@@ -156,16 +173,16 @@ function sameState(a, b) {
  * the configuration — by default the core package of FHIR R4 — as soon as it is
  * created, scans them, and offers every resource type, profile and extension
  * it finds, as far as the configuration's `kinds` include it. Nothing else has
- * to be called: `search()` and `get()` wait for the packages, `getLoadState()`
- * and `subscribe()` tell a user interface how far they are.
+ * to be called: `search()`, `facets()` and `get()` wait for the packages,
+ * `getLoadState()` and `subscribe()` tell a user interface how far they are.
  *
  * ## Where packages come from
  *
  * 1. `indexes` — indexes the application supplies, created at build time with
- *    the Vite plugin or `fdh-fhir-index`. A configured package found there is
- *    not requested. Supplied packages that are not configured are added, too,
- *    unless they are written for another FHIR release; those are kept ready
- *    for `loadPackage()` and `getReleaseFacts()`.
+ *    the Vite plugin or `fdh-fhir-index`. A package found there is not
+ *    requested. Supplied packages that are not configured are added, too,
+ *    unless they are written for a FHIR version that is not active; those are
+ *    kept ready for `setFhirVersions()`, `loadPackage()` and `getReleaseFacts()`.
  * 2. `cache` — an index stored by an earlier visit.
  * 3. The configured registry.
  *
@@ -178,17 +195,22 @@ function sameState(a, b) {
  * the catalog: the other packages are usable, the load state and `onError`
  * report the failure, and `retry()` tries again.
  *
+ * ## Several FHIR versions
+ *
+ * A catalog can offer several FHIR versions at once: `fhirVersions` of the
+ * configuration names the active ones, `setFhirVersions()` changes them at
+ * runtime. Everything derived from the packages is kept apart per release, so
+ * it does not depend on which others are loaded, nor on the order. A URL that
+ * several releases define is one search result; its `releases` have the
+ * definition of each.
+ *
  * ## Several packages
  *
- * When two packages of the same FHIR release define the same canonical URL,
- * the catalog shows the definition of the package that comes first:
- * configured packages in configuration order, then the supplied ones, then
- * those added at runtime. Definitions of different FHIR releases stay apart
- * (the core resource types have the same URL in every release); `search()`
- * separates them with `fhirVersion`, and `get()` prefers the catalog's own release.
- *
- * To offer another FHIR version, create another catalog:
- * `createFhirCatalog({ config: { fhirVersion: '5.0.0' } })`.
+ * When two packages define the same canonical URL for the same FHIR release,
+ * the catalog shows the definition of the package that comes first: the core
+ * package, then the configured packages in configuration order, the supplied
+ * ones, and the others by name. A core package that is listed in `packages`
+ * keeps the place it has there.
  *
  * @param {object} [options] - Options.
  * @param {FhirMappingConfig | FhirMappingConfigOverrides} [options.config] - Resolved
@@ -206,7 +228,7 @@ function sameState(a, b) {
  * @param {(error: Error, reference: FhirPackageRef) => void} [options.onError] - Called
  *   when a package of the configuration or of `indexes` fails to load.
  * @param {number} [options.loadTimeout] - Time limit in milliseconds for loading one of these
- *   packages; exceeding it is a failure of kind `timeout`. Default 120000; `0` waits without limit.
+ *   packages; exceeding it is a failure of kind `timeout`. Default 300000; `0` waits without limit.
  * @returns {FhirPackageCatalog} The catalog.
  * @throws {TypeError} When the configuration is malformed.
  * @throws {FhirPackageError} Of kind `format` when a supplied index is damaged or was created
@@ -215,15 +237,19 @@ function sameState(a, b) {
  * ```js
  * import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
  *
- * const catalog = createFhirCatalog();                       // loads and scans hl7.fhir.r4.core
+ * // loads and scans the core packages of R4 and R5
+ * const catalog = createFhirCatalog({ config: { fhirVersions: ['R4', 'R5'] } });
  * const { entries } = await catalog.search({
  *   text: 'request',
  *   workflowPatterns: ['request'],
- *   levels: [4],
  *   limit: 20
  * });
+ * entries[0].releases.map(entry => entry.fhirVersion);       // ['4.0.1', '5.0.0']
  *
- * // Profiles of an implementation guide, next to the core package
+ * // what the content can be filtered by
+ * const { categories } = await catalog.facets();
+ *
+ * // profiles of an implementation guide, next to the core packages
  * await catalog.loadPackage('de.basisprofil.r4@1.5.0');
  * ```
  * @category FHIR catalog
@@ -233,11 +259,19 @@ export function createFhirCatalog(options = {}) {
   const loadTimeout = Number.isFinite(options.loadTimeout) && options.loadTimeout >= 0
     ? options.loadTimeout
     : DEFAULT_LOAD_TIMEOUT;
-  const config = resolveConfig(options.config);
+  const config = createMappingConfig(options.config);
   const indexes = resolveIndexes(options.indexes);
-  const catalogKinds = CATALOG_KINDS.filter(kind => config.kinds.includes(kind));
+  const catalogKinds = Object.freeze(CATALOG_KINDS.filter(kind => config.kinds.includes(kind)));
 
-  const store = createCatalogStore({ fhirVersion: config.fhirVersion, kinds: catalogKinds });
+  /** The active FHIR versions, the default first. */
+  let active = config.fhirVersions;
+
+  const suppliedNames = indexes.map(index => index.name).filter(name => !getFhirVersionOfCorePackage(name));
+  const store = createCatalogStore({
+    fhirVersion: config.fhirVersion,
+    kinds: catalogKinds,
+    order: [...config.packages.map(reference => reference.name), ...suppliedNames]
+  });
   const supplied = suppliedSource(indexes);
   // The one place that decides where a package comes from.
   const resolveSource = createSourceResolver([
@@ -245,21 +279,37 @@ export function createFhirCatalog(options = {}) {
     registrySource({ registry: config.registry, fetch: options.fetch, cache: options.cache })
   ]);
 
-  // ─── Packages the catalog starts from ─────────────────────
-  const isForThisRelease = ({ name, fhirVersion = getFhirVersionOfCorePackage(name) }) => !fhirVersion
-    || sameRelease(fhirVersion, config.fhirVersion);
-  const references = [
-    ...config.packages,
-    ...indexes.filter(index => !config.packages.some(reference => reference.name === index.name) && isForThisRelease(index))
-  ];
-  /** @type {InitialPackage[]} */
-  const initial = references.map(reference => ({
-    reference: { name: reference.name, version: reference.version },
-    source: resolveSource(reference),
-    loading: false,
-    error: undefined
-  }));
-  const order = references.map(reference => reference.name);
+  // ─── Packages the catalog loads on its own ────────────────
+  /** @type {TrackedPackage[]} */
+  const tracked = [];
+
+  const suppliedVersion = index => index?.fhirVersion || getFhirVersionOfCorePackage(index?.name);
+  const isOneOf = (fhirVersion, versions) => versions.some(version => isSameFhirRelease(version, fhirVersion));
+  /** The FHIR version of a tracked package; `undefined` as long as nobody knows. */
+  const versionOf = ({ reference, fhirVersion }) => store.find(reference.name)?.fhirVersion ?? fhirVersion;
+  /** Whether a tracked package may contribute to these FHIR versions. */
+  const concerns = (pkg, versions) => versionOf(pkg) === undefined || isOneOf(versionOf(pkg), versions);
+
+  /** Track what the active FHIR versions need: configured packages, core packages, supplied packages. */
+  function trackPackages() {
+    const references = [
+      ...config.packages,
+      ...active.map(getFhirRelease).filter(Boolean)
+        .map(release => ({ name: release.corePackage, version: release.fhirVersion })),
+      ...indexes.filter(index => !suppliedVersion(index) || isOneOf(suppliedVersion(index), active))
+    ];
+    for (const { name, version } of references) {
+      if (tracked.some(pkg => pkg.reference.name === name)) continue;
+      const known = suppliedVersion(indexes.find(index => index.name === name)) || getFhirVersionOfCorePackage(name);
+      tracked.push({
+        reference: { name, version },
+        fhirVersion: normalizeFhirVersion(known),
+        source: resolveSource({ name, version }),
+        run: undefined,
+        error: undefined
+      });
+    }
+  }
 
   // ─── Load state ───────────────────────────────────────────
   /** @type {Set<(state: FhirCatalogLoadState) => void>} */
@@ -267,23 +317,54 @@ export function createFhirCatalog(options = {}) {
   /** @type {FhirCatalogLoadState} */
   let state;
 
+  function readPackageState(pkg) {
+    const status = store.find(pkg.reference.name) ? 'loaded' : pkg.run ? 'loading' : pkg.error ? 'failed' : 'waiting';
+    const fhirVersion = versionOf(pkg);
+    return Object.freeze({
+      ...pkg.reference,
+      ...(fhirVersion && { fhirVersion }),
+      status,
+      ...(status === 'failed' && { error: pkg.error })
+    });
+  }
+
+  /** Every FHIR version that can be active: those of the release table, then what the packages bring. */
+  function listVersions() {
+    const versions = [
+      ...SUPPORTED_FHIR_VERSIONS,
+      ...[...active, ...store.list().map(pkg => pkg.fhirVersion), ...indexes.map(suppliedVersion)]
+        .map(normalizeFhirVersion).filter(Boolean).sort()
+    ];
+    return normalizeFhirVersions(versions);
+  }
+
   /** @returns {FhirCatalogLoadState} */
   function readState() {
-    const packages = initial.map(({ reference, loading, error }) => {
-      const status = store.has(reference.name) ? 'loaded' : loading ? 'loading' : error ? 'failed' : 'waiting';
-      return Object.freeze({ ...reference, status, ...(status === 'failed' ? { error } : {}) });
+    const packages = tracked.map(readPackageState);
+    const versions = listVersions().map(fhirVersion => {
+      const own = packages.filter(pkg => isSameFhirRelease(pkg.fhirVersion, fhirVersion));
+      const status = summarize(own);
+      const release = getFhirReleaseLabel(fhirVersion);
+      const core = getFhirRelease(fhirVersion)?.corePackage;
+      return Object.freeze({
+        fhirVersion,
+        ...(release && { release }),
+        active: isOneOf(fhirVersion, active),
+        status: status === 'ready' && core && !store.find(core) ? 'idle' : status
+      });
     });
-    const some = status => packages.some(candidate => candidate.status === status);
+    const shown = packages.filter(pkg => !pkg.fhirVersion || isOneOf(pkg.fhirVersion, active));
     return Object.freeze({
-      status: some('loading') ? 'loading' : some('failed') ? 'failed' : some('waiting') ? 'idle' : 'ready',
-      packages: Object.freeze(packages)
+      status: summarize(shown),
+      versions: Object.freeze(versions),
+      packages: Object.freeze(shown)
     });
   }
 
   /** Bring the load state up to date and tell the subscribers. */
   function changed() {
-    for (const pending of initial) {
-      if (store.has(pending.reference.name)) pending.error = undefined;
+    for (const pkg of tracked) {
+      if (store.find(pkg.reference.name)) pkg.error = undefined;
     }
     const next = readState();
     if (!sameState(state, next)) state = next;
@@ -298,9 +379,6 @@ export function createFhirCatalog(options = {}) {
   }
 
   // ─── Loading ──────────────────────────────────────────────
-  /** Attempts under way; none of these promises rejects. */
-  const running = /** @type {Set<Promise<void>>} */ (new Set());
-
   function loadWithinTime({ reference, source }) {
     if (!loadTimeout) return source.load();
     const signal = AbortSignal.timeout(loadTimeout);
@@ -310,76 +388,106 @@ export function createFhirCatalog(options = {}) {
     ));
   }
 
-  /** Put a package into the store. Whatever order packages arrive in, the start list keeps precedence. */
-  function add(index, addOptions) {
-    const added = store.add(index, addOptions);
-    store.prioritize(order);
-    return added;
-  }
-
-  async function attempt(pending) {
+  async function attempt(pkg) {
     try {
-      const index = await loadWithinTime(pending);
+      const index = await loadWithinTime(pkg);
       // the application may have added the package itself meanwhile
-      if (!store.has(pending.reference.name)) add(index, { source: pending.source.origin });
+      if (!store.find(pkg.reference.name)) store.add(index, { source: pkg.source.origin });
     } catch (error) {
-      pending.error = error;
+      pkg.error = error;
       try {
-        onError?.(error, { ...pending.reference });
+        onError?.(error, { ...pkg.reference });
       } catch (failure) {
         console.error('The onError handler of the FHIR catalog failed.', failure);
       }
     }
-    pending.loading = false;
+    pkg.run = undefined;
     changed();
   }
 
-  function start(packages) {
-    for (const pending of packages) {
-      pending.loading = true;
-      pending.error = undefined;
-      const run = attempt(pending).finally(() => running.delete(run));
-      running.add(run);
+  /** Bring packages into the store: at once when the index is at hand, otherwise by loading it. */
+  function start(packages, { remote }) {
+    for (const pkg of packages) {
+      if (pkg.run || store.find(pkg.reference.name)) continue;
+      const index = pkg.source.immediate();
+      if (index) {
+        store.add(index, { source: pkg.source.origin });
+      } else if (remote || !pkg.source.remote) {
+        pkg.error = undefined;
+        pkg.run = attempt(pkg);
+      }
     }
   }
 
   const cancelled = cause => new FhirPackageError('The FHIR catalog query was cancelled.', { kind: 'aborted', cause });
 
-  /** Wait until no package is loading, but no longer than the caller does. */
-  async function settled(signal) {
+  /** Wait until no package of these FHIR versions is loading, but no longer than the caller does. */
+  async function settled(signal, versions) {
     if (signal?.aborted) throw cancelled(signal.reason);
-    while (running.size) await untilAborted(Promise.all(running), signal, cancelled);
+    for (;;) {
+      const runs = tracked.filter(pkg => pkg.run && concerns(pkg, versions || active)).map(pkg => pkg.run);
+      if (!runs.length) return;
+      await untilAborted(Promise.all(runs), signal, cancelled);
+    }
   }
 
-  for (const pending of initial) {
-    const index = pending.source.immediate();
-    if (index) add(index, { source: pending.source.origin });
-  }
-  state = readState();
-  start(initial.filter(({ reference, source }) => !store.has(reference.name) && (autoLoad || !source.remote)));
+  trackPackages();
+  start(tracked, { remote: autoLoad });
   state = readState();
 
   // ─── Release facts ────────────────────────────────────────
   /** The package held by the catalog that describes a FHIR release. */
   function findHeld(fhirVersion, corePackage) {
     return store.findIndex(index => (corePackage ? index.name === corePackage : describesFhirRelease(index))
-      && sameRelease(index.fhirVersion || config.fhirVersion, fhirVersion));
+      && isSameFhirRelease(index.fhirVersion || config.fhirVersion, fhirVersion));
   }
 
   return {
-    fhirVersion: config.fhirVersion,
-    kinds: Object.freeze([...catalogKinds]),
+    get fhirVersion() {
+      return active[0];
+    },
+
+    get fhirVersions() {
+      return active;
+    },
+
+    kinds: catalogKinds,
+
+    async setFhirVersions(fhirVersions) {
+      const next = normalizeFhirVersions(fhirVersions);
+      const known = listVersions();
+      const unknown = next.find(version => !isOneOf(version, known));
+      if (unknown) {
+        throw new TypeError(`No FHIR core package is known for FHIR ${unknown}, and the catalog holds no package for it. Load one first.`);
+      }
+      const added = next.filter(version => !isOneOf(version, active));
+      active = Object.freeze(next);
+      trackPackages();
+      // Only what the new versions need; a failure elsewhere waits for retry().
+      if (added.length) start(tracked.filter(pkg => concerns(pkg, added)), { remote: autoLoad });
+      changed();
+      await settled();
+      return state;
+    },
 
     ready: () => settled(),
 
     async search(query = {}, { signal, wait = true } = {}) {
-      if (wait) await settled(signal);
-      return store.search(query);
+      const versions = query.fhirVersions ?? active;
+      if (wait) await settled(signal, query.fhirVersions);
+      return store.search(query, versions);
     },
 
-    async get(url, { signal, wait = true } = {}) {
-      if (wait) await settled(signal);
-      return store.get(url);
+    async facets(query = {}, { signal, wait = true } = {}) {
+      const named = (query.fhirVersions ?? []).map(normalizeFhirVersion).filter(Boolean);
+      const versions = normalizeFhirVersions([...active, ...named]);
+      if (wait) await settled(signal, versions);
+      return store.facets(query, versions);
+    },
+
+    async get(url, { fhirVersions, signal, wait = true } = {}) {
+      if (wait) await settled(signal, fhirVersions);
+      return store.get(url, fhirVersions ?? active);
     },
 
     listPackages() {
@@ -399,26 +507,23 @@ export function createFhirCatalog(options = {}) {
     },
 
     async retry() {
-      const missing = initial.filter(({ reference, loading }) => !loading && !store.has(reference.name));
-      if (missing.length) {
-        start(missing);
-        changed();
-      }
+      start(tracked.filter(pkg => concerns(pkg, active)), { remote: true });
+      changed();
       await settled();
       return state;
     },
 
-    async getReleaseFacts(fhirVersion = config.fhirVersion, { signal } = {}) {
+    async getReleaseFacts(fhirVersion = active[0], { signal } = {}) {
       const version = normalizeFhirVersion(fhirVersion);
       if (!version) {
         throw new FhirPackageError('getReleaseFacts expects a FHIR version such as "4.0.1" or "R4".', { kind: 'argument' });
       }
-      await settled(signal);
-      const release = FHIR_RELEASES.find(candidate => sameRelease(candidate.fhirVersion, version));
+      await settled(signal, [version]);
+      const release = getFhirRelease(version);
       const held = findHeld(version, release?.corePackage);
       if (held) return toReleaseFacts(held);
 
-      let cause = initial.find(pending => pending.reference.name === release?.corePackage)?.error;
+      let cause = tracked.find(pkg => pkg.reference.name === release?.corePackage)?.error;
       const reserved = release && supplied({ name: release.corePackage });
       if (reserved && !cause) {
         try {
@@ -438,7 +543,7 @@ export function createFhirCatalog(options = {}) {
     },
 
     addPackage(index, addOptions = {}) {
-      const added = add(index, { kinds: addOptions.kinds, source: 'added' });
+      const added = store.add(index, { kinds: addOptions.kinds, source: 'added' });
       changed();
       return added;
     },
@@ -451,7 +556,7 @@ export function createFhirCatalog(options = {}) {
       const { kinds, signal } = loadOptions;
       const source = resolveSource(parsed);
       const index = await source.load(signal);
-      const added = add(index, { kinds, source: source.origin });
+      const added = store.add(index, { kinds, source: source.origin });
       changed();
       return added;
     },

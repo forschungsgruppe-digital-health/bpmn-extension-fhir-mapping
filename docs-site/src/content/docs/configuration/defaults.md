@@ -21,8 +21,9 @@ with no arguments. Every value can be overridden; see [Configuration](/configura
 
 | Setting | Default |
 | --- | --- |
-| `fhirVersion` | `4.0.1` |
-| `registry` | `https://packages.fhir.org` |
+| `fhirVersions` | `4.0.1` |
+| `fhirVersion` (the first of them) | `4.0.1` |
+| `registry` | `https://packages2.fhir.org/packages` |
 | `kinds` | `resource`, `profile` |
 
 Packages loaded by default:
@@ -31,19 +32,17 @@ Packages loaded by default:
 | --- | --- |
 | `hl7.fhir.r4.core` | `4.0.1` |
 
-With `kinds` at its default, only resource types are offered as mapping targets.
-Add `profile` to offer profiles from implementation-guide packages and `extension`
-to offer extension definitions.
+Which resource types, profiles and extensions there are is read from the packages. Add
+`extension` to `kinds` to offer extension definitions as well.
 
 ## Core package per FHIR version
 
-When only `fhirVersion` is configured, `createMappingConfig` selects the core package
-from [`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/). For any other version,
+Every active FHIR version loads its core package, listed in
+[`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/). For any other version,
 `packages` must be set explicitly.
 
-| `fhirVersion` | Core package |
+| FHIR version | Core package |
 | --- | --- |
-| `3.0.2` | `hl7.fhir.r3.core` |
 | `4.0.1` | `hl7.fhir.r4.core` |
 | `4.3.0` | `hl7.fhir.r4b.core` |
 | `5.0.0` | `hl7.fhir.r5.core` |

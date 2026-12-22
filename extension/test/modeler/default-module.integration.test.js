@@ -121,14 +121,14 @@ describe('createDefaultFhirMappingModule', () => {
 
   it('keeps what it loads in IndexedDB, unless told otherwise or given an own fetch', async () => {
     const config = { packages: [ 'example.synthetic.ig@1.2.3' ] };
-    const url = 'https://packages.fhir.org/example.synthetic.ig/1.2.3';
+    const url = 'https://packages2.fhir.org/packages/example.synthetic.ig/1.2.3';
     const load = async (options) => {
       clearFhirPackageCache();
       const indexedDB = fakeIndexedDb();
       const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
       vi.stubGlobal('indexedDB', indexedDB);
       vi.stubGlobal('fetch', fetch);
-      await createModeler(createDefaultFhirMappingModule(config, options?.(fetch)));
+      await createModeler(createDefaultFhirMappingModule(config, { indexes: readCoreIndexes(), ...options?.(fetch) }));
       const { catalog } = modeler.get('fhirMappingServices');
       await catalog.ready();
       expect(catalog.getLoadState().status).toBe('ready');
@@ -170,22 +170,19 @@ describe('createDefaultFhirMappingModule', () => {
     const byText = await services.catalog.search({ text: 'request', kinds: [ 'resource', 'profile' ], limit: 50 });
     expect(resultNames().sort()).toEqual(byText.entries.map(found => found.name).sort());
     const serviceRequest = results().find(result => result.querySelector('.fm-code').textContent === 'ServiceRequest');
-    expect(serviceRequest.textContent).toContain('L4');
     expect(serviceRequest.textContent).toContain('Request');
     expect(serviceRequest.textContent).toContain('hl7.fhir.r4.core@4.0.1');
 
     await type('');
-    chip('Level 5: Clinical reasoning').click();
     chip('Workflow pattern: Definition').click();
     await vi.waitFor(() => expect(resultNames()).toContain('PlanDefinition'));
     expect(resultNames()).not.toContain('ServiceRequest');
-    const expected = await services.catalog.search({ kinds: [ 'resource', 'profile' ], levels: [ 5 ], workflowPatterns: [ 'definition' ] });
+    const expected = await services.catalog.search({ kinds: [ 'resource', 'profile' ], workflowPatterns: [ 'definition' ] });
     expect(resultNames().sort()).toEqual(expected.entries.map(found => found.name).sort());
     // The default kinds are resource types and profiles.
     expect(group().querySelector('[role="group"][aria-label="Kind"]')).not.toBeNull();
 
     // Adding records what the catalog layer says about the entry.
-    chip('Level 5: Clinical reasoning').click();
     chip('Workflow pattern: Definition').click();
     await type('servicerequest');
     // the resource type first, then a profile of the core package

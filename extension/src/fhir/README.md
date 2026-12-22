@@ -18,10 +18,10 @@ import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extensi
 const catalog = createFhirCatalog();                 // loads and scans the core package of FHIR R4
 const { entries, total } = await catalog.search({    // waits for it
   text: 'request',
-  levels: [4],
   workflowPatterns: ['request'],
   limit: 20
 });
+const { categories } = await catalog.facets();       // what the content can be filtered by
 ```
 
 ## Catalog
@@ -31,8 +31,11 @@ returns a `FhirCatalog` with package management on top:
 
 | Member | Purpose |
 |---|---|
-| `search(query, { signal, wait })` | Text search and filters; returns `{ entries, total }` (`total` before `limit`) |
-| `get(url, { signal, wait })` | One entry by canonical URL (a `\|version` suffix is ignored) |
+| `search(query, { signal, wait })` | Text search and filters; returns `{ entries, total }` (`total` before `limit`), one entry per canonical URL |
+| `facets(query, { signal, wait })` | The values the content can be filtered by, with counts, see [Filters and facets](#filters-and-facets) |
+| `get(url, { fhirVersions, signal, wait })` | One entry by canonical URL (a `\|version` suffix is ignored) |
+| `fhirVersions`, `fhirVersion` | The active FHIR versions, and the first of them: the default for new mappings and the export |
+| `setFhirVersions(versions)` | Activate these FHIR versions and no others, see [Several FHIR versions](#several-fhir-versions) |
 | `listPackages()` | Packages loaded so far, with entry count and source (`registry`, `added`) |
 | `ready()` | Resolves when no package is loading any more; never rejects |
 | `getLoadState()`, `subscribe(listener)` | How far the configured packages are, for a user interface |
@@ -60,7 +63,7 @@ returns a `FhirCatalog` with package management on top:
   configured are added as well, unless they are written for another FHIR
   release: those are kept ready for `loadPackage()` and `getReleaseFacts()`.
 - **Failures.** A package that fails, or does not arrive within `loadTimeout`
-  (120 s by default, `0` for no limit; kind `timeout`), does not break the
+  (300 s by default, `0` for no limit; kind `timeout`), does not break the
   catalog. The load state, `getLoadErrors()` and `onError` report it, and
   `retry()` tries again.
 - **No requests.** `autoLoad: false` forbids requests the application does not
@@ -69,34 +72,104 @@ returns a `FhirCatalog` with package management on top:
 - **Identity of a download.** A package loaded from a registry must be the
   package that was asked for: an archive whose `package.json` states another
   name or version is rejected (kind `format`).
-- **Same URL in several packages.** Within one FHIR release the first package
-  wins: configured packages in configuration order, then the supplied ones,
-  then the others in the order they were added. Definitions of different
-  releases stay apart — the core resource types have the same URL in every
-  release. `search()` separates them with `fhirVersion`; `get()` prefers the
-  catalog's own release. `listPackages()` and the entries state the version of
-  the release (`4.0.1` for a package written for `4.0.0`).
-- **FHIR version.** A catalog serves one configuration. To switch between R4,
-  R4B and R5, create another catalog:
-  `createFhirCatalog({ config: { fhirVersion: '5.0.0' } })`.
-  `SUPPORTED_FHIR_VERSIONS` lists the releases with a known core package.
+- **Same URL in several packages.** Within one FHIR release one definition is
+  visible: that of the core package, then of the configured packages in
+  configuration order, then of the supplied ones, then of the others by name.
+  A core package that is listed in `packages` keeps the place it has there. The
+  order in which packages arrive has no influence.
 - **Search ranking.** Exact name, then name prefix, then a word inside the
   name (`ServiceRequest` for `request`), then any part of the name; after that
   the resource type of a profile, the title, the URL and finally the
   description. Every word of the query has to match. Ties are ordered resource
   before profile before extension, then by name.
-- **Filters.** `kinds`, `levels`, `workflowPatterns` (with `other` for entries
-  without a pattern), `fhirVersion` (any spelling: `4.0.1`, `4.0`, `R4`),
-  `packages` (`name` or `name@version`), `limit`.
-
 `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to
 the plain-data form of `fm:Mapping` and `fm:FhirExtension`.
 
+### Several FHIR versions
+
+`fhirVersions` of the configuration names the active FHIR versions; `fhirVersion`
+is the short form for one. Each active version loads its core package.
+
+```js
+const catalog = createFhirCatalog({ config: { fhirVersions: ['R4', 'R5'] } });
+
+const { entries: [first] } = await catalog.search({ text: 'patient', kinds: ['resource'] });
+first.releases.map(entry => `${entry.fhirVersion} ${entry.package.name}`);
+// ['4.0.1 hl7.fhir.r4.core', '5.0.0 hl7.fhir.r5.core']
+
+await catalog.setFhirVersions(['R5', 'R4B']);        // loads R4B; R4 stays loaded, but is hidden
+```
+
+- **Spelling.** `R4`, `4.0` and `4.0.1` mean the same wherever a FHIR version is
+  accepted. `normalizeFhirVersion()` is the one function that decides this, from
+  the one release table in `versions.js`. Entries, packages and the load state
+  state the full version of the release (`4.0.1` also for a package written for
+  `4.0.0`).
+- **One result per URL.** The core resource types have the same URL in every
+  release. A search result has the fields of the first active version that meets
+  the criteria, and `releases` with the entry of every version searched.
+- **Releases are kept apart.** What a profile inherits from its resource type
+  comes from the packages of its own release. It does not change when another
+  release is loaded, and not with the loading order.
+- **Narrowing.** `fhirVersions` in a query, and in the options of `get()`, names
+  the versions to look at, also one that is loaded but not active. `get()` answers
+  with the first version that defines the URL.
+- **Activating a version** takes effect at once and loads its core package and the
+  supplied packages written for it. Packages that are already there are not
+  loaded again.
+- **Deactivating a version** hides its entries and keeps its packages. Mappings in
+  a diagram are not touched; the catalog does not know them.
+- **What can be activated** is listed in `getLoadState().versions`: the releases
+  of the release table and every other release the catalog holds or was supplied
+  a package for. `setFhirVersions()` rejects with a `TypeError`, and changes
+  nothing, for any other value.
+
+### Filters and facets
+
+The catalog has no list of categories, patterns or statuses. `facets()` returns
+the values that occur in the loaded packages; every value can be put into the
+query criterion of the same name.
+
+| Criterion and facet | Read from |
+|---|---|
+| `kinds` | `kind`, `type` and `derivation` of the StructureDefinition |
+| `categories` | `structuredefinition-category`, for example `Clinical.Diagnostics`. The part before the first dot is the group; `Clinical` finds everything in it |
+| `workflowPatterns` | The mapping of the root element to the FHIR Workflow module |
+| `maturities` | `structuredefinition-fmm` |
+| `standardsStatuses` | `structuredefinition-standards-status` |
+| `types` | `type`; for a profile the resource type it constrains |
+| `packages` | Name of the package |
+| `fhirVersions` | FHIR version of the package, or of the definition when that differs |
+
+```js
+const { total, categories } = await catalog.facets({ text: 'patient' });
+// categories: [{ value: 'Base', count: 8, values: [{ value: 'Base.Individuals', label: 'Individuals', count: 2 }, …] }, …]
+await catalog.search({ text: 'patient', categories: ['Base.Individuals', null] });
+```
+
+- Criteria are combined with *and*, the values of one with *or*. An empty array
+  selects nothing; `null` selects the entries that do not state a value.
+- A count is the number of results when this value alone is chosen for its
+  criterion and everything else in the query stays. The counts of a filter
+  therefore do not change with its own selection. An entry with two workflow
+  patterns, or with definitions in two releases that differ, counts for both.
+- All values are listed, also with the count 0. Entries that state none are counted
+  under `value: null` at the end. `fhirVersions` lists the active
+  versions and those the query names.
+
 ### Load state
 
-`getLoadState()` returns `{ status, packages }`, where every package of the
-start list has a `status` of its own (`waiting`, `loading`, `loaded`, `failed`
-with `error`). The overall status is the first that applies:
+`getLoadState()` returns `{ status, versions, packages }`.
+
+- `packages` has the configured, the core and the supplied packages of the active
+  FHIR versions, each with a `status` of its own (`waiting`, `loading`, `loaded`,
+  `failed` with `error`). A package whose FHIR version is not known before it is
+  loaded is listed without `fhirVersion`.
+- `versions` has every FHIR version that can be activated:
+  `{ fhirVersion, release, active, status }`. `idle` means that its packages are
+  not loaded; activating the version loads them.
+
+The overall status, and that of a version, is the first that applies:
 
 | Status | Meaning |
 |---|---|
@@ -123,15 +196,12 @@ that are not part of the public API:
 | `package-cache.js` | Persistent caches: the key, checks on what a cache returns, the IndexedDB implementation |
 | `package.js`, `definitions.js`, `structures.js` | The scan: from the files of a package to its compact index |
 | `release-facts.js` | Questions to the index of a core package |
-| `catalog-store.js` | Synchronous store of the packages held: precedence, visible entries, `search` and `get`. Everything it answers is derived from the packages it holds at that moment |
+| `catalog-store.js` | Synchronous store of the packages held: precedence, visible entries per FHIR release, `search`, `facets` and `get`. Everything it answers is derived from the packages it holds at that moment |
 | `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
-| `catalog-search.js` | Pure filtering and ranking of entries |
+| `catalog-search.js` | Pure filtering, ranking and counting of entries |
+| `versions.js` | The release table and the spelling of FHIR versions |
 
 ### Entries
-
-An entry has the fields of the `FhirCatalogEntry` contract and these optional
-additions: `category`, `workflowPatterns`, `standardsStatus` and, for
-extensions, `contexts`.
 
 What becomes an entry is decided from the StructureDefinition alone:
 
@@ -144,75 +214,38 @@ What becomes an entry is decided from the StructureDefinition alone:
 Data types, data type profiles, primitive types, logical models, abstract
 resources and the `Extension` type itself are no entries.
 
-## Level 1–5
+## Classification
 
-"Level" means the **module levels of the FHIR specification front page**
-(<https://hl7.org/fhir/R4/index.html>):
+An entry is classified by what its StructureDefinition states: `category`,
+`workflowPatterns`, `maturity` (FHIR Maturity Model) and `standardsStatus`. The
+extension adds nothing of its own. In particular it has no table of module
+levels: no package says to which module of the specification's front page a
+resource type belongs.
 
-| Level | Front page |
-|---|---|
-| 1 | Basic framework on which the specification is built |
-| 2 | Supporting implementation and binding to external specifications |
-| 3 | Linking to real-world concepts in the healthcare system |
-| 4 | Record-keeping and data exchange for the healthcare process |
-| 5 | Providing the ability to reason about the healthcare process |
+The categories are the rows of the resource list
+(<https://hl7.org/fhir/R4/resourcelist.html>). In the core packages of R4, R4B
+and R5 they belong to the groups Base, Clinical, Financial, Foundation and
+Specialized. A resource type may state none; in R4B these are
+`ResearchDefinition` and `ResearchElementDefinition`.
 
-The front page arranges modules, not resource types, and no FHIR package says
-which types belong to a module. What a package does say is the resource-list
-category of every resource type, in the `structuredefinition-category`
-extension (the rows of <https://hl7.org/fhir/R4/resourcelist.html>). The level is
-derived from it:
-
-| Category | Level |
-|---|---|
-| `Foundation.Conformance`, `Foundation.Terminology`, `Foundation.Security` | 2 |
-| other `Foundation.*` | 1 |
-| `Base.Workflow` | 4 |
-| other `Base.*` | 3 |
-| `Clinical.*`, `Financial.*` | 4 |
-| `Specialized.*` | 5 |
-
-**This table is a derivation of this project, not an HL7 classification.** For
-some types it gives another level than the module page that lists them:
-
-| Release | Types | Other level than the front page | Without a category, so without a level |
-|---|---|---|---|
-| R4 | 146 | 13 | 0 |
-| R4B | 141 | 13 | 2 (`ResearchDefinition`, `ResearchElementDefinition`) |
-| R5 | 158 | 23 | 0 |
-
-The 13 types of R4 and R4B: `ActivityDefinition` and `PlanDefinition` (4 → 5),
-`CareTeam` (3 → 4), `DeviceDefinition` (3 → 5), `GuidanceResponse` and
-`RequestGroup` (5 → 4), `Library` (5 → 3), `List` (1 → 3), `MessageDefinition`
-(1 → 2), `Questionnaire` (1 → 5), `QuestionnaireResponse` (1 → 4), `TestReport`
-and `TestScript` (2 → 5). R5 has further ones, for example `DocumentReference`
-(1 → 4) and `ResearchStudy` (3 → 5). A type that no module page lists is not
-counted.
-
-Profiles inherit level and workflow pattern from their resource type (`type`),
-extensions from the resource type their contexts name, when that is exactly
-one. Cross-version content is classified by the type its URL names; when no
-package of the catalog defines that type — an R5-only type in an R4 catalog —
-the entry has neither.
-
-What a resource type passes on is taken from the packages the catalog holds at
-that moment. When several of them define the type, the first one in the order
-of `listPackages()` speaks for it, and it does so for the profiles and
-extensions of every package, **whatever FHIR release they are written for**.
-Removing or replacing a package can therefore change the classification of the
-entries of other packages.
-
-`maturity` (FHIR Maturity Model, `0`–`5`) and `standardsStatus` are extra
-metadata read from the package; they are not the "level".
+A profile that states no category or pattern of its own inherits it from its
+resource type (`type`), an extension from the resource type its contexts name,
+when that is exactly one. Both take it from a package of the same FHIR release;
+when several define the type, the first in the order of precedence speaks for it.
+Cross-version content is classified by the type its URL names; when the release
+does not have that type — an R5-only type in R4 — the entry states neither.
+`maturity` and `standardsStatus` are never inherited: they speak about one
+definition.
 
 ## Workflow pattern
 
-`workflowPattern` is `definition`, `request`, `event` or `null`. It is read
-from the StructureDefinition: the mapping with identity `workflow` on the root
+`workflowPattern` is `definition`, `request`, `event` or `null` with the core
+packages. It is read from the StructureDefinition: the mapping with identity `workflow` on the root
 element names the pattern. The mere declaration of the mapping is not used —
 18 R4 resources (for example `CodeSystem`) declare it without mapping their
 root element.
 
+- A value the FHIR Workflow module does not know is kept as it is.
 - `Task` (and `Transport` in R5) follow two patterns. `workflowPatterns` has
   both; `workflowPattern` is the first in the order definition, request,
   event, and a filter for either pattern finds the entry.
@@ -223,9 +256,10 @@ root element.
 
 ## Release facts
 
-`catalog.getReleaseFacts()` tells how the catalog's FHIR release builds its
-types. `getReleaseFacts('R5')` does so for another release, when its core
-package is in the catalog or among the supplied `indexes`. It makes no request
+`catalog.getReleaseFacts()` tells how the first active FHIR version builds its
+types. `getReleaseFacts('R5')` does so for another release, active or not, when
+its core package is in the catalog or among the supplied `indexes`. Every
+release has facts of its own. The method makes no request
 of its own; without the core package it rejects with a `FhirPackageError` of
 kind `missing-package` that names the package.
 
@@ -257,16 +291,21 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 `DecompressionStream`, tar in plain JavaScript) and returns a
 `FhirPackageIndex`.
 
-- **Registries.** Default `https://packages.fhir.org` (the same service as
-  `https://packages.simplifier.net`). Any registry with the npm layout works,
-  for example `https://packages2.fhir.org/packages` or a private one; set
-  `registry` in the configuration. The public registries send CORS headers
-  that allow a browser `fetch` as long as the request has no custom headers,
-  which is why the loader sends none.
+- **Registries.** Default `https://packages2.fhir.org/packages`. It answers a
+  package request with a redirect to `https://packages-cdn.fhir.org`. Any registry
+  with the npm layout works, for example `https://packages.fhir.org` (the same
+  service as `https://packages.simplifier.net`) or a private one; set `registry`
+  in the configuration.
+- **In a browser.** The public registries send CORS headers that allow a browser
+  `fetch` as long as the request has no custom headers, which is why the loader
+  sends none. Checked in a browser (Chromium 156) on 2026-12-22 for both
+  registries, including the redirect. An application with a content security
+  policy needs both hosts:
+  `connect-src https://packages2.fhir.org https://packages-cdn.fhir.org`.
 - **Versions.** An exact version needs one request. `latest` (or no version)
   and wildcards such as `5.4.x` are resolved through the version listing;
   `latest` means the newest stable version, because registries disagree about
-  their `latest` tag. For a core package the catalog knows the answer: it is the
+  their `latest` tag: on `packages2.fhir.org` it can be a ballot version. For a core package the catalog knows the answer: it is the
   version of the release. `listFhirPackageVersions()` and
   `resolveFhirPackageVersion()` are available on their own.
 - **What is read.** `package/package.json` and every JSON file directly in
@@ -288,11 +327,11 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 ### The compact index
 
 A core package is a large download; its index is small. Measured on 2026-12-22
-with Node.js 22 on an Apple silicon laptop:
+with the packages of the default registry and Node.js 22 on an Apple silicon laptop:
 
 | Package | Archive | Scan | Index | Index, gzip |
 |---|---|---|---|---|
-| `hl7.fhir.r4.core` 4.0.1 | 12.8 MB | 0.2 s | 636 kB | 86 kB |
+| `hl7.fhir.r4.core` 4.0.1 | 4.5 MB | 0.2 s | 635 kB | 86 kB |
 | `hl7.fhir.r4b.core` 4.3.0 | 14.4 MB | 0.3 s | 644 kB | 87 kB |
 | `hl7.fhir.r5.core` 5.0.0 | 17.1 MB | 0.3 s | 603 kB | 77 kB |
 
@@ -302,9 +341,10 @@ order, with types, targets and bindings, and the codes of the value sets that
 the form; an index of another format is rejected with a message that says how to
 create it again. Indexes are deeply frozen, because catalogs share them.
 
-Registries serve different tarballs for `hl7.fhir.r4.core` 4.0.1: the copy on
-`packages.fhir.org` has three extension definitions more than the one on
-`packages2.fhir.org`.
+Registries serve different tarballs for `hl7.fhir.r4.core` 4.0.1. The copy on
+`packages.fhir.org` has 12.8 MB instead of 4.5 MB, mostly content the scan does
+not read, and three extension definitions more
+(`structuredefinition-json-type`, `-rdf-type` and `-xml-type`).
 
 ### Cache
 
@@ -357,7 +397,7 @@ To use R5 content in an R4 (or R4B) model:
 
 The packages are not loaded by default (the cross-version packages are about
 12 MB). `getFhirExtensionPackages(fhirVersion)` lists them; names and versions
-were checked against `packages.fhir.org` on 2026-12-21:
+were checked against both public registries on 2026-12-22:
 
 | Model | Package | Purpose |
 |---|---|---|

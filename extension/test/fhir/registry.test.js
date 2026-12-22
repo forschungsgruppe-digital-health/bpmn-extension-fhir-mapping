@@ -24,7 +24,7 @@ import {
 } from './helpers/packages.js';
 
 const NAME = 'example.synthetic.ig';
-const BASE = 'https://packages.fhir.org';
+const BASE = 'https://packages2.fhir.org/packages';
 const LISTING = {
   name: NAME,
   'dist-tags': { latest: '2.0.0-ballot' },
@@ -46,7 +46,7 @@ afterEach(() => {
 describe('registry helpers', () => {
   it('defaults to the configured registry', () => {
     expect(DEFAULT_FHIR_REGISTRY).toBe(DEFAULT_MAPPING_CONFIG.registry);
-    expect(DEFAULT_FHIR_REGISTRY).toBe(FHIR_REGISTRIES.fhir);
+    expect(DEFAULT_FHIR_REGISTRY).toBe(FHIR_REGISTRIES.fhir2);
   });
 
   it('builds tarball URLs and validates their parts', () => {
@@ -111,7 +111,7 @@ describe('listFhirPackageVersions / resolveFhirPackageVersion', () => {
   });
 
   it('reports unknown packages, unreadable listings and a custom registry path', async () => {
-    const custom = 'https://packages2.fhir.org/packages';
+    const custom = 'https://registry.example.org/fhir';
     const { fetch, calls } = fakeRegistry({
       [`${BASE}/example.broken`]: new TextEncoder().encode('<html>'),
       [`${BASE}/example.odd`]: { name: 'example.odd' },
@@ -195,7 +195,7 @@ describe('loadFhirPackage', () => {
       name: 'FhirPackageError', kind: 'not-found', message: expect.stringContaining(`${NAME}@1.2.3`)
     });
     await expect(load(async () => { throw new TypeError('Failed to fetch'); })).rejects.toMatchObject({
-      kind: 'network', message: expect.stringContaining('packages.fhir.org')
+      kind: 'network', message: expect.stringContaining('packages2.fhir.org')
     });
     await expect(load(async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); }))
       .rejects.toMatchObject({ kind: 'timeout' });

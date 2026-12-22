@@ -338,12 +338,14 @@ export async function readFhirPackageArchive(source, options = {}) {
 
 const isText = value => typeof value === 'string';
 const isTextList = value => Array.isArray(value) && value.every(isText);
+const OPTIONAL_TEXTS = ['title', 'description', 'baseDefinition', 'fhirVersion', 'category', 'maturity', 'standardsStatus'];
+const OPTIONAL_LISTS = ['workflowPatterns', 'contexts'];
 
 function isDefinition(value) {
   return Boolean(value) && ALL_KINDS.includes(value.kind)
     && isText(value.name) && isText(value.type) && isText(value.url)
-    && (value.workflowPatterns === undefined || isTextList(value.workflowPatterns))
-    && (value.contexts === undefined || isTextList(value.contexts));
+    && OPTIONAL_TEXTS.every(key => value[key] === undefined || isText(value[key]))
+    && OPTIONAL_LISTS.every(key => value[key] === undefined || isTextList(value[key]));
 }
 
 function isRow(value) {

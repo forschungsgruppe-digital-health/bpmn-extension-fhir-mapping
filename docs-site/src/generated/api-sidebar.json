@@ -118,6 +118,10 @@
             "link": "/api/interfaces/fhircatalogentry/"
           },
           {
+            "label": "FhirCatalogFacets",
+            "link": "/api/interfaces/fhircatalogfacets/"
+          },
+          {
             "label": "FhirCatalogLoadState",
             "link": "/api/interfaces/fhircatalogloadstate/"
           },
@@ -168,6 +172,10 @@
           {
             "label": "Modeling",
             "link": "/api/interfaces/modeling/"
+          },
+          {
+            "label": "FhirCatalogMatch",
+            "link": "/api/type-aliases/fhircatalogmatch/"
           },
           {
             "label": "FM_TYPES",

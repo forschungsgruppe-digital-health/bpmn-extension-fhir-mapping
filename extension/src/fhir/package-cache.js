@@ -31,7 +31,7 @@ const ANSWER_TIMEOUT = 5000;
  * @param {string} reference.name - Package name.
  * @param {string} reference.version - Exact version.
  * @returns {string} The key, for example
- *   `2|https://packages.fhir.org|hl7.fhir.r4.core|4.0.1`.
+ *   `2|https://packages2.fhir.org/packages|hl7.fhir.r4.core|4.0.1`.
  */
 export function getPackageCacheKey({ registry, name, version }) {
   return [FHIR_PACKAGE_INDEX_FORMAT, registry, name, version].join('|');

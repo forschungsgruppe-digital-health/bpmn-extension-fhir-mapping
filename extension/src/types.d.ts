@@ -97,7 +97,8 @@ export interface FhirMappingData {
 // ─── FHIR catalog ───────────────────────────────────────────
 
 export type FhirCatalogKind = 'resource' | 'profile' | 'extension';
-export type FhirWorkflowPattern = 'definition' | 'request' | 'event';
+/** The patterns of the FHIR Workflow module; a package may state others. */
+export type FhirWorkflowPattern = 'definition' | 'request' | 'event' | (string & {});
 
 /** One selectable resource type, profile or extension of a FHIR catalog. */
 export interface FhirCatalogEntry {
@@ -108,23 +109,76 @@ export interface FhirCatalogEntry {
   title?: string;
   description?: string;
   baseDefinition?: string;
-  /** Derived from the resource-list category of the resource type. */
-  level?: 1 | 2 | 3 | 4 | 5;
+  /** Resource-list category as group and subgroup, for example `Clinical.Diagnostics`. */
+  category?: string;
+  /** The first of `workflowPatterns`; `null` when there is none. */
   workflowPattern?: FhirWorkflowPattern | null;
+  workflowPatterns?: ReadonlyArray<FhirWorkflowPattern>;
+  /** FHIR Maturity Model level. */
   maturity?: string;
+  /** For example `trial-use` or `normative`. */
+  standardsStatus?: string;
+  /** For an extension: the element paths it may be used on. */
+  contexts?: ReadonlyArray<string>;
   fhirVersion: string;
   package: { name: string; version: string };
 }
 
-/** Search and filter criteria for a FHIR catalog. */
+/**
+ * A search result: the definitions of one canonical URL. The fields of the entry are those of
+ * the first release that meets the criteria; `releases` has the definition of every release
+ * searched, in the order of the FHIR versions.
+ */
+export interface FhirCatalogMatch extends FhirCatalogEntry {
+  releases: ReadonlyArray<FhirCatalogEntry>;
+}
+
+/**
+ * Search and filter criteria for a FHIR catalog: AND between the criteria, OR within one. An
+ * empty array selects nothing; `null` selects entries that do not state a value. `facets()`
+ * lists the values there are.
+ */
 export interface FhirCatalogQuery {
   text?: string;
-  kinds?: FhirCatalogKind[];
-  levels?: number[];
-  workflowPatterns?: Array<FhirWorkflowPattern | 'other'>;
-  fhirVersion?: string;
-  packages?: string[];
+  kinds?: ReadonlyArray<FhirCatalogKind>;
+  /** A group (`Clinical`, with everything in it) or a group and subgroup (`Clinical.Diagnostics`). */
+  categories?: ReadonlyArray<string | null>;
+  workflowPatterns?: ReadonlyArray<FhirWorkflowPattern | null>;
+  maturities?: ReadonlyArray<string | null>;
+  standardsStatuses?: ReadonlyArray<string | null>;
+  /** For a profile the resource type it constrains. */
+  types?: ReadonlyArray<string>;
+  /** Package names. */
+  packages?: ReadonlyArray<string>;
+  /** In any spelling; the active versions when omitted. Reaches versions that are not active. */
+  fhirVersions?: ReadonlyArray<string>;
   limit?: number;
+}
+
+/** A value of a filter with the number of results it leads to. */
+export interface FhirCatalogFacetValue {
+  /** Value for the query criterion of the same name; `null` for "not stated". */
+  readonly value: string | null;
+  /** Number of results when this value alone is chosen for the criterion. */
+  readonly count: number;
+  /** Subgroup of a category, release of a FHIR version. */
+  readonly label?: string;
+  /** Subgroups of a category group. */
+  readonly values?: ReadonlyArray<FhirCatalogFacetValue>;
+}
+
+/** Everything the content can be filtered by; the names are those of `FhirCatalogQuery`. */
+export interface FhirCatalogFacets {
+  /** Number of results of the query. */
+  readonly total: number;
+  readonly kinds: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly categories: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly workflowPatterns: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly maturities: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly standardsStatuses: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly types: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly packages: ReadonlyArray<FhirCatalogFacetValue>;
+  readonly fhirVersions: ReadonlyArray<FhirCatalogFacetValue>;
 }
 
 /** Options of the lookups of a catalog; a catalog may ignore them. */
@@ -143,19 +197,36 @@ export interface FhirCatalogLookupOptions {
  * ready; one without `getReleaseFacts` cannot serve the export.
  */
 export interface FhirCatalog {
-  search(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<{ entries: FhirCatalogEntry[]; total: number }>;
-  get(url: string, options?: FhirCatalogLookupOptions): Promise<FhirCatalogEntry | undefined>;
+  /** One result per canonical URL, whatever number of FHIR versions defines it. */
+  search(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<{ entries: FhirCatalogMatch[]; total: number }>;
+  /** The definition of the first of `fhirVersions` (by default the active versions) that has one. */
+  get(
+    url: string,
+    options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }
+  ): Promise<FhirCatalogEntry | undefined>;
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
+  /** The values the content can be filtered by, with counts. */
+  facets?(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;
+  /** The first active FHIR version: the default for new mappings and the export. */
+  readonly fhirVersion?: string;
+  /** The active FHIR versions, the default first; the same array until it changes. */
+  readonly fhirVersions?: ReadonlyArray<string>;
+  /**
+   * Activates these FHIR versions and deactivates all others. Takes effect at once, loads what is
+   * missing, and resolves when nothing is loading any more. Rejects with a `TypeError` for a
+   * version that cannot be activated.
+   */
+  setFhirVersions?(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
   /** Resolves when no package is loading any more; never rejects. */
   ready?(): Promise<void>;
   /** The current load state; the same frozen object until it changes. */
   getLoadState?(): FhirCatalogLoadState;
-  /** Reports every change of the load state or of the package list; returns the function that ends it. */
+  /** Reports every change of the load state, the active versions or the package list; returns the function that ends it. */
   subscribe?(listener: (state: FhirCatalogLoadState) => void): () => void;
   /** Loads the packages that are `failed` or `waiting`; never rejects. */
   retry?(): Promise<FhirCatalogLoadState>;
   /**
-   * What the core package of a FHIR release says about its types; the catalog's own
+   * What the core package of a FHIR release says about its types; the default
    * release when `fhirVersion` is omitted. Rejects with a `FhirPackageError` of kind
    * `missing-package` when the catalog has no core package of the release.
    */
@@ -169,10 +240,22 @@ export interface FhirPackageLoadState {
   readonly name: string;
   /** As configured; may be `latest` or a wildcard. */
   readonly version: string;
+  /** Absent as long as it is not known. */
+  readonly fhirVersion?: string;
   /** `waiting`: not requested, because automatic loading is off or the package was removed. */
   readonly status: 'waiting' | 'loading' | 'loaded' | 'failed';
   /** Present for `failed`; a `FhirPackageError` as a rule. */
   readonly error?: Error;
+}
+
+/** A FHIR version the user can activate. */
+export interface FhirVersionLoadState {
+  readonly fhirVersion: string;
+  /** For example `R4`. */
+  readonly release?: string;
+  readonly active: boolean;
+  /** `idle`: its packages are not loaded; activating the version loads them. */
+  readonly status: 'loading' | 'failed' | 'idle' | 'ready';
 }
 
 /** Load state of a catalog; the first status that applies counts. */
@@ -182,6 +265,9 @@ export interface FhirCatalogLoadState {
    * are usable; `idle`: at least one waits for `retry()`; `ready`: all are loaded.
    */
   readonly status: 'loading' | 'failed' | 'idle' | 'ready';
+  /** Every FHIR version that can be activated. */
+  readonly versions: ReadonlyArray<FhirVersionLoadState>;
+  /** The packages of the active FHIR versions and those whose version is not known yet. */
   readonly packages: ReadonlyArray<FhirPackageLoadState>;
 }
 
@@ -220,7 +306,6 @@ export interface FhirTypeFacts {
   readonly elements: ReadonlyArray<FhirElementFacts>;
   readonly workflowPattern: FhirWorkflowPattern | null;
   readonly workflowPatterns: ReadonlyArray<FhirWorkflowPattern>;
-  readonly level?: 1 | 2 | 3 | 4 | 5;
   readonly category?: string;
 }
 
@@ -258,6 +343,9 @@ export interface FhirPackageRef {
 
 /** Resolved configuration of the extension. */
 export interface FhirMappingConfig {
+  /** The active FHIR versions, the default first. */
+  fhirVersions: readonly string[];
+  /** The first of `fhirVersions`. */
   fhirVersion: string;
   packages: readonly FhirPackageRef[];
   registry: string;
@@ -268,8 +356,12 @@ export interface FhirMappingConfig {
 
 /** User-supplied configuration accepted by `createMappingConfig()`. */
 export interface FhirMappingConfigOverrides {
+  /** The active FHIR versions, the default first; `R4`, `4.0` and `4.0.1` mean the same. */
+  fhirVersions?: ReadonlyArray<string>;
+  /** Short form of `fhirVersions` for a single version. */
   fhirVersion?: string;
-  packages?: Array<FhirPackageRef | string>;
+  /** The core packages of the active versions are added when they are not listed. */
+  packages?: ReadonlyArray<FhirPackageRef | string>;
   registry?: string;
   kinds?: FhirCatalogKind[];
   targetTypes?: string[];
@@ -364,7 +456,9 @@ export declare function removeMapping(
 
 export declare const DEFAULT_MAPPING_CONFIG: Readonly<FhirMappingConfig>;
 export declare const FHIR_CORE_PACKAGES: Readonly<Record<string, string>>;
-export declare function createMappingConfig(overrides?: FhirMappingConfigOverrides): Readonly<FhirMappingConfig>;
+export declare function createMappingConfig(
+  overrides?: FhirMappingConfigOverrides | FhirMappingConfig
+): Readonly<FhirMappingConfig>;
 export declare function isMappingTarget(
   element: DiagramElement | ModdleElement,
   config?: FhirMappingConfig
