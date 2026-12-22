@@ -55,7 +55,8 @@ function listSourceFiles(directory) {
 function listBareImports(source) {
   const code = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
   const names = new Set();
-  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)(['"])([^'"\n]+)\1/gm;
+  // Static and dynamic imports and `require()`, in any of the three quotes.
+  const pattern = /(?:\bfrom\s*|\b(?:import|require)\s*\(\s*|^\s*import\s*)(['"`])([^'"`\n]+)\1/gm;
   for (const match of code.matchAll(pattern)) {
     const specifier = match[2];
     if (/^(?:\.|\/|node:|virtual:|data:)/.test(specifier)) continue;
