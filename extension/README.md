@@ -22,18 +22,37 @@ const modeler = new BpmnModeler({
 });
 ```
 
+Read and edit mappings; edits are undoable:
+
+```js
+import { addMapping, getMappings, toMappingData } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
+addMapping(element, { resourceType: 'Observation', role: 'output' }, ctx);
+getMappings(element).map(toMappingData);
+```
+
+## Exports of the main entry point
+
+| Group | Names |
+|---|---|
+| XML schema | `fhirMappingModdle`, `version` |
+| Reading | `getMappings`, `getMapping`, `hasMappings`, `getMappingsContainer`, `getUsedMappingIds`, `toMappingData`, `FM_TYPES` |
+| Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId` |
+| Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
+
 ## Entry points
 
 | Import | Content |
 |---|---|
-| `.` | Moddle descriptor and package version |
+| `.` | Moddle descriptor, mapping helpers, configuration |
 | `./moddle` | Raw JSON moddle descriptor |
 | `./properties-panel` | Properties-panel module (placeholder) |
 | `./diagram` | Generated-comment diagram module (placeholder) |
 | `./export` | FHIR XML export (placeholder) |
 | `./fhir` | FHIR package loading and catalog (placeholder) |
 | `./properties-panel.css` | Stylesheet for the properties panel |
-| `./types` | TypeScript declarations |
+| `./types` | TypeScript declarations, including the `FhirCatalog` contract |
 
 The package is ESM-only, ships its sources without a build step, and has no
 runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and

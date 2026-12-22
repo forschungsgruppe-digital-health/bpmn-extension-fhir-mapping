@@ -25,14 +25,14 @@ core; applications that register the descriptor read and edit typed objects.
 
 | Area | Requirement | State |
 |---|---|---|
-| Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; own namespace, moddle descriptor and XML Schema generated from it | in progress |
-| FHIR versions | FHIR R4 by default; other versions and packages by configuration | planned |
+| Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; own namespace, moddle descriptor and XML Schema generated from it | available; format proposed (ADR-0002) |
+| FHIR versions | FHIR R4 by default; other versions, packages and annotatable BPMN element types by configuration | configuration available; loading planned |
 | FHIR packages | Load specification and implementation-guide packages from an npm-compatible FHIR registry; resources by default, profiles and extensions optionally | planned |
 | Editing | Properties-panel group with search over the loaded packages, filterable by maturity level and by workflow pattern (definition, request, event) | planned |
 | Visibility | Toggle that generates BPMN comments from the mappings and removes them completely when switched off | planned |
 | Export | FHIR XML derived from the mappings | planned |
-| Extensions | FHIR extensions on a mapping, including cross-version backports (R5 in R4) | data model in progress |
-| Coexistence | Usable together with bpmn-extension-medical-terminology on the same BPMN element | data model in progress |
+| Extensions | FHIR extensions on a mapping, including cross-version backports (R5 in R4) | data model available |
+| Coexistence | Usable together with bpmn-extension-medical-terminology on the same BPMN element | data model available, tested |
 | Integration | Defined public package API for use with stock bpmn-js | in progress |
 
 ## Quality goals

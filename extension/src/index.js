@@ -5,6 +5,16 @@
  * model so that BPMN elements can be annotated with the FHIR resource types
  * and profiles they map to.
  *
+ * The public surface currently has three layers:
+ *
+ * 1. **XML schema** — {@link fhirMappingModdle}, the moddle descriptor that
+ *    makes bpmn-js read and write `fm:` data.
+ * 2. **Model access** — {@link getMappings}, {@link addMapping},
+ *    {@link updateMapping} and {@link removeMapping} read and edit the
+ *    mappings of a BPMN element; edits are undoable.
+ * 3. **Configuration** — {@link createMappingConfig} merges user settings
+ *    (FHIR version, packages, annotatable BPMN types) into the defaults.
+ *
  * Package subpath entry points:
  *
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` — main barrel (this page)
@@ -20,13 +30,108 @@
  *
  * @categoryDescription XML schema
  * The bpmn-moddle extension descriptor defining the `fm:` namespace.
+ *
+ * @categoryDescription Mappings
+ * Reading and editing `fm:Mappings` on a BPMN element.
+ *
+ * @categoryDescription Configuration
+ * Defaults (FHIR R4, annotatable BPMN element types) and user configuration.
+ *
+ * @categoryDescription Core types
+ * Shared data shapes and contracts, including the FHIR catalog contract.
  */
 
 import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'json' };
 
 /**
- * bpmn-moddle extension descriptor defining the `fm:` XML namespace.
- * Register it under `moddleExtensions: { fm: fhirMappingModdle }`.
+ * A moddle element as produced by bpmn-moddle.
+ *
+ * @typedef {import('./core/types.js').ModdleElement} ModdleElement
+ */
+
+/**
+ * The moddle factory injected by bpmn-js as the `moddle` service.
+ *
+ * @typedef {import('./core/types.js').Moddle} Moddle
+ */
+
+/**
+ * A bpmn-js diagram element.
+ *
+ * @typedef {import('./core/types.js').DiagramElement} DiagramElement
+ */
+
+/**
+ * The part of the bpmn-js `modeling` service used for edits.
+ *
+ * @typedef {import('./core/types.js').Modeling} Modeling
+ */
+
+/**
+ * bpmn-js services passed to the editing functions.
+ *
+ * @typedef {import('./core/types.js').MappingContext} MappingContext
+ */
+
+/**
+ * Plain-data form of one FHIR mapping target (`fm:Mapping`).
+ *
+ * @typedef {import('./core/types.js').FhirMappingData} FhirMappingData
+ */
+
+/**
+ * Plain-data form of a FHIR extension on a mapping (`fm:FhirExtension`).
+ *
+ * @typedef {import('./core/types.js').FhirExtensionData} FhirExtensionData
+ */
+
+/**
+ * Plain-data form of an element-level statement (`fm:ElementMapping`).
+ *
+ * @typedef {import('./core/types.js').ElementMappingData} ElementMappingData
+ */
+
+/**
+ * One selectable resource type, profile or extension of a FHIR catalog.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogEntry} FhirCatalogEntry
+ */
+
+/**
+ * Search and filter criteria for a FHIR catalog.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogQuery} FhirCatalogQuery
+ */
+
+/**
+ * A searchable collection of FHIR resource types, profiles and extensions.
+ *
+ * @typedef {import('./core/types.js').FhirCatalog} FhirCatalog
+ */
+
+/**
+ * Name and version of a FHIR package.
+ *
+ * @typedef {import('./core/types.js').FhirPackageRef} FhirPackageRef
+ */
+
+/**
+ * Resolved configuration of the extension.
+ *
+ * @typedef {import('./core/types.js').FhirMappingConfig} FhirMappingConfig
+ */
+
+/**
+ * User-supplied configuration accepted by {@link createMappingConfig}.
+ *
+ * @typedef {import('./core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides
+ */
+
+/**
+ * bpmn-moddle extension descriptor defining the `fm:` XML namespace
+ * (`fm:Mappings`, `fm:Mapping`, `fm:FhirExtension`, `fm:ElementMapping` and
+ * `fm:GeneratedComment`). Register it under
+ * `moddleExtensions: { fm: fhirMappingModdle }`.
  *
  * @type {object}
  * @category XML schema
@@ -41,3 +146,31 @@ export const fhirMappingModdle = fhirMappingModdleJson;
  * @category XML schema
  */
 export const version = fhirMappingModdleJson.version;
+
+/** @category Mappings */
+export {
+  FM_TYPES,
+  getMappingsContainer,
+  getMappings,
+  getMapping,
+  hasMappings,
+  getUsedMappingIds,
+  isValidMappingId,
+  createMappingId,
+  toMappingData
+} from './services/MappingHelper.js';
+
+/** @category Mappings */
+export {
+  addMapping,
+  updateMapping,
+  removeMapping
+} from './services/MappingModeling.js';
+
+/** @category Configuration */
+export {
+  DEFAULT_MAPPING_CONFIG,
+  FHIR_CORE_PACKAGES,
+  createMappingConfig,
+  isMappingTarget
+} from './config/mapping-config.js';

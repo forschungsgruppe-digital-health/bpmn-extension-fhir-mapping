@@ -1,0 +1,81 @@
+{
+  "name": "MedicalTerminology",
+  "uri": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/ns/terminology/v1",
+  "prefix": "mt",
+  "version": "1.0.0-rc.2",
+  "xml": {
+    "tagAlias": "lowerCase"
+  },
+  "types": [
+    {
+      "name": "Annotations",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "values",
+          "isMany": true,
+          "type": "Annotation"
+        }
+      ]
+    },
+    {
+      "name": "GeneratedComment",
+      "superClass": [
+        "Element"
+      ]
+    },
+    {
+      "name": "Annotation",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "id",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "text",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "codings",
+          "isMany": true,
+          "type": "Coding"
+        }
+      ]
+    },
+    {
+      "name": "Coding",
+      "superClass": [
+        "Element"
+      ],
+      "properties": [
+        {
+          "name": "system",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "version",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "code",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "display",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    }
+  ]
+}

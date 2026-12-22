@@ -16,6 +16,38 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     expect(mod.version).toBe(packageJson.version);
   });
 
+  it('exports exactly the documented public names', async () => {
+    const mod = await import('../src/index.js');
+    expect(Object.keys(mod).sort()).toEqual([
+      'DEFAULT_MAPPING_CONFIG',
+      'FHIR_CORE_PACKAGES',
+      'FM_TYPES',
+      'addMapping',
+      'createMappingConfig',
+      'createMappingId',
+      'fhirMappingModdle',
+      'getMapping',
+      'getMappings',
+      'getMappingsContainer',
+      'getUsedMappingIds',
+      'hasMappings',
+      'isMappingTarget',
+      'isValidMappingId',
+      'removeMapping',
+      'toMappingData',
+      'updateMapping',
+      'version'
+    ]);
+  });
+
+  it('declares every runtime export in the TypeScript declarations', async () => {
+    const mod = await import('../src/index.js');
+    const declarations = readFileSync(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+    for (const name of Object.keys(mod)) {
+      expect(declarations, name).toMatch(new RegExp(`export declare (?:const|function) ${name}\\b`));
+    }
+  });
+
   it('declares no runtime dependencies and stays ESM-only', () => {
     expect(packageJson.dependencies).toBeUndefined();
     expect(packageJson.type).toBe('module');

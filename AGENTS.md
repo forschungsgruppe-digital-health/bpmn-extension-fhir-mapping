@@ -70,6 +70,9 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - Renaming or removing a moddle type or property, or changing the `uri` or
   `prefix`, is a breaking change and requires human sign-off. Adding an
   optional type or property is not breaking.
+- Edit mappings only through `addMapping`, `updateMapping` and
+  `removeMapping` (one command-stack step each, so undo and redo work). Do not
+  mutate `fm:` moddle objects or their arrays directly.
 - Keep the package ESM-only and preserve the
   `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package name.
 - Commit only obviously synthetic clinical data. Do not copy licensed
@@ -85,6 +88,9 @@ Install dependencies with `npm install --legacy-peer-deps`.
 
 - `extension/` — published package (`src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/`)
 - `extension/src/moddle/fhir-mapping.json` — moddle descriptor, the source of truth for the XML format
+- `extension/src/core/types.js` — shared contracts (`FhirMappingData`, `FhirCatalog`, configuration)
+- `extension/src/services/` — `MappingHelper` (read) and `MappingModeling` (edits through the command stack)
+- `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
 - `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate)
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures
