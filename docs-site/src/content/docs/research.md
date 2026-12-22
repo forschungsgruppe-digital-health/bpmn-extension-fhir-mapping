@@ -72,7 +72,7 @@ on task typing, and on whether a transformation can be lossless.
 | Composable with terminology annotations, because a resource type alone is too coarse | [With medical terminology](/compatibility/) |
 | Export at Definition level, centred on `PlanDefinition`; one-way; losses are reported (proposed) | [FHIR export](/export/) |
 | Default to FHIR R4 | [Default configuration](/configuration/defaults/) |
-| No bidirectional transformation, no execution, no patient-level instances | [FHIR export](/export/#not-planned) |
+| No bidirectional transformation, no execution, no patient-level instances | [FHIR export](/export/#not-attempted) |
 
 ## FHIR mapping artefacts
 

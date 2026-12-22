@@ -23,8 +23,7 @@ because they need the documentation site's dependencies and a full build.
 
 ## Quality scenarios
 
-Scenarios for building blocks that are planned are targets, not measured
-properties. The requirement ids refer to
+The requirement ids refer to
 [`docs/requirements.md`](../requirements.md).
 
 | Quality | Scenario | Requirement | State |
@@ -32,10 +31,10 @@ properties. The requirement ids refer to
 | Interoperability | A diagram with `fm:` data is opened and saved in a BPMN tool that does not know the extension; the `fm:` elements are unchanged | MOD-02 | checked for bpmn-moddle by the roundtrip gate |
 | Compatibility | A diagram with `mt:` and `fm:` data on the same element is edited through the `fm:` API; the `mt:` data is byte-for-byte the same afterwards | MOD-10, INT-02 | checked by tests and the roundtrip gate |
 | Reliability | A modeller adds, edits and removes a mapping, then undoes each step; the model returns to each earlier state | MOD-08 | checked by tests |
-| Robustness | The registry is unreachable; annotating with R4 resource types still works, and existing mappings stay editable | FHIR-09, FHIR-10 | planned |
-| Security | A package contains markup in a `StructureDefinition` title; the panel shows it as text | NFR-02 | planned |
-| Correctness | An exported document validates against the FHIR XML Schema of its version | EXP-02 | planned |
-| Reproducibility | The same model exported twice yields identical bytes | EXP-03 | planned |
-| Transparency | A model with a loop is exported; the result names the loop as not represented | EXP-06 | planned |
-| Performance | The R4 core catalog answers a search without a noticeable pause while typing | NFR-03 | planned; no budget set yet |
+| Robustness | The registry is unreachable; annotating with R4 resource types still works, and existing mappings stay editable | FHIR-09, FHIR-10 | checked by tests (catalog without network; load errors in the panel) |
+| Security | A package contains markup in a `StructureDefinition` title; the panel shows it as text | NFR-02 | implemented (the panel renders text nodes only); no dedicated test |
+| Correctness | An exported document validates against the FHIR XML Schema of its version | EXP-02 | checked for the golden files by `npm run check:fhir-xml`, outside `verify` |
+| Reproducibility | The same model exported twice yields identical bytes | EXP-03 | checked by tests (golden files) |
+| Transparency | A model with a loop is exported; the result names the loop as not represented | EXP-06 | checked by tests |
+| Performance | The R4 core catalog answers a search without a noticeable pause while typing | NFR-03 | implemented (in-memory index, debounced search); not measured, no budget set |
 | Maintainability | A property is added to the descriptor; the build fails until the XSD and the namespace page are regenerated | MOD-04 | checked by drift guards |

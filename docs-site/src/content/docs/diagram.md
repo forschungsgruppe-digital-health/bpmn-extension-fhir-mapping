@@ -1,53 +1,77 @@
 ---
 title: "Diagram: badge and comments"
-description: How FHIR mappings become visible in the diagram — the planned FM badge and generated BPMN comments.
+description: How FHIR mappings become visible in the diagram — the FM badge and the generated BPMN comments.
 ---
-
-:::caution[Planned]
-The diagram module is **not implemented yet**. The `…/diagram` entry point currently exports
-an empty bpmn-js module. This page describes the intended behaviour and the rules it must
-follow, which are already fixed in the repository's hard rules and in
-[ADR-0002](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md).
-:::
 
 Mapping data lives in `fm:mappings` and is invisible in a plain diagram. Two derived views
 make it visible. Neither stores meaning: `fm:mappings` stays the single source of truth.
 
+Both are part of the [one-call setup](/getting-started/#one-call-setup-in-a-modeler) and of
+`createFhirMappingModule()`. The `…/diagram` entry point exports the module alone, for a
+modeler without a properties panel:
+
+```js
+import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+
+const modeler = new BpmnModeler({ additionalModules: [FhirMappingDiagramModule], /* … */ });
+
+modeler.get('fhirMappingBadgeRenderer').setVisible(false);
+modeler.get('fhirMappingCommentVisibility').setVisible(true);
+```
+
+Each of the two services has `isVisible()` and `setVisible(boolean)`. They fire
+`fhirMapping.badges.changed` and `fhirMapping.comments.changed` (`{ visible }`) on the event
+bus; the switches in the [properties panel](/properties-panel/) use the same services.
+
 ## "FM" badge
 
-An element that carries at least one `fm:mapping` shows a small **FM** badge, in the same way
-bpmn-extension-medical-terminology marks annotated elements with **MT**.
+An element that carries at least one `fm:mapping` shows a small round **FM** badge, in the
+same way bpmn-extension-medical-terminology marks annotated elements with **MT**.
 
-- The badge is an overlay. It is **not persisted**: nothing is written to the BPMN XML or to
-  BPMN-DI.
-- It has a global show/hide switch with a configurable default, independent of the
-  generated comments.
-- When both extensions are active, the two badges must not overlap.
+- The badge is drawn into the element's graphics, so it is part of an SVG export of the
+  diagram. It is **not persisted**: nothing is written to the BPMN XML or to BPMN-DI.
+- Its title says how many mappings the element has; the badge is not the only carrier of
+  that information.
+- It is shown by default (`showBadges`) and switched independently of the comments.
+- It sits on the top-left corner of a shape and before the middle of a connection. The MT
+  badge sits on the top-right corner and after the middle, so the two do not overlap when
+  both extensions are active. On a connection shorter than about 80 px they can touch.
 
 ## Generated comments
 
 For printing and for readers without the extension, the mappings of an element can be
 rendered as a BPMN text annotation connected to the element by an association.
 
+```xml
+<bpmn:textAnnotation id="TextAnnotation_1">
+  <bpmn:extensionElements>
+    <fm:generatedComment />
+  </bpmn:extensionElements>
+  <bpmn:text>FHIR: Observation "Decision note" (R4) · role output
+- Observation.status = final (code)</bpmn:text>
+</bpmn:textAnnotation>
+```
+
 - Every generated `bpmn:TextAnnotation` carries an empty `<fm:generatedComment/>` marker in
-  its own `bpmn:extensionElements`:
-
-  ```xml
-  <bpmn:textAnnotation id="TextAnnotation_fm_1">
-    <bpmn:extensionElements>
-      <fm:generatedComment />
-    </bpmn:extensionElements>
-    <bpmn:text>FHIR: Observation (output)</bpmn:text>
-  </bpmn:textAnnotation>
-  ```
-
-  The comment text shown here is illustrative; the wording is not specified yet.
-- The text is derived from the `fm:` data and is never read back.
+  its own `bpmn:extensionElements`. That marker alone identifies it.
+- The text is derived from the `fm:` data: one line per mapping with resource type or
+  profile, label, FHIR release and role, followed by its extensions and element mappings.
+  It is regenerated when the mappings change and is never read back.
 - **Hiding comments removes them completely**: the annotation, its association and their
-  BPMN-DI shapes and edges. No residue stays in the XML.
+  BPMN-DI shapes and edges. The XML is then identical to the XML before they were shown.
+- Showing or hiding is one step on the command stack. While comments are shown, an edit of
+  the mappings updates the comment in the same step, so one undo reverts both.
 - Text annotations a modeller wrote by hand carry no marker and are never touched.
 - Generated comments of bpmn-extension-medical-terminology carry that extension's own
   marker (`mt:generatedComment`) and are left alone.
-- Generated comments are a view. The FHIR export does not treat them as content.
+- Generated comments are a view. The [FHIR export](/export/) does not treat them as content.
+- A diagram saved with generated comments restores the switch when it is opened again.
 
-Layout of a generated comment may set BPMN-DI bounds. That is layout, not meaning.
+### Placement
+
+A comment is placed next to its element, at a position that overlaps no other element and
+from which the association crosses none. Other elements are never moved or resized, and a
+pool keeps its size. The pool or sub-process of the element and the lanes of the pool are
+background, not obstacles. When the pool has no free position the comment is placed outside
+of it; when a crowded diagram has none at all, the comment is placed next to the element
+and may overlap. Layout sets BPMN-DI bounds; that is layout, not meaning.

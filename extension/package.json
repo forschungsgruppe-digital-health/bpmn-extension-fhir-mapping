@@ -25,6 +25,10 @@
     "./moddle": "./src/moddle/fhir-mapping.json",
     "./properties-panel": "./src/properties-panel/index.js",
     "./diagram": "./src/diagram/index.js",
+    "./modeler": {
+      "types": "./src/modeler/index.d.ts",
+      "default": "./src/modeler/index.js"
+    },
     "./export": "./src/export/index.js",
     "./fhir": {
       "types": "./src/fhir/index.d.ts",

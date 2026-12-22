@@ -521,6 +521,49 @@ describe('generated comments', () => {
     expect(await saveXML()).toBe(before);
   });
 
+  it('treats lanes as background, not as obstacles', async () => {
+    // Flow nodes are diagram children of the pool, not of their lane. A lane
+    // that counted as an obstacle would cover every position and every
+    // association path, and each comment would fall back to overlapping.
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  id="Defs" targetNamespace="https://example.invalid/bpmn">
+  <bpmn:collaboration id="C"><bpmn:participant id="Pool" processRef="P" /></bpmn:collaboration>
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:laneSet id="LS">
+      <bpmn:lane id="L1"><bpmn:flowNodeRef>A</bpmn:flowNodeRef><bpmn:flowNodeRef>B</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="L2" />
+    </bpmn:laneSet>
+    <bpmn:task id="A" /><bpmn:task id="B" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="C">
+    <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true"><dc:Bounds x="50" y="50" width="900" height="400"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L1_di" bpmnElement="L1" isHorizontal="true"><dc:Bounds x="80" y="50" width="870" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L2_di" bpmnElement="L2" isHorizontal="true"><dc:Bounds x="80" y="250" width="870" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A_di" bpmnElement="A"><dc:Bounds x="130" y="110" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="B_di" bpmnElement="B"><dc:Bounds x="270" y="110" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+    await createModeler({ xml });
+    map('A');
+    const before = await saveXML();
+
+    visibility().setVisible(true);
+    expect(comments()).toHaveLength(1);
+    const [ comment ] = comments();
+    expect(overlaps(comment, get('B'))).toBe(false);
+    expect(overlaps(comment, get('A'))).toBe(false);
+    // Inside the pool, where there is room.
+    expect(comment.x).toBeGreaterThanOrEqual(get('Pool').x);
+    expect(comment.x + comment.width).toBeLessThanOrEqual(get('Pool').x + get('Pool').width);
+    expect(comment.y).toBeGreaterThanOrEqual(get('Pool').y);
+    expect(comment.y + comment.height).toBeLessThanOrEqual(get('Pool').y + get('Pool').height);
+
+    visibility().setVisible(false);
+    expect(await saveXML()).toBe(before);
+  });
+
   it('restores the switch when importing a diagram with generated comments', async () => {
     await createModeler();
     map('A');

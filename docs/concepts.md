@@ -203,18 +203,16 @@ two separate slots, and the distinction *is* the mental model:
 - **`additionalModules: [ <module> ]`** — the **UI layer**. Injects your
   optional bpmn-js modules from `extension/src/` (the properties-panel group, the
   generated-comment module, …). **Optional**: it only changes the editing
-  experience; the data is valid and round-trips with or without it. *Status:
-  these modules are planned; `extension/src/properties-panel/` and
-  `extension/src/diagram/` are empty placeholders today (see the status table
-  in the [README](../README.md)).*
+  experience; the data is valid and round-trips with or without it. One call,
+  `createDefaultFhirMappingModule()` from the `…/modeler` entry point, returns
+  all of them together with the default FHIR catalog.
 
 So the descriptor goes in one slot (so the data is *understood*) and the
 bpmn-js modules in the other (so the data is *editable*). The
 [`demo/`](../demo/) playground is a runnable instance of the diagram above: it
 constructs a `Modeler` with **both** slots wired to the real `extension/`
-artifacts. Today that shows the data layer: `fm:` data survives load and save.
-Editing it in the panel (XML → objects → editor and back) follows once the
-planned UI modules exist.
+artifacts. It shows the data layer (`fm:` data survives load and save) and the
+UI layer (XML → objects → panel and back), and adds the FHIR export.
 
 ---
 

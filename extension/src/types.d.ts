@@ -166,7 +166,14 @@ export interface FhirMappingConfigOverrides {
 
 /** Optional package loading a catalog may offer; detected at runtime by the properties panel. */
 export interface FhirCatalogLoading {
-  loadPackage?(ref: { name: string; version: string }): Promise<unknown>;
+  /** Loads a package; `version` is `latest` when the user gives none. */
+  loadPackage?(ref: { name: string; version?: string }): Promise<unknown>;
+  /** Entry kinds the catalog holds; the search offers only these. */
+  kinds?: ReadonlyArray<FhirCatalogKind>;
+  /** Resolves when the configured packages are loaded. */
+  ready?(): Promise<void>;
+  /** Configured packages that could not be loaded. */
+  getLoadErrors?(): Array<{ package: { name: string; version?: string }; error: Error }>;
 }
 
 /** Display options of the properties-panel group and the diagram module. */

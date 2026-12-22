@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Install the package, register the fm moddle descriptor in bpmn-js, and read and edit FHIR mappings.
+description: Install the package, set up a bpmn-js modeler with one call, and read, edit and export FHIR mappings.
 ---
 
 ## Install
@@ -19,25 +19,81 @@ npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
 The [version matrix](/version-matrix/) lists the declared ranges and the versions the
 repository's demo is built with.
 
-## Register the descriptor
+## One-call setup in a modeler
 
-Register the moddle descriptor so that bpmn-js reads and writes `fm:` data as typed objects.
-This part works today:
+`createDefaultFhirMappingModule()` returns one bpmn-js module with everything wired: the
+FHIR catalog with the bundled offline index (FHIR R4 by default), the **FHIR mapping**
+group of the properties panel, the "FM" badge and the generated comments. Register the
+moddle descriptor next to it so that bpmn-js reads and writes `fm:` data as typed objects.
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import {
+  createDefaultFhirMappingModule,
+  fhirMappingModdle
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
 const modeler = new BpmnModeler({
   container: '#canvas',
+  propertiesPanel: { parent: '#properties' },
+  additionalModules: [
+    BpmnPropertiesPanelModule,
+    BpmnPropertiesProviderModule,
+    createDefaultFhirMappingModule()
+  ],
   moddleExtensions: { fm: fhirMappingModdle }
 });
 ```
 
-Without the descriptor, bpmn-js still loads and saves a diagram that contains `fm:` elements;
-it just treats them as unknown extension content.
+With the defaults this makes no network request. The first argument takes the same
+overrides as [`createMappingConfig`](/api/functions/createmappingconfig/); the second takes
+display and catalog options:
 
-## Read and edit mappings
+```js
+createDefaultFhirMappingModule(
+  {
+    fhirVersion: '4.0.1',
+    kinds: ['resource', 'profile', 'extension'],   // also offer profiles and extensions
+    registry: 'https://packages.fhir.org',
+    excludeTypes: ['bpmn:SequenceFlow']
+  },
+  { showComments: true, searchLimit: 25 }
+);
+```
+
+See [Configuration](/configuration/) for every option, including how to
+[switch the FHIR version at runtime](/configuration/#switch-the-fhir-version-at-runtime).
+
+:::note[Bundler required for the modeler entry points]
+`…/modeler` and `…/properties-panel` import the bpmn-js properties-panel libraries, which
+are written for bundlers (Vite, webpack, Rollup, esbuild). The main entry point, `…/fhir`
+and `…/export` have no such imports and also load in plain Node.js. That is why
+`createDefaultFhirMappingModule` is **not** exported from the main entry point.
+:::
+
+Without the descriptor, bpmn-js still loads and saves a diagram that contains `fm:`
+elements; it just treats them as unknown extension content.
+
+## Compose the parts yourself
+
+The default module is a convenience. Each part is available on its own:
+
+```js
+import { createFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
+import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+
+const config = { kinds: ['resource', 'profile'] };
+const catalog = createFhirCatalog({ config });   // or any object with the FhirCatalog contract
+
+createFhirMappingModule({ catalog, config });    // panel group + badge + comments
+```
+
+`…/diagram` exports the badge and comment module alone, for a viewer or a modeler without a
+properties panel.
+
+## Read and edit mappings in code
 
 Edits go through the bpmn-js command stack, one step per call, so they can be undone and
 redone:
@@ -69,51 +125,41 @@ Always edit through [`addMapping`](/api/functions/addmapping/),
 [`removeMapping`](/api/functions/removemapping/). Mutating `fm:` moddle objects or their
 arrays directly bypasses the command stack and breaks undo.
 
-## The planned one-call setup
-
-The editing experience in the modeler — properties panel, badge, generated comments,
-FHIR catalog — is **planned**. The intended wiring, with the reserved public names, is:
+## Export FHIR XML
 
 ```js
-import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
-import {
-  fhirMappingModdle,
-  createDefaultFhirMappingModule, // planned
-  exportFhirXml                   // planned
-} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
-import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
+import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
 
-const modeler = new BpmnModeler({
-  container: '#canvas',
-  propertiesPanel: { parent: '#properties' },
-  additionalModules: [
-    BpmnPropertiesPanelModule,
-    BpmnPropertiesProviderModule,
-    createDefaultFhirMappingModule()
-  ],
-  moddleExtensions: { fm: fhirMappingModdle }
+const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  catalog: modeler.get('fhirMappingServices').catalog
 });
 ```
 
-The [API reference](/api/) is generated from the source and lists exactly what is exported
-by the version this site was built from.
+See [FHIR export](/export/) for what is written and what is reported as a warning.
 
 ## Entry points
 
-| Import | Content | State |
+| Import | Content | Loads in plain Node.js |
 | --- | --- | --- |
-| `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, configuration | available |
-| `…/moddle` | Raw JSON moddle descriptor | available |
-| `…/types` | TypeScript declarations | available |
-| `…/properties-panel`, `…/properties-panel.css` | Properties-panel module and stylesheet | placeholder; see [Properties panel](/properties-panel/) |
-| `…/diagram` | Badge and generated comments | placeholder; see [Diagram](/diagram/) |
-| `…/fhir` | FHIR package loading and catalog | placeholder; see [FHIR packages](/fhir-packages/) |
-| `…/export` | FHIR XML export | placeholder; see [FHIR export](/export/) |
+| `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, configuration, and the most used names of the catalog and the export | yes |
+| `…/modeler` | `createDefaultFhirMappingModule`, `fhirMappingModdle` — the one-call setup | no (bundler) |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, the properties-panel module, entry ids and event names — see [Properties panel](/properties-panel/) | no (bundler) |
+| `…/diagram` | Badge and generated-comment module — see [Diagram](/diagram/) | yes, as a bpmn-js module |
+| `…/fhir` | FHIR catalog, package loading, classification, extensions — see [FHIR packages](/fhir-packages/) | yes |
+| `…/fhir/node` | Build-time helpers for FHIR packages installed with npm | yes (Node.js only) |
+| `…/vite` | Vite plugin that exposes installed FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
+| `…/export` | FHIR export — see [FHIR export](/export/) | yes |
+| `…/moddle` | Raw JSON moddle descriptor | yes |
+| `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
+| `…/types` | TypeScript declarations | — |
+
+The [API reference](/api/) is generated from the main entry point and lists exactly what it
+exports in the version this site was built from. The names of the other entry points are
+described on the pages linked above.
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with four rules for what the XML Schema cannot express:
+The repository ships a bpmnlint plugin with five rules for what the XML Schema cannot express:
 
 | Rule | Checks |
 | --- | --- |
@@ -121,6 +167,7 @@ The repository ships a bpmnlint plugin with four rules for what the XML Schema c
 | `mapping-requires-id` | every mapping has a valid `id`, unique among the mappings of its BPMN element |
 | `element-mapping-requires-path` | every `fm:elementMapping` has a `path` |
 | `fhir-extension-requires-url` | every `fm:fhirExtension` has a `url` |
+| `mapping-in-container` | `fm:mapping` is nested in `fm:mappings`, and `fm:fhirExtension` and `fm:elementMapping` in an `fm:mapping`; placed directly in `bpmn:extensionElements` they would be ignored |
 
 The plugin is a private workspace of the repository
 (`extension/lint/bpmnlint-plugin-fhir-mapping/`) and is not published separately yet.

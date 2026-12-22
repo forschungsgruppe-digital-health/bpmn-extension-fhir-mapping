@@ -30,12 +30,15 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
 | Programmatic read/write helpers with undo/redo | available |
 | Configuration: FHIR version, packages, annotatable BPMN element types | available |
-| FHIR extensions on a mapping, including cross-version backports | data model available |
-| Properties panel with search over loaded FHIR packages | planned |
-| Loading FHIR packages from an npm-compatible FHIR registry | planned |
-| Filtering by maturity level and by workflow pattern (definition, request, event) | planned |
-| Generated BPMN comments that make mappings visible and printable | planned |
+| FHIR extensions on a mapping, including cross-version backports | available |
+| FHIR catalog with bundled offline indexes of FHIR R4, R4B and R5 | available ([reference](extension/src/fhir/README.md)) |
+| Loading FHIR packages from an npm-compatible FHIR registry, in the browser and in Node.js | available |
+| Properties panel with search over the loaded FHIR packages | available |
+| Filtering by specification level 1–5 and by workflow pattern (definition, request, event) | available |
+| "FM" badge and generated BPMN comments that make mappings visible and printable | available |
+| One-call setup `createDefaultFhirMappingModule()` with runtime FHIR version switching | available |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
+| Demo modeler with all of the above | available ([`demo/`](demo/README.md)) |
 | Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
 
 ## Install
@@ -57,21 +60,67 @@ sources without a build step, and has no runtime dependencies.
 
 ## Quick start
 
-Register the moddle descriptor so that bpmn-js reads and writes `fm:` data.
-This part works today:
+`createDefaultFhirMappingModule()` returns one bpmn-js module with the FHIR
+catalog (FHIR R4, bundled, no network), the **FHIR mapping** group of the
+properties panel, the "FM" badge and the generated comments. Register the
+moddle descriptor next to it:
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import {
+  createDefaultFhirMappingModule,
+  fhirMappingModdle
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
 const modeler = new BpmnModeler({
   container: '#canvas',
+  propertiesPanel: { parent: '#properties' },
+  additionalModules: [
+    BpmnPropertiesPanelModule,
+    BpmnPropertiesProviderModule,
+    createDefaultFhirMappingModule()
+  ],
   moddleExtensions: { fm: fhirMappingModdle }
 });
 ```
 
-Mappings can be read and edited programmatically. Edits go through the bpmn-js
-command stack, so they can be undone:
+The first argument takes [`createMappingConfig()`](#configuration) overrides,
+the second display and catalog options:
+
+```js
+createDefaultFhirMappingModule(
+  { fhirVersion: '4.3.0', kinds: ['resource', 'profile', 'extension'] },
+  { showComments: true }
+);
+```
+
+Switch the FHIR version at runtime; an open properties panel follows, and
+mappings already in the diagram keep the version they were created with:
+
+```js
+await modeler.get('fhirMappingServices').setFhirVersion('5.0.0'); // or 'R5'
+```
+
+Export FHIR XML:
+
+```js
+import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
+
+const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  catalog: modeler.get('fhirMappingServices').catalog
+});
+```
+
+`…/modeler` and `…/properties-panel` import the bpmn-js properties-panel
+libraries and need a bundler (Vite, webpack, Rollup, esbuild). The main entry
+point, `…/fhir` and `…/export` also load in plain Node.js; this is why
+`createDefaultFhirMappingModule` is not exported from the main entry point.
+
+### Read and edit mappings in code
+
+Edits go through the bpmn-js command stack, so they can be undone:
 
 ```js
 import {
@@ -95,6 +144,8 @@ getMappings(element).map(toMappingData);
 removeMapping(element, mapping.id, ctx);
 ```
 
+### Configuration
+
 The defaults are FHIR R4 (`4.0.1`, package `hl7.fhir.r4.core`), resource types
 only, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
 `createMappingConfig()` merges your settings into them:
@@ -110,39 +161,19 @@ const config = createMappingConfig({
 });
 ```
 
-The editing experience in the modeler is **planned**. The intended wiring,
-with the planned public names, is:
+### Public API by entry point
 
-```js
-import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
-import {
-  fhirMappingModdle,
-  createDefaultFhirMappingModule, // planned: properties panel + diagram module + FHIR R4 catalog
-  exportFhirXml
-} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
-import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
-
-const modeler = new BpmnModeler({
-  container: '#canvas',
-  propertiesPanel: { parent: '#properties' },
-  additionalModules: [
-    BpmnPropertiesPanelModule,
-    BpmnPropertiesProviderModule,
-    createDefaultFhirMappingModule()
-  ],
-  moddleExtensions: { fm: fhirMappingModdle }
-});
-```
-
-Planned public API (names are reserved, not implemented):
-
-| Name | Purpose |
+| Entry point | Names |
 |---|---|
-| `createDefaultFhirMappingModule` | One-call bpmn-js module with the default configuration (FHIR R4) |
-| `FhirMappingPropertiesPanelModule` | Properties-panel group for mappings (`…/properties-panel`) |
-| `FhirMappingDiagramModule` | Generated BPMN comments (`…/diagram`) |
-| `createFhirCatalog`, `loadFhirPackage` | FHIR package loading and search (`…/fhir`) |
+| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `setFhirVersion()`, `setConfig()` |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
+| `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
+| `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
+| `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |
+| main entry point | `fhirMappingModdle`, the mapping helpers above, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
+
+The parts can be composed without the default module:
+`createFhirMappingModule({ catalog: createFhirCatalog({ config }), config })`.
 
 ## XML format
 
@@ -176,7 +207,8 @@ Planned public API (names are reserved, not implemented):
 
 The lint plugin checks what the XML Schema cannot: every mapping has a valid,
 per-element unique `id` and a target; every element mapping has a `path`;
-every FHIR extension has a `url`.
+every FHIR extension has a `url`; and none of them is placed outside its
+container.
 
 Namespace: `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
 (prefix `fm`). The moddle descriptor
@@ -196,7 +228,13 @@ mapping can point at an `mt:Annotation` on the same BPMN element
 typed semantically, for example an `Observation` with a particular code. See
 [`examples/valid/terminology-and-fhir-mapping.bpmn`](examples/valid/terminology-and-fhir-mapping.bpmn).
 Editing `fm:` data never changes `mt:` data; the tests and the roundtrip gate
-check that both survive together.
+check that both survive together. The properties panel offers the `mt:`
+annotations of an element for binding, and the export writes the bound coding.
+
+The terminology package is published to GitHub Packages only and is not
+installed in this repository: tests and demo use a copy of its moddle
+descriptor and pre-annotated diagrams. See
+[`demo/README.md`](demo/README.md#use-with-bpmn-extension-medical-terminology).
 
 ## Repository layout
 

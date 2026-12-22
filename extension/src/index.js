@@ -5,7 +5,8 @@
  * model so that BPMN elements can be annotated with the FHIR resource types
  * and profiles they map to.
  *
- * The public surface currently has three layers:
+ * The public surface of this entry point has three core layers, plus the most
+ * used names of the FHIR catalog and the FHIR export:
  *
  * 1. **XML schema** — {@link fhirMappingModdle}, the moddle descriptor that
  *    makes bpmn-js read and write `fm:` data.
@@ -18,6 +19,7 @@
  * Package subpath entry points:
  *
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` — main barrel (this page)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler` — `createDefaultFhirMappingModule()`, the one-call setup of catalog, properties panel, badge and comments
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle` — raw JSON moddle descriptor
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — bpmn-js UI: `createFhirMappingModule()` and the properties-panel module
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — `FM` badge and generated-comment diagram module
@@ -29,7 +31,8 @@
  * The bpmn-js user interface is not re-exported here: it imports the
  * properties-panel libraries, which resolve only through a bundler, and this
  * entry point stays loadable in plain Node.js (for example for the export).
- * Import `createFhirMappingModule` from the `properties-panel` subpath.
+ * Import `createDefaultFhirMappingModule` from the `modeler` subpath, or
+ * `createFhirMappingModule` from the `properties-panel` subpath.
  *
  * @packageDocumentation
  *

@@ -5,12 +5,12 @@ import {
 } from '../../src/properties-panel/config.js';
 import {
   buildCatalogQuery,
-  entryToExtensionData,
-  entryToMappingData,
   getResultSummary,
   getWorkflowPatternKey,
   groupCatalogEntries
 } from '../../src/properties-panel/catalog-utils.js';
+import { toFhirExtensionData } from '../../src/fhir/extensions.js';
+import { toFhirMappingData } from '../../src/fhir/mapping-data.js';
 import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
 import { createModdle, FM_NS, MT_NS } from '../helpers/moddle.js';
 import { STUB_ENTRIES } from '../helpers/stub-catalog.js';
@@ -99,16 +99,15 @@ describe('catalog query and grouping', () => {
   });
 
   it('records the origin of a chosen entry', () => {
-    expect(entryToMappingData(byName('Observation'))).toEqual({
+    expect(toFhirMappingData(byName('Observation'))).toEqual({
       resourceType: 'Observation',
-      profile: undefined,
       kind: 'resource',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',
       label: 'Observation'
     });
-    expect(entryToMappingData(byName('SyntheticVitalSign'))).toEqual({
+    expect(toFhirMappingData(byName('SyntheticVitalSign'))).toEqual({
       resourceType: 'Observation',
       profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign',
       kind: 'profile',
@@ -117,7 +116,7 @@ describe('catalog query and grouping', () => {
       packageVersion: '0.1.0',
       label: 'Synthetic vital sign profile'
     });
-    expect(entryToExtensionData(byName('SyntheticBackport'))).toEqual({
+    expect(toFhirExtensionData(byName('SyntheticBackport'))).toEqual({
       url: 'https://example.invalid/fhir/5.0/StructureDefinition/extension-Synthetic.backport',
       label: 'Synthetic R5 backport extension',
       packageName: 'synthetic.example.ig',

@@ -206,6 +206,9 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 
 Everything but the R4 main index sits behind a dynamic `import()`, so a
 bundler splits it into chunks that are fetched only when a catalog needs them.
+The dynamic imports go through one-line JavaScript modules in `index-chunks/`
+that import the JSON statically: a dynamic `import()` of a JSON file needs an
+import attribute, which Vite's dev server does not handle for a linked package.
 
 The files are generated, not edited:
 

@@ -376,7 +376,7 @@ export function CatalogSearch(props) {
                   </div>
                   <div class="fm-result__meta">
                     <span class="fm-tag fm-tag--kind">${translate(ENTRY_KINDS.find(({ kind }) => kind === entry.kind)?.label || 'Other')}</span>
-                    ${entry.kind !== 'resource' && entry.type && entry.type !== entry.name && html`
+                    ${entry.kind !== 'resource' && entry.type && entry.type !== entry.name && entry.type !== 'Extension' && html`
                       <span class="fm-tag">${entry.type}</span>
                     `}
                     ${entry.level && html`

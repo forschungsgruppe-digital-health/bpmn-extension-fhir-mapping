@@ -1,14 +1,13 @@
 /**
  * Pure helpers of the catalog search: filter vocabulary, query building,
- * grouping of results and conversion of a catalog entry into mapping data.
+ * and grouping of results. A chosen entry is converted to mapping data by
+ * the catalog layer (`toFhirMappingData`, `toFhirExtensionData`).
  *
  * @module catalog-utils
  */
 
 /** @typedef {import('../core/types.js').FhirCatalogEntry} FhirCatalogEntry */
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
-/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
-/** @typedef {import('../core/types.js').FhirExtensionData} FhirExtensionData */
 
 /**
  * The five module levels of the FHIR specification's front page, with the
@@ -152,41 +151,6 @@ export function groupCatalogEntries(entries, groupBy = 'level') {
   }
 
   return [ { key: 'all', label: '', entries: list } ];
-}
-
-/**
- * Mapping data for a catalog entry chosen as mapping target. Records where
- * the target comes from: FHIR version, package and package version.
- *
- * @param {FhirCatalogEntry} entry - A catalog entry of kind `resource` or `profile`.
- * @returns {FhirMappingData} Data for `addMapping()`.
- */
-export function entryToMappingData(entry) {
-  const isProfile = entry.kind === 'profile';
-  return {
-    resourceType: entry.type,
-    profile: isProfile ? entry.url : undefined,
-    kind: isProfile ? 'profile' : 'resource',
-    fhirVersion: entry.fhirVersion,
-    packageName: entry.package?.name,
-    packageVersion: entry.package?.version,
-    label: getEntryLabel(entry) || undefined
-  };
-}
-
-/**
- * Extension data for a catalog entry of kind `extension`.
- *
- * @param {FhirCatalogEntry} entry - A catalog entry of kind `extension`.
- * @returns {FhirExtensionData} Data for the `extensions` list of a mapping.
- */
-export function entryToExtensionData(entry) {
-  return {
-    url: entry.url,
-    label: getEntryLabel(entry) || undefined,
-    packageName: entry.package?.name,
-    packageVersion: entry.package?.version
-  };
 }
 
 /**

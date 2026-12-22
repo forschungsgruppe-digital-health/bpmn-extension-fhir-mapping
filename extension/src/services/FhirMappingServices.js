@@ -20,12 +20,20 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
 
 /**
  * Optional capabilities of a catalog that the properties panel detects at
- * runtime in addition to the `FhirCatalog` contract.
+ * runtime in addition to the `FhirCatalog` contract. The catalog of
+ * `createFhirCatalog()` has all of them.
  *
  * @typedef {object} FhirCatalogLoading - Optional package loading of a catalog.
- * @property {(ref: { name: string, version: string }) => Promise<unknown>} [loadPackage]
+ * @property {(ref: { name: string, version?: string }) => Promise<unknown>} [loadPackage]
  *   Loads a FHIR package into the catalog. When present, the panel offers a
- *   "load package" form.
+ *   "load package" form; `version` is `latest` when the user gives none. A
+ *   result with `name`, `version` and `entries` is reported to the user.
+ * @property {ReadonlyArray<'resource'|'profile'|'extension'>} [kinds] - Entry
+ *   kinds the catalog holds; the search offers only these.
+ * @property {() => Promise<void>} [ready] - Resolves when the configured
+ *   packages are loaded; the package list is refreshed then.
+ * @property {() => Array<{ package: { name: string, version?: string }, error: Error }>} [getLoadErrors]
+ *   Configured packages that could not be loaded; shown below the package list.
  */
 
 /**

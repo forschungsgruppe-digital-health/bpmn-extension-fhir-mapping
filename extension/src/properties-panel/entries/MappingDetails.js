@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
 import { toMappingData } from '../../services/MappingHelper.js';
-import { entryToExtensionData } from '../catalog-utils.js';
+import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { CatalogSearch } from './CatalogSearch.js';
 
 const ROLE_SUGGESTIONS = [ 'input', 'output', 'performs', 'creates', 'updates', 'reads', 'subject' ];
@@ -241,7 +241,14 @@ export function MappingDetails(props) {
               onError=${setLocalError}
               onCancel=${() => setExtensionSearch(false)}
               onSelect=${(entry) => {
-                if (addExtension(entryToExtensionData(entry)) !== false) {
+                let extension;
+                try {
+                  extension = toFhirExtensionData(entry);
+                } catch (conversionError) {
+                  setLocalError(translate(conversionError.message));
+                  return;
+                }
+                if (addExtension(extension) !== false) {
                   setExtensionSearch(false);
                 }
               }}

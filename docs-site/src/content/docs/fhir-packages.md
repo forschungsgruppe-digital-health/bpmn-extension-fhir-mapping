@@ -1,16 +1,26 @@
 ---
 title: FHIR packages
-description: How FHIR specification and implementation-guide packages become the catalog of mapping targets, and how targets are classified.
+description: How FHIR specification and implementation-guide packages become the catalog of mapping targets, how they are loaded, and how targets are classified.
 ---
 
-:::caution[Planned]
-Loading FHIR packages and the searchable catalog are **not implemented yet**. The
-`…/fhir` entry point is a placeholder. This page describes the intended design, as recorded in
-[ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md)
-(proposed) and the
-[technical notes](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/research/fhir-packages-technical-notes.md).
-The catalog contract is already part of the public types.
-:::
+The catalog answers one question for the rest of the extension: *which FHIR resource types,
+profiles and extensions can a BPMN element be mapped to?* It lives in the `…/fhir` entry
+point, has no dependencies and runs in browsers and in Node.js 22. The design is recorded in
+[ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md);
+the complete reference is
+[`extension/src/fhir/README.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
+
+```js
+import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+
+const catalog = createFhirCatalog();                 // FHIR R4, offline
+const { entries, total } = await catalog.search({
+  text: 'request',
+  levels: [4],
+  workflowPatterns: ['request'],
+  limit: 20
+});
+```
 
 ## What a FHIR package is
 
@@ -25,33 +35,82 @@ the `StructureDefinition` resources.
 | --- | --- | --- |
 | `resource` | `kind = resource`, `derivation = specialization`, not abstract | by default |
 | `profile` | `kind = resource`, `derivation = constraint` | when `kinds` includes `profile` |
-| `extension` | `type = Extension`, `derivation = constraint` | when `kinds` includes `extension` |
+| `extension` | `kind = complex-type`, `type = Extension`, `derivation = constraint` | when `kinds` includes `extension` |
 
-Data types, logical models, examples and terminology resources are ignored.
+Data types, logical models, examples and terminology resources are ignored. Snapshots and
+differentials are not kept.
 
-## The catalog contract
+## The catalog
 
-The properties panel and the export do not read packages. They talk to a
-[`FhirCatalog`](/api/interfaces/fhircatalog/), which offers `search(query)`, `get(url)` and
-`listPackages()`. A [`FhirCatalogEntry`](/api/interfaces/fhircatalogentry/) carries the
-name, type, canonical URL, kind, the package it came from, and its classification.
-A [`FhirCatalogQuery`](/api/interfaces/fhircatalogquery/) filters by free text, kind,
-level, workflow pattern, FHIR version and package.
+[`createFhirCatalog({ config, fetch, autoLoad, indexes, onError })`](/api/functions/createfhircatalog/)
+returns an object with the [`FhirCatalog`](/api/interfaces/fhircatalog/) contract and
+package management on top:
 
-## Loading (planned design)
+| Member | Purpose |
+| --- | --- |
+| `search(query)` | Text search and filters; returns `{ entries, total }` |
+| `get(url)` | One entry by canonical URL |
+| `listPackages()` | Packages loaded so far, with entry count and source (`bundled`, `registry`, `added`) |
+| `ready()` | Resolves when the configured packages are loaded or have failed |
+| `loadPackage(ref)` | Load a package from the bundled indexes or the registry and add it |
+| `addPackage(index)`, `removePackage(name)` | Add a package index that is already at hand; remove a package |
+| `getLoadErrors()` | Configured packages that could not be loaded |
 
-- **At runtime from a registry.** The package tarball is fetched from the configured
-  registry (default `https://packages.fhir.org`), decompressed and read in the browser
-  without a runtime dependency. Only `StructureDefinition` files are parsed.
-- **Offline for the default.** A compact index of the default FHIR R4 core package is meant
-  to ship with the extension, so that annotating with R4 resource types works without any
-  network access.
+A [`FhirCatalogEntry`](/api/interfaces/fhircatalogentry/) carries the name, type, canonical
+URL, kind, the package it came from and its classification. A
+[`FhirCatalogQuery`](/api/interfaces/fhircatalogquery/) filters by free text, kind, level,
+workflow pattern, FHIR version and package. `toFhirMappingData(entry)` and
+`toFhirExtensionData(entry)` convert an entry to the data of an `fm:mapping` or an
+`fm:fhirExtension`; the properties panel uses them.
+
+The properties panel and the export do not read packages. They talk to the catalog, so any
+object with the same contract can take its place.
+
+## Loading
+
+- **Offline for the core packages.** Compact indexes of `hl7.fhir.r4.core` 4.0.1,
+  `hl7.fhir.r4b.core` 4.3.0 and `hl7.fhir.r5.core` 5.0.0 ship with the extension. With the
+  default configuration the catalog is filled synchronously and never touches the network.
+  The indexes of R4B and R5 and the extension definitions are separate chunks that a bundler
+  loads only when a catalog needs them.
+- **At runtime from a registry.** Any other package is fetched as a tarball from the
+  configured registry (default `https://packages.fhir.org`), decompressed with the
+  platform's `DecompressionStream` and read in memory. Only `StructureDefinition` files are
+  parsed; nothing is written to disk or executed.
+
+  ```js
+  const catalog = createFhirCatalog({ config: { kinds: ['resource', 'profile'] } });
+  await catalog.loadPackage('de.basisprofil.r4@1.5.0');
+  await catalog.loadPackage({ name: 'hl7.fhir.uv.extensions.r4' });   // newest stable release
+  ```
+
+  In a modeler, the [properties panel](/properties-panel/#loading-a-fhir-package) offers the
+  same as a form.
+- **At build time.** FHIR packages are npm packages. An application can install an
+  implementation guide and index it at build time, with the `fdh-fhir-index` command or the
+  Vite plugin of the `…/vite` entry point, and pass the result as `indexes`.
 - **Your registry.** `registry` accepts any npm-compatible FHIR package registry, for
   example an internal mirror.
+- **Errors and limits.** A failure is a `FhirPackageError` with a `kind` (`not-found`,
+  `network`, `http`, `aborted`, `timeout`, `too-large`, `format`, …). A download is limited
+  to 64 MiB, the unpacked archive to 512 MiB and one file to 32 MiB by default. A configured
+  package that fails does not break the catalog; it is reported by `getLoadErrors()`.
+- **Dependencies of a package are not loaded.** An implementation guide lists the packages
+  it depends on; the catalog loads only what you name.
 
-The registries were found to allow cross-origin requests from a browser when this was
-measured on 2026-12-21. That behaviour is not contractual; an application that must not
-depend on it should configure its own mirror or rely on the bundled index.
+The public registries were found to allow cross-origin requests from a browser, as long as
+the request carries no custom headers, when this was measured on 2026-12-21, and loading in
+a browser was confirmed with the [demo](/demo/). That behaviour is not contractual; an
+application that must not depend on it should configure its own mirror, index its packages
+at build time, or rely on the bundled indexes.
+
+### FHIR versions
+
+A catalog serves one configuration. `SUPPORTED_FHIR_VERSIONS` lists the versions with a
+bundled index: `4.0.1` (R4), `4.3.0` (R4B) and `5.0.0` (R5). To offer another release,
+create another catalog — `createFhirCatalog({ config: { fhirVersion: '5.0.0' } })` — or, with
+the one-call setup, call
+[`setFhirVersion()`](/configuration/#switch-the-fhir-version-at-runtime).
 
 ## Classification of resource types
 
@@ -75,8 +134,13 @@ in. This is the decision recorded in
 
 R5 adds Medication Definition to level 5; a Medication Definition module page also exists in R4B.
 
-The FHIR Maturity Model level (FMM 0–5, or normative) is a different thing. It is shown as
-metadata of an entry and is not what the level filter means.
+Some resource types are listed by no module page (38 of 146 in R4). Their level is derived
+from the resource-list category the `StructureDefinition` carries. Such entries have no
+`module` and carry `levelSource: 'category-fallback'`. **This fallback is a derivation of
+this project, not an HL7 classification.**
+
+The FHIR Maturity Model level (FMM 0–5, or normative) is a different thing. It is metadata
+of an entry (`maturity`) and is not what the level filter means.
 
 ### Workflow pattern
 
@@ -84,9 +148,14 @@ The FHIR Workflow module assigns resources to the patterns **Definition** (for e
 `PlanDefinition`, `ActivityDefinition`, `Questionnaire`), **Request** (for example
 `ServiceRequest`, `MedicationRequest`, `Task`) and **Event** (for example `Observation`,
 `Procedure`, `DocumentReference`). The pattern is read from the resource's
-`StructureDefinition`, which declares it as a mapping to the workflow patterns. A profile
+`StructureDefinition`, which maps its root element to the workflow pattern. A profile
 inherits the classification of the resource type it constrains. Resources that follow no
-pattern are grouped as "other".
+pattern are grouped as "other". `Task` follows two patterns and is found by a filter for
+either.
+
+The package content and the list on the specification's Workflow page differ for a few
+types. The catalog follows the package; see the reference linked above, and
+[FHIR export](/export/#workflow-pattern-of-a-target) for what that means for the export.
 
 ## FHIR extensions and backports
 
@@ -101,8 +170,22 @@ element they carry, for example an R5 element used in an R4 resource:
 </fm:mapping>
 ```
 
-The data model for this is available today. Offering extensions from extension packages
-(`hl7.fhir.uv.extensions.r4`, `hl7.fhir.uv.xver-r5.r4`) in the panel is planned.
+Extension definitions are catalog entries of kind `extension`. The core packages of R4 and
+R4B contain some; the extension packs and the cross-version packages are loaded on demand
+because of their size. `getFhirExtensionPackages(fhirVersion)` lists them, and
+`buildCrossVersionExtensionUrl({ path, sourceVersion })` builds a cross-version URL without
+any package:
+
+```js
+import { createFhirCatalog, getFhirExtensionPackages } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+
+const catalog = createFhirCatalog({ config: { kinds: ['resource', 'profile', 'extension'] } });
+const [pack] = getFhirExtensionPackages('R4');       // hl7.fhir.uv.extensions.r4
+await catalog.loadPackage(pack);
+```
+
+An R5 resource type that R4 lacks is available as a profile on `Basic` from the
+cross-version package; the mapping then stores `resourceType="Basic"` and the profile URL.
 
 ## Licences of FHIR content
 
