@@ -1,5 +1,17 @@
 # BPMN Extension Template
 
+> **Not for production use — AI-generated working basis.** This repository is
+> being turned into the
+> [BPMN Extension FHIR Mapping](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/pulls).
+> That extension was created by *vibe coding* with an AI coding agent, not by
+> *augmented coding*: the code, tests and documentation were generated largely
+> autonomously and have not been reviewed line by line by a human developer.
+> It is a working basis and an internal test of the research group. Do not use
+> it in production or in any clinical setting.
+>
+> The extension is not on this branch yet; until its pull requests are merged,
+> the text below is that of the template.
+
 A GitHub template repository for building, validating, and publishing your own
 **custom BPMN 2.0 / [bpmn.io](https://bpmn.io) extension**. It ships a working
 example extension, positive and negative validation fixtures, deterministic
