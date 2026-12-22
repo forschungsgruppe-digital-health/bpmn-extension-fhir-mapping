@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirReleaseLabel, getCanonicalShortName } from '../../diagram/generated-comment.js';
 import { toMappingData } from '../../services/MappingHelper.js';
@@ -12,6 +12,16 @@ const VALUE_TYPE_SUGGESTIONS = [
   'code', 'string', 'boolean', 'integer', 'decimal', 'uri', 'canonical', 'dateTime',
   'CodeableConcept', 'Coding', 'Reference', 'Quantity', 'Identifier'
 ];
+
+/**
+ * Label of a form control.
+ *
+ * @param {string} controlId - Id of the control the label belongs to.
+ * @param {unknown} text - The label text.
+ */
+function fieldLabel(controlId, text) {
+  return h('label', { class: 'bio-properties-panel-label', for: controlId }, text);
+}
 
 /**
  * Text input that edits a draft and commits it when the field is left or
@@ -37,23 +47,21 @@ function CommitInput({ id, label, value, placeholder, list, onCommit }) {
     }
   }
 
-  return html`
-    <div class="fm-field">
-      <label class="bio-properties-panel-label" for=${id}>${label}</label>
-      <input
-        id=${id}
-        class="bio-properties-panel-input"
-        type="text"
-        autocomplete="off"
-        spellcheck=${false}
-        list=${list}
-        placeholder=${placeholder}
-        value=${draft}
-        onInput=${(event) => setDraft(event.target.value)}
-        onChange=${commit}
-      />
-    </div>
-  `;
+  return h('div', { class: 'fm-field' },
+    fieldLabel(id, label),
+    h('input', {
+      id,
+      class: 'bio-properties-panel-input',
+      type: 'text',
+      autocomplete: 'off',
+      spellcheck: false,
+      list,
+      placeholder,
+      value: draft,
+      onInput: (event) => setDraft(event.target.value),
+      onChange: commit
+    })
+  );
 }
 
 /**
@@ -166,285 +174,275 @@ export function MappingDetails(props) {
     apply({ elements: data.elements.filter((_, position) => position !== index) });
   }
 
-  return html`
-    <div class="fm-details" ref=${rootRef}>
-      <${CommitInput}
-        id=${`${id}-label`}
-        label=${translate('Label')}
-        value=${data.label}
-        placeholder=${data.resourceType}
-        onCommit=${(value) => apply({ label: value })}
-      />
-      <${CommitInput}
-        id=${`${id}-role`}
-        label=${translate('Role')}
-        value=${data.role}
-        list=${`${id}-roles`}
-        placeholder=${translate('for example input, output or performs')}
-        onCommit=${(value) => apply({ role: value })}
-      />
-      <datalist id=${`${id}-roles`}>
-        ${ROLE_SUGGESTIONS.map(role => html`<option value=${role}></option>`)}
-      </datalist>
-      <div class="fm-field">
-        <label class="bio-properties-panel-label" for=${`${id}-kind`}>${translate('Kind')}</label>
-        <select
-          id=${`${id}-kind`}
-          class="bio-properties-panel-input"
-          value=${data.kind || ''}
-          onChange=${(event) => {
-            if (apply({ kind: event.target.value }) === false) {
-              event.target.value = data.kind || '';
-            }
-          }}
-        >
-          ${!data.kind && html`<option value="">${translate('– not set –')}</option>`}
-          <option value="resource">${translate('Resource')}</option>
-          <option value="profile">${translate('Profile')}</option>
-        </select>
-      </div>
-      <${CommitInput}
-        id=${`${id}-profile`}
-        label=${translate('Profile (canonical URL)')}
-        value=${data.profile}
-        placeholder="https://example.org/fhir/StructureDefinition/…"
-        onCommit=${(value) => apply({ profile: value })}
-      />
-      <dl class="fm-facts">
-        <dt>${translate('FHIR version')}</dt>
-        <dd>${data.fhirVersion ? (release === data.fhirVersion ? release : `${release} (${data.fhirVersion})`) : '–'}</dd>
-        <dt>${translate('Package')}</dt>
-        <dd>${data.packageName ? `${data.packageName}${data.packageVersion ? `@${data.packageVersion}` : ''}` : '–'}</dd>
-      </dl>
+  return h('div', { class: 'fm-details', ref: rootRef },
+    h(CommitInput, {
+      id: `${id}-label`,
+      label: translate('Label'),
+      value: data.label,
+      placeholder: data.resourceType,
+      onCommit: (value) => apply({ label: value })
+    }),
+    h(CommitInput, {
+      id: `${id}-role`,
+      label: translate('Role'),
+      value: data.role,
+      list: `${id}-roles`,
+      placeholder: translate('for example input, output or performs'),
+      onCommit: (value) => apply({ role: value })
+    }),
+    h('datalist', { id: `${id}-roles` },
+      ROLE_SUGGESTIONS.map(role => h('option', { value: role }))
+    ),
+    h('div', { class: 'fm-field' },
+      fieldLabel(`${id}-kind`, translate('Kind')),
+      h('select', {
+        id: `${id}-kind`,
+        class: 'bio-properties-panel-input',
+        value: data.kind || '',
+        onChange: (event) => {
+          if (apply({ kind: event.target.value }) === false) {
+            event.target.value = data.kind || '';
+          }
+        }
+      },
+        !data.kind && h('option', { value: '' }, translate('– not set –')),
+        h('option', { value: 'resource' }, translate('Resource')),
+        h('option', { value: 'profile' }, translate('Profile'))
+      )
+    ),
+    h(CommitInput, {
+      id: `${id}-profile`,
+      label: translate('Profile (canonical URL)'),
+      value: data.profile,
+      placeholder: 'https://example.org/fhir/StructureDefinition/…',
+      onCommit: (value) => apply({ profile: value })
+    }),
+    h('dl', { class: 'fm-facts' },
+      h('dt', null, translate('FHIR version')),
+      h('dd', null,
+        data.fhirVersion ? (release === data.fhirVersion ? release : `${release} (${data.fhirVersion})`) : '–'
+      ),
+      h('dt', null, translate('Package')),
+      h('dd', null,
+        data.packageName ? `${data.packageName}${data.packageVersion ? `@${data.packageVersion}` : ''}` : '–'
+      )
+    ),
 
-      <section class="fm-section" aria-labelledby=${`${id}-extensions-title`}>
-        <div class="fm-section__title" id=${`${id}-extensions-title`}>${translate('FHIR extensions')}</div>
-        ${data.extensions.length > 0 && html`
-          <ul class="fm-rows">
-            ${data.extensions.map((extension, index) => html`
-              <li class="fm-row fm-row--extension">
-                <span class="fm-row__content" title=${extension.url}>
-                  <span class="fm-row__label">${extension.label || getCanonicalShortName(extension.url)}</span>
-                  <span class="fm-row__url">${extension.url}</span>
-                </span>
-                <button
-                  type="button"
-                  class="fm-icon-button"
-                  aria-label=${translate('Remove extension {name}', {
-                    name: extension.label || getCanonicalShortName(extension.url)
-                  })}
-                  title=${translate('Remove')}
-                  onClick=${() => removeExtension(index)}
-                >×</button>
-              </li>
-            `)}
-          </ul>
-        `}
-        ${canSearchExtensions && !extensionSearch && html`
-          <button
-            type="button"
-            class="fm-button fm-button--link"
-            data-fm-focus="add-extension"
-            onClick=${() => setExtensionSearch(true)}
-          >
-            ${translate('+ Add extension from catalog')}
-          </button>
-        `}
-        ${canSearchExtensions && extensionSearch && html`
-          <div class="fm-subform">
-            <${CatalogSearch}
-              id=${`${id}-extension-search`}
-              catalog=${catalog}
-              kinds=${[ 'extension' ]}
-              showFilters=${false}
-              label=${translate('Search FHIR extensions')}
-              debounceMs=${searchOptions.debounceMs}
-              limit=${searchOptions.limit}
-              translate=${translate}
-              eventBus=${eventBus}
-              element=${element}
-              onError=${setLocalError}
-              onCancel=${closeExtensionSearch}
-              onSelect=${(entry) => {
-                let extension;
-                try {
-                  extension = toFhirExtensionData(entry);
-                } catch (conversionError) {
-                  setLocalError(translate(conversionError.message));
-                  return;
-                }
-                if (addExtension(extension) !== false) {
-                  closeExtensionSearch();
-                }
-              }}
-            />
-            <button type="button" class="fm-button" onClick=${closeExtensionSearch}>
-              ${translate('Close')}
-            </button>
-          </div>
-        `}
-        <form
-          class="fm-inline-form"
-          onSubmit=${(event) => {
-            event.preventDefault();
-            if (addExtension({ url: extensionUrl.trim() }) !== false) {
-              setExtensionUrl('');
+    h('section', { class: 'fm-section', 'aria-labelledby': `${id}-extensions-title` },
+      h('div', { class: 'fm-section__title', id: `${id}-extensions-title` }, translate('FHIR extensions')),
+      data.extensions.length > 0 && h('ul', { class: 'fm-rows' },
+        data.extensions.map((extension, index) => h('li', { class: 'fm-row fm-row--extension' },
+          h('span', { class: 'fm-row__content', title: extension.url },
+            h('span', { class: 'fm-row__label' }, extension.label || getCanonicalShortName(extension.url)),
+            h('span', { class: 'fm-row__url' }, extension.url)
+          ),
+          h('button', {
+            type: 'button',
+            class: 'fm-icon-button',
+            'aria-label': translate('Remove extension {name}', {
+              name: extension.label || getCanonicalShortName(extension.url)
+            }),
+            title: translate('Remove'),
+            onClick: () => removeExtension(index)
+          }, '×')
+        ))
+      ),
+      canSearchExtensions && !extensionSearch && h('button', {
+        type: 'button',
+        class: 'fm-button fm-button--link',
+        'data-fm-focus': 'add-extension',
+        onClick: () => setExtensionSearch(true)
+      }, translate('+ Add extension from catalog')),
+      canSearchExtensions && extensionSearch && h('div', { class: 'fm-subform' },
+        h(CatalogSearch, {
+          id: `${id}-extension-search`,
+          catalog,
+          kinds: [ 'extension' ],
+          showFilters: false,
+          label: translate('Search FHIR extensions'),
+          debounceMs: searchOptions.debounceMs,
+          limit: searchOptions.limit,
+          translate,
+          eventBus,
+          element,
+          onError: setLocalError,
+          onCancel: closeExtensionSearch,
+          onSelect: (entry) => {
+            let extension;
+            try {
+              extension = toFhirExtensionData(entry);
+            } catch (conversionError) {
+              setLocalError(translate(conversionError.message));
+              return;
             }
-          }}
-        >
-          <div class="fm-field">
-            <label class="bio-properties-panel-label" for=${`${id}-extension-url`}>${translate('Extension URL')}</label>
-            <input
-              id=${`${id}-extension-url`}
-              data-fm-focus="extension-url"
-              class="bio-properties-panel-input"
-              type="text"
-              autocomplete="off"
-              spellcheck=${false}
-              placeholder="http://hl7.org/fhir/5.0/StructureDefinition/extension-…"
-              value=${extensionUrl}
-              onInput=${(event) => setExtensionUrl(event.target.value)}
-            />
-          </div>
-          <button type="submit" class="fm-button">${translate('Add extension')}</button>
-        </form>
-      </section>
+            if (addExtension(extension) !== false) {
+              closeExtensionSearch();
+            }
+          }
+        }),
+        h('button', { type: 'button', class: 'fm-button', onClick: closeExtensionSearch }, translate('Close'))
+      ),
+      h('form', {
+        class: 'fm-inline-form',
+        onSubmit: (event) => {
+          event.preventDefault();
+          if (addExtension({ url: extensionUrl.trim() }) !== false) {
+            setExtensionUrl('');
+          }
+        }
+      },
+        h('div', { class: 'fm-field' },
+          fieldLabel(`${id}-extension-url`, translate('Extension URL')),
+          h('input', {
+            id: `${id}-extension-url`,
+            'data-fm-focus': 'extension-url',
+            class: 'bio-properties-panel-input',
+            type: 'text',
+            autocomplete: 'off',
+            spellcheck: false,
+            placeholder: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-…',
+            value: extensionUrl,
+            onInput: (event) => setExtensionUrl(event.target.value)
+          })
+        ),
+        h('button', { type: 'submit', class: 'fm-button' }, translate('Add extension'))
+      )
+    ),
 
-      <section class="fm-section" aria-labelledby=${`${id}-elements-title`}>
-        <div class="fm-section__title" id=${`${id}-elements-title`}>${translate('Element mappings')}</div>
-        ${data.elements.length > 0 && html`
-          <ul class="fm-rows">
-            ${data.elements.map((statement, index) => {
-              const annotation = annotations.find(candidate => candidate.id === statement.annotationRef);
-              const dangling = Boolean(statement.annotationRef) && !annotationIds.includes(statement.annotationRef);
-              return html`
-                <li class="fm-row fm-row--element ${dangling ? 'fm-row--warning' : ''}">
-                  <span class="fm-row__content">
-                    <code class="fm-code">${statement.path}</code>
-                    ${statement.annotationRef
-                      ? html`
-                        <span class="fm-row__binding">
-                          ← ${translate('annotation')} <code class="fm-code">${statement.annotationRef}</code>
-                          ${annotation?.text && html` <span class="fm-row__text">${annotation.text}</span>`}
-                        </span>`
-                      : html`
-                        <span class="fm-row__binding">
-                          = <span class="fm-row__value">${statement.value ?? ''}</span>
-                          ${statement.valueType && html` <span class="fm-tag">${statement.valueType}</span>`}
-                        </span>`}
-                    ${dangling && html`
-                      <span class="fm-warning" role="note">
-                        <span aria-hidden="true">⚠ </span>${translate(
-                          'Annotation "{id}" was not found on this element.',
-                          { id: statement.annotationRef }
-                        )}
-                      </span>
-                    `}
-                  </span>
-                  <button
-                    type="button"
-                    class="fm-icon-button"
-                    aria-label=${translate('Remove element mapping {path}', { path: statement.path })}
-                    title=${translate('Remove')}
-                    onClick=${() => removeElement(index)}
-                  >×</button>
-                </li>
-              `;
-            })}
-          </ul>
-        `}
-        ${!elementForm && html`
-          <button type="button" class="fm-button fm-button--link" data-fm-focus="add-element" onClick=${openElementForm}>
-            ${translate('+ Add element mapping')}
-          </button>
-        `}
-        ${elementForm && html`
-          <form class="fm-subform" onSubmit=${saveElement} aria-label=${translate('Add element mapping')}>
-            <div class="fm-field">
-              <label class="bio-properties-panel-label" for=${`${id}-element-path`}>${translate('Element path')}</label>
-              <input
-                id=${`${id}-element-path`}
-                class="bio-properties-panel-input"
-                type="text"
-                autocomplete="off"
-                spellcheck=${false}
-                placeholder=${defaultPath || 'Observation.code'}
-                value=${elementForm.path}
-                onInput=${(event) => setElementForm(current => ({ ...current, path: event.target.value }))}
-              />
-            </div>
-            <div class="fm-field">
-              <label class="bio-properties-panel-label" for=${`${id}-element-mode`}>${translate('Bound to')}</label>
-              <select
-                id=${`${id}-element-mode`}
-                class="bio-properties-panel-input"
-                value=${elementForm.mode}
-                onChange=${(event) => setElementForm(current => ({ ...current, mode: event.target.value }))}
-              >
-                <option value="value">${translate('Fixed value')}</option>
-                <option value="annotation" disabled=${annotations.length === 0}>
-                  ${translate('Terminology annotation')}
-                </option>
-              </select>
-            </div>
-            ${elementForm.mode === 'annotation' ? html`
-              <div class="fm-field">
-                <label class="bio-properties-panel-label" for=${`${id}-element-annotation`}>
-                  ${translate('Terminology annotation')}
-                </label>
-                <select
-                  id=${`${id}-element-annotation`}
-                  class="bio-properties-panel-input"
-                  value=${elementForm.annotationRef}
-                  onChange=${(event) => setElementForm(current => ({ ...current, annotationRef: event.target.value }))}
-                >
-                  ${annotations.map(annotation => html`
-                    <option value=${annotation.id}>
-                      ${annotation.text ? `${annotation.id} – ${annotation.text}` : annotation.id}
-                    </option>
-                  `)}
-                </select>
-              </div>
-            ` : html`
-              <div class="fm-field">
-                <label class="bio-properties-panel-label" for=${`${id}-element-value`}>${translate('Value')}</label>
-                <input
-                  id=${`${id}-element-value`}
-                  class="bio-properties-panel-input"
-                  type="text"
-                  autocomplete="off"
-                  value=${elementForm.value}
-                  onInput=${(event) => setElementForm(current => ({ ...current, value: event.target.value }))}
-                />
-              </div>
-              <div class="fm-field">
-                <label class="bio-properties-panel-label" for=${`${id}-element-type`}>${translate('Value type')}</label>
-                <input
-                  id=${`${id}-element-type`}
-                  class="bio-properties-panel-input"
-                  type="text"
-                  autocomplete="off"
-                  spellcheck=${false}
-                  list=${`${id}-value-types`}
-                  placeholder="code"
-                  value=${elementForm.valueType}
-                  onInput=${(event) => setElementForm(current => ({ ...current, valueType: event.target.value }))}
-                />
-                <datalist id=${`${id}-value-types`}>
-                  ${VALUE_TYPE_SUGGESTIONS.map(type => html`<option value=${type}></option>`)}
-                </datalist>
-              </div>
-            `}
-            <div class="fm-actions">
-              <button type="submit" class="fm-button">${translate('Add element mapping')}</button>
-              <button type="button" class="fm-button" onClick=${() => { closeElementForm(); setLocalError(''); }}>
-                ${translate('Cancel')}
-              </button>
-            </div>
-          </form>
-        `}
-      </section>
-      ${localError && html`<div class="bio-properties-panel-error" role="alert">${localError}</div>`}
-    </div>
-  `;
+    h('section', { class: 'fm-section', 'aria-labelledby': `${id}-elements-title` },
+      h('div', { class: 'fm-section__title', id: `${id}-elements-title` }, translate('Element mappings')),
+      data.elements.length > 0 && h('ul', { class: 'fm-rows' },
+        data.elements.map((statement, index) => {
+          const annotation = annotations.find(candidate => candidate.id === statement.annotationRef);
+          const dangling = Boolean(statement.annotationRef) && !annotationIds.includes(statement.annotationRef);
+          return h('li', { class: `fm-row fm-row--element ${dangling ? 'fm-row--warning' : ''}` },
+            h('span', { class: 'fm-row__content' },
+              h('code', { class: 'fm-code' }, statement.path),
+              // The text children carry the spaces between the inline parts.
+              statement.annotationRef
+                ? h('span', { class: 'fm-row__binding' },
+                  '← ',
+                  translate('annotation'),
+                  ' ',
+                  h('code', { class: 'fm-code' }, statement.annotationRef),
+                  annotation?.text && h(Fragment, null, ' ', h('span', { class: 'fm-row__text' }, annotation.text))
+                )
+                : h('span', { class: 'fm-row__binding' },
+                  '= ',
+                  h('span', { class: 'fm-row__value' }, statement.value ?? ''),
+                  statement.valueType && h(Fragment, null, ' ', h('span', { class: 'fm-tag' }, statement.valueType))
+                ),
+              dangling && h('span', { class: 'fm-warning', role: 'note' },
+                h('span', { 'aria-hidden': 'true' }, '⚠ '),
+                translate(
+                  'Annotation "{id}" was not found on this element.',
+                  { id: statement.annotationRef }
+                )
+              )
+            ),
+            h('button', {
+              type: 'button',
+              class: 'fm-icon-button',
+              'aria-label': translate('Remove element mapping {path}', { path: statement.path }),
+              title: translate('Remove'),
+              onClick: () => removeElement(index)
+            }, '×')
+          );
+        })
+      ),
+      !elementForm && h('button', {
+        type: 'button',
+        class: 'fm-button fm-button--link',
+        'data-fm-focus': 'add-element',
+        onClick: openElementForm
+      }, translate('+ Add element mapping')),
+      elementForm && h('form', {
+        class: 'fm-subform',
+        onSubmit: saveElement,
+        'aria-label': translate('Add element mapping')
+      },
+        h('div', { class: 'fm-field' },
+          fieldLabel(`${id}-element-path`, translate('Element path')),
+          h('input', {
+            id: `${id}-element-path`,
+            class: 'bio-properties-panel-input',
+            type: 'text',
+            autocomplete: 'off',
+            spellcheck: false,
+            placeholder: defaultPath || 'Observation.code',
+            value: elementForm.path,
+            onInput: (event) => setElementForm(current => ({ ...current, path: event.target.value }))
+          })
+        ),
+        h('div', { class: 'fm-field' },
+          fieldLabel(`${id}-element-mode`, translate('Bound to')),
+          h('select', {
+            id: `${id}-element-mode`,
+            class: 'bio-properties-panel-input',
+            value: elementForm.mode,
+            onChange: (event) => setElementForm(current => ({ ...current, mode: event.target.value }))
+          },
+            h('option', { value: 'value' }, translate('Fixed value')),
+            h('option', { value: 'annotation', disabled: annotations.length === 0 },
+              translate('Terminology annotation')
+            )
+          )
+        ),
+        // Without an annotation binding the form has two fields: value and value type.
+        elementForm.mode === 'annotation'
+          ? h('div', { class: 'fm-field' },
+            fieldLabel(`${id}-element-annotation`, translate('Terminology annotation')),
+            h('select', {
+              id: `${id}-element-annotation`,
+              class: 'bio-properties-panel-input',
+              value: elementForm.annotationRef,
+              onChange: (event) => setElementForm(current => ({ ...current, annotationRef: event.target.value }))
+            },
+              annotations.map(annotation => h('option', { value: annotation.id },
+                annotation.text ? `${annotation.id} – ${annotation.text}` : annotation.id
+              ))
+            )
+          )
+          : h(Fragment, null,
+            h('div', { class: 'fm-field' },
+              fieldLabel(`${id}-element-value`, translate('Value')),
+              h('input', {
+                id: `${id}-element-value`,
+                class: 'bio-properties-panel-input',
+                type: 'text',
+                autocomplete: 'off',
+                value: elementForm.value,
+                onInput: (event) => setElementForm(current => ({ ...current, value: event.target.value }))
+              })
+            ),
+            h('div', { class: 'fm-field' },
+              fieldLabel(`${id}-element-type`, translate('Value type')),
+              h('input', {
+                id: `${id}-element-type`,
+                class: 'bio-properties-panel-input',
+                type: 'text',
+                autocomplete: 'off',
+                spellcheck: false,
+                list: `${id}-value-types`,
+                placeholder: 'code',
+                value: elementForm.valueType,
+                onInput: (event) => setElementForm(current => ({ ...current, valueType: event.target.value }))
+              }),
+              h('datalist', { id: `${id}-value-types` },
+                VALUE_TYPE_SUGGESTIONS.map(type => h('option', { value: type }))
+              )
+            )
+          ),
+        h('div', { class: 'fm-actions' },
+          h('button', { type: 'submit', class: 'fm-button' }, translate('Add element mapping')),
+          h('button', {
+            type: 'button',
+            class: 'fm-button',
+            onClick: () => { closeElementForm(); setLocalError(''); }
+          }, translate('Cancel'))
+        )
+      )
+    ),
+    localError && h('div', { class: 'bio-properties-panel-error', role: 'alert' }, localError)
+  );
 }

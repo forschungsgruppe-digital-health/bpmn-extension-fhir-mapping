@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirReleaseLabel } from '../../diagram/generated-comment.js';
 import {
@@ -247,154 +247,151 @@ export function CatalogSearch(props) {
   const showKindFilter = showFilters && availableKinds.length > 1;
 
   function chip({ pressed, onClick, text: chipText, title }) {
-    return html`
-      <button
-        type="button"
-        class="fm-chip ${pressed ? 'fm-chip--pressed' : ''}"
-        aria-pressed=${pressed ? 'true' : 'false'}
-        title=${title}
-        onClick=${onClick}
-      >${chipText}</button>
-    `;
+    return h('button', {
+      type: 'button',
+      class: `fm-chip ${pressed ? 'fm-chip--pressed' : ''}`,
+      'aria-pressed': pressed ? 'true' : 'false',
+      title,
+      onClick
+    }, chipText);
+  }
+
+  function filterRow(ariaLabel, rowLabel, chips) {
+    return h('div', { class: 'fm-filter-row', role: 'group', 'aria-label': ariaLabel },
+      h('span', { class: 'fm-filter-row__label', 'aria-hidden': 'true' }, rowLabel),
+      chips
+    );
   }
 
   let optionIndex = -1;
 
-  return html`
-    <div class="fm-search">
-      ${showFilters && html`
-        <fieldset class="fm-filters">
-          <legend>${translate('Filter')}</legend>
-          <div class="fm-filter-row" role="group" aria-label=${translate('Level')}>
-            <span class="fm-filter-row__label" aria-hidden="true">${translate('Level')}</span>
-            ${FHIR_LEVELS.map(({ level, label: levelLabel }) => chip({
-              pressed: levels.includes(level),
-              onClick: () => setLevels(current => toggle(current, level)),
-              text: String(level),
-              title: translate(`Level {level}: ${levelLabel}`, { level })
-            }))}
-          </div>
-          <div class="fm-filter-row" role="group" aria-label=${translate('Workflow pattern')}>
-            <span class="fm-filter-row__label" aria-hidden="true">${translate('Workflow')}</span>
-            ${WORKFLOW_PATTERNS.map(({ pattern, label: patternLabel }) => chip({
-              pressed: patterns.includes(pattern),
-              onClick: () => setPatterns(current => toggle(current, pattern)),
-              text: translate(patternLabel),
-              title: pattern === 'other'
-                ? translate('Definitions that follow no workflow pattern')
-                : translate('Workflow pattern: {pattern}', { pattern: translate(patternLabel) })
-            }))}
-          </div>
-          ${showKindFilter && html`
-            <div class="fm-filter-row" role="group" aria-label=${translate('Kind')}>
-              <span class="fm-filter-row__label" aria-hidden="true">${translate('Kind')}</span>
-              ${ENTRY_KINDS.filter(({ kind }) => availableKinds.includes(kind)).map(({ kind, label: kindLabel }) => chip({
-                pressed: kinds.includes(kind),
-                onClick: () => setKinds(current => toggle(current, kind)),
-                text: translate(kindLabel),
-                title: translate('Kind: {kind}', { kind: translate(kindLabel) })
-              }))}
-            </div>
-          `}
-          <div class="fm-filter-row fm-filter-row--selects">
-            ${fhirVersions.length > 1 && html`
-              <label class="fm-inline-field">
-                <span>${translate('FHIR version')}</span>
-                <select
-                  class="bio-properties-panel-input"
-                  value=${selectedFhirVersion}
-                  onChange=${(event) => setFhirVersion(event.target.value)}
-                >
-                  <option value="">${translate('All versions')}</option>
-                  ${fhirVersions.map(version => html`
-                    <option value=${version}>${getFhirReleaseLabel(version)} (${version})</option>
-                  `)}
-                </select>
-              </label>
-            `}
-            <label class="fm-inline-field">
-              <span>${translate('Group by')}</span>
-              <select
-                class="bio-properties-panel-input"
-                value=${groupBy}
-                onChange=${(event) => { setGroupBy(event.target.value); setActiveIndex(0); }}
-              >
-                ${GROUP_BY_OPTIONS.map(option => html`
-                  <option value=${option.value}>${translate(option.label)}</option>
-                `)}
-              </select>
-            </label>
-          </div>
-        </fieldset>
-      `}
-
-      <label class="bio-properties-panel-label" for=${inputId}>${label}</label>
-      <input
-        ref=${inputRef}
-        id=${inputId}
-        class="bio-properties-panel-input fm-search__input"
-        type="text"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded=${ordered.length ? 'true' : 'false'}
-        aria-controls=${listId}
-        aria-activedescendant=${active >= 0 ? optionId(active) : undefined}
-        aria-busy=${busy ? 'true' : undefined}
-        autocomplete="off"
-        spellcheck=${false}
-        placeholder=${translate('Name, title, type or URL')}
-        value=${text}
-        onInput=${(event) => setText(event.target.value)}
-        onKeyDown=${handleKeyDown}
-      />
-      <div class="fm-hint fm-search__status" role="status" aria-live="polite">${statusText}</div>
-      <div id=${listId} class="fm-results" role="listbox" aria-label=${translate('Search results')}>
-        ${groups.map(group => html`
-          <div class="fm-results__group" role="group" aria-label=${group.label ? translate(group.label, group.replacements) : undefined}>
-            ${group.label && html`
-              <div class="fm-results__group-label" aria-hidden="true">${translate(group.label, group.replacements)}</div>
-            `}
-            ${group.entries.map(entry => {
-              optionIndex += 1;
-              const index = optionIndex;
-              const pattern = getWorkflowPatternKey(entry);
-              const title = getEntryLabel(entry);
-              return html`
-                <div
-                  id=${optionId(index)}
-                  class="fm-result ${index === active ? 'fm-result--active' : ''}"
-                  role="option"
-                  aria-selected=${index === active ? 'true' : 'false'}
-                  ref=${(node) => { optionRefs.current[index] = node; }}
-                  onMouseMove=${() => { if (index !== active) setActiveIndex(index); }}
-                  onMouseDown=${(event) => event.preventDefault()}
-                  onClick=${() => onSelect(entry)}
-                >
-                  <div class="fm-result__title">
-                    <code class="fm-code">${entry.name || entry.type}</code>
-                    ${title && title !== entry.name && html`<span class="fm-result__text">${title}</span>`}
-                  </div>
-                  <div class="fm-result__meta">
-                    <span class="fm-tag fm-tag--kind">${translate(ENTRY_KINDS.find(({ kind }) => kind === entry.kind)?.label || 'Other')}</span>
-                    ${entry.kind !== 'resource' && entry.type && entry.type !== entry.name && entry.type !== 'Extension' && html`
-                      <span class="fm-tag">${entry.type}</span>
-                    `}
-                    ${entry.level && html`
-                      <span class="fm-tag" title=${translate('Level {level}', { level: entry.level })}>L${entry.level}</span>
-                    `}
-                    ${pattern !== 'other' && html`
-                      <span class="fm-tag">${translate(WORKFLOW_PATTERNS.find(item => item.pattern === pattern).label)}</span>
-                    `}
-                    ${entry.package?.name && html`
-                      <span class="fm-result__package">${entry.package.name}@${entry.package.version}</span>
-                    `}
-                  </div>
-                </div>
-              `;
-            })}
-          </div>
-        `)}
-      </div>
-    </div>
-  `;
+  return h('div', { class: 'fm-search' },
+    showFilters && h('fieldset', { class: 'fm-filters' },
+      h('legend', null, translate('Filter')),
+      filterRow(translate('Level'), translate('Level'),
+        FHIR_LEVELS.map(({ level, label: levelLabel }) => chip({
+          pressed: levels.includes(level),
+          onClick: () => setLevels(current => toggle(current, level)),
+          text: String(level),
+          title: translate(`Level {level}: ${levelLabel}`, { level })
+        }))
+      ),
+      filterRow(translate('Workflow pattern'), translate('Workflow'),
+        WORKFLOW_PATTERNS.map(({ pattern, label: patternLabel }) => chip({
+          pressed: patterns.includes(pattern),
+          onClick: () => setPatterns(current => toggle(current, pattern)),
+          text: translate(patternLabel),
+          title: pattern === 'other'
+            ? translate('Definitions that follow no workflow pattern')
+            : translate('Workflow pattern: {pattern}', { pattern: translate(patternLabel) })
+        }))
+      ),
+      showKindFilter && filterRow(translate('Kind'), translate('Kind'),
+        ENTRY_KINDS.filter(({ kind }) => availableKinds.includes(kind)).map(({ kind, label: kindLabel }) => chip({
+          pressed: kinds.includes(kind),
+          onClick: () => setKinds(current => toggle(current, kind)),
+          text: translate(kindLabel),
+          title: translate('Kind: {kind}', { kind: translate(kindLabel) })
+        }))
+      ),
+      h('div', { class: 'fm-filter-row fm-filter-row--selects' },
+        fhirVersions.length > 1 && h('label', { class: 'fm-inline-field' },
+          h('span', null, translate('FHIR version')),
+          h('select', {
+            class: 'bio-properties-panel-input',
+            value: selectedFhirVersion,
+            onChange: (event) => setFhirVersion(event.target.value)
+          },
+            h('option', { value: '' }, translate('All versions')),
+            fhirVersions.map(version =>
+              h('option', { value: version }, getFhirReleaseLabel(version), ' (', version, ')')
+            )
+          )
+        ),
+        h('label', { class: 'fm-inline-field' },
+          h('span', null, translate('Group by')),
+          h('select', {
+            class: 'bio-properties-panel-input',
+            value: groupBy,
+            onChange: (event) => { setGroupBy(event.target.value); setActiveIndex(0); }
+          },
+            GROUP_BY_OPTIONS.map(option =>
+              h('option', { value: option.value }, translate(option.label))
+            )
+          )
+        )
+      )
+    ),
+    h('label', { class: 'bio-properties-panel-label', for: inputId }, label),
+    h('input', {
+      ref: inputRef,
+      id: inputId,
+      class: 'bio-properties-panel-input fm-search__input',
+      type: 'text',
+      role: 'combobox',
+      'aria-autocomplete': 'list',
+      'aria-expanded': ordered.length ? 'true' : 'false',
+      'aria-controls': listId,
+      'aria-activedescendant': active >= 0 ? optionId(active) : undefined,
+      'aria-busy': busy ? 'true' : undefined,
+      autocomplete: 'off',
+      spellcheck: false,
+      placeholder: translate('Name, title, type or URL'),
+      value: text,
+      onInput: (event) => setText(event.target.value),
+      onKeyDown: handleKeyDown
+    }),
+    h('div', { class: 'fm-hint fm-search__status', role: 'status', 'aria-live': 'polite' }, statusText),
+    h('div', { id: listId, class: 'fm-results', role: 'listbox', 'aria-label': translate('Search results') },
+      groups.map(group => h('div', {
+        class: 'fm-results__group',
+        role: 'group',
+        'aria-label': group.label ? translate(group.label, group.replacements) : undefined
+      },
+        group.label && h('div', { class: 'fm-results__group-label', 'aria-hidden': 'true' },
+          translate(group.label, group.replacements)
+        ),
+        group.entries.map(entry => {
+          optionIndex += 1;
+          const index = optionIndex;
+          const pattern = getWorkflowPatternKey(entry);
+          const title = getEntryLabel(entry);
+          return h('div', {
+            id: optionId(index),
+            class: `fm-result ${index === active ? 'fm-result--active' : ''}`,
+            role: 'option',
+            'aria-selected': index === active ? 'true' : 'false',
+            ref: (node) => { optionRefs.current[index] = node; },
+            onMouseMove: () => { if (index !== active) setActiveIndex(index); },
+            onMouseDown: (event) => event.preventDefault(),
+            onClick: () => onSelect(entry)
+          },
+            h('div', { class: 'fm-result__title' },
+              h('code', { class: 'fm-code' }, entry.name || entry.type),
+              title && title !== entry.name && h('span', { class: 'fm-result__text' }, title)
+            ),
+            h('div', { class: 'fm-result__meta' },
+              h('span', { class: 'fm-tag fm-tag--kind' },
+                translate(ENTRY_KINDS.find(({ kind }) => kind === entry.kind)?.label || 'Other')
+              ),
+              entry.kind !== 'resource' && entry.type && entry.type !== entry.name && entry.type !== 'Extension'
+                && h('span', { class: 'fm-tag' }, entry.type),
+              entry.level && h('span', { class: 'fm-tag', title: translate('Level {level}', { level: entry.level }) },
+                'L',
+                entry.level
+              ),
+              pattern !== 'other' && h('span', { class: 'fm-tag' },
+                translate(WORKFLOW_PATTERNS.find(item => item.pattern === pattern).label)
+              ),
+              entry.package?.name && h('span', { class: 'fm-result__package' },
+                entry.package.name,
+                '@',
+                entry.package.version
+              )
+            )
+          );
+        })
+      ))
+    )
+  );
 }

@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { ToggleSwitchEntry } from '@bpmn-io/properties-panel';
 import { useService } from 'bpmn-js-properties-panel';
@@ -35,12 +35,12 @@ export function ShowAsCommentEntry(props) {
     return null;
   }
 
-  return html`<${ToggleSwitchEntry}
-    id=${id}
-    element=${element}
-    label=${translate('Show FHIR mappings as BPMN comments')}
-    inline=${true}
-    getValue=${() => visibility.isVisible()}
-    setValue=${(value) => visibility.setVisible(value)}
-  />`;
+  return h(ToggleSwitchEntry, {
+    id,
+    element,
+    label: translate('Show FHIR mappings as BPMN comments'),
+    inline: true,
+    getValue: () => visibility.isVisible(),
+    setValue: (value) => visibility.setVisible(value)
+  });
 }

@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
@@ -185,136 +185,119 @@ export function MappingListEntry(props) {
     run('remove', () => removeMapping(element, mapping, ctx));
   }
 
-  return html`
-    <div class="fhir-mapping" data-entry-id=${id} ref=${rootRef}>
-      ${mappings.length > 0 && html`
-        <ul class="fm-mapping-list" aria-label=${translate('FHIR mappings')}>
-          ${mappings.map((mapping, index) => {
-            const key = keyOf(mapping, index);
-            const isExpanded = key === expandedId;
-            const name = mapping.resourceType || getCanonicalShortName(mapping.profile) || key;
-            const release = getFhirReleaseLabel(mapping.fhirVersion);
-            const dangling = hasDanglingAnnotationRef(mapping, annotationIds);
-            const extensionCount = (mapping.extensions || []).length;
-            const elementCount = (mapping.elements || []).length;
-            const detailsId = `${id}-${index}-details`;
-            return html`
-              <li class="fm-mapping ${isExpanded ? 'fm-mapping--expanded' : ''}">
-                <div class="fm-mapping__header">
-                  <code class="fm-code fm-mapping__type">${name}</code>
-                  ${release && html`<span class="fm-tag">${release}</span>`}
-                  ${mapping.kind === 'profile' && html`<span class="fm-tag fm-tag--kind">${translate('Profile')}</span>`}
-                  ${mapping.role && html`<span class="fm-tag">${mapping.role}</span>`}
-                  ${dangling && html`
-                    <span
-                      class="fm-warning"
-                      role="img"
-                      aria-label=${translate('Warning: an element mapping refers to a missing terminology annotation')}
-                      title=${translate('An element mapping refers to a missing terminology annotation')}
-                    >⚠</span>
-                  `}
-                  <button
-                    type="button"
-                    class="fm-mapping__edit"
-                    aria-expanded=${isExpanded ? 'true' : 'false'}
-                    aria-controls=${detailsId}
-                    aria-label=${translate(isExpanded ? 'Close mapping {name}' : 'Edit mapping {name}', { name })}
-                    onClick=${() => { setActionError(''); setExpandedId(isExpanded ? null : key); }}
-                  >${isExpanded ? translate('Close') : translate('Edit')}</button>
-                  <button
-                    type="button"
-                    class="fm-icon-button"
-                    aria-label=${translate('Remove mapping {name}', { name })}
-                    title=${translate('Remove')}
-                    onClick=${() => handleRemove(mapping)}
-                  >×</button>
-                </div>
-                ${mapping.label && mapping.label !== name && html`
-                  <div class="fm-mapping__label">${mapping.label}</div>
-                `}
-                ${mapping.profile && html`
-                  <div class="fm-mapping__profile" title=${mapping.profile}>${mapping.profile}</div>
-                `}
-                ${!isExpanded && (extensionCount > 0 || elementCount > 0) && html`
-                  <div class="fm-mapping__counts">
-                    ${[
-                      extensionCount > 0 && translate('{count} extension(s)', { count: extensionCount }),
-                      elementCount > 0 && translate('{count} element mapping(s)', { count: elementCount })
-                    ].filter(Boolean).join(' · ')}
-                  </div>
-                `}
-                <div id=${detailsId} hidden=${!isExpanded}>
-                  ${isExpanded && html`
-                    <${MappingDetails}
-                      key=${key}
-                      id=${`${id}-${index}`}
-                      mapping=${mapping}
-                      apply=${(patch) => run('update', () => updateMapping(element, mapping, patch, ctx)) !== false}
-                      catalog=${catalog}
-                      canSearchExtensions=${canSearch && availableKinds.includes('extension')}
-                      annotations=${annotations}
-                      searchOptions=${searchOptions}
-                      translate=${translate}
-                      eventBus=${eventBus}
-                      element=${element}
-                    />
-                  `}
-                </div>
-              </li>
-            `;
-          })}
-        </ul>
-      `}
+  function renderMapping(mapping, index) {
+    const key = keyOf(mapping, index);
+    const isExpanded = key === expandedId;
+    const name = mapping.resourceType || getCanonicalShortName(mapping.profile) || key;
+    const release = getFhirReleaseLabel(mapping.fhirVersion);
+    const dangling = hasDanglingAnnotationRef(mapping, annotationIds);
+    const extensionCount = (mapping.extensions || []).length;
+    const elementCount = (mapping.elements || []).length;
+    const detailsId = `${id}-${index}-details`;
 
-      ${mappings.length === 0 && !adding && html`
-        <div class="fm-empty">${translate('No FHIR mapping yet.')}</div>
-      `}
+    return h('li', { class: `fm-mapping ${isExpanded ? 'fm-mapping--expanded' : ''}` },
+      h('div', { class: 'fm-mapping__header' },
+        h('code', { class: 'fm-code fm-mapping__type' }, name),
+        release && h('span', { class: 'fm-tag' }, release),
+        mapping.kind === 'profile' && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
+        mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
+        dangling && h('span', {
+          class: 'fm-warning',
+          role: 'img',
+          'aria-label': translate('Warning: an element mapping refers to a missing terminology annotation'),
+          title: translate('An element mapping refers to a missing terminology annotation')
+        }, '⚠'),
+        h('button', {
+          type: 'button',
+          class: 'fm-mapping__edit',
+          'aria-expanded': isExpanded ? 'true' : 'false',
+          'aria-controls': detailsId,
+          'aria-label': translate(isExpanded ? 'Close mapping {name}' : 'Edit mapping {name}', { name }),
+          onClick: () => { setActionError(''); setExpandedId(isExpanded ? null : key); }
+        }, isExpanded ? translate('Close') : translate('Edit')),
+        h('button', {
+          type: 'button',
+          class: 'fm-icon-button',
+          'aria-label': translate('Remove mapping {name}', { name }),
+          title: translate('Remove'),
+          onClick: () => handleRemove(mapping)
+        }, '×')
+      ),
+      mapping.label && mapping.label !== name && h('div', { class: 'fm-mapping__label' }, mapping.label),
+      mapping.profile && h('div', { class: 'fm-mapping__profile', title: mapping.profile }, mapping.profile),
+      !isExpanded && (extensionCount > 0 || elementCount > 0) && h('div', { class: 'fm-mapping__counts' },
+        [
+          extensionCount > 0 && translate('{count} extension(s)', { count: extensionCount }),
+          elementCount > 0 && translate('{count} element mapping(s)', { count: elementCount })
+        ].filter(Boolean).join(' · ')
+      ),
+      h('div', { id: detailsId, hidden: !isExpanded },
+        isExpanded && h(MappingDetails, {
+          key,
+          id: `${id}-${index}`,
+          mapping,
+          apply: (patch) => run('update', () => updateMapping(element, mapping, patch, ctx)) !== false,
+          catalog,
+          canSearchExtensions: canSearch && availableKinds.includes('extension'),
+          annotations,
+          searchOptions,
+          translate,
+          eventBus,
+          element
+        })
+      )
+    );
+  }
 
-      ${!adding && html`
-        <button
-          ref=${addButtonRef}
-          type="button"
-          class="fm-button fm-add-button"
-          disabled=${!canSearch}
-          onClick=${() => { setActionError(''); setAdding(true); }}
-        >${translate('+ Add mapping')}</button>
-        ${!canSearch && html`
-          <div class="fm-hint">${translate('No FHIR catalog is configured; mappings cannot be searched.')}</div>
-        `}
-      `}
+  return h('div', { class: 'fhir-mapping', 'data-entry-id': id, ref: rootRef },
+    mappings.length > 0 && h('ul', { class: 'fm-mapping-list', 'aria-label': translate('FHIR mappings') },
+      mappings.map(renderMapping)
+    ),
 
-      ${adding && canSearch && html`
-        <div class="fm-add">
-          <${PropertiesPanelErrorEntry}
-            id=${FHIR_MAPPING_SEARCH_ENTRY_ID}
-            className="fm-add__search"
-            localError=${searchError}
-          >
-            <${CatalogSearch}
-              id=${`${id}-search`}
-              catalog=${catalog}
-              kinds=${availableKinds}
-              label=${translate('Search FHIR resources and profiles')}
-              defaultFhirVersion=${config.fhirVersion}
-              debounceMs=${searchOptions.debounceMs}
-              limit=${searchOptions.limit}
-              translate=${translate}
-              eventBus=${eventBus}
-              element=${element}
-              onError=${setSearchError}
-              onSelect=${handleSelect}
-              onCancel=${closeSearch}
-            />
-          <//>
-          <button type="button" class="fm-button" onClick=${closeSearch}>${translate('Cancel')}</button>
-        </div>
-      `}
+    mappings.length === 0 && !adding && h('div', { class: 'fm-empty' }, translate('No FHIR mapping yet.')),
 
-      <${PropertiesPanelErrorEntry}
-        id=${id}
-        localError=${actionError}
-        suppressError=${searchError && entryError === searchError ? searchError : undefined}
-      />
-    </div>
-  `;
+    !adding && h(Fragment, null,
+      h('button', {
+        ref: addButtonRef,
+        type: 'button',
+        class: 'fm-button fm-add-button',
+        disabled: !canSearch,
+        onClick: () => { setActionError(''); setAdding(true); }
+      }, translate('+ Add mapping')),
+      !canSearch && h('div', { class: 'fm-hint' },
+        translate('No FHIR catalog is configured; mappings cannot be searched.')
+      )
+    ),
+
+    adding && canSearch && h('div', { class: 'fm-add' },
+      h(PropertiesPanelErrorEntry, {
+        id: FHIR_MAPPING_SEARCH_ENTRY_ID,
+        className: 'fm-add__search',
+        localError: searchError
+      },
+        h(CatalogSearch, {
+          id: `${id}-search`,
+          catalog,
+          kinds: availableKinds,
+          label: translate('Search FHIR resources and profiles'),
+          defaultFhirVersion: config.fhirVersion,
+          debounceMs: searchOptions.debounceMs,
+          limit: searchOptions.limit,
+          translate,
+          eventBus,
+          element,
+          onError: setSearchError,
+          onSelect: handleSelect,
+          onCancel: closeSearch
+        })
+      ),
+      h('button', { type: 'button', class: 'fm-button', onClick: closeSearch }, translate('Cancel'))
+    ),
+
+    h(PropertiesPanelErrorEntry, {
+      id,
+      localError: actionError,
+      suppressError: searchError && entryError === searchError ? searchError : undefined
+    })
+  );
 }

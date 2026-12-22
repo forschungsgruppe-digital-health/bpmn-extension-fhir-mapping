@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
@@ -153,82 +153,84 @@ export function PackagesEntry(props) {
     }
   }
 
-  return html`
-    <div class="fm-packages fhir-mapping" data-entry-id=${id}>
-      <div class="fm-packages__version">
-        <span class="bio-properties-panel-label">${translate('FHIR version')}</span>
-        <span class="fm-chip fm-chip--static">${release === config.fhirVersion
-          ? config.fhirVersion
-          : `${release} (${config.fhirVersion})`}</span>
-      </div>
-      ${!catalog && html`
-        <div class="fm-hint">${translate('No FHIR catalog is configured; mappings cannot be searched.')}</div>
-      `}
-      ${catalog && html`
-        <div class="bio-properties-panel-label" id=${`${id}-list-label`}>${translate('FHIR packages')}</div>
-        ${packages.length > 0 ? html`
-          <ul class="fm-packages__list" aria-labelledby=${`${id}-list-label`}>
-            ${packages.map(pkg => html`
-              <li class="fm-packages__item">
-                <code>${pkg.name}@${pkg.version}</code>
-                ${pkg.fhirVersion && html`
-                  <span class="fm-chip fm-chip--static">${getFhirReleaseLabel(pkg.fhirVersion)}</span>
-                `}
-              </li>
-            `)}
-          </ul>
-        ` : html`<div class="fm-hint">${translate('No FHIR package is loaded.')}</div>`}
-        ${loadErrors.length > 0 && html`
-          <ul class="fm-packages__errors" aria-label=${translate('FHIR packages that could not be loaded')}>
-            ${loadErrors.map(issue => html`
-              <li class="fm-hint fm-warning">
-                ${translate('Could not load {name}@{version}: {message}', {
-                  name: issue.name,
-                  version: issue.version,
-                  message: issue.message || translate('unknown error')
-                })}
-              </li>
-            `)}
-          </ul>
-        `}
-      `}
-      ${canLoad && html`
-        <form class="fm-packages__load" onSubmit=${handleLoad} aria-label=${translate('Load FHIR package')}>
-          <div class="fm-field">
-            <label class="bio-properties-panel-label" for=${`${id}-name`}>${translate('Package name')}</label>
-            <input
-              id=${`${id}-name`}
-              class="bio-properties-panel-input"
-              type="text"
-              autocomplete="off"
-              spellcheck=${false}
-              placeholder="hl7.fhir.us.core"
-              value=${name}
-              disabled=${busy}
-              onInput=${(event) => setName(event.target.value)}
-            />
-          </div>
-          <div class="fm-field">
-            <label class="bio-properties-panel-label" for=${`${id}-version`}>${translate('Package version')}</label>
-            <input
-              id=${`${id}-version`}
-              class="bio-properties-panel-input"
-              type="text"
-              autocomplete="off"
-              spellcheck=${false}
-              placeholder=${translate('latest')}
-              value=${version}
-              disabled=${busy}
-              onInput=${(event) => setVersion(event.target.value)}
-            />
-          </div>
-          <button type="submit" class="fm-button" disabled=${busy} aria-busy=${busy ? 'true' : undefined}>
-            ${busy ? translate('Loading…') : translate('Load package')}
-          </button>
-        </form>
-        <div class="fm-hint" role="status" aria-live="polite">${status}</div>
-      `}
-      <${PropertiesPanelErrorEntry} id=${id} localError=${error} />
-    </div>
-  `;
+  return h('div', { class: 'fm-packages fhir-mapping', 'data-entry-id': id },
+    h('div', { class: 'fm-packages__version' },
+      h('span', { class: 'bio-properties-panel-label' }, translate('FHIR version')),
+      h('span', { class: 'fm-chip fm-chip--static' }, release === config.fhirVersion
+        ? config.fhirVersion
+        : `${release} (${config.fhirVersion})`)
+    ),
+    !catalog && h('div', { class: 'fm-hint' },
+      translate('No FHIR catalog is configured; mappings cannot be searched.')
+    ),
+    catalog && h(Fragment, null,
+      h('div', { class: 'bio-properties-panel-label', id: `${id}-list-label` }, translate('FHIR packages')),
+      packages.length > 0
+        ? h('ul', { class: 'fm-packages__list', 'aria-labelledby': `${id}-list-label` },
+          packages.map(pkg => h('li', { class: 'fm-packages__item' },
+            h('code', null, pkg.name, '@', pkg.version),
+            pkg.fhirVersion && h('span', { class: 'fm-chip fm-chip--static' },
+              getFhirReleaseLabel(pkg.fhirVersion)
+            )
+          ))
+        )
+        : h('div', { class: 'fm-hint' }, translate('No FHIR package is loaded.')),
+      loadErrors.length > 0 && h('ul', {
+        class: 'fm-packages__errors',
+        'aria-label': translate('FHIR packages that could not be loaded')
+      },
+        loadErrors.map(issue => h('li', { class: 'fm-hint fm-warning' },
+          translate('Could not load {name}@{version}: {message}', {
+            name: issue.name,
+            version: issue.version,
+            message: issue.message || translate('unknown error')
+          })
+        ))
+      )
+    ),
+    canLoad && h(Fragment, null,
+      h('form', {
+        class: 'fm-packages__load',
+        onSubmit: handleLoad,
+        'aria-label': translate('Load FHIR package')
+      },
+        h('div', { class: 'fm-field' },
+          h('label', { class: 'bio-properties-panel-label', for: `${id}-name` }, translate('Package name')),
+          h('input', {
+            id: `${id}-name`,
+            class: 'bio-properties-panel-input',
+            type: 'text',
+            autocomplete: 'off',
+            spellcheck: false,
+            placeholder: 'hl7.fhir.us.core',
+            value: name,
+            disabled: busy,
+            onInput: (event) => setName(event.target.value)
+          })
+        ),
+        h('div', { class: 'fm-field' },
+          h('label', { class: 'bio-properties-panel-label', for: `${id}-version` }, translate('Package version')),
+          h('input', {
+            id: `${id}-version`,
+            class: 'bio-properties-panel-input',
+            type: 'text',
+            autocomplete: 'off',
+            spellcheck: false,
+            placeholder: translate('latest'),
+            value: version,
+            disabled: busy,
+            onInput: (event) => setVersion(event.target.value)
+          })
+        ),
+        h('button', {
+          type: 'submit',
+          class: 'fm-button',
+          disabled: busy,
+          'aria-busy': busy ? 'true' : undefined
+        }, busy ? translate('Loading…') : translate('Load package'))
+      ),
+      h('div', { class: 'fm-hint', role: 'status', 'aria-live': 'polite' }, status)
+    ),
+    h(PropertiesPanelErrorEntry, { id, localError: error })
+  );
 }

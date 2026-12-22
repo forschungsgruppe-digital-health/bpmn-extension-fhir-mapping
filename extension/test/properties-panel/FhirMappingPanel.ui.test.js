@@ -14,7 +14,7 @@ const serviceState = vi.hoisted(() => ({ current: {} }));
 
 vi.mock('bpmn-js-properties-panel', () => mockUseService(serviceState));
 vi.mock('@bpmn-io/properties-panel/preact/hooks', () => import('preact/hooks'));
-// One Preact for the components (src/properties-panel/html.js), the hooks and the test renderer.
+// One Preact for the components, the hooks and the test renderer.
 vi.mock('@bpmn-io/properties-panel/preact', () => import('preact'));
 vi.mock('@bpmn-io/properties-panel', () => mockPropertiesPanel(serviceState));
 

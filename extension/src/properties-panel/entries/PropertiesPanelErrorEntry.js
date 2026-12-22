@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { h } from '@bpmn-io/properties-panel/preact';
 import { useError } from '@bpmn-io/properties-panel';
 
 /**
@@ -29,13 +29,11 @@ export function PropertiesPanelErrorEntry({
     return null;
   }
 
-  return html`
-    <div
-      class=${`${className} bio-properties-panel-entry ${error ? 'has-error' : ''}`.trim()}
-      data-entry-id=${id}
-    >
-      ${children}
-      ${error && html`<div class="bio-properties-panel-error" role="alert">${error}</div>`}
-    </div>
-  `;
+  return h('div', {
+    class: `${className} bio-properties-panel-entry ${error ? 'has-error' : ''}`.trim(),
+    'data-entry-id': id
+  },
+    children,
+    error && h('div', { class: 'bio-properties-panel-error', role: 'alert' }, error)
+  );
 }
