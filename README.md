@@ -13,6 +13,13 @@ targets*: this task produces an `Observation`, this data object is a
 All mappings are stored as standard BPMN 2.0 `extensionElements` in the `fm:`
 namespace, so BPMN tools that do not know the extension keep the model intact.
 
+> **Not for production use — AI-generated working basis.** This extension was
+> created by *vibe coding* with an AI coding agent, not by *augmented coding*:
+> the code, tests and documentation were generated largely autonomously and
+> have not been reviewed line by line by a human developer. The repository is
+> a working basis and an internal test of the research group. Do not use it in
+> production or in any clinical setting.
+
 > **Status: early development.** No version has been published. The XML format
 > is [proposed, not yet accepted](docs/adr/0002-namespace-prefix-and-moddle-shape.md)
 > and may still change. See [Status](#status) for what exists today.
