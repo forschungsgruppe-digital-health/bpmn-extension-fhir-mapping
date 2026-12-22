@@ -66,6 +66,8 @@ describe('FHIR versions', () => {
   it('names releases and recognises supported versions', () => {
     expect(['4.0.1', '4.0.0', '4.0', '4.3.0', 'R5', '3.0.2', '6.0.0-ballot2', 'nonsense', undefined].map(getFhirReleaseLabel))
       .toEqual(['R4', 'R4', 'R4', 'R4B', 'R5', 'STU3', 'R6', undefined, undefined]);
+    // The version comes from a diagram and may be the name of an object member.
+    expect(getFhirReleaseLabel('constructor')).toBeUndefined();
     expect(getFhirRelease('R4B')).toMatchObject({ fhirVersion: '4.3.0', corePackage: 'hl7.fhir.r4b.core' });
     expect(getFhirRelease('nonsense')).toBeUndefined();
     expect(isSupportedFhirVersion('5.0.0')).toBe(true);

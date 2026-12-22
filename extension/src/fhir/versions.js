@@ -32,7 +32,7 @@ const RELEASES = /** @type {Array<FhirRelease & { series: string[] }>} */ ([
 ]);
 
 /** Labels of releases without a known core package, by major.minor; for display only. */
-const OTHER_LABELS = { '1.0': 'DSTU2', '3.0': 'STU3', '6.0': 'R6' };
+const OTHER_LABELS = { __proto__: null, '1.0': 'DSTU2', '3.0': 'STU3', '6.0': 'R6' };
 
 const VERSION_PATTERN = /^(\d+\.\d+)(\.\d+(?:-[0-9A-Za-z.-]+)?)?$/;
 
