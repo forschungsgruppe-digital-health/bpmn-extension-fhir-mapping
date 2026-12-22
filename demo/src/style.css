@@ -228,6 +228,13 @@ body {
   color: var(--accent);
 }
 
+.packages button[aria-disabled='true'] {
+  border-color: var(--border);
+  color: var(--text);
+  cursor: default;
+  opacity: 0.6;
+}
+
 .toolbar button.primary,
 .export-dialog button.primary {
   border-color: var(--accent);

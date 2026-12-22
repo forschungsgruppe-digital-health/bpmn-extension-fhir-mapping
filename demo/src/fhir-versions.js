@@ -33,6 +33,7 @@ export function connectFhirVersions({ services, eventBus, setStatus }) {
   const text = document.querySelector('#packages-text');
   const retry = document.querySelector('#packages-retry');
   let wasLoading = false;
+  let retrying = false;
 
   async function setVersions(versions) {
     try {
@@ -79,10 +80,16 @@ export function connectFhirVersions({ services, eventBus, setStatus }) {
     const name = pkg => `${pkg.name} ${pkg.version}`;
     const pending = packages.filter(pkg => pkg.status === 'loading');
     const failed = packages.filter(pkg => pkg.status === 'failed');
+    const hadFocus = document.activeElement === retry;
     loading.hidden = status === 'ready';
     loading.classList.toggle('packages--failed', status === 'failed');
     progress.hidden = status !== 'loading';
-    retry.hidden = status === 'loading';
+    // The button stays while it is at work: hidden, it would lose the keyboard focus.
+    retry.hidden = status === 'loading' && !retrying;
+    retry.textContent = retrying ? 'Loading…' : 'Retry';
+    if (retrying) retry.setAttribute('aria-disabled', 'true');
+    else retry.removeAttribute('aria-disabled');
+    if (loading.hidden && hadFocus) buttons.querySelector('button')?.focus();
 
     if (status === 'loading') {
       // The browser does not report the size of what is under way, so the bar counts packages.
@@ -112,7 +119,13 @@ export function connectFhirVersions({ services, eventBus, setStatus }) {
     showPackages(state);
   }
 
-  retry.addEventListener('click', () => services.catalog.retry());
+  retry.addEventListener('click', async () => {
+    if (retrying) return;
+    retrying = true;
+    await services.catalog.retry();
+    retrying = false;
+    showPackages(services.catalog.getLoadState());
+  });
   eventBus.on('fhirMapping.packages.changed', event => {
     if (event.loadState) show(event.loadState);
     // The form in the properties panel loaded a package.
