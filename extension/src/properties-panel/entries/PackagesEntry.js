@@ -120,6 +120,7 @@ export function PackagesEntry(props) {
 
   async function handleLoad(event) {
     event?.preventDefault?.();
+    if (busy) return;
     // Without a version the catalog resolves the newest stable release.
     const reference = { name: name.trim(), version: version.trim() || 'latest' };
     setStatus('');
@@ -240,7 +241,7 @@ export function PackagesEntry(props) {
             spellcheck: false,
             placeholder: 'hl7.fhir.us.core',
             value: name,
-            disabled: busy,
+            readOnly: busy,
             onInput: (event) => setName(event.target.value)
           })
         ),
@@ -254,14 +255,15 @@ export function PackagesEntry(props) {
             spellcheck: false,
             placeholder: translate('latest'),
             value: version,
-            disabled: busy,
+            readOnly: busy,
             onInput: (event) => setVersion(event.target.value)
           })
         ),
+        // Disabled controls lose the focus, so while loading they only refuse.
         h('button', {
           type: 'submit',
           class: 'fm-button',
-          disabled: busy,
+          'aria-disabled': busy ? 'true' : undefined,
           'aria-busy': busy ? 'true' : undefined
         }, busy ? translate('Loading…') : translate('Load package'))
       ),

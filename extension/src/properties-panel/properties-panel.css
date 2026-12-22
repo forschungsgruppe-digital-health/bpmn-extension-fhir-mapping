@@ -123,7 +123,8 @@
   cursor: default;
 }
 
-.fhir-mapping .fm-button[aria-disabled="true"] {
+.fhir-mapping .fm-button[aria-disabled="true"],
+.fhir-mapping input[readonly] {
   opacity: 0.6;
 }
 
@@ -161,7 +162,7 @@
   cursor: pointer;
 }
 
-.fhir-mapping .fm-button:hover:not(:disabled) {
+.fhir-mapping .fm-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--fm-hover-surface);
 }
 

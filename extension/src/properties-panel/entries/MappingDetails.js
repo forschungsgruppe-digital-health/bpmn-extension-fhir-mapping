@@ -12,37 +12,37 @@ import { CatalogSearch } from './CatalogSearch.js';
 import { useFocusRestore } from './useFocusRestore.js';
 
 /**
- * What the core package of the mapping's FHIR version says about its types,
- * once it is loaded.
+ * What the loaded packages say about the type of a mapping.
  *
  * @param {object} [catalog] - FHIR catalog.
+ * @param {string} [type] - Resource type of the mapping.
  * @param {string} [fhirVersion] - FHIR version of the mapping.
  * @param {object} loadState - Load state of the catalog; asks again when it changes.
- * @returns {import('../../core/types.js').FhirReleaseFacts | undefined} The
+ * @returns {import('../../core/types.js').FhirTypeFacts | undefined} The
  *   facts; `undefined` while, or because, the catalog does not have them.
  */
-function useReleaseFacts(catalog, fhirVersion, loadState) {
+function useTypeFacts(catalog, type, fhirVersion, loadState) {
   const [ known, setKnown ] = useState({});
 
   useEffect(() => {
-    if (!fhirVersion || typeof catalog?.getReleaseFacts !== 'function') return undefined;
+    if (!type || !fhirVersion || typeof catalog?.getTypeFacts !== 'function') return undefined;
     const controller = new AbortController();
     const store = facts => {
-      if (!controller.signal.aborted) setKnown({ catalog, fhirVersion, facts });
+      if (!controller.signal.aborted) setKnown({ catalog, type, fhirVersion, facts });
     };
-    // Without the core package there are no suggestions; that is not an error here.
-    catalog.getReleaseFacts(fhirVersion, { signal: controller.signal }).then(store, () => store(undefined));
+    // Without the package there are no suggestions; that is not an error here.
+    catalog.getTypeFacts(type, { fhirVersion, signal: controller.signal }).then(store, () => store(undefined));
     return () => controller.abort();
-  }, [ catalog, fhirVersion, loadState ]);
+  }, [ catalog, type, fhirVersion, loadState ]);
 
-  return known.catalog === catalog && known.fhirVersion === fhirVersion ? known.facts : undefined;
+  return known.catalog === catalog && known.type === type && known.fhirVersion === fhirVersion ? known.facts : undefined;
 }
 
 /** The data types a value can have: those of the element or, for an unknown path, of the resource type. */
-function suggestValueTypes(facts, resourceType, path) {
-  const element = facts?.getElement(path);
-  const elements = element ? [ element ] : facts?.getType(resourceType)?.elements || [];
-  return [ ...new Set(elements.flatMap(({ types }) => types.map(({ code }) => code))) ].sort();
+function suggestValueTypes(typeFacts, path) {
+  const elements = typeFacts?.elements || [];
+  const element = elements.find(candidate => candidate.path === path);
+  return [ ...new Set((element ? [ element ] : elements).flatMap(({ types }) => types.map(({ code }) => code))) ].sort();
 }
 
 /**
@@ -61,7 +61,7 @@ function fieldLabel(controlId, text) {
  */
 function CommitInput({ id, label, value, placeholder, list, onCommit }) {
   const [ draft, setDraft ] = useState(value || '');
-  // Browsers fire `change` on Enter and again on blur; commit a text once.
+  // Leaving the field after Enter must not commit the same text again.
   const committed = useRef(value || '');
 
   useEffect(() => {
@@ -91,7 +91,12 @@ function CommitInput({ id, label, value, placeholder, list, onCommit }) {
       placeholder,
       value: draft,
       onInput: (event) => setDraft(event.target.value),
-      onChange: commit
+      // Not `onChange`: bpmn-js-properties-panel loads preact/compat, which
+      // turns that into an `input` listener, and every keystroke into a step.
+      onBlur: commit,
+      onKeyDown: (event) => {
+        if (event.key === 'Enter' && !event.isComposing) commit(event);
+      }
     })
   );
 }
@@ -119,11 +124,10 @@ export function MappingDetails(props) {
   } = props;
   const data = toMappingData(mapping);
   const { loadState } = useCatalogState(catalog, eventBus);
-  const facts = useReleaseFacts(catalog, data.fhirVersion, loadState);
-  const typeFacts = facts?.getType(data.resourceType);
-  // Most mappings bind the code of a resource; not every type has one.
-  const codePath = `${data.resourceType}.code`;
-  const defaultPath = data.resourceType && (!typeFacts || facts.getElement(codePath)) ? codePath : '';
+  const typeFacts = useTypeFacts(catalog, data.resourceType, data.fhirVersion, loadState);
+  // Most mappings bind the code of a resource. Not every type has one, so it is
+  // proposed only when the package that defines the type says so.
+  const defaultPath = typeFacts?.elements.find(({ path }) => path === `${data.resourceType}.code`)?.path || '';
   const examplePath = defaultPath || typeFacts?.elements[0]?.path || translate('Type.element');
 
   const [ extensionSearch, setExtensionSearch ] = useState(false);
@@ -487,7 +491,7 @@ export function MappingDetails(props) {
                 onInput: (event) => setElementForm(current => ({ ...current, valueType: event.target.value }))
               }),
               h('datalist', { id: `${id}-value-types` },
-                suggestValueTypes(facts, data.resourceType, elementForm.path.trim())
+                suggestValueTypes(typeFacts, elementForm.path.trim())
                   .map(type => h('option', { value: type }))
               )
             )

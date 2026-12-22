@@ -20,8 +20,11 @@ import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 /** @typedef {import('../../core/types.js').FhirCatalogMatch} FhirCatalogMatch */
 /** @typedef {import('../../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
 
-/** @type {{ entries: FhirCatalogMatch[], total: number | undefined, facets: FhirCatalogFacets | undefined, done: boolean }} */
-const NOTHING_FOUND = { entries: [], total: undefined, facets: undefined, done: false };
+/**
+ * @type {{ entries: FhirCatalogMatch[], total: number | undefined, facets: FhirCatalogFacets | undefined, revision: number | undefined }}
+ *   `revision` is the state of the catalog that was searched; `undefined` before the first result.
+ */
+const NOTHING_FOUND = { entries: [], total: undefined, facets: undefined, revision: undefined };
 const keyOf = entry => [ entry.url || entry.name, entry.fhirVersion, entry.package?.name ].join('|');
 
 /**
@@ -129,11 +132,11 @@ export function CatalogSearch(props) {
       }
       const { entries, total } = await catalog.search({ ...query, limit }, options);
       if (requestId !== sequence.current) return;
-      setFound({ entries, total, facets, done: true });
+      setFound({ entries, total, facets, revision });
       reportError('');
     } catch (searchError) {
       if (requestId !== sequence.current) return;
-      setFound({ ...NOTHING_FOUND, done: true });
+      setFound({ ...NOTHING_FOUND, revision });
       eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: searchError, operation: 'search' });
       reportError(translate('The FHIR catalog search failed: {message}', {
         message: searchError?.message || translate('unknown error')
@@ -223,8 +226,10 @@ export function CatalogSearch(props) {
   }
 
   function getStatusText() {
-    if (busy) return translate('Searching…');
-    if (error || !found.done) return '';
+    // A result of the catalog as it was before is not announced as that of the catalog as it is.
+    const outdated = found.revision !== undefined && found.revision !== revision;
+    if (busy || outdated) return translate('Searching…');
+    if (error || found.revision === undefined) return '';
     const loading = loadState.status === 'loading' ? translate('FHIR packages are still loading…') : '';
     const summary = getResultSummary(ordered.length, found.total);
     if (summary) return [ translate(summary.template, summary.replacements), loading ].filter(Boolean).join(' · ');

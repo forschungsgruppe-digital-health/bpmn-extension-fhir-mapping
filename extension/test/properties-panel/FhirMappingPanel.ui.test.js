@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { h } from 'preact';
+// As in bpmn-js-properties-panel: it changes which DOM events the handlers listen to.
+import 'preact/compat';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/preact';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMappingConfig } from '../../src/config/mapping-config.js';
@@ -8,7 +10,7 @@ import { MAPPING_ROLES } from '../../src/core/roles.js';
 import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import { createFhirPackageIndex } from '../../src/fhir/index.js';
-import { SYNTHETIC_IG, structureDefinition, syntheticIgResources } from '../fhir/helpers/packages.js';
+import { SYNTHETIC_IG, structureDefinition, syntheticIgResources, typeDefinition } from '../fhir/helpers/packages.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { FM_NS, MT_NS, createModdle, setup } from '../helpers/moddle.js';
 import { mockPropertiesPanel, mockUseService, translate } from '../helpers/properties-panel-mocks.js';
@@ -614,6 +616,15 @@ describe('FHIR mapping properties panel', () => {
       return { context, view };
     }
 
+    /** Type a text key by key, then leave the field. */
+    function edit(label, text) {
+      const input = screen.getByLabelText(label);
+      for (let length = 0; length <= text.length; length++) {
+        fireEvent.input(input, { target: { value: text.slice(0, length) } });
+      }
+      fireEvent.focusOut(input);
+    }
+
     const openEditor = (name = 'Observation') =>
       fireEvent.click(screen.getByRole('button', { name: `Edit mapping ${name}` }));
 
@@ -628,12 +639,14 @@ describe('FHIR mapping properties panel', () => {
 
       fireEvent.input(screen.getByLabelText('Label'), { target: { value: 'Synthetic vital sign' } });
       expect(mappingsOf(context)[0].label).toBe('Observation'); // not before the field is left
-      fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Synthetic vital sign' } });
-      fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Synthetic vital sign' } });
+      expect(context.commandStack._stackIdx).toBe(0);
+      fireEvent.keyDown(screen.getByLabelText('Label'), { key: 'Enter', isComposing: true }); // of an input method
+      expect(context.commandStack._stackIdx).toBe(0);
+      fireEvent.keyDown(screen.getByLabelText('Label'), { key: 'Enter' });
+      expect(mappingsOf(context)[0].label).toBe('Synthetic vital sign');
+      fireEvent.focusOut(screen.getByLabelText('Label')); // nothing new
       fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
-      fireEvent.change(screen.getByLabelText('Profile (canonical URL)'), {
-        target: { value: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign' }
-      });
+      edit('Profile (canonical URL)', 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign');
       fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'profile' } });
 
       expect(mappingsOf(context)[0]).toMatchObject({
@@ -648,11 +661,30 @@ describe('FHIR mapping properties panel', () => {
         expect(context.commandStack.canUndo()).toBe(true);
         context.commandStack.undo();
       }
+      expect(context.commandStack._stackIdx).toBe(0); // only the mapping itself is left
       expect(await xmlOf(context)).toBe(before);
       await waitFor(() => expect(screen.getByLabelText('Label').value).toBe('Observation'));
       // Clearing a field removes the attribute.
-      fireEvent.change(screen.getByLabelText('Label'), { target: { value: '' } });
+      edit('Label', '');
       expect(mappingsOf(context)[0].label).toBeUndefined();
+    });
+
+    it('does not carry an unfinished text over to another element', async () => {
+      const context = createContext();
+      // Without ids nothing but the element tells the two mappings apart.
+      const xml = '<fm:mappings><fm:mapping resourceType="Observation" fhirVersion="4.0.1" /></fm:mappings>';
+      const other = { ...context.element, id: 'Task_Other', businessObject: await importTask(context, xml) };
+      const first = { ...context.element, businessObject: await importTask(context, xml) };
+      const view = render(h(MappingListEntry, { element: first }));
+      openEditor();
+      const input = screen.getByLabelText('Label');
+      fireEvent.input(input, { target: { value: 'Unfinished' } });
+
+      view.rerender(h(MappingListEntry, { element: other }));
+      expect(input.isConnected).toBe(false);
+      expect(screen.queryByLabelText('Label')?.value || '').toBe('');
+      fireEvent.focusOut(input); // some browsers send it when a field is removed
+      expect(getMappings(other)[0].label).toBeUndefined();
     });
 
     it('rejects an invalid edit with a message and leaves the model unchanged', async () => {
@@ -834,7 +866,7 @@ describe('FHIR mapping properties panel', () => {
         const catalog = createFixtureCatalog();
         await renderWithMapping(data, { catalog });
         openEditor(name);
-        await act(() => catalog.getReleaseFacts('4.0.1'));
+        await act(() => catalog.getTypeFacts('Observation'));
         fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
       };
       await openForm();
@@ -849,6 +881,28 @@ describe('FHIR mapping properties panel', () => {
       await openForm({ resourceType: 'Patient', label: 'Patient' }, 'Patient');
       expect(screen.getByLabelText('Element path').value).toBe('');
       expect(screen.getByLabelText('Element path').placeholder).toMatch(/^Patient\./);
+    });
+
+    it('suggests what another loaded package says about a type of its own', async () => {
+      const vet = createFhirPackageIndex({ name: 'example.vet', version: '1.0.0', fhirVersions: [ '4.0.1' ] }, [
+        typeDefinition('VetVisit', [ { path: 'code', type: [ { code: 'CodeableConcept' } ] }, { path: 'note', type: [ { code: 'Annotation' } ] } ]),
+        typeDefinition('VetRitual', [ { path: 'steps', type: [ { code: 'string' } ] } ])
+      ]);
+      const suggestions = (label) => [ ...screen.getByLabelText(label).list.options ].map(option => option.value);
+      for (const [ type, value, paths, valueTypes ] of [
+        [ 'VetVisit', 'VetVisit.code', [ 'VetVisit.code', 'VetVisit.note' ], [ 'CodeableConcept' ] ],
+        [ 'VetRitual', '', [ 'VetRitual.steps' ], [ 'string' ] ]
+      ]) {
+        const catalog = createFixtureCatalog({ config: { packages: [ 'example.vet@1.0.0' ] }, indexes: [ vet ] });
+        await renderWithMapping({ resourceType: type, packageName: 'example.vet', packageVersion: '1.0.0' }, { catalog });
+        openEditor(type);
+        await act(() => catalog.getTypeFacts(type));
+        fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+        await waitFor(() => expect(suggestions('Element path')).toEqual(paths));
+        expect(screen.getByLabelText('Element path').value).toBe(value);
+        expect(suggestions('Value type')).toEqual(valueTypes);
+        cleanup();
+      }
     });
 
     it.each([
@@ -867,7 +921,8 @@ describe('FHIR mapping properties panel', () => {
       expect(screen.getByText('9.9.9', { selector: 'dd' })).not.toBeNull();
       expect(screen.getByText('(not loaded)').parentElement.textContent).toBe('example.not.loaded@1.0.0 (not loaded)');
       fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
-      expect(screen.getByLabelText('Element path').value).toBe('SyntheticFutureThing.code');
+      // Nobody says whether the type has a code.
+      expect(screen.getByLabelText('Element path').value).toBe('');
 
       fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
       expect(mappingsOf(context)[0].role).toBe('output');
@@ -891,12 +946,14 @@ describe('FHIR mapping properties panel', () => {
       // Without terminology annotations only a fixed value can be bound.
       expect(screen.getByLabelText('Bound to').value).toBe('value');
       expect(screen.getByRole('option', { name: 'Terminology annotation' }).disabled).toBe(true);
-      expect(screen.getByLabelText('Element path').value).toBe('Observation.code');
 
       fireEvent.click(screen.getByRole('button', { name: 'Add element mapping' }));
-      expect((await screen.findByRole('alert')).textContent).toBe('Enter a value.');
+      expect((await screen.findByRole('alert')).textContent).toBe('Enter a FHIR element path, for example Type.element.');
 
       fireEvent.input(screen.getByLabelText('Element path'), { target: { value: 'Observation.status' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add element mapping' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Enter a value.'));
+
       fireEvent.input(screen.getByLabelText('Value'), { target: { value: 'final' } });
       fireEvent.input(screen.getByLabelText('Value type'), { target: { value: 'code' } });
       fireEvent.click(screen.getByRole('button', { name: 'Add element mapping' }));
@@ -930,7 +987,7 @@ describe('FHIR mapping properties panel', () => {
 
         fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
         expect(screen.getByLabelText('Bound to').value).toBe('annotation');
-        expect(screen.getByLabelText('Element path').value).toBe('Observation.code');
+        fireEvent.input(screen.getByLabelText('Element path'), { target: { value: 'Observation.code' } });
         const select = screen.getByLabelText('Terminology annotation');
         expect([ ...select.options ].map(option => option.textContent.trim()))
           .toEqual([ 'mt-ann-1 – Synthetic vital sign', 'mt-ann-2 – Synthetic second' ]);
@@ -1063,8 +1120,59 @@ describe('FHIR mapping properties panel', () => {
         .toBe('Could not load synthetic.missing.ig@9.9.9: Synthetic registry failure');
       expect(context.errors).toHaveLength(1);
       expect(context.errors[0]).toMatchObject({ element: context.element, error: failure, operation: 'loadPackage' });
-      expect(screen.getByRole('button', { name: 'Load package' }).disabled).toBe(false);
+      expect(screen.getByRole('button', { name: 'Load package' }).getAttribute('aria-disabled')).toBeNull();
       expect(screen.getByLabelText('Package name').value).toBe('synthetic.missing.ig');
+    });
+
+    it('keeps the focus in the form while a package loads, and loads it once', async () => {
+      const catalog = createStubCatalog({ loadable: true });
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+      const name = screen.getByLabelText('Package name');
+      for (const fails of [ false, true ]) {
+        let finish;
+        catalog.loadPackage.mockReset().mockImplementation(() => new Promise((resolve, reject) => {
+          finish = () => (fails ? reject(new Error('Synthetic registry failure')) : resolve({}));
+        }));
+        fireEvent.input(name, { target: { value: 'synthetic.second.ig' } });
+        name.focus();
+        fireEvent.submit(view.container.querySelector('form')); // Enter in the field
+        const submit = await screen.findByRole('button', { name: 'Loading…' });
+        expect([ submit.getAttribute('aria-disabled'), submit.getAttribute('aria-busy') ]).toEqual([ 'true', 'true' ]);
+        expect(name.readOnly).toBe(true);
+        // A browser takes the focus from a control that gets disabled.
+        expect(view.container.querySelectorAll(':disabled')).toHaveLength(0);
+        fireEvent.submit(view.container.querySelector('form'));
+        expect(catalog.loadPackage).toHaveBeenCalledTimes(1);
+
+        await act(async () => finish());
+        await waitFor(() => expect(submit.getAttribute('aria-disabled')).toBeNull());
+        expect(name.readOnly).toBe(false);
+        expect(document.activeElement).toBe(name);
+      }
+    });
+
+    it('does not announce an outdated search result when packages arrive', async () => {
+      const catalog = createStatefulCatalog({ status: 'loading' });
+      const entries = [];
+      catalog.search.mockImplementation(async () => ({ entries: [ ...entries ], total: entries.length }));
+      const context = createContext({ catalog });
+      const view = render(h(MappingListEntry, { element: context.element }));
+      fireEvent.click(screen.getByRole('button', { name: '+ Add mapping' }));
+      const status = view.container.querySelector('.fm-search__status');
+      await waitFor(() => expect(status.textContent).toBe('FHIR packages are still loading…'));
+
+      const announced = [];
+      const observer = new MutationObserver(() => announced.push(status.textContent));
+      observer.observe(status, { childList: true, characterData: true, subtree: true });
+      entries.push({
+        name: 'Observation', type: 'Observation', kind: 'resource', fhirVersion: '4.0.1', workflowPattern: null,
+        url: 'http://hl7.org/fhir/StructureDefinition/Observation', package: { name: 'hl7.fhir.r4.core', version: '4.0.1' }
+      });
+      catalog.change({ status: 'ready' });
+      await waitFor(() => expect(options()).toHaveLength(1));
+      observer.disconnect();
+      expect(new Set(announced)).toEqual(new Set([ 'Searching…', '1 result(s)' ]));
     });
 
     it('loads the newest release without a version and reports what the catalog loaded', async () => {

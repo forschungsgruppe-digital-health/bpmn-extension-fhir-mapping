@@ -256,7 +256,8 @@ export function MappingListEntry(props) {
       ),
       h('div', { id: detailsId, hidden: !isExpanded },
         isExpanded && h(MappingDetails, {
-          key,
+          // a text being edited stays with its element; mappings without id are numbered per element
+          key: `${element.id}|${key}`,
           id: `${id}-${index}`,
           mapping,
           apply: (patch) => run('update', () => updateMapping(element, mapping, patch, ctx)) !== false,
