@@ -5,6 +5,7 @@
  * Used by:
  *   - tools/lint-bpmn.mjs        (import)
  *   - tools/moddle-roundtrip.mjs (import)
+ *   - tools/validate-xsd-ext.mjs (import)
  *   - tools/validate-xsd.sh      (CLI: `node tools/bpmn-files.mjs`)
  *
  * Behaviour:
@@ -21,9 +22,10 @@
  *   node tools/bpmn-files.mjs            # print discovered files, one per line
  *   node tools/bpmn-files.mjs a.bpmn b   # echo the given files; exit 1 if one is missing
  */
-import { readdirSync, existsSync, realpathSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -102,15 +104,7 @@ export function resolveBpmnFilesOrExit(tool, argv = []) {
   }
 }
 
-function isMain() {
-  try {
-    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   // Tolerate a consumer closing the pipe early (e.g. `| head`).
   process.stdout.on('error', (e) => {
     if (e && e.code === 'EPIPE') process.exit(0);

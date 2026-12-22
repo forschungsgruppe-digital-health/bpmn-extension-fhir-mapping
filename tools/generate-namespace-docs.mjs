@@ -21,7 +21,8 @@ import {
   writeFileSync
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const descriptorPath = join(repoRoot, 'extension/src/moddle/fhir-mapping.json');
@@ -184,7 +185,7 @@ function stageArtifacts(descriptor) {
   console.log(`Staged namespace artifacts in ${publicPath}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   const modes = process.argv.slice(2);
   if (modes.length > 1 || (modes[0] && !['--check', '--stage'].includes(modes[0]))) {
     console.error('Usage: node tools/generate-namespace-docs.mjs [--check|--stage]');

@@ -34,9 +34,10 @@
  *
  * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
  */
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { BpmnModdle } from 'bpmn-moddle';
 import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 
@@ -177,14 +178,6 @@ async function main(args) {
   return 0;
 }
 
-function isMain() {
-  try {
-    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   process.exit(await main(process.argv.slice(2)));
 }

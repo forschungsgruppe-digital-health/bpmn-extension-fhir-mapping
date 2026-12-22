@@ -11,8 +11,8 @@
  * the new floor.
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, relative } from 'node:path';
+import { isMain } from './lib/is-main.mjs';
 
 const DEFAULT_COVERAGE = 'docs-site/.typedoc-coverage.json';
 const DEFAULT_OUT_DIR = 'docs-site/.typedoc-out';
@@ -179,6 +179,6 @@ function cli() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   cli();
 }

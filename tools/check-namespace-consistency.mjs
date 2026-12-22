@@ -5,7 +5,8 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,7 +71,7 @@ export function checkNamespaceConsistency(root = repoRoot) {
   return { uri, errors };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   try {
     const { uri, errors } = checkNamespaceConsistency(repoRoot);
     for (const error of errors) console.error(`check-namespace: ${error}`);
