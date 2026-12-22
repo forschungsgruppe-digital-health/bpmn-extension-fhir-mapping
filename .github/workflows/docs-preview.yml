@@ -39,6 +39,7 @@ on:
       - 'tools/generate-config-defaults.mjs'
       - 'tools/generate-version-matrix.mjs'
       - 'tools/generate-namespace-docs.mjs'
+      - 'tools/generate-conformance-resources.mjs'
       - 'tools/check-api-docs.mjs'
       - 'tools/check-doc-types.mjs'
       - 'tools/check-site-links.mjs'

@@ -1,7 +1,7 @@
 /**
  * Persistent caches for package indexes.
  *
- * A core package is a download of 12 to 17 MB; its compact index is about
+ * A core package is a download of 4.5 to 17 MB; its compact index has about
  * 640 KB. A cache keeps the index, so that the package is fetched and scanned
  * once per browser (or build machine) instead of once per page load.
  *
