@@ -82,6 +82,7 @@ returns a `FhirCatalog` with package management on top:
   the resource type of a profile, the title, the URL and finally the
   description. Every word of the query has to match. Ties are ordered resource
   before profile before extension, then by name.
+
 `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to
 the plain-data form of `fm:Mapping` and `fm:FhirExtension`.
 
@@ -240,10 +241,10 @@ definition.
 ## Workflow pattern
 
 `workflowPattern` is `definition`, `request`, `event` or `null` with the core
-packages. It is read from the StructureDefinition: the mapping with identity `workflow` on the root
-element names the pattern. The mere declaration of the mapping is not used —
-18 R4 resources (for example `CodeSystem`) declare it without mapping their
-root element.
+packages. It is read from the StructureDefinition: the mapping with identity
+`workflow` on the root element names the pattern. The mere declaration of the
+mapping is not used — 18 R4 resources (for example `CodeSystem`) declare it
+without mapping their root element.
 
 - A value the FHIR Workflow module does not know is kept as it is.
 - `Task` (and `Transport` in R5) follow two patterns. `workflowPatterns` has
@@ -259,9 +260,9 @@ root element.
 `catalog.getReleaseFacts()` tells how the first active FHIR version builds its
 types. `getReleaseFacts('R5')` does so for another release, active or not, when
 its core package is in the catalog or among the supplied `indexes`. Every
-release has facts of its own. The method makes no request
-of its own; without the core package it rejects with a `FhirPackageError` of
-kind `missing-package` that names the package.
+release has facts of its own. The method makes no request of its own; without
+the core package it rejects with a `FhirPackageError` of kind `missing-package`
+that names the package.
 
 ```js
 const facts = await catalog.getReleaseFacts();
@@ -305,9 +306,10 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 - **Versions.** An exact version needs one request. `latest` (or no version)
   and wildcards such as `5.4.x` are resolved through the version listing;
   `latest` means the newest stable version, because registries disagree about
-  their `latest` tag: on `packages2.fhir.org` it can be a ballot version. For a core package the catalog knows the answer: it is the
-  version of the release. `listFhirPackageVersions()` and
-  `resolveFhirPackageVersion()` are available on their own.
+  their `latest` tag: on `packages2.fhir.org` it can be a ballot version. For a
+  core package the catalog knows the answer: it is the version of the release.
+  `listFhirPackageVersions()` and `resolveFhirPackageVersion()` are available on
+  their own.
 - **What is read.** `package/package.json` and every JSON file directly in
   `package/` that holds a StructureDefinition, a ValueSet or a CodeSystem. The
   `resourceType` in the file decides. `package/.index.json` is deliberately
@@ -416,8 +418,11 @@ const { entries } = await catalog.search({ text: 'PlanDefinition linkId', kinds:
 
 ## Build-time indexing
 
-An application that must work offline, or must not contact a registry from the
-browser, scans the packages at build time. Two places are looked at:
+With the defaults, the browser of every user downloads the core packages from
+`packages2.fhir.org` and `packages-cdn.fhir.org` on first use, and these servers see
+the user's IP address. An application that must work offline, or must not contact
+a registry from the browser, scans the packages at build time. Two places are
+looked at:
 
 - **Installed packages.** FHIR packages are npm packages. Every one found in the
   `node_modules` folders of the project and its parent directories is scanned.
@@ -441,7 +446,7 @@ export default {
 // application code
 import indexes from 'virtual:fdh-fhir-packages';
 
-const catalog = createFhirCatalog({ indexes });
+const catalog = createFhirCatalog({ indexes, autoLoad: false });   // no request at run time
 ```
 
 `indexes` is a list of references. Each index is a chunk of its own that is

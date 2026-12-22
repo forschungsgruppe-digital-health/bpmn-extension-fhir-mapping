@@ -6,8 +6,12 @@ description: How FHIR specification and implementation-guide packages are loaded
 The catalog answers one question for the rest of the extension: *which FHIR resource types,
 profiles and extensions can a BPMN element be mapped to?* It lives in the `…/fhir` entry
 point, has no dependencies and runs in browsers and in Node.js 22. The design is recorded in
-[ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md);
-the complete reference is
+[ADR-0007](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0007-no-fhir-content-scan-packages.md)
+(no FHIR content, packages are scanned),
+[ADR-0008](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0008-several-fhir-versions-at-once.md)
+(several FHIR versions) and
+[ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md)
+(loading); the complete reference is
 [`extension/src/fhir/README.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
 
 ```js
@@ -22,7 +26,9 @@ const { entries, total } = await catalog.search({    // waits for it
 ```
 
 The extension contains no FHIR content and no list of resource types. Whatever can be
-selected was found in a package.
+selected was found in a package. With the defaults the browser downloads that package from a
+public server on first use; [Network and privacy](/privacy/) says what this discloses and how
+to avoid it.
 
 ## What a FHIR package is
 
@@ -69,9 +75,9 @@ package management on top:
 A [`FhirCatalogEntry`](/api/interfaces/fhircatalogentry/) carries the name, type, canonical
 URL, kind, the package it came from and its classification. A
 [`FhirCatalogQuery`](/api/interfaces/fhircatalogquery/) filters by free text, kind,
-category, workflow pattern, maturity, standards status, resource type, package and FHIR version. `toFhirMappingData(entry)` and
-`toFhirExtensionData(entry)` convert an entry to the data of an `fm:mapping` or an
-`fm:fhirExtension`; the properties panel uses them.
+category, workflow pattern, maturity, standards status, resource type, package and FHIR
+version. `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to the
+data of an `fm:mapping` or an `fm:fhirExtension`; the properties panel uses them.
 
 The properties panel and the export do not read packages. They talk to the catalog, so any
 object with the same contract can take its place.
@@ -81,9 +87,8 @@ object with the same contract can take its place.
 - **Automatically.** The configured packages — the core package of FHIR R4 by default — are
   loaded when the catalog is created: from the indexes your application supplies, else from
   the cache, else from the configured registry (default `https://packages2.fhir.org/packages`,
-  which redirects downloads to `https://packages-cdn.fhir.org`). The
-  archive is decompressed with the platform's `DecompressionStream` and read in memory;
-  nothing in it is executed.
+  which redirects downloads to `https://packages-cdn.fhir.org`). The archive is decompressed
+  with the platform's `DecompressionStream` and read in memory; nothing in it is executed.
 - **More packages** can be loaded at any time:
 
   ```js

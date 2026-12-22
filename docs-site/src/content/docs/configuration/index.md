@@ -70,8 +70,11 @@ For a version without a known core package, list the packages yourself. When you
 version, the core packages in `packages` decide which versions are active.
 
 The configuration lists the packages a catalog loads and scans when it is created: from the
-indexes your application supplies, from the cache, or from the `registry`. Further packages can be added later, in
-the properties panel or with `catalog.loadPackage()`; see [FHIR packages](/fhir-packages/).
+indexes your application supplies, from the cache, or from the `registry`. Further packages
+can be added later, in the properties panel or with `catalog.loadPackage()`; see
+[FHIR packages](/fhir-packages/). With the default `registry`, the browser requests every
+package that is not supplied or cached from a public server; see
+[Network and privacy](/privacy/) for sizes, hosts and how to avoid that.
 
 Every mapping records the FHIR version and the package it was selected from
 (`fhirVersion`, `packageName`, `packageVersion`). A diagram therefore stays interpretable
@@ -104,12 +107,14 @@ createDefaultFhirMappingModule(
 | `showBadges` | `true` | Draw the "FM" badge initially |
 | `showComments` | `false` | Generate BPMN comments after import when the diagram has none |
 | `showMappings` | `true` | Show the mapping list in the properties panel |
-| `showPackages` | `true` | Show the FHIR version and the package list, with the form that loads a package |
+| `showPackages` | `true` | Show the FHIR version buttons and the package list, with the form that loads a package |
 | `searchDebounceMs` | `200` | Milliseconds the search waits after the last keystroke |
 | `searchLimit` | `50` | Maximum number of search results requested |
 | `catalog` | — | A catalog to use instead of the default one |
 | `cache` | IndexedDB | Where loaded packages are kept; `false` for nowhere, or an object with `get` and `set`. With an own `fetch` nothing is kept unless you pass a cache |
-| `fetch`, `autoLoad`, `indexes`, `onError`, `loadTimeout` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
+| `indexes` | — | FHIR packages scanned [at build time](/fhir-packages/#without-a-registry-in-the-browser). They are not requested |
+| `autoLoad` | `true` | `false` forbids every request the user does not ask for |
+| `fetch`, `onError`, `loadTimeout` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
 
 When you compose the parts yourself, pass the same configuration to both:
 `createFhirCatalog({ config })` and `createFhirMappingModule({ catalog, config })`.

@@ -89,6 +89,9 @@ does not know the extension keeps the model intact.
 - **A bpmn-js application.** The package is ESM-only, ships its sources without a build
   step and has no runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
   `@bpmn-io/properties-panel` are peer dependencies supplied by your application.
+- **A decision about FHIR packages.** With the defaults, the browser of every user downloads
+  them from a public server on first use (4.5 MB for FHIR R4). You can scan them when you build
+  your application instead; see [Network and privacy](/privacy/).
 - **Synthetic or process-level data only.** A mapping describes a process definition.
   Never enter patient data or patient-specific values into a BPMN model.
 

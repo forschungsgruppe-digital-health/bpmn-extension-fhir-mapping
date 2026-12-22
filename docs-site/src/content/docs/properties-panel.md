@@ -113,7 +113,8 @@ packages (`loadPackage`), which the catalog of `createFhirCatalog()` can.
 
 Packages are fetched from the configured registry, in the browser, unless the application
 supplies them or the browser has them in its cache. These are the only requests the extension
-makes, and they carry the package name; no model content is sent.
+makes. They carry the name and version of the package and disclose the IP address of the user;
+no model content is sent. See [Network and privacy](/privacy/).
 
 ## Errors
 

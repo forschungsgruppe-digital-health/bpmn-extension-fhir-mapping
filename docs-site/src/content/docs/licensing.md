@@ -8,8 +8,8 @@ description: The licence of the package, of bpmn-js, and of the FHIR content the
 The source code is licensed under the
 [MIT License](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/LICENSE).
 
-The published package currently bundles **no third-party content** and has no runtime
-dependencies. The authoritative statement is the package's
+The published package contains **no third-party content**, in particular no content of the FHIR
+specification, and has no runtime dependencies. The authoritative statement is the package's
 [`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md),
 which is updated whenever third-party content is added to the package.
 
@@ -45,10 +45,8 @@ guide — remain under the terms of their publishers.
   from value sets a package enumerates itself; working with terminologies is the subject of
   [bpmn-extension-medical-terminology](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/licensing/).
 
-### No FHIR content in the extension
+### Indexes of FHIR packages
 
-The published package contains no FHIR content
-([`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md)).
 A package loaded at runtime is read in the user's browser, which keeps a compact index of it;
 the extension does not redistribute it. When you scan packages at build time, the indexes
 become part of **your** application: check that the licence of each package allows that.

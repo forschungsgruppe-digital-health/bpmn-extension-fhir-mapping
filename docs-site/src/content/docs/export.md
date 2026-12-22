@@ -63,7 +63,8 @@ functions are also exported from the main entry point.
 
 The export reads what it has to know about the FHIR release — element order, workflow
 patterns, allowed codes — from the [core package](/fhir-packages/) of that release. Without
-the package it fails with a `FhirPackageError` of kind `missing-package` that names it.
+the package it fails with a `FhirPackageError` of kind `missing-package` that names it. While
+the package is still loading, the export waits for it.
 
 ### Several FHIR versions in one model
 

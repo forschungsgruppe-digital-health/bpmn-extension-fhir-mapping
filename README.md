@@ -70,10 +70,10 @@ sources without a build step, and has no runtime dependencies.
 ## Quick start
 
 `createDefaultFhirMappingModule()` returns one bpmn-js module with the FHIR
-catalog (FHIR R4, loaded from the FHIR package registry and cached in the
-browser), the **FHIR mapping** group of the
-properties panel, the "FM" badge and the generated comments. Register the
-moddle descriptor next to it:
+catalog (FHIR R4 by default), the **FHIR mapping** group of the properties
+panel, the "FM" badge and the generated comments. With the defaults, the first
+use [downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it).
+Register the moddle descriptor next to it:
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -129,6 +129,46 @@ libraries and need a bundler (Vite, webpack, Rollup, esbuild). The main entry
 point, `…/fhir` and `…/export` also load in plain Node.js; this is why
 `createDefaultFhirMappingModule` is not exported from the main entry point.
 
+### FHIR packages: what is downloaded and how to avoid it
+
+The extension contains no FHIR content and no list of resource types. It scans
+FHIR packages for what can be selected and exported
+([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). **With the
+defaults, the browser of every user downloads the core package of each active
+FHIR version on first use:**
+
+| FHIR version | Package | Download | Index kept in the browser |
+|---|---|---|---|
+| R4 (default) | `hl7.fhir.r4.core` 4.0.1 | 4.5 MB | 635 kB |
+| R4B | `hl7.fhir.r4b.core` 4.3.0 | 14.4 MB | 644 kB |
+| R5 | `hl7.fhir.r5.core` 5.0.0 | 17.1 MB | 603 kB |
+
+- The requests go to `packages2.fhir.org`, which redirects to
+  `packages-cdn.fhir.org`. These third-party servers see the name of the package
+  and the IP address of the user. Nothing from the diagram is sent. A content
+  security policy has to allow both hosts.
+- The index is kept in the browser's IndexedDB, so a package is downloaded once.
+  `cache: false` turns that off.
+
+To avoid every request to a third party, scan the packages when you build your
+application:
+
+```js
+// vite.config.js
+import { fhirMappingVitePlugin } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite';
+export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] })] };
+
+// application
+import indexes from 'virtual:fdh-fhir-packages';
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: false });
+```
+
+`autoLoad: false` forbids requests the user does not ask for, and
+`showPackages: false` removes the form with which a user can load a further
+package. Without Vite, the command `fdh-fhir-index` does the same. Alternatively,
+point `registry` in the configuration to a server of your own. Details:
+[`extension/src/fhir/README.md`](extension/src/fhir/README.md#build-time-indexing).
+
 ### Read and edit mappings in code
 
 Edits go through the bpmn-js command stack, so they can be undone:
@@ -169,7 +209,7 @@ import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-exten
 
 const config = createMappingConfig({
   fhirVersions: ['R4', 'R5'],           // both core packages; the first is the default
-  packages: ['de.basisprofil.r4@1.5.0'],
+  packages: ['de.basisprofil.r4@1.5.0'], // loaded in addition
   kinds: ['resource', 'profile', 'extension'],
   includeTypes: ['bpmn:MessageFlow'],
   excludeTypes: ['bpmn:SequenceFlow']
@@ -257,11 +297,11 @@ descriptor and pre-annotated diagrams. See
 |---|---|
 | `extension/` | Published package: `src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/` |
 | `schema/` | XML Schema generated from the moddle descriptor |
-| `demo/` | Private bpmn-js demo (npm workspace, not published) |
+| `demo/` | Private bpmn-js demo (npm workspace, not published); loads FHIR packages at run time |
 | `examples/valid/`, `examples/invalid/` | Positive and negative BPMN fixtures |
 | `tools/` | Deterministic conformance and packaging checks |
 | `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
-| `docs-site/` | Documentation site (Astro + Starlight) |
+| `docs-site/` | Documentation site (Astro + Starlight), including the published FHIR extensions of the export |
 | `docker/`, `compose.yaml` | Local Docker preview of the documentation site and the demo |
 | `skills/` | Agent skills that orchestrate the checks |
 
@@ -269,7 +309,7 @@ descriptor and pre-annotated diagrams. See
 
 ```bash
 npm install --legacy-peer-deps
-npm run verify     # packages + versions + conformance + tests
+npm run verify     # packages + versions + no FHIR content + conformance + tests
 npm run dev        # demo modeler
 ```
 
@@ -285,7 +325,7 @@ to GitHub Pages once [Pages is enabled](CONTRIBUTING.md#documentation-site-and-g
 - Preview of `dev`: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/>
 
 It covers getting started, configuration, the properties panel, the diagram
-badge and comments, FHIR packages, the FHIR export, use with
+badge and comments, FHIR packages, network and privacy, the FHIR export, use with
 bpmn-extension-medical-terminology, the XML schema and namespace, and a
 generated API reference. Build it locally with `npm run docs:install` and
 `npm run docs:build`.

@@ -70,7 +70,7 @@ on task typing, and on whether a transformation can be lossless.
 | Each mapping pins FHIR version and package | [Configuration](/configuration/#fhir-versions-and-packages) |
 | Several mappings per element, each with a role | [XML schema](/schema/#content-model) |
 | Composable with terminology annotations, because a resource type alone is too coarse | [With medical terminology](/compatibility/) |
-| Export at Definition level, centred on `PlanDefinition`; one-way; losses are reported (proposed) | [FHIR export](/export/) |
+| Export at Definition level, centred on `PlanDefinition`; one-way; losses are reported | [FHIR export](/export/) |
 | Default to FHIR R4 | [Default configuration](/configuration/defaults/) |
 | No bidirectional transformation, no execution, no patient-level instances | [FHIR export](/export/#not-attempted) |
 
@@ -83,17 +83,19 @@ spec-complete mapping engine only on the JVM. A mapping here is annotation data,
 transformation logic, so a `StructureMap` would add no knowledge.
 
 The proposed outcome: the BPMN extension elements stay the only persisted form; no
-`StructureMap` or mapping-language script; a `ConceptMap` of the configured "BPMN element
-type → FHIR resource type" defaults as an optional, experimental export later.
+`StructureMap` or mapping-language script; a [`ConceptMap`](/export/#conceptmap-experimental)
+of "BPMN element type → FHIR resource type" as an optional, experimental export.
 
 ## Decisions
 
 | Decision | Status |
 | --- | --- |
-| [ADR-0003](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0003-fhir-export-target-plandefinition-bundle.md) — export target: a `Bundle` centred on `PlanDefinition` | proposed |
+| [ADR-0003](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0003-fhir-export-target-plandefinition-bundle.md) — export target: a `Bundle` centred on `PlanDefinition` | accepted |
 | [ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md) — no `StructureMap` / FML; optional `ConceptMap` export | proposed |
-| [ADR-0005](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0005-level-1-5-module-levels.md) — Level 1–5 means the front-page module levels | accepted |
-| [ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md) — package loading from the registry, bundled offline index | proposed |
+| [ADR-0005](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0005-level-1-5-module-levels.md) — Level 1–5 means the front-page module levels | superseded by ADR-0007 |
+| [ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md) — package loading from the registry without a dependency | proposed; its bundled index is superseded by ADR-0007 |
+| [ADR-0007](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0007-no-fhir-content-scan-packages.md) — no FHIR content in the extension; packages are scanned at run time or build time | accepted |
+| [ADR-0008](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0008-several-fhir-versions-at-once.md) — several FHIR versions at once, one mapping per version | accepted |
 
 The [requirements catalogue](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/requirements.md) lists every requirement, including
 those derived from this research.

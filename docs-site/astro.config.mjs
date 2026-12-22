@@ -125,6 +125,7 @@ export default defineConfig({
           { label: 'Default configuration', link: '/configuration/defaults/' },
           { label: 'Configuration options', link: '/configuration/' },
           { label: 'FHIR packages', link: '/fhir-packages/' },
+          { label: 'Network and privacy', link: '/privacy/' },
           { label: 'Properties panel', link: '/properties-panel/' },
           { label: 'Diagram: badge and comments', link: '/diagram/' },
           { label: 'FHIR export', link: '/export/' }

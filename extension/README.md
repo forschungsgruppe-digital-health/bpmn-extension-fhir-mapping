@@ -19,10 +19,10 @@ namespace.
 
 ## Use
 
-One call wires the FHIR catalog (FHIR R4, loaded from the FHIR package registry
-and cached in the browser; see [offline use](#offline-use)), the **FHIR
-mapping** group of the properties panel, the `FM` badge and the generated
-comments:
+One call wires the FHIR catalog (FHIR R4 by default), the **FHIR mapping** group
+of the properties panel, the `FM` badge and the generated comments. With the
+defaults, the first use
+[downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it):
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -49,22 +49,29 @@ await modeler.get('fhirMappingServices').setFhirVersions(['R5', 'R4']);
 ```
 
 `createDefaultFhirMappingModule(config?, options?)`: `config` takes the
-overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`, `packages`, `registry`,
-`kinds`, `targetTypes`, `includeTypes`, `excludeTypes`); `options` takes
-`showBadges`, `showComments`, `showMappings`, `showPackages`,
+overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`,
+`packages`, `registry`, `kinds`, `targetTypes`, `includeTypes`, `excludeTypes`);
+`options` takes `showBadges`, `showComments`, `showMappings`, `showPackages`,
 `searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
-`cache`, `autoLoad`, `indexes`, `onError`, `loadTimeout`. The service `fhirMappingServices` has
-`config`, `catalog`, `ready()`, `setFhirVersions(versions)`, `setFhirVersion(version)` and
-`setConfig(config, { catalog }?)`. `ready()` waits until nothing is loading any more, for
-example before an export.
+`cache`, `autoLoad`, `indexes`, `onError`, `loadTimeout`. The service
+`fhirMappingServices` has `config`, `catalog`, `ready()`,
+`setFhirVersions(versions)`, `setFhirVersion(version)` and
+`setConfig(config, { catalog }?)`. `ready()` waits until nothing is loading any
+more, for example before an export.
 
-### Offline use
+### FHIR packages: what is downloaded and how to avoid it
 
-The package contains no FHIR content. By default the browser downloads the core
-package of every configured FHIR version (R4 5 MB, R4B 14 MB, R5 17 MB) from
-`packages2.fhir.org` once, scans it and keeps the compact index (about 0.6 MB) in
-IndexedDB. An application
-that must not depend on the registry scans the packages when it is built:
+The package contains no FHIR content; it scans FHIR packages for what can be
+selected and exported. **With the defaults, the browser of every user downloads
+the core package of each active FHIR version on first use** (R4 4.5 MB, R4B
+14.4 MB, R5 17.1 MB) and keeps the compact index (about 0.6 MB) in IndexedDB. The
+requests go to `packages2.fhir.org`, which redirects to `packages-cdn.fhir.org`.
+These third-party servers see the name of the package and the user's IP address;
+nothing from the diagram is sent. A content security policy has to allow both
+hosts.
+
+To avoid every request to a third party, scan the packages when you build the
+application:
 
 ```js
 // vite.config.js
@@ -73,10 +80,12 @@ export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.
 
 // application
 import indexes from 'virtual:fdh-fhir-packages';
-createDefaultFhirMappingModule({}, { indexes, autoLoad: false });
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: false });
 ```
 
-Without Vite, `npx fdh-fhir-index --out-dir src/fhir-packages --fetch hl7.fhir.r4.core@4.0.1`
+`autoLoad: false` forbids requests the user does not ask for;
+`showPackages: false` removes the form that loads a further package. Or point
+`registry` in the configuration to a server of your own. Without Vite, `npx fdh-fhir-index --out-dir src/fhir-packages --fetch hl7.fhir.r4.core@4.0.1`
 writes the same as files. See the
 [reference](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
 
@@ -125,8 +134,8 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, ConceptMap (experimental). Loads in plain Node.js |
 | `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
-| `./fhir/node` | Node-only build-time helpers for installed FHIR packages |
-| `./vite` | Vite plugin exposing installed FHIR packages as `virtual:fdh-fhir-packages` |
+| `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
+| `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |
 | `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |
 | `./properties-panel.css` | Stylesheet for the properties panel |
 | `./types` | TypeScript declarations, including the `FhirCatalog` contract |
