@@ -454,3 +454,91 @@ body {
   border-top: 1px solid var(--divider);
   background: var(--surface);
 }
+
+/* ─── Narrow screens ───────────────────────────────────── */
+/* The panel does not fit beside the diagram: stack them and scroll the page. */
+@media (max-width: 900px) {
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .app-header {
+    gap: 6px 16px;
+  }
+
+  .app-header__subtitle,
+  .toolbar__separator {
+    display: none;
+  }
+
+  .app-header__actions {
+    gap: 6px 12px;
+  }
+
+  .field select {
+    max-width: min(260px, 60vw);
+  }
+
+  .toolbar__status {
+    flex-basis: 100%;
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .demo-notice {
+    display: block;
+    line-height: 1.4;
+  }
+
+  .demo-notice__badge {
+    float: left;
+    margin-right: 8px;
+  }
+
+  .content {
+    flex: none;
+    flex-direction: column;
+  }
+
+  /* Lower than the screen, so that there is room beside it to scroll the page:
+     a drag on the canvas moves the diagram. */
+  .diagram {
+    flex: none;
+    height: clamp(260px, 60vh, 600px);
+  }
+
+  #properties {
+    width: auto;
+    min-height: 240px;
+    overflow: visible;
+    border-top: 1px solid var(--divider);
+    border-left: 0;
+  }
+}
+
+/* On a phone the palette would take a third of the width: make it a bar above
+   the diagram. fit-diagram.js leaves room for either form. */
+@media (max-width: 500px) {
+  #canvas .djs-palette {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  #canvas .djs-palette .djs-palette-entries {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #canvas .djs-palette .group {
+    display: contents;
+  }
+
+  #canvas .djs-palette .separator {
+    display: none;
+  }
+}
