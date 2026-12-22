@@ -29,6 +29,7 @@
     "check:versions": "node tools/check-versions.mjs",
     "check:namespace": "node tools/check-namespace-consistency.mjs",
     "check:fhir-xml": "node tools/validate-fhir-xml.mjs",
+    "check:fhir-names": "node tools/check-fhir-resource-names.mjs",
     "fhir:fixtures": "node tools/generate-fhir-fixtures.mjs",
     "fhir:fixtures:check": "node tools/generate-fhir-fixtures.mjs --check",
     "fhir:smoke": "node tools/fhir-registry-smoke.mjs",
@@ -50,7 +51,7 @@
     "docs:links": "node tools/check-site-links.mjs",
     "preview:docker": "docker compose up --build --detach --wait && docker compose port preview 8080",
     "preview:docker:down": "docker compose down",
-    "verify": "npm run check:packages && npm run check:versions && npm run check:conformance && npm test",
+    "verify": "npm run check:packages && npm run check:versions && npm run check:fhir-names && npm run check:conformance && npm test",
     "validate": "npm run verify",
     "hooks:install": "node tools/setup-hooks.mjs",
     "prepare": "node tools/setup-hooks.mjs"
