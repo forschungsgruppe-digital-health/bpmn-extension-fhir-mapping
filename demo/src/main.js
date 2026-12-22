@@ -13,8 +13,8 @@ import {
 
 // The extension, wired the way a consumer wires it. The composition root
 // returns one bpmn-js module: the FHIR catalog (loads and scans the core package
-// of the configured release), the "FHIR mapping" properties-panel group, the FM
-// badges and the generated comments.
+// of every active FHIR version), the "FHIR mapping" properties-panel group, the
+// FM badges and the generated comments.
 import {
   createDefaultFhirMappingModule,
   fhirMappingModdle
@@ -24,10 +24,7 @@ import {
   exportFhirXml,
   toFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
-import {
-  SUPPORTED_FHIR_VERSIONS,
-  getFhirReleaseLabel
-} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
 
 // bpmn-extension-medical-terminology is published to GitHub Packages only and
 // is NOT a dependency of this demo. Its moddle descriptor (a copy kept with
@@ -37,6 +34,9 @@ import {
 import medicalTerminologyModdle from '../../extension/test/fixtures/medical-terminology.moddle.json';
 
 import { showExport } from './export-dialog.js';
+import { connectFhirVersions, describeVersion } from './fhir-versions.js';
+import { fitDiagram } from './fit-diagram.js';
+import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
 import referralPathway from '../../examples/valid/referral-pathway.bpmn?raw';
 import labOrder from '../../examples/valid/lab-order.bpmn?raw';
 import terminologyAndMapping from '../../examples/valid/terminology-and-fhir-mapping.bpmn?raw';
@@ -52,11 +52,14 @@ const SAMPLES = {
     label: 'Vital sign — mt: annotation bound with annotationRef',
     xml: terminologyAndMapping
   },
+  'two-fhir-versions': {
+    label: 'Two FHIR versions — tasks mapped for R4 and R5 at once',
+    xml: twoFhirVersions,
+    fhirVersions: [ '4.0.1', '5.0.0' ]
+  },
   minimal: { label: 'Minimal — one mapping', xml: minimal },
   empty: { label: 'Empty diagram' }
 };
-
-const DEFAULT_FHIR_VERSION = '4.0.1';
 
 const $ = (selector) => document.querySelector(selector);
 const statusOutput = $('#status');
@@ -72,8 +75,12 @@ const modeler = new BpmnModeler({
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
+    // The FHIR packages load when the page opens and are kept in the browser's
+    // IndexedDB. The notice in index.html names this registry and the host it
+    // redirects to; change both together.
     createDefaultFhirMappingModule({
-      fhirVersion: DEFAULT_FHIR_VERSION,
+      fhirVersions: [ 'R4' ],
+      registry: 'https://packages2.fhir.org/packages',
       // Offer profiles and extensions as well as resource types. Profiles come
       // from the packages you load; the core packages contribute a few.
       kinds: [ 'resource', 'profile', 'extension' ]
@@ -90,6 +97,8 @@ const fhirMapping = modeler.get('fhirMappingServices');
 const badges = modeler.get('fhirMappingBadgeRenderer');
 const comments = modeler.get('fhirMappingCommentVisibility');
 
+const versionControls = connectFhirVersions({ services: fhirMapping, eventBus, setStatus });
+
 let fileName = 'diagram.bpmn';
 
 // ─── Diagram: examples, open, save ───────────────────────────
@@ -97,7 +106,7 @@ let fileName = 'diagram.bpmn';
 async function openDiagram(xml, name) {
   try {
     const { warnings } = xml === undefined ? await modeler.createDiagram() : await modeler.importXML(xml);
-    modeler.get('canvas').zoom('fit-viewport');
+    fitDiagram(modeler);
     fileName = name;
     setStatus(warnings.length
       ? `Opened ${name} with ${warnings.length} import warning(s); see the browser console.`
@@ -109,9 +118,11 @@ async function openDiagram(xml, name) {
   }
 }
 
-function openSample(key) {
+async function openSample(key) {
   const sample = SAMPLES[key] || SAMPLES['referral-pathway'];
-  return openDiagram(sample.xml, sample.xml === undefined ? 'diagram.bpmn' : `${key}.bpmn`);
+  await openDiagram(sample.xml, sample.xml === undefined ? 'diagram.bpmn' : `${key}.bpmn`);
+  // An example for certain FHIR versions switches them on; that loads their core packages.
+  if (sample.fhirVersions) await versionControls.activate(sample.fhirVersions);
 }
 
 function download(content, name, type = 'application/xml') {
@@ -146,31 +157,6 @@ $('#btn-save').addEventListener('click', async () => {
   }
 });
 
-// ─── FHIR version ────────────────────────────────────────────
-
-const versionSelect = $('#fhir-version');
-for (const version of SUPPORTED_FHIR_VERSIONS) {
-  versionSelect.append(new Option(`${getFhirReleaseLabel(version)} (${version})`, version));
-}
-versionSelect.value = fhirMapping.config.fhirVersion;
-versionSelect.addEventListener('change', async () => {
-  const version = versionSelect.value;
-  versionSelect.disabled = true;
-  try {
-    // A new catalog for that release replaces the current one; packages loaded
-    // for the previous release are dropped. Mappings in the diagram keep the
-    // version they were created with.
-    await fhirMapping.setFhirVersion(version);
-    setStatus(`The catalog now offers FHIR ${getFhirReleaseLabel(version)} (${version}).`);
-  } catch (error) {
-    console.error('Failed to switch the FHIR version', error);
-    setStatus(`Could not switch to FHIR ${version}: ${error.message}`, { error: true });
-    versionSelect.value = fhirMapping.config.fhirVersion;
-  } finally {
-    versionSelect.disabled = false;
-  }
-});
-
 // ─── Badges and generated comments ───────────────────────────
 
 const badgeToggle = $('#toggle-badges');
@@ -188,57 +174,57 @@ eventBus.on([ 'fhirMapping.badges.changed', 'fhirMapping.comments.changed', 'imp
 
 // ─── Export ──────────────────────────────────────────────────
 
-function baseName() {
-  return fileName.replace(/\.(bpmn|xml)$/i, '') || 'diagram';
+/**
+ * Export one FHIR version: the one chosen beside the buttons. The export reads
+ * the structure of the release from its core package; while that is loading,
+ * the export waits for it.
+ */
+async function runExport(what, action) {
+  const version = versionControls.getExportVersion();
+  setStatus(`Exporting ${what} for FHIR ${describeVersion(version)}…`);
+  try {
+    const warnings = await action({ fhirVersion: version, catalog: fhirMapping.catalog, includeTerminology: true });
+    setStatus(`Exported ${what} for FHIR ${describeVersion(version)} with ${warnings.length} warning(s).`);
+  } catch (error) {
+    console.error(`The export of ${what} failed`, error);
+    setStatus(`The export of ${what} failed: ${error.message}`, { error: true });
+  }
 }
 
-function exportOptions() {
-  return {
-    // The export writes the release chosen above and asks the same catalog
-    // for the workflow pattern of each mapping target.
-    fhirVersion: fhirMapping.config.fhirVersion,
-    catalog: fhirMapping.catalog,
-    includeTerminology: true
-  };
+/** For example `lab-order.r4.fhir.xml`. */
+function exportName(version, suffix) {
+  const release = (getFhirReleaseLabel(version) || version).toLowerCase();
+  return `${fileName.replace(/\.(bpmn|xml)$/i, '') || 'diagram'}.${release}.${suffix}.xml`;
 }
 
-$('#btn-export-fhir').addEventListener('click', async () => {
-  try {
-    const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinitions(), exportOptions());
-    showExport({
-      title: 'Export FHIR XML',
-      summary: `Bundle with PlanDefinition and ActivityDefinition resources, FHIR ${getFhirReleaseLabel(fhirVersion)} (${fhirVersion}).`,
-      xml,
-      warnings,
-      fileName: `${baseName()}.fhir.xml`,
-      download,
-      onSelectElement: selectElement
-    });
-    setStatus(`Exported FHIR XML with ${warnings.length} warning(s).`);
-  } catch (error) {
-    console.error('FHIR export failed', error);
-    setStatus(`The FHIR export failed: ${error.message}`, { error: true });
-  }
-});
+$('#btn-export-fhir').addEventListener('click', () => runExport('FHIR XML', async (options) => {
+  const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinitions(), options);
+  showExport({
+    title: `Export FHIR XML — ${describeVersion(fhirVersion)}`,
+    summary: 'Bundle with PlanDefinition and ActivityDefinition resources. One export writes one FHIR version; '
+      + 'mappings for other versions are left out or reported.',
+    xml,
+    warnings,
+    fileName: exportName(fhirVersion, 'fhir'),
+    download,
+    onSelectElement: selectElement
+  });
+  return warnings;
+}));
 
-$('#btn-export-conceptmap').addEventListener('click', async () => {
-  try {
-    const { conceptMap, warnings, fhirVersion } = await exportConceptMap(modeler.getDefinitions(), exportOptions());
-    showExport({
-      title: 'Export ConceptMap (experimental)',
-      summary: `ConceptMap from BPMN element types to FHIR resource types, FHIR ${getFhirReleaseLabel(fhirVersion)} (${fhirVersion}). Documentation only; the extension does not read it back.`,
-      xml: toFhirXml(conceptMap, { facts: await fhirMapping.catalog.getReleaseFacts(fhirVersion) }),
-      warnings,
-      fileName: `${baseName()}.conceptmap.xml`,
-      download,
-      onSelectElement: selectElement
-    });
-    setStatus(`Exported a ConceptMap with ${warnings.length} warning(s).`);
-  } catch (error) {
-    console.error('ConceptMap export failed', error);
-    setStatus(`The ConceptMap export failed: ${error.message}`, { error: true });
-  }
-});
+$('#btn-export-conceptmap').addEventListener('click', () => runExport('the ConceptMap', async (options) => {
+  const { conceptMap, warnings, fhirVersion } = await exportConceptMap(modeler.getDefinitions(), options);
+  showExport({
+    title: `Export ConceptMap (experimental) — ${describeVersion(fhirVersion)}`,
+    summary: 'ConceptMap from BPMN element types to FHIR resource types. Documentation only; the extension does not read it back.',
+    xml: toFhirXml(conceptMap, { facts: await options.catalog.getReleaseFacts(fhirVersion) }),
+    warnings,
+    fileName: exportName(fhirVersion, 'conceptmap'),
+    download,
+    onSelectElement: selectElement
+  });
+  return warnings;
+}));
 
 function selectElement(id) {
   const element = modeler.get('elementRegistry').get(id);
@@ -253,11 +239,6 @@ function selectElement(id) {
 eventBus.on('fhirMapping.error', ({ operation, error }) => {
   setStatus(`FHIR mapping (${operation}): ${error?.message || 'unknown error'}`, { error: true });
 });
-eventBus.on('fhirMapping.packages.changed', (event) => {
-  if (event.package) setStatus(`Loaded FHIR package ${event.package.name}@${event.package.version}.`);
-});
-
-$('#registry-host').textContent = new URL(fhirMapping.config.registry).host;
 
 // For trying things in the browser console.
 window.modeler = modeler;

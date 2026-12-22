@@ -42,6 +42,8 @@ body {
 
 .app-header select,
 .toolbar button,
+.toolbar select,
+.packages button,
 .export-dialog button {
   font: inherit;
 }
@@ -118,6 +120,50 @@ body {
   color: var(--header-text);
 }
 
+.versions__buttons {
+  display: inline-flex;
+}
+
+.versions__buttons button {
+  padding: 3px 8px;
+  border: 1px solid hsl(225, 10%, 45%);
+  background: hsl(225, 18%, 22%);
+  color: var(--header-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.versions__buttons button + button {
+  margin-left: -1px;
+}
+
+.versions__buttons button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.versions__buttons button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.versions__buttons button[aria-pressed='true'] {
+  background: var(--header-text);
+  color: var(--header);
+  font-weight: 600;
+}
+
+.versions__buttons button[aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
+
+.versions__buttons button[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* The default for new mappings, when several versions are on. */
+.versions__buttons button[data-default] {
+  text-decoration: underline;
+}
+
 /* ─── Toolbar ──────────────────────────────────────────── */
 .toolbar {
   display: flex;
@@ -149,7 +195,23 @@ body {
   color: var(--danger);
 }
 
+.toolbar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.toolbar select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
+}
+
 .toolbar button,
+.packages button,
 .export-dialog button {
   padding: 4px 12px;
   border: 1px solid var(--border);
@@ -160,6 +222,7 @@ body {
 }
 
 .toolbar button:hover,
+.packages button:hover,
 .export-dialog button:hover {
   border-color: var(--accent);
   color: var(--accent);
@@ -185,6 +248,45 @@ body {
   color: var(--accent);
   font-family: var(--font-mono);
   text-decoration: underline;
+}
+
+/* ─── FHIR packages under way ──────────────────────────── */
+/* Over the canvas: the page does not move when the loading begins or ends. */
+.packages {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 8px hsla(225, 20%, 20%, 0.2);
+  transform: translateX(-50%);
+  /* From the browser's cache the packages are there at once; do not flash. */
+  animation: packages-appear 0s 200ms both;
+}
+
+@keyframes packages-appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+.packages__progress {
+  flex: none;
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.packages--failed {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* ─── Notice ───────────────────────────────────────────── */
@@ -231,9 +333,14 @@ body {
   min-height: 0;
 }
 
-#canvas {
+.diagram {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+#canvas {
+  height: 100%;
 }
 
 #properties {

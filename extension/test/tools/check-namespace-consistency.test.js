@@ -1,6 +1,5 @@
 import {
   cpSync,
-  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -34,9 +33,7 @@ describe('namespace consistency check', () => {
       cpSync(join(repoRoot, file), join(root, file));
     }
     cpSync(join(repoRoot, 'examples'), join(root, 'examples'), { recursive: true });
-    if (existsSync(join(repoRoot, 'demo/public'))) {
-      cpSync(join(repoRoot, 'demo/public'), join(root, 'demo/public'), { recursive: true });
-    }
+    cpSync(join(repoRoot, 'demo/src'), join(root, 'demo/src'), { recursive: true });
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));

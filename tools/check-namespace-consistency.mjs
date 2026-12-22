@@ -43,7 +43,7 @@ export function checkNamespaceConsistency(root = repoRoot) {
     // docs/ is a lint and roundtrip root (tools/bpmn-files.mjs), so its
     // diagrams are namespace-checked as well.
     ...walkBpmn(root, 'docs'),
-    ...walkBpmn(root, 'demo/public')
+    ...walkBpmn(root, 'demo/src')
   ];
   for (const file of bpmnFiles) {
     const xml = read(file);
