@@ -105,6 +105,31 @@ link-checked:
 bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site
 ```
 
+### Local preview in Docker
+
+The same tree can be built and served in a container, without Node.js on the host:
+
+```bash
+npm run preview:docker        # docker compose up --build --detach --wait
+npm run preview:docker:down   # docker compose down
+```
+
+| URL | Content |
+| --- | --- |
+| `http://localhost:8090/bpmn-extension-fhir-mapping/` | This site |
+| `http://localhost:8090/bpmn-extension-fhir-mapping/api/` | API reference |
+| `http://localhost:8090/bpmn-extension-fhir-mapping/demo/` | Demo modeler |
+
+The image runs `tools/build-site-tree.sh` with the base path of the release site and serves
+the result with an unprivileged nginx on `127.0.0.1`. Set `PREVIEW_PORT` to use another
+host port.
+
+:::note[A preview, not a deployment]
+Nothing is published. Only the checked-out branch is built, so there is no `/preview/dev/`
+tree, and because the build context has no git directory the pages show no "Last updated"
+date.
+:::
+
 ### The API documentation gate
 
 Every exported symbol needs a summary, typed parameters and a `@category`. `npm run

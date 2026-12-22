@@ -5,6 +5,13 @@ A [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
 targets. Mappings are stored as standard BPMN `extensionElements` in the `fm:`
 namespace.
 
+> **Not for production use — AI-generated working basis.** This extension was
+> created by *vibe coding* with an AI coding agent, not by *augmented coding*:
+> the code, tests and documentation were generated largely autonomously and
+> have not been reviewed line by line by a human developer. It is a working
+> basis and an internal test of the research group. Do not use it in
+> production or in any clinical setting.
+
 > **Status: early development.** The package is not published yet and the XML
 > format is still a proposal. See the
 > [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)

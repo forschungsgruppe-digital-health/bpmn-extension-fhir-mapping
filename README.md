@@ -13,6 +13,13 @@ targets*: this task produces an `Observation`, this data object is a
 All mappings are stored as standard BPMN 2.0 `extensionElements` in the `fm:`
 namespace, so BPMN tools that do not know the extension keep the model intact.
 
+> **Not for production use — AI-generated working basis.** This extension was
+> created by *vibe coding* with an AI coding agent, not by *augmented coding*:
+> the code, tests and documentation were generated largely autonomously and
+> have not been reviewed line by line by a human developer. The repository is
+> a working basis and an internal test of the research group. Do not use it in
+> production or in any clinical setting.
+
 > **Status: early development.** No version has been published. The XML format
 > is [proposed, not yet accepted](docs/adr/0002-namespace-prefix-and-moddle-shape.md)
 > and may still change. See [Status](#status) for what exists today.
@@ -247,6 +254,7 @@ descriptor and pre-annotated diagrams. See
 | `tools/` | Deterministic conformance and packaging checks |
 | `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
 | `docs-site/` | Documentation site (Astro + Starlight) |
+| `docker/`, `compose.yaml` | Local Docker preview of the documentation site and the demo |
 | `skills/` | Agent skills that orchestrate the checks |
 
 ## Development
@@ -273,6 +281,20 @@ badge and comments, FHIR packages, the FHIR export, use with
 bpmn-extension-medical-terminology, the XML schema and namespace, and a
 generated API reference. Build it locally with `npm run docs:install` and
 `npm run docs:build`.
+
+To look at the site and the demo without Node.js on the host, start the local
+preview in Docker:
+
+```bash
+npm run preview:docker        # or: docker compose up --build --detach --wait
+npm run preview:docker:down   # or: docker compose down
+```
+
+It serves the tree of the checked-out branch at
+<http://localhost:8090/bpmn-extension-fhir-mapping/>, with the demo under
+`/demo/` and the API reference under `/api/`. This is a preview on your machine,
+bound to `127.0.0.1`, not a deployment; see
+[CONTRIBUTING.md](CONTRIBUTING.md#local-preview-in-docker).
 
 In the repository:
 

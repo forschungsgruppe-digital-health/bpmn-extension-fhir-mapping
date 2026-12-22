@@ -33,6 +33,7 @@ resolves as well.
 | `tools/` | Conformance and publishing checks |
 | `docs/` | Architecture (arc42), ADRs, requirements, research, primer |
 | `docs-site/` | Documentation site (Astro + Starlight; not a workspace) |
+| `docker/`, `compose.yaml`, `.dockerignore` | Local Docker preview of the Pages tree (not a deployment) |
 
 ## Commands
 
@@ -93,6 +94,44 @@ its own branch and adds the tree of the other
 (`tools/assemble-pages-site.sh`). If the other branch has no documentation site
 yet, a placeholder page takes its place. If the build of either tree fails, the
 run fails and nothing is deployed, so the site that is live stays.
+
+### Local preview in Docker
+
+`compose.yaml` and `docker/Dockerfile` build the tree of the checked-out branch
+in a container and serve it with an unprivileged nginx. The host needs Docker
+with Compose, but no Node.js. This is a preview on your machine, not a
+deployment: nothing is pushed or published, and the port is bound to
+`127.0.0.1` only.
+
+```bash
+npm run preview:docker        # build, start, wait until it answers, print the address
+npm run preview:docker:down   # stop and remove the container
+```
+
+Without npm: `docker compose up --build --detach --wait` and
+`docker compose down`.
+
+| URL | Content |
+|---|---|
+| <http://localhost:8090/bpmn-extension-fhir-mapping/> | documentation site |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/api/> | API reference |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/demo/> | demo modeler |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1/> | namespace documents |
+| <http://localhost:8090/> | redirects to the documentation site |
+
+The tree is served below `/bpmn-extension-fhir-mapping/`, the path of the
+release site on GitHub Pages, so links and asset URLs are the published ones.
+The image is built by `tools/build-site-tree.sh`, the recipe the two Pages
+workflows run per tree, including the type gate, the API coverage gate and the
+link check; a failing gate fails the image build. Set `PREVIEW_PORT` for another
+host port (`PREVIEW_PORT=9000 npm run preview:docker`). Start the preview again
+after a change; the dependency layers are cached, the site is rebuilt.
+
+What differs from the published site: only the checked-out branch is built, so
+there is no `/preview/dev/` tree; and the build context has no git directory, so
+pages show no "Last updated" date. For the same reason the image can be built
+only while `docs-site/published-versions.json` lists no release, because the
+version matrix reads the rows of published releases from their git tags.
 
 ### What a maintainer has to enable
 
