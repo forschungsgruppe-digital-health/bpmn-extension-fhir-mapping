@@ -29,7 +29,6 @@ import {
   getDocumentation,
   is,
   isAny,
-  readMappings,
   readTerminologyAnnotations
 } from './bpmn-reader.js';
 import {
@@ -86,7 +85,7 @@ function readLane(lane, inherited, lanes) {
   const { release, warn } = env;
   const name = clean(lane.name);
   const types = [];
-  for (const mapping of readMappings(lane)) {
+  for (const mapping of env.mappingsOf(lane)) {
     const resolved = env.patternOf(mapping);
     const code = resolved.type && release.participantTypes[resolved.type];
     if (code) {
@@ -286,7 +285,7 @@ function warnThrowDefinitions(event, warn) {
 
 function applyMappings(node, action, { env, process, activityDefinitions }) {
   const { release, warn } = env;
-  const mappings = readMappings(node);
+  const mappings = env.mappingsOf(node);
   if (!mappings.length) return;
   env.consumed.add(node);
   const annotations = readTerminologyAnnotations(node);
@@ -388,7 +387,7 @@ function applyDataAssociations(node, action, env) {
   const { release, warn } = env;
   function add(reference, direction) {
     if (!reference || typeof reference !== 'object') return;
-    const mappings = readMappings(reference);
+    const mappings = env.mappingsOf(reference);
     if (!mappings.length) return;
     env.consumed.add(reference);
     const annotations = readTerminologyAnnotations(reference);
@@ -664,7 +663,7 @@ function buildScope(scope, ctx) {
     elements.filter(element => is(element, 'bpmn:FlowNode')),
     elements.filter(element => is(element, 'bpmn:SequenceFlow')),
     {
-      isMapped: node => readMappings(node).length > 0,
+      isMapped: node => env.mappingsOf(node).length > 0,
       conditionOf: (flow, source) => conditionOf(flow, source, env),
       warn: env.warn
     }
@@ -677,7 +676,7 @@ function buildScope(scope, ctx) {
 /** `meta.profile`: the `PlanDefinition` profiles mapped to the process. */
 function profilesOf(process, env) {
   let profile = [];
-  const processMappings = readMappings(process);
+  const processMappings = env.mappingsOf(process);
   if (processMappings.length) {
     env.consumed.add(process);
     for (const mapping of processMappings) {
