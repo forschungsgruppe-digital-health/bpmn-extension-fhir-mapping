@@ -1,0 +1,34 @@
+# Local preview of the GitHub Pages tree of the checked-out branch:
+# documentation site, API reference and demo, served by nginx in a container.
+# A preview on this machine only, not a deployment.
+#
+#   npm run preview:docker        build the image, start the container, wait
+#                                 until it answers, print the address
+#   npm run preview:docker:down   stop and remove the container
+#
+#   http://localhost:8090/bpmn-extension-fhir-mapping/        documentation
+#   http://localhost:8090/bpmn-extension-fhir-mapping/api/    API reference
+#   http://localhost:8090/bpmn-extension-fhir-mapping/demo/   demo
+#
+# http://localhost:8090/ redirects to the documentation. Set PREVIEW_PORT to
+# use another host port, e.g. `PREVIEW_PORT=9000 npm run preview:docker`.
+
+name: bpmn-extension-fhir-mapping-preview
+
+services:
+  preview:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: bpmn-extension-fhir-mapping-preview:local
+    ports:
+      # Loopback only: the preview is not reachable from other machines.
+      - "127.0.0.1:${PREVIEW_PORT:-8090}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"

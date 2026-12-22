@@ -71,3 +71,11 @@ Node.js 22 or later, npm workspaces, `xmllint` for the XSD checks; a
 devcontainer definition is provided. The documentation site has its own
 `package.json` and lockfile under `docs-site/` and is deliberately not an npm
 workspace, so that its dependency tree stays out of every other install.
+
+`compose.yaml` and `docker/Dockerfile` give a local preview of the published
+tree of the checked-out branch: the build stage runs
+`tools/build-site-tree.sh` on Node.js 22, the runtime stage serves the static
+result with an unprivileged nginx on `127.0.0.1:8090`, below
+`/bpmn-extension-fhir-mapping/` as on GitHub Pages. It is a development aid and
+not a deployment target; see
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md#local-preview-in-docker).

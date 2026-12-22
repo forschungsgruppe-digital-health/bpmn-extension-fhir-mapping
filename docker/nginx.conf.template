@@ -1,0 +1,39 @@
+# Static server of the local Docker preview (docker/Dockerfile).
+#
+# The Dockerfile replaces the SITE_BASE placeholder (the name between two @
+# signs) by the base path of the Pages site when the image is built. The tree
+# is served from that path, as on GitHub Pages, so every link and asset URL is
+# the one the published site uses.
+
+server {
+    listen 8080;
+    server_name localhost;
+    server_tokens off;
+
+    root /srv/preview;
+    index index.html;
+
+    # The published host port is not the container port: redirects (the one
+    # below, and the one nginx sends for a directory without a trailing slash)
+    # must not name a host or port.
+    absolute_redirect off;
+
+    # A rebuilt image shows up on reload instead of being hidden by the
+    # browser cache.
+    add_header Cache-Control "no-cache" always;
+
+    # Convenience for the preview only: GitHub Pages has no project site at
+    # the root of the host.
+    location = / {
+        return 302 @SITE_BASE@/;
+    }
+
+    # GitHub Pages serves these as XML; nginx does not know the extensions.
+    location ~ \.(xsd|bpmn)$ {
+        types { }
+        default_type application/xml;
+    }
+
+    # Unknown paths get the 404 page of the documentation site, as on Pages.
+    error_page 404 @SITE_BASE@/404.html;
+}

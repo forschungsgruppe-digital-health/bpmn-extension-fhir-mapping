@@ -247,6 +247,7 @@ descriptor and pre-annotated diagrams. See
 | `tools/` | Deterministic conformance and packaging checks |
 | `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
 | `docs-site/` | Documentation site (Astro + Starlight) |
+| `docker/`, `compose.yaml` | Local Docker preview of the documentation site and the demo |
 | `skills/` | Agent skills that orchestrate the checks |
 
 ## Development
@@ -273,6 +274,20 @@ badge and comments, FHIR packages, the FHIR export, use with
 bpmn-extension-medical-terminology, the XML schema and namespace, and a
 generated API reference. Build it locally with `npm run docs:install` and
 `npm run docs:build`.
+
+To look at the site and the demo without Node.js on the host, start the local
+preview in Docker:
+
+```bash
+npm run preview:docker        # or: docker compose up --build --detach --wait
+npm run preview:docker:down   # or: docker compose down
+```
+
+It serves the tree of the checked-out branch at
+<http://localhost:8090/bpmn-extension-fhir-mapping/>, with the demo under
+`/demo/` and the API reference under `/api/`. This is a preview on your machine,
+bound to `127.0.0.1`, not a deployment; see
+[CONTRIBUTING.md](CONTRIBUTING.md#local-preview-in-docker).
 
 In the repository:
 
