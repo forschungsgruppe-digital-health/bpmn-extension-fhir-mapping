@@ -118,6 +118,10 @@
             "link": "/api/interfaces/fhircatalogentry/"
           },
           {
+            "label": "FhirCatalogLoadState",
+            "link": "/api/interfaces/fhircatalogloadstate/"
+          },
+          {
             "label": "FhirCatalogQuery",
             "link": "/api/interfaces/fhircatalogquery/"
           },
@@ -138,8 +142,16 @@
             "link": "/api/interfaces/fhirmappingdata/"
           },
           {
+            "label": "FhirPackageCache",
+            "link": "/api/interfaces/fhirpackagecache/"
+          },
+          {
             "label": "FhirPackageRef",
             "link": "/api/interfaces/fhirpackageref/"
+          },
+          {
+            "label": "FhirReleaseFacts",
+            "link": "/api/interfaces/fhirreleasefacts/"
           },
           {
             "label": "MappingContext",
