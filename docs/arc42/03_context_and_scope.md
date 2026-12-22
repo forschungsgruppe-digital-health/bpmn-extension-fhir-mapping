@@ -49,7 +49,7 @@ graph TB
 |---|---|---|---|
 | BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available |
 | bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | available; composition root `createDefaultFhirMappingModule` (`…/modeler`) |
-| FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition` JSON) | available; optional, the core packages are bundled |
+| FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition`, `ValueSet` and `CodeSystem` JSON) | available; not needed when the application supplies the packages it scanned at build time |
 | FHIR XML export | outbound | FHIR XML | available (R4, R4B; R5 experimental) |
 | `mt:` data of bpmn-extension-medical-terminology | read (reference by id) | BPMN `extensionElements` on the same element | available (panel binding, export) |
 

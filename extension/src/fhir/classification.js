@@ -1,211 +1,79 @@
 /**
- * Classification of FHIR resource types: specification module and module
- * level (1–5), and the pattern of the Workflow module (definition, request,
- * event).
+ * Classification of FHIR definitions, as the packages state it.
  *
- * ## Level 1–5
+ * The extension has no classification of its own. What a list can be grouped
+ * and filtered by is read from the StructureDefinitions:
  *
- * "Level" means the five **module levels of the FHIR specification front
- * page** (for example <https://hl7.org/fhir/R4/index.html>). The front page
- * arranges *modules* into levels, not resources; a resource type gets the level
- * of its module. The module of a resource type comes from the curated table in
- * `data/fhir-modules.json`, which records for R4, R4B and R5 which resource
- * types each module page lists in its index and which ones the front page
- * names. `levelSource` is `module` for these.
+ * - the **category** of a resource type, from the `structuredefinition-category`
+ *   extension — the rows of the resource list of the specification, written as
+ *   group and subgroup (`Clinical.Diagnostics`);
+ * - the **workflow pattern**, from the mapping with identity `workflow` on the
+ *   root element;
+ * - the FHIR Maturity Model level and the standards status, which need no
+ *   preparation.
  *
- * Some resource types are listed by no module (38 of 146 in R4, for example
- * `Communication` or `ResearchStudy`). For them the level is derived from the
- * resource-list category that every resource StructureDefinition carries in
- * the `structuredefinition-category` extension (the rows of `resourcelist.html`):
- *
- * | Category | Level |
- * |---|---|
- * | `Foundation.Conformance`, `Foundation.Terminology`, `Foundation.Security` | 2 |
- * | other `Foundation.*` | 1 |
- * | `Base.Workflow` | 4 |
- * | other `Base.*` | 3 |
- * | `Clinical.*`, `Financial.*` | 4 |
- * | `Specialized.*` | 5 |
- *
- * This fallback is a derivation of this project, not an HL7 classification;
- * such results have no `module` and carry `levelSource: 'category-fallback'`.
- *
- * ## Workflow pattern
- *
- * The pattern is read from the StructureDefinition itself: the mapping with
- * identity `workflow` on the root element (`snapshot.element[0]`) names
- * `Definition`, `Request` or `Event`. `Task` (and `Transport` in R5) follow
- * both the request and the event pattern. The list on `workflow.html` differs
- * in two places, which {@link WORKFLOW_PATTERN_OVERRIDES} adds.
+ * None of these values is enumerated here: a value the core packages of today
+ * do not use works like any other.
  *
  * @module fhir/classification
  */
 
-import table from './data/fhir-modules.json' with { type: 'json' };
-import { getFhirReleaseLabel } from './versions.js';
-
-/** @typedef {'definition'|'request'|'event'} FhirWorkflowPattern */
-
-/**
- * Result of classifying a resource type.
- *
- * @typedef {object} FhirResourceClassification - Module and level of a resource type.
- * @property {1|2|3|4|5} [level] - Module level of the specification front page.
- * @property {string} [module] - Module title, for example `Workflow`. Absent for a fallback result.
- * @property {string} [moduleId] - Module identifier, for example `workflow`.
- * @property {'module'|'category-fallback'} [levelSource] - How `level` was determined.
- * @category FHIR catalog
- */
-
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+/** Order of the patterns of the FHIR Workflow module; other values follow them. */
 const PATTERN_ORDER = ['definition', 'request', 'event'];
 
 /**
- * The five levels of the FHIR specification front page with the sentence the
- * page uses to describe each.
+ * Bring a resource-list category into its plain form. The core packages carry
+ * some of them with escaped XML characters (`Clinical.Request &amp; Response`).
  *
- * @type {ReadonlyArray<Readonly<{ level: 1|2|3|4|5, description: string }>>}
- * @category FHIR catalog
+ * @param {unknown} category - Value of the `structuredefinition-category` extension.
+ * @returns {string | undefined} The category, or `undefined` when there is none.
  */
-export const FHIR_LEVELS = Object.freeze([1, 2, 3, 4, 5].map(level => Object.freeze({
-  level: /** @type {1|2|3|4|5} */ (level),
-  description: table.levels[level]
-})));
-
-/**
- * Workflow patterns that the list on `workflow.html` assigns but the
- * StructureDefinition of the resource does not map on its root element:
- * `MeasureReport` (all releases) and `Condition` (R5) are events. Applied only
- * when the package itself names no pattern.
- *
- * @type {Readonly<Record<string, ReadonlyArray<FhirWorkflowPattern>>>}
- * @category FHIR catalog
- */
-export const WORKFLOW_PATTERN_OVERRIDES = Object.freeze({
-  MeasureReport: Object.freeze(/** @type {FhirWorkflowPattern[]} */ (['event'])),
-  Condition: Object.freeze(/** @type {FhirWorkflowPattern[]} */ (['event']))
-});
-
-const membership = new Map();
-
-function getRelease(fhirVersion) {
-  const label = getFhirReleaseLabel(fhirVersion);
-  return label ? table.releases[label] : undefined;
-}
-
-function getMembership(fhirVersion) {
-  const label = getFhirReleaseLabel(fhirVersion);
-  const release = label && table.releases[label];
-  if (!release) return undefined;
-  if (!membership.has(label)) {
-    const byType = new Map();
-    for (const source of [release.modules, release.frontPage]) {
-      for (const [moduleId, types] of Object.entries(source)) {
-        for (const type of types) {
-          if (!byType.has(type)) byType.set(type, []);
-          if (!byType.get(type).includes(moduleId)) byType.get(type).push(moduleId);
-        }
-      }
-    }
-    membership.set(label, byType);
-  }
-  return membership.get(label);
-}
-
-function unescapeCategory(category) {
+export function normalizeCategory(category) {
   return typeof category === 'string'
-    ? category.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim()
+    ? category.replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => ENTITIES[name]).trim() || undefined
     : undefined;
 }
 
 /**
- * List the modules of the FHIR specification with their level, in front-page
- * order. Use it to label or group a level filter.
+ * Split a category into its group and subgroup at the first dot.
  *
- * @param {string} [fhirVersion] - FHIR version; `4.0.1` when omitted. The
- *   `Medication Definition` module exists from R4B on.
- * @returns {Array<{ id: string, title: string, level: 1|2|3|4|5, url: string }>} The modules.
- * @category FHIR catalog
+ * @param {string | undefined} category - Category, for example `Clinical.Diagnostics`.
+ * @returns {{ group: string, subgroup?: string } | undefined} The parts, for example
+ *   `{ group: 'Clinical', subgroup: 'Diagnostics' }`; `undefined` without a category.
  */
-export function listFhirModules(fhirVersion = '4.0.1') {
-  const release = getRelease(fhirVersion) || table.releases.R4;
-  return Object.entries(table.modules)
-    .filter(([, module]) => !module.since || release.fhirVersion >= module.since)
-    .map(([id, module]) => ({
-      id,
-      title: module.title,
-      level: /** @type {1|2|3|4|5} */ (module.level),
-      url: `${release.baseUrl}${module.page}`
-    }));
+export function splitCategory(category) {
+  if (!category) return undefined;
+  const dot = category.indexOf('.');
+  return dot > 0 && dot < category.length - 1
+    ? { group: category.slice(0, dot), subgroup: category.slice(dot + 1) }
+    : { group: category };
 }
 
 /**
- * All modules that list a resource type, in front-page order. A type can be
- * listed by several modules (`PlanDefinition`: Workflow and Clinical
- * Reasoning); {@link classifyResourceType} picks one.
+ * Compare two workflow patterns: definition, request, event, then any other in
+ * alphabetical order.
  *
- * @param {string} resourceType - FHIR resource type name.
- * @param {string} [fhirVersion] - FHIR version; `4.0.1` when omitted.
- * @returns {string[]} Module identifiers; empty when no module lists the type.
- * @category FHIR catalog
+ * @param {string} a - Pattern.
+ * @param {string} b - Pattern.
+ * @returns {number} Negative when `a` comes first.
  */
-export function getModulesOfResourceType(resourceType, fhirVersion = '4.0.1') {
-  const order = Object.keys(table.modules);
-  const modules = getMembership(fhirVersion)?.get(resourceType) || [];
-  return [...modules].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+export function compareWorkflowPatterns(a, b) {
+  const rank = pattern => (PATTERN_ORDER.includes(pattern) ? PATTERN_ORDER.indexOf(pattern) : PATTERN_ORDER.length);
+  return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 /**
- * Classify a resource type by specification module and module level.
+ * The workflow patterns a definition names, in lower case and in a fixed order.
+ * A path (`Event.basedOn`) says which part of a pattern an element stands for,
+ * not that the definition follows the pattern, and is left out.
  *
- * @param {string} resourceType - FHIR resource type name, for example `Observation`.
- * @param {string} [fhirVersion] - FHIR version of the resource type; `4.0.1` when omitted.
- * @param {object} [options] - Additional facts.
- * @param {string} [options.category] - Value of the `structuredefinition-category`
- *   extension of the resource's StructureDefinition; used when no module lists the type.
- * @returns {FhirResourceClassification} Module and level; an empty object when
- *   neither a module nor a category is known.
- * @example
- * ```js
- * classifyResourceType('ServiceRequest', '4.0.1');
- * // { level: 4, module: 'Workflow', moduleId: 'workflow', levelSource: 'module' }
- * classifyResourceType('Communication', '4.0.1', { category: 'Clinical.Request & Response' });
- * // { level: 4, levelSource: 'category-fallback' }
- * ```
- * @category FHIR catalog
+ * @param {ReadonlyArray<string>} mappings - Values of the `workflow` mappings of the root element.
+ * @returns {string[]} The patterns; empty for none.
  */
-export function classifyResourceType(resourceType, fhirVersion = '4.0.1', { category } = {}) {
-  const release = getRelease(fhirVersion);
-  const modules = getModulesOfResourceType(resourceType, fhirVersion);
-  const moduleId = modules.length > 1 ? release.primary[resourceType] || modules[0] : modules[0];
-  if (moduleId) {
-    const module = table.modules[moduleId];
-    return {
-      level: /** @type {1|2|3|4|5} */ (module.level),
-      module: module.title,
-      moduleId,
-      levelSource: 'module'
-    };
-  }
-
-  const resolved = unescapeCategory(category) || release?.categoryCorrections?.[resourceType];
-  if (!resolved) return {};
-  const level = table.categoryFallback[resolved] ?? table.categoryFallback[resolved.split('.')[0]];
-  return level ? { level: /** @type {1|2|3|4|5} */ (level), levelSource: 'category-fallback' } : {};
+export function readWorkflowPatterns(mappings) {
+  const named = mappings.flatMap(mapping => mapping.split(/[,\n]/))
+    .map(pattern => pattern.trim().toLowerCase())
+    .filter(pattern => /^[a-z][a-z0-9 _-]*$/.test(pattern));
+  return [...new Set(named)].sort(compareWorkflowPatterns);
 }
-
-/**
- * Normalise workflow patterns to the order definition, request, event and add
- * the documented overrides for a resource type.
- *
- * @param {string} resourceType - FHIR resource type name.
- * @param {ReadonlyArray<string>} [patterns] - Patterns named by the package, in any case.
- * @returns {FhirWorkflowPattern[]} The patterns the resource type follows; empty for none.
- * @category FHIR catalog
- */
-export function resolveWorkflowPatterns(resourceType, patterns = []) {
-  const named = new Set(patterns.map(pattern => String(pattern).trim().toLowerCase()));
-  const result = /** @type {FhirWorkflowPattern[]} */ (PATTERN_ORDER.filter(pattern => named.has(pattern)));
-  return result.length ? result : [...(WORKFLOW_PATTERN_OVERRIDES[resourceType] || [])];
-}
-
-export { unescapeCategory as normalizeResourceCategory };

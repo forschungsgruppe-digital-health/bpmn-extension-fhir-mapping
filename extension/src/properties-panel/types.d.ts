@@ -4,10 +4,6 @@
  */
 import type {
   DiagramElement,
-  FhirCatalog,
-  FhirCatalogLoading,
-  FhirMappingConfig,
-  FhirMappingConfigOverrides,
   FhirMappingModuleOptions,
   FhirMappingPropertiesConfig,
   FhirMappingServices,
@@ -44,10 +40,12 @@ export declare function createFhirMappingPropertiesPanelModule(
 export declare function createFhirMappingModule(options?: FhirMappingModuleOptions): object;
 
 /** Create the value of the bpmn-js service `fhirMappingServices`. */
-export declare function createFhirMappingServices(options?: {
-  catalog?: FhirCatalog & FhirCatalogLoading;
-  config?: FhirMappingConfigOverrides | FhirMappingConfig;
-}): FhirMappingServices;
+export declare function createFhirMappingServices(
+  options?: Pick<FhirMappingModuleOptions, 'catalog' | 'createCatalog' | 'config'> & {
+    /** The bpmn-js `eventBus`; changes are reported there as `fhirMapping.packages.changed`. */
+    eventBus?: { on: Function; fire: Function };
+  }
+): FhirMappingServices;
 
 /** Default display options. */
 export declare const DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG: Readonly<FhirMappingPropertiesConfig>;
@@ -71,7 +69,11 @@ export declare const SHOW_BADGES_ENTRY_ID: string;
 export declare const SHOW_AS_COMMENT_ENTRY_ID: string;
 /** bpmn-js EventBus event fired when an operation of the panel fails. */
 export declare const FHIR_MAPPING_ERROR_EVENT: string;
-/** bpmn-js EventBus event fired when the packages of the catalog change. */
+/**
+ * bpmn-js EventBus event fired when the load state, the active FHIR versions or the packages of
+ * the catalog change (`{ fhirVersions, loadState }`), and after the user loaded a package
+ * (`{ package: { name, version } }`).
+ */
 export declare const FHIR_MAPPING_PACKAGES_CHANGED_EVENT: string;
 
 /** List the terminology annotations (`mt:`) of a BPMN element that have an id. */

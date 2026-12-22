@@ -19,12 +19,17 @@ _Defines technical and domain terms as they are used in this repository._
 | **`mt:`** | Namespace prefix of bpmn-extension-medical-terminology. |
 | **`StructureDefinition`** | The FHIR resource that defines a resource type, a profile, an extension or a data type. The catalog is built from these. |
 | **Implementation guide (IG)** | A published set of FHIR profiles, extensions and terminology for a use case, distributed as a FHIR package. |
-| **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages.fhir.org`. |
+| **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages2.fhir.org`, the default. |
 | **Catalog** | The searchable collection of resource types, profiles and extensions from the loaded packages (`FhirCatalog`). |
-| **Level 1–5** | The level of the FHIR module that lists a resource type, as shown on the front page of the FHIR specification (ADR-0005). Not the maturity level. |
+| **Category** | Row of the specification's resource list a resource type belongs to, as group and subgroup, for example `Clinical.Diagnostics`; stated in its `StructureDefinition`. |
+| **Core package** | The FHIR package with the specification of one release, for example `hl7.fhir.r4.core`. Every active FHIR version loads its own. |
+| **Compact index** | What the scanner keeps of a FHIR package: definitions, elements of the types and codes of bound value sets (`FhirPackageIndex`). |
+| **Release facts** | The structure of the types of a FHIR release as its core package states it; the export reads them (`getReleaseFacts()`). `getTypeFacts()` gives those of one type, also of a type another package defines. |
+| **Active FHIR version** | A FHIR version whose content the catalog offers. Several can be active; the first is the default for new mappings and the export. |
+| **Facet** | The values a search can be filtered by in one respect, with the number of results for each, as they occur in the loaded packages. |
 | **FMM** | FHIR Maturity Model: a rating from 0 to 5, or normative, of how mature a resource is. Shown as metadata. |
 | **Workflow pattern** | Definition, Request or Event: the pattern of the FHIR Workflow module a resource follows. |
-| **`PlanDefinition`** | FHIR resource that describes a plan as a tree of actions; the proposed centre of the FHIR export (ADR-0003). |
+| **`PlanDefinition`** | FHIR resource that describes a plan as a tree of actions; the centre of the FHIR export (ADR-0003). |
 | **`ActivityDefinition`** | FHIR resource that describes one activity that can be turned into a request resource. |
 | **Cross-version extension** | An extension with a derived URL that carries an element of another FHIR version, for example an R5 element in an R4 resource. |
 | **Backport** | Making content of a later FHIR version usable in an earlier one, through cross-version extensions or purpose-built implementation guides. |

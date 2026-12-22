@@ -8,8 +8,8 @@ description: The licence of the package, of bpmn-js, and of the FHIR content the
 The source code is licensed under the
 [MIT License](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/LICENSE).
 
-The published package currently bundles **no third-party content** and has no runtime
-dependencies. The authoritative statement is the package's
+The published package contains **no third-party content**, in particular no content of the FHIR
+specification, and has no runtime dependencies. The authoritative statement is the package's
 [`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md),
 which is updated whenever third-party content is added to the package.
 
@@ -41,16 +41,16 @@ guide — remain under the terms of their publishers.
   you redistribute content from such a package, for example by bundling an index of it with
   your application.
 - Implementation guides often depend on terminology content with separate licence terms.
-  This extension does not load terminology; that is the subject of
+  This extension keeps only the codes that FHIR elements of type `code` are bound to, and only
+  from value sets a package enumerates itself; working with terminologies is the subject of
   [bpmn-extension-medical-terminology](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/licensing/).
 
-### Bundled indexes of the FHIR core packages
+### Indexes of FHIR packages
 
-Compact indexes of `hl7.fhir.r4.core` 4.0.1, `hl7.fhir.r4b.core` 4.3.0 and `hl7.fhir.r5.core`
-5.0.0 ship with the extension so that it works offline. They are third-party content,
-derived from the FHIR specification, and are listed with source and licence in
-[`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md).
-A package loaded at runtime is read in memory and not redistributed by this extension.
+A package loaded at runtime is read in the user's browser, which keeps a compact index of it;
+the extension does not redistribute it. When you scan packages at build time, the indexes
+become part of **your** application: check that the licence of each package allows that.
+The repository uses indexes of the three core packages as test data.
 Showing the licence a loaded package declares in the user interface is a derived requirement
 that has no issue yet.
 

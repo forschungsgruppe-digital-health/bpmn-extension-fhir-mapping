@@ -9,29 +9,25 @@
  *   namespace `http://hl7.org/fhir`;
  * - primitive values are `value` attributes, never text content;
  * - elements are written in the order of the StructureDefinition, taken from
- *   the tables `element-order-*.json` (JSON key order is ignored);
+ *   the facts of the FHIR core package (JSON key order is ignored);
  * - repeating elements are repeated siblings;
  * - extensions on primitives (JSON `_name`) are merged into the element;
  * - an inline resource (`Bundle.entry.resource`, `contained`) is wrapped in
  *   its element;
  * - empty values are left out.
  *
- * The serialiser knows the resources and datatypes listed in the order tables
- * (Bundle, PlanDefinition, ActivityDefinition, ConceptMap and the datatypes
- * they use). It throws on anything else instead of guessing an order. It has
- * no DOM dependency and its output is deterministic.
+ * The serialiser knows every resource and datatype of the release. It throws on
+ * anything else instead of guessing an order, and on XHTML narrative. It has no
+ * DOM dependency and its output is deterministic.
  *
  * @module export/xml/serialize
  */
 
-import orderR4 from './element-order-r4.json' with { type: 'json' };
-import orderR4B from './element-order-r4b.json' with { type: 'json' };
-import orderR5 from './element-order-r5.json' with { type: 'json' };
-import { getReleaseProfile } from '../fhir-version.js';
+/** @typedef {import('../../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
 
 const FHIR_NAMESPACE = 'http://hl7.org/fhir';
-const ORDER_TABLES = { R4: orderR4.types, R4B: orderR4B.types, R5: orderR5.types };
 
+/** What `FhirReleaseFacts.getXmlElements()` calls an XML attribute and an inline resource. */
 const ATTRIBUTE = '@';
 const INLINE_RESOURCE = 'Resource';
 
@@ -79,19 +75,20 @@ function primitiveText(value, path) {
  * Serialise a FHIR resource to FHIR XML.
  *
  * @param {object} resource - FHIR resource in JSON form; `resourceType` is required.
- * @param {object} [options] - Options.
- * @param {string} [options.fhirVersion='4.0.1'] - FHIR version or release
- *   (`4.0.1`, `4.3.0`, `5.0.0`, `R4`, `R4B`, `R5`); selects the order table.
+ * @param {object} options - Options.
+ * @param {FhirReleaseFacts} options.facts - Facts of the FHIR release the resource is
+ *   written for: `await catalog.getReleaseFacts('R4')`.
  * @param {boolean} [options.xmlDeclaration=true] - Whether to start with `<?xml …?>`.
  * @param {string} [options.indent='  '] - Indentation per level.
  * @returns {string} FHIR XML, ending with a line break.
- * @throws {TypeError} When the resource or one of its elements is not covered
- *   by the order tables, or a value has the wrong JSON type.
+ * @throws {TypeError} When `options.facts` is missing, the release does not define the
+ *   resource type or one of its elements, or a value has the wrong JSON type.
  * @example
  * ```js
  * import { toFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
  *
- * toFhirXml({ resourceType: 'Bundle', type: 'collection' });
+ * const facts = await catalog.getReleaseFacts('R4');
+ * toFhirXml({ resourceType: 'Bundle', type: 'collection' }, { facts });
  * // <?xml version="1.0" encoding="UTF-8"?>
  * // <Bundle xmlns="http://hl7.org/fhir">
  * //   <type value="collection"/>
@@ -99,9 +96,11 @@ function primitiveText(value, path) {
  * ```
  * @category FHIR export
  */
-export function toFhirXml(resource, options = {}) {
-  const { fhirVersion = '4.0.1', xmlDeclaration = true, indent = '  ' } = options;
-  const types = ORDER_TABLES[getReleaseProfile(fhirVersion).release];
+export function toFhirXml(resource, options) {
+  const { facts, xmlDeclaration = true, indent = '  ' } = options || {};
+  if (typeof facts?.getXmlElements !== 'function') {
+    throw new TypeError('toFhirXml() needs options.facts, the facts of the FHIR release: await catalog.getReleaseFacts(version).');
+  }
   const lines = [];
 
   function writeResource(value, depth, path, namespace) {
@@ -109,16 +108,16 @@ export function toFhirXml(resource, options = {}) {
     if (typeof type !== 'string' || !type) {
       throw new TypeError(`FHIR XML: ${path} is not a resource (resourceType is missing).`);
     }
-    if (!Object.hasOwn(types, type) || type.includes('.')) {
-      throw new TypeError(`FHIR XML: resource type "${type}" is not supported by this serialiser.`);
+    if (!facts.resourceTypes.includes(type)) {
+      throw new TypeError(`FHIR XML: FHIR ${facts.fhirVersion} has no resource type "${type}".`);
     }
     writeComplex(type, type, value, depth, type, namespace);
   }
 
   function writeComplex(name, type, value, depth, path, namespace) {
-    const order = types[type];
+    const order = facts.getXmlElements(type);
     if (!order) {
-      throw new TypeError(`FHIR XML: type "${type}" (at ${path}) is not supported by this serialiser.`);
+      throw new TypeError(`FHIR XML: the structure of "${type}" (at ${path}) is not known.`);
     }
     if (typeof value !== 'object' || Array.isArray(value)) {
       throw new TypeError(`FHIR XML: ${path} must be an object.`);
@@ -127,16 +126,17 @@ export function toFhirXml(resource, options = {}) {
     for (const key of Object.keys(value)) {
       if (key === 'resourceType') continue;
       const elementName = key.startsWith('_') ? key.slice(1) : key;
-      if (!Object.hasOwn(order, elementName)) {
+      const elementType = order.get(elementName);
+      if (!elementType) {
         throw new TypeError(`FHIR XML: unknown element "${key}" at ${path} (type ${type}).`);
       }
-      if (key.startsWith('_') && !isPrimitiveType(order[elementName])) {
+      if (key.startsWith('_') && !isPrimitiveType(elementType)) {
         throw new TypeError(`FHIR XML: "${key}" at ${path} is only allowed for primitive elements.`);
       }
     }
 
     let attributes = namespace ? ` xmlns="${namespace}"` : '';
-    for (const [elementName, elementType] of Object.entries(order)) {
+    for (const [elementName, elementType] of order) {
       if (elementType === ATTRIBUTE && !isEmpty(value[elementName])) {
         const text = primitiveText(value[elementName], `${path}.${elementName}`);
         attributes += ` ${elementName}="${escapeXmlAttribute(text)}"`;
@@ -147,7 +147,7 @@ export function toFhirXml(resource, options = {}) {
     const mark = lines.length;
     lines.push(`${pad}<${name}${attributes}>`);
 
-    for (const [elementName, elementType] of Object.entries(order)) {
+    for (const [elementName, elementType] of order) {
       if (elementType === ATTRIBUTE) continue;
       writeElement(elementName, elementType, value[elementName], value[`_${elementName}`], depth + 1, `${path}.${elementName}`);
     }

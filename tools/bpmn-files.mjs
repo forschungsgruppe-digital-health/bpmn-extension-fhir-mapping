@@ -30,8 +30,8 @@ import { isMain } from './lib/is-main.mjs';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Directories scanned for `.bpmn` files when no explicit paths are given. */
-// Only the current FHIR mapping fixtures are part of the default conformance set.
-const ROOTS = ['examples/valid', 'docs'];
+// The valid FHIR mapping fixtures, diagrams of the documentation and the demo's own examples.
+const ROOTS = ['examples/valid', 'docs', 'demo/src'];
 
 /** Directory names never descended into (build output, deps, VCS). */
 const EXCLUDE_DIRS = new Set(['node_modules', 'dist', '.git', 'coverage']);

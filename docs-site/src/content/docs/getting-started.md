@@ -22,7 +22,7 @@ repository's demo is built with.
 ## One-call setup in a modeler
 
 `createDefaultFhirMappingModule()` returns one bpmn-js module with everything wired: the
-FHIR catalog with the bundled offline index (FHIR R4 by default), the **FHIR mapping**
+FHIR catalog (FHIR R4 by default), the **FHIR mapping**
 group of the properties panel, the "FM" badge and the generated comments. Register the
 moddle descriptor next to it so that bpmn-js reads and writes `fm:` data as typed objects.
 
@@ -47,16 +47,24 @@ const modeler = new BpmnModeler({
 });
 ```
 
-With the defaults this makes no network request. The first argument takes the same
+:::caution[The first use downloads FHIR packages from a public server]
+The extension contains no FHIR content. With the defaults, the browser of every user loads the
+FHIR R4 core package (4.5 MB) from `packages2.fhir.org` once, which redirects to
+`packages-cdn.fhir.org`. It is scanned for resource types and profiles, and a compact index is
+kept in the browser for the next visit. These servers see the IP address of your users. How to
+avoid the request: [Network and privacy](/privacy/#avoid-requests-to-a-third-party).
+:::
+
+The first argument takes the same
 overrides as [`createMappingConfig`](/api/functions/createmappingconfig/); the second takes
 display and catalog options:
 
 ```js
 createDefaultFhirMappingModule(
   {
-    fhirVersion: '4.0.1',
-    kinds: ['resource', 'profile', 'extension'],   // also offer profiles and extensions
-    registry: 'https://packages.fhir.org',
+    fhirVersions: ['R4', 'R5'],                    // the first one is the default
+    kinds: ['resource', 'profile', 'extension'],   // also offer extensions
+    registry: 'https://packages2.fhir.org/packages',
     excludeTypes: ['bpmn:SequenceFlow']
   },
   { showComments: true, searchLimit: 25 }
@@ -120,6 +128,16 @@ getMappings(element).map(toMappingData);
 removeMapping(element, mapping.id, ctx);
 ```
 
+`addMapping` also takes an array. All its mappings are added in one undo step, for example one
+for each FHIR version:
+
+```js
+addMapping(element, [
+  { resourceType: 'Task', fhirVersion: '4.0.1' },
+  { resourceType: 'Transport', fhirVersion: '5.0.0' }
+], ctx);
+```
+
 Always edit through [`addMapping`](/api/functions/addmapping/),
 [`updateMapping`](/api/functions/updatemapping/) and
 [`removeMapping`](/api/functions/removemapping/). Mutating `fm:` moddle objects or their
@@ -146,8 +164,8 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, the properties-panel module, entry ids and event names — see [Properties panel](/properties-panel/) | no (bundler) |
 | `…/diagram` | Badge and generated-comment module — see [Diagram](/diagram/) | yes, as a bpmn-js module |
 | `…/fhir` | FHIR catalog, package loading, classification, extensions — see [FHIR packages](/fhir-packages/) | yes |
-| `…/fhir/node` | Build-time helpers for FHIR packages installed with npm | yes (Node.js only) |
-| `…/vite` | Vite plugin that exposes installed FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
+| `…/fhir/node` | Build-time helpers that scan FHIR packages: installed with npm, or fetched by name | yes (Node.js only) |
+| `…/vite` | Vite plugin that exposes the scanned FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
 | `…/vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript; add `/// <reference types="…/vite/client" />` | — |
 | `…/export` | FHIR export — see [FHIR export](/export/) | yes |
 | `…/moddle` | Raw JSON moddle descriptor | yes |
@@ -160,12 +178,13 @@ described on the pages linked above.
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with five rules for what the XML Schema cannot express:
+The repository ships a bpmnlint plugin with six rules for what the XML Schema cannot express:
 
 | Rule | Checks |
 | --- | --- |
 | `mapping-requires-target` | every `fm:mapping` has a `resourceType` or a `profile`, and kind `profile` has a `profile` |
 | `mapping-requires-id` | every mapping has a valid `id`, unique among the mappings of its BPMN element |
+| `mapping-role-known` | a `role` is one of `input`, `output`, `performs`, `creates`, `updates`, `reads` and `subject`; the XML format takes any text |
 | `element-mapping-requires-path` | every `fm:elementMapping` has a `path` |
 | `fhir-extension-requires-url` | every `fm:fhirExtension` has a `url` |
 | `mapping-in-container` | `fm:mapping` is nested in `fm:mappings`, and `fm:fhirExtension` and `fm:elementMapping` in an `fm:mapping`; placed directly in `bpmn:extensionElements` they would be ignored |

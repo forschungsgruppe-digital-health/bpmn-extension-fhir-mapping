@@ -1,0 +1,68 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "expression-language",
+  "url": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/expression-language",
+  "name": "ExpressionLanguage",
+  "title": "Media type of an expression",
+  "status": "draft",
+  "publisher": "Technische Universität Dresden, Forschungsgruppe Digital Health",
+  "contact": [
+    {
+      "telecom": [
+        {
+          "system": "url",
+          "value": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"
+        }
+      ]
+    }
+  ],
+  "description": "Media type of an expression whose language the FHIR release does not list, for example text/plain. The language element carries this extension instead of a value.",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "context": [
+    {
+      "type": "element",
+      "expression": "Expression.language"
+    }
+  ],
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "Media type of an expression",
+        "definition": "Media type of an expression whose language the FHIR release does not list, for example text/plain. The language element carries this extension instead of a value.",
+        "min": 0,
+        "max": "1"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/expression-language"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "type": [
+          {
+            "code": "code"
+          }
+        ],
+        "binding": {
+          "strength": "required",
+          "valueSet": "http://hl7.org/fhir/ValueSet/mimetypes"
+        }
+      }
+    ]
+  }
+}

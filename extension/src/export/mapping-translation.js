@@ -9,7 +9,7 @@ import { clean } from './bpmn-reader.js';
 
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('./bpmn-reader.js').TerminologyAnnotation} TerminologyAnnotation */
-/** @typedef {import('./fhir-version.js').FhirReleaseProfile} FhirReleaseProfile */
+/** @typedef {import('./release-profile.js').ReleaseProfile} ReleaseProfile */
 
 const EXTENSION_BASE =
   'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/';
@@ -22,10 +22,12 @@ const EXTENSION_BASE =
  * - `elementType` (`valueCode`): BPMN type of that element, for example `bpmn:UserTask`.
  * - `targetExtension` (`valueCanonical`): canonical URL of a FHIR extension
  *   (`fm:FhirExtension`) that applies to the mapping target.
- *
  * - `expressionLanguage` (`valueCode`): media type of a condition expression,
  *   written on `Expression.language` in R4 and R4B when the media type is not
- *   one of the three codes the XML schema of those releases accepts.
+ *   one of the codes these releases list.
+ *
+ * Each URL resolves to the published StructureDefinition
+ * (`docs-site/public/StructureDefinition/`).
  *
  * @type {Readonly<{ elementId: string, elementType: string, targetExtension: string, expressionLanguage: string }>}
  * @category FHIR export
@@ -228,7 +230,7 @@ function fhirPathLiteral(value, valueType) {
  * @param {string} [input.title] - Title.
  * @param {string} input.status - Publication status.
  * @param {string} [input.date] - Value for `date`.
- * @param {FhirReleaseProfile} input.release - Release profile.
+ * @param {ReleaseProfile} input.release - Release profile.
  * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
  * @returns {object} FHIR `ActivityDefinition`.
  * @internal

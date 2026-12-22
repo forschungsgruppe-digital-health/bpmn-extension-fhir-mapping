@@ -1,9 +1,11 @@
 /**
- * The role tokens of a mapping that the package knows.
+ * The roles a mapping can have.
  *
- * `fm:Mapping.role` is a free token. This table is the one place that says
- * which tokens the properties panel suggests and how the FHIR export reads
- * them, so that the two cannot drift apart.
+ * The vocabulary is closed. The XML format takes any text for
+ * `fm:Mapping.role`; the lint rule `mapping-role-known` reports what is not in
+ * this table. The table is the one place that says which roles the properties
+ * panel offers and how the FHIR export reads them, so that the two cannot
+ * drift apart.
  *
  * @module core/roles
  */
@@ -27,7 +29,7 @@ export const MAPPING_ROLE_DIRECTIONS = Object.freeze({
 });
 
 /**
- * The role tokens offered as suggestions, in display order.
+ * The role tokens, in display order.
  *
  * @type {readonly string[]}
  * @internal

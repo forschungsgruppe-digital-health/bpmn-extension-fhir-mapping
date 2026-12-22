@@ -26,10 +26,11 @@ resolves as well.
 | `extension/` | Published `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package |
 | `extension/lint/bpmnlint-plugin-fhir-mapping/` | bpmnlint rules for `fm:` data (private workspace) |
 | `schema/` | XML Schema generated from the moddle descriptor |
-| `demo/` | Private bpmn-js integration demo |
+| `demo/` | Private bpmn-js integration demo; loads its FHIR packages from the registry when it opens |
 | `examples/valid/` | Synthetic BPMN fixtures that must pass |
 | `examples/invalid/` | Negative BPMN fixtures that must fail lint |
 | `examples/export/` | Golden files of the FHIR export, generated from `examples/valid/` |
+| `extension/test/fixtures/fhir/` | Indexes of the FHIR core packages, so that the tests run offline (generated, not published) |
 | `tools/` | Conformance and publishing checks |
 | `docs/` | Architecture (arc42), ADRs, requirements, research, primer |
 | `docs-site/` | Documentation site (Astro + Starlight; not a workspace) |
@@ -44,8 +45,11 @@ npm run test:coverage       # same suite with the 80 % coverage gate (runs in CI
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
+npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
-npm run check:fhir-xml      # validate examples/export against the FHIR XML schema (downloads it once; not part of verify)
+npm run check:fhir-xml      # validate examples/export and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify)
+npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
+npm run fhir:smoke          # test the package loader against the real registry (not part of verify)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
@@ -56,6 +60,9 @@ schema does not validate foreign extension content; BPMN linting, the negative
 fixtures, moddle roundtrip stability, the generated-XSD drift guard and
 extension XSD validation are blocking. `npm run lint:invalid` is expected to
 exit non-zero; `npm run check:invalid` is the passing form of the same check.
+
+`npm run verify` and the builds of the demo, the site and the Docker preview do
+not download FHIR packages. The demo does so in the browser when it is opened.
 
 ## Documentation site and GitHub Pages
 
@@ -70,13 +77,16 @@ npm run docs:types          # type gate for the JSDoc behind the API reference
 npm run docs:gate           # API reference and its coverage gate
 npm run docs:defaults       # regenerate the default-configuration page
 npm run docs:namespace      # regenerate the namespace page
+npm run docs:fhir           # regenerate the published FHIR extensions and code system
 npm run docs:versions       # regenerate the version matrix
 ```
 
-Three pages are generated; do not edit them by hand. `npm run verify` runs
-`docs:defaults:check` and `docs:namespace:check`, so run `npm run docs:defaults`
-after changing `extension/src/config/mapping-config.json` and
-`npm run docs:namespace` after changing the moddle descriptor. The site build
+Generated pages say so at the top; do not edit them by hand. `npm run verify`
+runs `docs:defaults:check`, `docs:namespace:check` and `docs:fhir:check`, so run
+`npm run docs:defaults` after changing `extension/src/config/mapping-config.json`,
+`npm run docs:namespace` after changing the moddle descriptor and
+`npm run docs:fhir` after changing a URL the export writes or the version of
+bpmn-moddle. The site build
 itself is not part of `verify`. Every exported symbol needs a JSDoc summary and
 a `@category`; `npm run docs:gate` fails when coverage falls below
 `tools/api-docs-baseline.json`.
@@ -167,7 +177,16 @@ changing it, run `npm run xsd:gen` and commit the regenerated schema, and keep
 The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
 live in `extension/src/config/mapping-config.json`; consumers override them
 with `createMappingConfig()`. A new lint rule needs a fixture under
-`examples/invalid/` with an `expect-lint:` comment naming the rule.
+`examples/invalid/` with an `expect-lint:` comment naming the rule, or tests in
+`extension/test/lint/` where a fixture would not add anything.
+
+The extension contains no FHIR content and no list of FHIR resource types
+([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). When the code needs
+to know something about a resource type, take it from the loaded packages: the
+catalog for what can be selected, `getReleaseFacts()` for how a release builds
+its types, `getTypeFacts()` for a type of any loaded package.
+`npm run check:fhir-names` fails when a resource type is named in the code or
+data of `extension/src` or `extension/lint`; comments may name them.
 
 Ask a maintainer before you
 

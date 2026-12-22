@@ -3,11 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { exportConceptMap, exportFhirXml, toFhirXml } from '../../src/export/index.js';
 import { createModdle } from '../helpers/moddle.js';
+import { catalog } from './helpers.js';
 
 /**
  * Golden files: `examples/export/` holds the FHIR XML generated from every
- * diagram in `examples/valid/`. The tests fail when the exporter's output
- * drifts from the committed files.
+ * diagram in `examples/valid/` with the real FHIR core packages. The tests
+ * fail when the exporter's output drifts from the committed files.
  *
  * Regenerate after an intended change:
  *   UPDATE_FHIR_EXAMPLES=1 npm test
@@ -45,16 +46,16 @@ describe('FHIR export golden files (examples/export)', () => {
 
   describe.each(RELEASES)('Bundle, directory "%s" (FHIR %s)', (directory, fhirVersion) => {
     it.each(examples)('%s', async name => {
-      const { xml } = await exportFhirXml(await load(name), { fhirVersion });
+      const { xml } = await exportFhirXml(await load(name), { catalog, fhirVersion });
       compare(new URL(`${directory}${name.replace(/\.bpmn$/, '.xml')}`, exportDir), xml);
     });
   });
 
   it.each(RELEASES)('ConceptMap of referral-pathway.bpmn, directory "%s" (FHIR %s)', async (directory, fhirVersion) => {
-    const { conceptMap } = await exportConceptMap(await load('referral-pathway.bpmn'), { fhirVersion });
+    const { conceptMap } = await exportConceptMap(await load('referral-pathway.bpmn'), { catalog, fhirVersion });
     compare(
       new URL(`${directory}referral-pathway.conceptmap.xml`, exportDir),
-      toFhirXml(conceptMap, { fhirVersion })
+      toFhirXml(conceptMap, { facts: await catalog.getReleaseFacts(fhirVersion) })
     );
   });
 

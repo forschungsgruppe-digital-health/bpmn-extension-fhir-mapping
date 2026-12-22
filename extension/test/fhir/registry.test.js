@@ -24,7 +24,7 @@ import {
 } from './helpers/packages.js';
 
 const NAME = 'example.synthetic.ig';
-const BASE = 'https://packages.fhir.org';
+const BASE = 'https://packages2.fhir.org/packages';
 const LISTING = {
   name: NAME,
   'dist-tags': { latest: '2.0.0-ballot' },
@@ -46,7 +46,7 @@ afterEach(() => {
 describe('registry helpers', () => {
   it('defaults to the configured registry', () => {
     expect(DEFAULT_FHIR_REGISTRY).toBe(DEFAULT_MAPPING_CONFIG.registry);
-    expect(DEFAULT_FHIR_REGISTRY).toBe(FHIR_REGISTRIES.fhir);
+    expect(DEFAULT_FHIR_REGISTRY).toBe(FHIR_REGISTRIES.fhir2);
   });
 
   it('builds tarball URLs and validates their parts', () => {
@@ -111,7 +111,7 @@ describe('listFhirPackageVersions / resolveFhirPackageVersion', () => {
   });
 
   it('reports unknown packages, unreadable listings and a custom registry path', async () => {
-    const custom = 'https://packages2.fhir.org/packages';
+    const custom = 'https://registry.example.org/fhir';
     const { fetch, calls } = fakeRegistry({
       [`${BASE}/example.broken`]: new TextEncoder().encode('<html>'),
       [`${BASE}/example.odd`]: { name: 'example.odd' },
@@ -155,31 +155,29 @@ describe('loadFhirPackage', () => {
     expect(calls).toEqual([`${BASE}/${NAME}`, `${BASE}/${NAME}/1.10.0`]);
   });
 
-  it('caches results per registry, package, version and options', async () => {
+  it('keeps what the global fetch loads, per registry, package and version', async () => {
     const { fetch, calls } = fakeRegistry({
       [url]: syntheticIgTarball(),
       [`https://registry.example.org/${NAME}/1.2.3`]: syntheticIgTarball()
     });
-    const first = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
-    expect(await loadFhirPackage({ name: NAME, version: '1.2.3', fetch })).toBe(first);
+    vi.stubGlobal('fetch', fetch);
+    const first = await loadFhirPackage({ name: NAME, version: '1.2.3' });
+    expect(await loadFhirPackage({ name: NAME, version: '1.2.3' })).toBe(first);
     expect(calls).toHaveLength(1);
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, kinds: ['profile'] });
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, registry: 'https://registry.example.org' });
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch, cache: false });
-    expect(calls).toHaveLength(4);
+    await loadFhirPackage({ name: NAME, version: '1.2.3', registry: 'https://registry.example.org' });
+    await loadFhirPackage({ name: NAME, version: '1.2.3', cache: false });
+    expect(calls).toHaveLength(3);
     clearFhirPackageCache();
-    await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
-    expect(calls).toHaveLength(5);
+    await loadFhirPackage({ name: NAME, version: '1.2.3' });
+    expect(calls).toHaveLength(4);
   });
 
-  it('shares one download between concurrent calls', async () => {
-    const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
-    const [a, b] = await Promise.all([
-      loadFhirPackage({ name: NAME, version: '1.2.3', fetch }),
-      loadFhirPackage({ name: NAME, version: '1.2.3', fetch })
-    ]);
-    expect(a).toBe(b);
-    expect(calls).toHaveLength(1);
+  it('returns an index nobody can change', async () => {
+    const index = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch: fakeRegistry({ [url]: syntheticIgTarball() }).fetch });
+    expect(() => index.definitions.push({})).toThrow(TypeError);
+    expect(() => {
+      index.definitions[0].name = 'Changed';
+    }).toThrow(TypeError);
   });
 
   it('does not cache failures', async () => {
@@ -197,7 +195,7 @@ describe('loadFhirPackage', () => {
       name: 'FhirPackageError', kind: 'not-found', message: expect.stringContaining(`${NAME}@1.2.3`)
     });
     await expect(load(async () => { throw new TypeError('Failed to fetch'); })).rejects.toMatchObject({
-      kind: 'network', message: expect.stringContaining('packages.fhir.org')
+      kind: 'network', message: expect.stringContaining('packages2.fhir.org')
     });
     await expect(load(async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); }))
       .rejects.toMatchObject({ kind: 'timeout' });

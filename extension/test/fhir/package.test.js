@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { assertFhirPackageIndex, freezePackageIndex, selectKinds } from '../../src/fhir/package.js';
 import {
+  FHIR_PACKAGE_INDEX_FORMAT,
   createFhirPackageIndex,
   getPackageFhirVersion,
   getStructureDefinitionKind,
@@ -15,7 +17,10 @@ import {
   structureDefinition,
   syntheticIgResources,
   syntheticIgTarball,
-  tgz
+  tgz,
+  codeSystem,
+  typeDefinition,
+  valueSet
 } from './helpers/packages.js';
 
 describe('getStructureDefinitionKind', () => {
@@ -74,9 +79,8 @@ describe('summarizeStructureDefinition', () => {
     expect(definition.workflowPatterns).toEqual(['request', 'event']);
   });
 
-  it('applies the workflow.html overrides to resource types only', () => {
-    expect(summarizeStructureDefinition(resourceDefinition('MeasureReport')).workflowPatterns).toEqual(['event']);
-    expect(summarizeStructureDefinition(structureDefinition({ type: 'MeasureReport' })).workflowPatterns).toBeUndefined();
+  it('states no workflow pattern the package does not name', () => {
+    expect(summarizeStructureDefinition(resourceDefinition('MeasureReport')).workflowPatterns).toBeUndefined();
   });
 
   it('ignores a workflow mapping that is not on the root element', () => {
@@ -116,7 +120,7 @@ describe('readFhirPackageArchive', () => {
   it('reads profiles and extensions of a synthetic implementation guide', async () => {
     const index = await readFhirPackageArchive(syntheticIgTarball());
     expect(index).toMatchObject({
-      formatVersion: 1,
+      formatVersion: 2,
       name: 'example.synthetic.ig',
       version: '1.2.3',
       fhirVersion: '4.0.1',
@@ -132,9 +136,40 @@ describe('readFhirPackageArchive', () => {
       ['extension', 'syntheticpriority']
     ]);
     expect(isFhirPackageIndex(index)).toBe(true);
-    // compact: nothing of the snapshot survives, and the package's FHIR version is not repeated
+    // a guide defines no types of its own
+    expect(index.structures).toEqual([]);
+    expect(index.valueSets).toEqual([]);
+    // compact: the snapshot is reduced, and the package's FHIR version is not repeated
     expect(JSON.stringify(index)).not.toMatch(/snapshot|differential|"element"/);
     expect(index.definitions.every(definition => definition.fhirVersion === undefined)).toBe(true);
+  });
+
+  it('reads the structure of the types a package defines, with the codes of bound value sets', async () => {
+    const resources = [
+      typeDefinition('SyntheticThing', [
+        { path: 'status', type: [{ code: 'code' }], binding: { strength: 'required', valueSet: 'http://example.org/fhir/ValueSet/status|1.0.0' } }
+      ]),
+      valueSet('status', { include: [{ system: 'http://example.org/fhir/CodeSystem/status' }] }),
+      codeSystem('status', ['open', 'closed'])
+    ];
+    const index = await readFhirPackageArchive(tgz(packageEntries(SYNTHETIC_IG, resources)));
+    expect(index.structures).toEqual([{
+      type: 'SyntheticThing',
+      kind: 'resource',
+      elements: [['status', ['code'], '', 'http://example.org/fhir/ValueSet/status', 'required']]
+    }]);
+    expect(index.valueSets).toEqual([{
+      url: 'http://example.org/fhir/ValueSet/status', systems: [['http://example.org/fhir/CodeSystem/status', ['open', 'closed']]]
+    }]);
+    // whatever kinds are kept
+    expect((await readFhirPackageArchive(tgz(packageEntries(SYNTHETIC_IG, resources)), { kinds: ['profile'] })).structures).toHaveLength(1);
+  });
+
+  it('applies the size guards to value sets and code systems as well', async () => {
+    const large = codeSystem('large', Array.from({ length: 2000 }, (_, position) => `code-${position}`));
+    const archive = tgz(packageEntries(SYNTHETIC_IG, [large]));
+    await expect(readFhirPackageArchive(archive, { maxFileBytes: 4096 })).rejects.toMatchObject({ kind: 'too-large' });
+    await expect(readFhirPackageArchive(archive, { maxUnpackedBytes: 4096 })).rejects.toMatchObject({ kind: 'too-large' });
   });
 
   it('keeps only the requested kinds', async () => {
@@ -187,8 +222,8 @@ describe('readFhirPackageArchive', () => {
 
   it('keeps a deviating fhirVersion on the definition and removes duplicates', async () => {
     const resources = [
-      structureDefinition({ id: 'a', fhirVersion: '4.0.0' }),
-      structureDefinition({ id: 'b' }),
+      structureDefinition({ id: 'a', fhirVersion: '5.0.0-ballot' }),
+      structureDefinition({ id: 'b', fhirVersion: '4.0.0' }), // the release of the package
       structureDefinition({ id: 'b', name: 'Duplicate' })
     ];
     const index = await readFhirPackageArchive(tgz([
@@ -197,7 +232,7 @@ describe('readFhirPackageArchive', () => {
       { name: 'package/b.json', content: JSON.stringify(resources[1]) },
       { name: 'package/c.json', content: JSON.stringify(resources[2]) }
     ]));
-    expect(index.definitions.map(definition => definition.fhirVersion)).toEqual(['4.0.0', undefined]);
+    expect(index.definitions.map(definition => definition.fhirVersion)).toEqual(['5.0.0', undefined]);
   });
 });
 
@@ -218,10 +253,66 @@ describe('createFhirPackageIndex / getPackageFhirVersion', () => {
     expect(getPackageFhirVersion(manifest)).toBe(expected);
   });
 
-  it('recognises package indexes', () => {
-    expect(isFhirPackageIndex({ formatVersion: 1, name: 'a', version: '1', definitions: [] })).toBe(true);
-    expect(isFhirPackageIndex({ formatVersion: 2, name: 'a', version: '1', definitions: [] })).toBe(false);
+  it('recognises complete package indexes of its own format', () => {
+    const index = { formatVersion: 2, name: 'a', version: '1', fhirVersion: '', kinds: ['resource'], definitions: [], structures: [], valueSets: [] };
+    expect(FHIR_PACKAGE_INDEX_FORMAT).toBe(2);
+    expect(isFhirPackageIndex(index)).toBe(true);
+    const definition = { kind: 'resource', name: 'A', type: 'A', url: 'http://example.org/A' };
+    for (const [label, change] of Object.entries({
+      format: { formatVersion: 1 },
+      name: { name: '' },
+      version: { version: undefined },
+      kinds: { kinds: undefined },
+      definitions: { definitions: undefined },
+      'definition kind': { definitions: [{ ...definition, kind: 'datatype' }] },
+      'definition url': { definitions: [{ ...definition, url: undefined }] },
+      'definition patterns': { definitions: [{ ...definition, workflowPatterns: 'event' }] },
+      structures: { structures: undefined },
+      'structure rows': { structures: [{ type: 'A', kind: 'resource', elements: [['id', 5]] }] },
+      'value sets': { valueSets: [{ url: 'http://example.org/v', systems: [['urn:x', 'a']] }] }
+    })) {
+      expect(isFhirPackageIndex({ ...index, ...change }), label).toBe(false);
+    }
     expect(isFhirPackageIndex(null)).toBe(false);
+    expect(isFhirPackageIndex([])).toBe(false);
+  });
+
+  it('says what is wrong with an index it rejects', () => {
+    expect(() => assertFhirPackageIndex({ formatVersion: 1, name: 'example.old', version: '1.0.0', definitions: [] })).toThrow(expect.objectContaining({
+      name: 'FhirPackageError',
+      kind: 'format',
+      packageName: 'example.old',
+      packageVersion: '1.0.0',
+      message: expect.stringMatching(/example\.old@1\.0\.0 has format 1; .* reads format 2\. Create the index again with the fdh-fhir-index command or the Vite plugin/)
+    }));
+    expect(() => assertFhirPackageIndex({ formatVersion: 2, name: 'a', version: '1' })).toThrow(/a@1 is damaged/);
+    expect(() => assertFhirPackageIndex(undefined)).toThrow(/A FHIR package index was expected/);
+    // not a second package index that looks the same, but a changed one that was checked before
+    const index = JSON.parse(JSON.stringify(createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources())));
+    expect(isFhirPackageIndex(index)).toBe(true);
+    delete index.definitions[0].url;
+    expect(isFhirPackageIndex(index)).toBe(false);
+  });
+
+  it('freezes an index with everything in it', () => {
+    const index = createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources());
+    const everything = value => [value, ...Object.values(value).filter(child => child && typeof child === 'object').flatMap(everything)];
+    expect(everything(index).every(Object.isFrozen)).toBe(true);
+    const parsed = JSON.parse(JSON.stringify(index));
+    expect(freezePackageIndex(parsed)).toBe(parsed);
+    expect(everything(parsed).every(Object.isFrozen)).toBe(true);
+  });
+
+  it('restricts an index to some kinds and keeps the structures', () => {
+    const index = createFhirPackageIndex(SYNTHETIC_IG, [...syntheticIgResources(), typeDefinition('SyntheticThing', [{ path: 'id', type: [{ code: 'id' }] }])]);
+    const profiles = selectKinds(index, ['profile']);
+    expect(profiles.kinds).toEqual(['profile']);
+    expect(profiles.definitions.map(definition => definition.kind)).toEqual(['profile', 'profile']);
+    expect(profiles.structures).toEqual(index.structures);
+    expect(profiles.structures).toHaveLength(1);
+    expect(selectKinds(index)).toBe(index);
+    expect(selectKinds(index, ['extension', 'profile', 'resource'])).toBe(index);
+    expect(() => selectKinds(index, ['datatype'])).toThrow(expect.objectContaining({ kind: 'argument' }));
   });
 });
 

@@ -1,7 +1,7 @@
 import { is } from 'bpmn-js/lib/util/ModelUtil.js';
 import { getMappings } from '../services/MappingHelper.js';
 import { selectLongestConnectionSegment } from './comment-placement.js';
-import { isGeneratedComment } from './generated-comment.js';
+import { getMappedVersionNames, isGeneratedComment } from './generated-comment.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const BADGE_RADIUS = 12;
@@ -28,9 +28,12 @@ export const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
  * FHIR mappings, and on the comments generated from them.
  *
  * The badge is real SVG inside the element's graphics, so it is part of the
- * SVG export; it is never written to the BPMN XML or to BPMN-DI. The renderer
- * does not replace any other renderer: it re-fires `render.shape` or
- * `render.connection` to let the others draw the element first and appends
+ * SVG export; it is never written to the BPMN XML or to BPMN-DI. Its title
+ * gives the number of mappings and, when they are made for more than one FHIR
+ * version, the versions.
+ *
+ * The renderer does not replace any other renderer: it re-fires `render.shape`
+ * or `render.connection` to let the others draw the element first and appends
  * the badge afterwards.
  *
  * ## Placement next to the `MT` badge
@@ -161,12 +164,12 @@ FhirMappingBadgeRenderer.prototype.drawShape = function(gfx, element, attrs) {
   const shape = this._delegateRender('render.shape', gfx, element, attrs);
 
   // Shapes and generated comments both carry the badge on the top-left corner.
-  const count = isGeneratedComment(element.businessObject)
-    ? getMappings(getCommentTarget(element)?.businessObject).length
-    : getMappings(element.businessObject).length;
-  if (count) {
+  const mappings = getMappings(isGeneratedComment(element.businessObject)
+    ? getCommentTarget(element)?.businessObject
+    : element.businessObject);
+  if (mappings.length) {
     const offset = is(element, 'bpmn:Activity') ? ACTIVITY_BADGE_OFFSET : 0;
-    gfx.appendChild(this._createBadge({ x: offset, y: offset }, count));
+    gfx.appendChild(this._createBadge({ x: offset, y: offset }, mappings));
   }
 
   return shape;
@@ -174,16 +177,19 @@ FhirMappingBadgeRenderer.prototype.drawShape = function(gfx, element, attrs) {
 
 FhirMappingBadgeRenderer.prototype.drawConnection = function(gfx, element, attrs) {
   const connection = this._delegateRender('render.connection', gfx, element, attrs);
-  const count = getMappings(element.businessObject).length;
-  if (count) {
-    gfx.appendChild(this._createBadge(getConnectionBadgePosition(element), count));
+  const mappings = getMappings(element.businessObject);
+  if (mappings.length) {
+    gfx.appendChild(this._createBadge(getConnectionBadgePosition(element), mappings));
   }
 
   return connection;
 };
 
-FhirMappingBadgeRenderer.prototype._createBadge = function(position, count) {
-  const label = this._translate('{count} FHIR mapping(s)', { count });
+FhirMappingBadgeRenderer.prototype._createBadge = function(position, mappings) {
+  const versions = getMappedVersionNames(mappings);
+  const label = versions.length > 1
+    ? this._translate('{count} FHIR mapping(s) for {versions}', { count: mappings.length, versions: versions.join(', ') })
+    : this._translate('{count} FHIR mapping(s)', { count: mappings.length });
 
   const group = document.createElementNS(SVG_NS, 'g');
   group.setAttribute('class', 'fm-badge');

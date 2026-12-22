@@ -17,10 +17,10 @@
           <span>Example</span>
           <select id="sample-select" title="Choose an example diagram"></select>
         </label>
-        <label class="field">
-          <span>FHIR version</span>
-          <select id="fhir-version" title="FHIR release the catalog offers and the export writes"></select>
-        </label>
+        <div class="field versions" role="group" aria-labelledby="fhir-versions-label">
+          <span id="fhir-versions-label">FHIR versions</span>
+          <span id="fhir-versions" class="versions__buttons"></span>
+        </div>
         <label class="toggle" title="Draw the FM badge on annotated elements">
           <input id="toggle-badges" type="checkbox" />
           <span>Badges</span>
@@ -37,6 +37,10 @@
       <input id="file-input" type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
       <button id="btn-save" type="button">Save BPMN</button>
       <span class="toolbar__separator" aria-hidden="true"></span>
+      <label class="toolbar__field">
+        <span>Export for</span>
+        <select id="export-version" title="FHIR version the export writes: one of the active versions"></select>
+      </label>
       <button id="btn-export-fhir" type="button" class="primary">Export FHIR XML</button>
       <button id="btn-export-conceptmap" type="button">Export ConceptMap (experimental)</button>
       <output id="status" class="toolbar__status" aria-live="polite"></output>
@@ -46,16 +50,23 @@
       <span class="demo-notice__badge">DEMO ONLY</span>
       <p class="demo-notice__text">
         <strong>Preview and evaluation only.</strong> All examples are synthetic; do not enter patient data.
-        The catalog of FHIR R4, R4B and R5 resource types is bundled and works offline. The demo contacts
-        <strong id="registry-host">packages.fhir.org</strong> only when you load a package under
-        “FHIR mapping → FHIR packages” in the properties panel, for example
-        <code>hl7.fhir.uv.extensions.r4</code> <code>5.4.1</code>; the request carries the package name and,
-        as with any web request, your IP address.
+        <strong>Opening this page requests the FHIR R4 package (5 MB) from <code>packages2.fhir.org</code>,
+        which redirects to <code>packages-cdn.fhir.org</code>. These servers see your IP address.</strong>
+        The same happens when you switch on R4B (14 MB) or R5 (17 MB), open the example with two FHIR
+        versions, or load a package in the properties panel. A request names the package; nothing from the
+        diagram is sent. An index of each package is kept in this browser, so it is requested only once.
       </p>
     </aside>
 
     <main class="content">
-      <div id="canvas" aria-label="BPMN diagram"></div>
+      <div class="diagram">
+        <div id="canvas" aria-label="BPMN diagram"></div>
+        <div id="packages" class="packages" role="status" hidden>
+          <progress id="packages-progress" class="packages__progress" aria-label="Loading FHIR packages"></progress>
+          <span id="packages-text"></span>
+          <button id="packages-retry" type="button">Retry</button>
+        </div>
+      </div>
       <div id="properties" aria-label="Properties panel"></div>
     </main>
 

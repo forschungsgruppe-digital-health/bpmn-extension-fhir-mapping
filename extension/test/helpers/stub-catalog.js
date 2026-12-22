@@ -3,15 +3,14 @@ import { vi } from 'vitest';
 const R4 = { name: 'hl7.fhir.r4.core', version: '4.0.1' };
 const SYNTHETIC_IG = { name: 'synthetic.example.ig', version: '0.1.0' };
 
-function resource(name, level, workflowPattern, module) {
+function resource(name, category, workflowPattern) {
   return {
     name,
     type: name,
     title: name,
     url: `http://hl7.org/fhir/StructureDefinition/${name}`,
     kind: 'resource',
-    level,
-    module,
+    ...(category && { category }),
     workflowPattern,
     fhirVersion: '4.0.1',
     package: R4
@@ -20,15 +19,15 @@ function resource(name, level, workflowPattern, module) {
 
 /** Synthetic catalog content: a few core resource types, one profile, two extensions. */
 export const STUB_ENTRIES = Object.freeze([
-  resource('Bundle', 1, null, 'Foundation'),
-  resource('CapabilityStatement', 2, null, 'Conformance'),
-  resource('Patient', 3, null, 'Administration'),
-  resource('Observation', 4, 'event', 'Diagnostics'),
-  resource('Procedure', 4, 'event', 'Clinical'),
-  resource('ServiceRequest', 4, 'request', 'Workflow'),
-  resource('Task', 4, 'request', 'Workflow'),
-  resource('ActivityDefinition', 5, 'definition', 'Clinical Reasoning'),
-  resource('PlanDefinition', 5, 'definition', 'Clinical Reasoning'),
+  resource('Bundle', 'Foundation.Other', null),
+  resource('CapabilityStatement', 'Foundation.Conformance', null),
+  resource('Patient', 'Base.Individuals', null),
+  resource('Observation', 'Clinical.Diagnostics', 'event'),
+  resource('Procedure', 'Clinical.Summary', 'event'),
+  resource('ServiceRequest', 'Clinical.Care Provision', 'request'),
+  resource('Task', 'Base.Workflow', 'request'),
+  resource('ActivityDefinition', undefined, 'definition'),
+  resource('PlanDefinition', undefined, 'definition'),
   {
     name: 'SyntheticVitalSign',
     type: 'Observation',
@@ -36,7 +35,7 @@ export const STUB_ENTRIES = Object.freeze([
     url: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign',
     kind: 'profile',
     baseDefinition: 'http://hl7.org/fhir/StructureDefinition/Observation',
-    level: 4,
+    category: 'Clinical.Diagnostics',
     workflowPattern: 'event',
     fhirVersion: '4.0.1',
     package: SYNTHETIC_IG
@@ -65,18 +64,19 @@ export const STUB_ENTRIES = Object.freeze([
 
 export function matchesQuery(entry, query = {}) {
   const text = (query.text || '').toLowerCase();
-  const pattern = entry.workflowPattern || 'other';
+  const pattern = entry.workflowPattern || null;
   return (!text || [ entry.name, entry.title, entry.type, entry.url ]
     .some(value => (value || '').toLowerCase().includes(text)))
     && (!query.kinds || query.kinds.includes(entry.kind))
-    && (!query.levels || query.levels.includes(entry.level))
     && (!query.workflowPatterns || query.workflowPatterns.includes(pattern))
-    && (!query.fhirVersion || entry.fhirVersion === query.fhirVersion)
+    && (!query.fhirVersions || query.fhirVersions.includes(entry.fhirVersion))
     && (!query.packages || query.packages.includes(entry.package.name));
 }
 
 /**
- * In-memory `FhirCatalog` with spy functions.
+ * In-memory `FhirCatalog` with spy functions: the required members only, so
+ * no filters, no load state and no FHIR versions to switch. Tests of those use
+ * the real catalog (`createFixtureCatalog()`).
  *
  * @param {object} [options]
  * @param {boolean} [options.loadable] - Add `loadPackage`.
@@ -92,7 +92,7 @@ export function createStubCatalog({ loadable = false, entries = STUB_ENTRIES, pa
     search: vi.fn(async (query = {}) => {
       const matches = entries.filter(entry => matchesQuery(entry, query));
       return {
-        entries: query.limit ? matches.slice(0, query.limit) : matches,
+        entries: (query.limit ? matches.slice(0, query.limit) : matches).map(entry => ({ ...entry, releases: [ entry ] })),
         total: matches.length
       };
     }),

@@ -13,14 +13,18 @@ Run `npm run verify` before proposing a commit or pull request
 
 - `npm run check:packages` — publish conventions for `extension/package.json`
 - `npm run check:versions` — coupled release metadata and lockfile versions
-- `npm run check:conformance` — BPMN linting of `examples/valid/`
-  (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
+- `npm run check:fhir-names` — no FHIR resource type is named in the code or
+  data of `extension/src` and `extension/lint`, except the few in the allowlist
+  of `tools/check-fhir-resource-names.mjs` (ADR-0007)
+- `npm run check:conformance` — BPMN linting of `examples/valid/` and the
+  demo's own examples (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
   `examples/invalid/` must each fail lint (`check:invalid`), `fm:` moddle
   roundtrip (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
   validation against BPMN core plus the extension XSD (`xsd:ext`),
   informational BPMN-core XSD validation (`check:xsd`), generated
-  documentation pages are current (`docs:defaults:check`,
-  `docs:namespace:check`), and namespace consistency (`check:namespace`)
+  documentation pages and the published FHIR resources are current
+  (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
+  namespace consistency (`check:namespace`)
 - `npm test` — Vitest suite
 
 `npm run test:coverage` runs the same suite with the coverage gate: statements,
@@ -32,8 +36,11 @@ exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
 moddle descriptor.
 
 Regenerate the generated documentation pages with `npm run docs:defaults`
-(after changing `extension/src/config/mapping-config.json`) and
-`npm run docs:namespace` (after changing the moddle descriptor). The
+(after changing `extension/src/config/mapping-config.json`),
+`npm run docs:namespace` (after changing the moddle descriptor) and
+`npm run docs:fhir` (after changing a URL the export writes). After a change to
+the package scanner, regenerate the test fixtures with `npm run fhir:fixtures`
+(needs the FHIR package registry). The
 documentation site build (`npm run docs:build`, after `npm run docs:install`)
 and the API documentation gate (`npm run docs:gate`, `npm run docs:types`) are
 not part of `verify`; they run in the Pages workflows. Every symbol exported
@@ -83,8 +90,12 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - Renaming or removing a moddle type or property, or changing the `uri` or
   `prefix`, is a breaking change and requires human sign-off. Adding an
   optional type or property is not breaking.
+- The extension contains no FHIR content and no list of resource types. What it
+  knows about FHIR comes from packages that are scanned at run time or build
+  time (ADR-0007).
 - Edit mappings only through `addMapping`, `updateMapping` and
-  `removeMapping` (one command-stack step each, so undo and redo work). Do not
+  `removeMapping` (one command-stack step each, so undo and redo work;
+  `addMapping` with an array of mappings is one step as well). Do not
   mutate `fm:` moddle objects or their arrays directly.
 - Keep the package ESM-only and preserve the
   `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package name.
@@ -104,12 +115,14 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - `extension/src/core/types.js` — shared contracts (`FhirMappingData`, `FhirCatalog`, configuration)
 - `extension/src/services/` — `MappingHelper` (read) and `MappingModeling` (edits through the command stack)
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
+- `extension/src/fhir/` — package loader, scanner, catalog and release facts
+- `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
-- `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate)
+- `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate); loads its FHIR packages at run time
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures
 - `tools/` — deterministic conformance and package checks; their exit code is the source of truth
 - `docs/` — architecture (arc42), ADRs, requirements, research notes and the bpmn.io primer
-- `docs-site/` — documentation site (Astro + Starlight; not an npm workspace); generated pages come from `tools/generate-*.mjs`
+- `docs-site/` — documentation site (Astro + Starlight; not an npm workspace); generated pages come from `tools/generate-*.mjs`; `public/StructureDefinition/` and `public/CodeSystem/` are the project's own FHIR resources
 - `.devcontainer/`, `.githooks/`, `.github/workflows/` — dev environment, hooks, CI/release/Pages
 
 ## Agent skills

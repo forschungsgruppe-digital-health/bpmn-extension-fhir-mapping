@@ -1,10 +1,20 @@
 import type { FhirCatalogKind } from '../types.d.ts';
 
 export interface FhirMappingVitePluginOptions {
-  /** Package names to index; every installed FHIR package when omitted. */
+  /** Installed packages to index, by name; every installed FHIR package when omitted, `[]` for none. */
   packages?: string[];
-  /** Package names to leave out. */
+  /** Installed packages to leave out. */
   exclude?: string[];
+  /** Packages to fetch from the registry at build time, as `name@version`. */
+  fetchPackages?: string[];
+  /** Registry base URL; `https://packages2.fhir.org/packages` when omitted. */
+  registry?: string;
+  /** Where fetched indexes are kept; `node_modules/.cache/fdh-fhir-packages` when omitted. */
+  cacheDirectory?: string;
+  /** For example one that signs in to a private registry; then nothing is kept unless `cacheDirectory` is given. */
+  fetch?: typeof fetch;
+  /** How often to repeat a failed download. Default 3. */
+  retries?: number;
   /** Kinds to keep; all three when omitted. */
   kinds?: FhirCatalogKind[];
   /** Project root; Vite's `root` when omitted. */

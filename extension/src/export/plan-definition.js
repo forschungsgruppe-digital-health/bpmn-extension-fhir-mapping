@@ -64,8 +64,9 @@ const PLAN_DEFINITION_TYPE = Object.freeze({
   display: 'Workflow Definition'
 });
 
-function shortType(element) {
-  return element.$type;
+/** `A, B or C` */
+function listTypes(types) {
+  return [...types].join(', ').replace(/, ([^,]*)$/, ' or $1');
 }
 
 // ── lanes ────────────────────────────────────────────────
@@ -86,9 +87,10 @@ function readLane(lane, inherited, lanes) {
   const name = clean(lane.name);
   const types = [];
   for (const mapping of env.mappingsOf(lane)) {
-    const resolved = env.patternOf(mapping);
-    const code = resolved.type && release.participantTypes[resolved.type];
+    const resolved = env.targetOf(mapping);
+    const code = release.participantTypes.get(resolved.type);
     if (code) {
+      env.checkVersion(mapping, lane);
       types.push(code);
     } else {
       warn({
@@ -113,12 +115,11 @@ function readLane(lane, inherited, lanes) {
   } else {
     // A nested lane without a participant type of its own keeps the
     // participants of the enclosing lane.
+    const enclosing = inherited.length ? ' Its flow nodes get the participant of the enclosing lane.' : '';
     warn({
       code: 'lane-not-exported',
       elementId: lane.id,
-      message: inherited.length
-        ? `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type. Its flow nodes get the participant of the enclosing lane. Map the lane to Patient, Practitioner, RelatedPerson or Device, or export as R5.`
-        : `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type. Map the lane to Patient, Practitioner, RelatedPerson or Device, or export as R5.`
+      message: `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type.${enclosing} Map the lane to ${listTypes(release.participantTypes.keys())}, or export as R5.`
     });
     participants = inherited;
   }
@@ -154,7 +155,7 @@ function traceExtensions(element, release) {
   if (!release.hasLinkId && clean(element.id)) {
     extension.push({ url: release.xver.linkId, valueString: element.id });
   }
-  extension.push({ url: EXPORT_EXTENSION_URLS.elementType, valueCode: shortType(element) });
+  extension.push({ url: EXPORT_EXTENSION_URLS.elementType, valueCode: element.$type });
   return extension;
 }
 
@@ -192,13 +193,12 @@ function wrapRequirement(requirement, direction, label, release) {
 }
 
 /**
- * An uninterpreted condition. In releases whose XML schema enumerates
+ * An uninterpreted condition. In releases that list the codes of
  * `Expression.language`, any other media type is written as an extension on
  * the (value-less) `language` element.
  */
 function expressionOf(release, language, text, description) {
-  const allowed = release.expressionLanguages;
-  if (!allowed || allowed.includes(language)) {
+  if (release.acceptsExpressionLanguage(language)) {
     return { description, language, expression: text };
   }
   return {
@@ -292,7 +292,7 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
 
   for (const mapping of mappings) {
     const label = mapping.id || '(no id)';
-    const { type, pattern } = env.patternOf(mapping);
+    const { type, pattern } = env.targetOf(mapping);
     if (!type) {
       warn({
         code: 'mapping-without-type',
@@ -310,6 +310,12 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
         code: 'unknown-role',
         elementId: node.id,
         message: `Mapping ${label}: role "${role}" is not known to the export and is treated like "output".`
+      });
+    } else if (!role) {
+      warn({
+        code: 'role-defaulted',
+        elementId: node.id,
+        message: `Mapping ${label} (${type}) has no role and is exported as "output". Set the role, for example "input" when the activity only reads the resource.`
       });
     }
     const isInput = direction === 'input';
@@ -392,7 +398,7 @@ function applyDataAssociations(node, action, env) {
     env.consumed.add(reference);
     const annotations = readTerminologyAnnotations(reference);
     for (const mapping of mappings) {
-      const { type } = env.patternOf(mapping);
+      const { type } = env.targetOf(mapping);
       if (!type) {
         warn({
           code: 'mapping-without-type',
@@ -680,7 +686,8 @@ function profilesOf(process, env) {
   if (processMappings.length) {
     env.consumed.add(process);
     for (const mapping of processMappings) {
-      if (env.patternOf(mapping).type === 'PlanDefinition' && mapping.profile) {
+      if (env.targetOf(mapping).type === 'PlanDefinition' && mapping.profile) {
+        env.checkVersion(mapping, process);
         profile.push(mapping.profile);
       } else {
         env.warn({

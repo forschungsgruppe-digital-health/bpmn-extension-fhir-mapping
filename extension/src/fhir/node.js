@@ -1,14 +1,19 @@
 /**
- * Build-time helpers for Node.js (`…/fhir/node`): turning FHIR packages that
- * are installed in `node_modules` (or unpacked anywhere on disk) into compact
- * package indexes for `createFhirCatalog({ indexes })`.
+ * Build-time helpers for Node.js (`…/fhir/node`): turning FHIR packages into
+ * compact package indexes for `createFhirCatalog({ indexes })`, so that the
+ * browser does not have to contact a registry.
  *
- * FHIR packages are npm packages, so an application can pin an
- * implementation guide as a dependency
- * (`"de.basisprofil.r4": "https://packages.simplifier.net/de.basisprofil.r4/1.5.0"`)
- * and index it at build time instead of downloading it in the browser. The
- * `fdh-fhir-index` command and the Vite plugin (`…/vite`) are built on this
- * module.
+ * Packages come from two places:
+ *
+ * - **Installed packages.** FHIR packages are npm packages, so an application
+ *   can pin one as a dependency
+ *   (`"de.basisprofil.r4": "https://packages.simplifier.net/de.basisprofil.r4/1.5.0"`).
+ *   Everything found in `node_modules` is scanned.
+ * - **Packages fetched at build time.** Packages named with a version are
+ *   fetched from a registry and kept, as compact indexes, in a local cache directory.
+ *
+ * The `fdh-fhir-index` command and the Vite plugin (`…/vite`) are built on
+ * this module.
  *
  * This module imports `node:fs` and must not be bundled for the browser.
  * Package content is treated as data: only JSON is parsed.
@@ -16,12 +21,16 @@
  * @module fhir/node
  */
 
+import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { summarizeStructureDefinition } from './definitions.js';
-import { buildIndex, sniffResourceType } from './package.js';
+import { isFhirPackageError } from './FhirPackageError.js';
+import { createPackageScanner, isScannedFile, selectKinds } from './package.js';
+import { DEFAULT_FHIR_REGISTRY, loadFhirPackage } from './registry.js';
 import { getFhirVersionOfCorePackage } from './versions.js';
 
+/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
 /** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
 
@@ -36,7 +45,10 @@ import { getFhirVersionOfCorePackage } from './versions.js';
  */
 
 const SNIFF_BYTES = 2048;
-const ALL_KINDS = /** @type {FhirCatalogKind[]} */ (['resource', 'profile', 'extension']);
+/** How often a failed download is repeated at build time. */
+const DEFAULT_RETRIES = 3;
+/** Time limit for fetching one package at build time, in milliseconds. */
+const DEFAULT_TIMEOUT = 300000;
 
 function readJson(file) {
   try {
@@ -82,10 +94,9 @@ export function isFhirPackageManifest(manifest) {
 }
 
 /**
- * Read an unpacked FHIR package from a directory into a package index. Every
- * JSON file directly in the folder is checked for
- * `resourceType: "StructureDefinition"`; sub-folders (examples, schemas) are
- * ignored.
+ * Read an unpacked FHIR package from a directory into a package index. The
+ * `resourceType` of every JSON file directly in the folder decides whether it
+ * is read; sub-folders (examples, schemas) are ignored.
  *
  * @param {string} directory - Package folder: an installed package
  *   (`node_modules/<name>`) or a FHIR cache entry (`~/.fhir/packages/<name>#<version>`).
@@ -101,23 +112,15 @@ export function readFhirPackageDirectory(directory, options = {}) {
   const manifest = readJson(join(content, 'package.json'));
   if (!manifest) throw new Error(`No readable package.json in ${content}.`);
 
-  const kinds = ALL_KINDS.filter(kind => (options.kinds || ALL_KINDS).includes(kind));
-  const definitions = [];
+  const scanner = createPackageScanner(options);
   for (const fileName of readdirSync(content).sort()) {
     if (!fileName.endsWith('.json') || fileName === 'package.json' || fileName === '.index.json') continue;
     const file = join(content, fileName);
-    if (!statSync(file).isFile()) continue;
-    const sniffed = sniffResourceType(readHead(file));
-    if (sniffed !== undefined && sniffed !== 'StructureDefinition') continue;
+    if (!statSync(file).isFile() || !isScannedFile(readHead(file))) continue;
     const resource = readJson(file);
-    // Summarise at once so that the snapshot can be garbage-collected.
-    const definition = resource && summarizeStructureDefinition(resource, {
-      kinds,
-      descriptionLength: options.descriptionLength
-    });
-    if (definition) definitions.push(definition);
+    if (resource) scanner.add(resource);
   }
-  return buildIndex(manifest, definitions, { kinds });
+  return scanner.finish(manifest);
 }
 
 function listPackageDirectories(nodeModules) {
@@ -207,4 +210,156 @@ export function discoverFhirPackages({ root = process.cwd(), packages, exclude =
  */
 export function buildFhirPackageIndexes(options = {}) {
   return discoverFhirPackages(options).map(pkg => readFhirPackageDirectory(pkg.directory, options));
+}
+
+/**
+ * A package cache that keeps every index as a JSON file in a directory.
+ *
+ * @param {string} directory - The directory; created when the first index is stored.
+ * @returns {FhirPackageCache} The cache.
+ * @category FHIR packages
+ */
+export function createFilePackageCache(directory) {
+  // A readable name, made unique by a hash of the whole key.
+  const fileOf = key => {
+    const label = key.split('|').slice(-2).join('@').replace(/[^A-Za-z0-9@._-]/g, '_');
+    return join(directory, `${label}-${createHash('sha256').update(key).digest('hex').slice(0, 12)}.json`);
+  };
+  return {
+    async get(key) {
+      try {
+        return JSON.parse(await readFile(fileOf(key), 'utf8'));
+      } catch {
+        return undefined; // not there, or damaged
+      }
+    },
+    async set(key, index) {
+      const file = fileOf(key);
+      await mkdir(directory, { recursive: true });
+      // Written aside and renamed, so that a parallel build never reads half a file.
+      const temporary = `${file}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, JSON.stringify(index));
+        await rename(temporary, file);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    }
+  };
+}
+
+function parseFetchReference(reference) {
+  const at = typeof reference === 'string' ? reference.lastIndexOf('@') : -1;
+  const version = at > 0 ? reference.slice(at + 1) : '';
+  if (!version) {
+    throw new Error(`"${reference}" does not say which package to fetch; expected name@version, for example hl7.fhir.r4.core@4.0.1.`);
+  }
+  return { name: reference.slice(0, at), version };
+}
+
+function describeFailure({ name, version }, registry, retries, error) {
+  const hint = {
+    'not-found': 'Check the package name and the version.',
+    network: 'Check the network and proxy settings, use another registry, or install the package with npm.',
+    timeout: 'Check the network, use another registry, or install the package with npm.'
+  }[error?.kind] || '';
+  const attempts = isFhirPackageError(error, 'network') || isFhirPackageError(error, 'http') && error.status >= 500
+    ? ` (${retries + 1} attempts)`
+    : '';
+  return `Could not fetch the FHIR package ${name}@${version} from ${registry}${attempts}: ${error?.message || error} ${hint}`.trim();
+}
+
+/**
+ * Index the installed FHIR packages of a project and fetch further ones from a
+ * registry.
+ *
+ * Without `fetchPackages` nothing is requested. A package to fetch that is
+ * installed in exactly that version is read from disk; an installed package of
+ * another version gives way to the fetched one.
+ *
+ * @param {object} [options] - Options.
+ * @param {string} [options.root] - Project root; the current working directory when omitted.
+ * @param {string[]} [options.packages] - Restrict the installed packages to these names;
+ *   `[]` for none. Every installed FHIR package when omitted.
+ * @param {string[]} [options.exclude] - Names of installed packages to leave out.
+ * @param {string[]} [options.fetchPackages] - Packages to fetch, as `name@version`.
+ * @param {string} [options.registry] - Registry base URL; `https://packages2.fhir.org/packages` when omitted.
+ * @param {string} [options.cacheDirectory] - Where fetched indexes are kept;
+ *   `node_modules/.cache/fdh-fhir-packages` when omitted. With an own `fetch`, nothing is kept
+ *   unless a directory is given.
+ * @param {typeof fetch} [options.fetch] - Fetch implementation, for example one that signs in to a private registry.
+ * @param {number} [options.retries] - How often to repeat a failed download. Default 3.
+ * @param {number} [options.timeout] - Time limit for one package in milliseconds. Default 300000.
+ * @param {FhirCatalogKind[]} [options.kinds] - Kinds to keep; all three when omitted.
+ * @returns {Promise<FhirPackageIndex[]>} One index per package, sorted by package name.
+ * @throws {Error} When a package is missing or cannot be fetched; the message says what to do.
+ * @example
+ * ```js
+ * import { loadFhirPackageIndexes } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir/node';
+ *
+ * const indexes = await loadFhirPackageIndexes({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] });
+ * ```
+ * @category FHIR packages
+ */
+export async function loadFhirPackageIndexes(options = {}) {
+  const {
+    root = process.cwd(), packages, exclude, fetchPackages = [], registry = DEFAULT_FHIR_REGISTRY,
+    fetch: fetchImpl, retries = DEFAULT_RETRIES, timeout = DEFAULT_TIMEOUT, kinds
+  } = options;
+  const wanted = fetchPackages.map(parseFetchReference);
+  const cacheDirectory = options.cacheDirectory
+    || (fetchImpl ? undefined : join(listNodeModules(root).find(existsSync) || join(resolve(root), 'node_modules'), '.cache', 'fdh-fhir-packages'));
+  const cache = cacheDirectory ? createFilePackageCache(resolve(root, cacheDirectory)) : false;
+
+  const installed = discoverFhirPackages({ root, packages, exclude });
+  const found = wanted.length ? discoverFhirPackages({ root }) : [];
+  /** @type {Map<string, FhirPackageIndex>} */
+  const indexes = new Map();
+  for (const pkg of installed) {
+    if (wanted.some(reference => reference.name === pkg.name)) continue;
+    indexes.set(pkg.name, readFhirPackageDirectory(pkg.directory, { kinds }));
+  }
+  for (const reference of wanted) {
+    const local = found.find(pkg => pkg.name === reference.name && pkg.version === reference.version);
+    if (local) {
+      indexes.set(reference.name, readFhirPackageDirectory(local.directory, { kinds }));
+      continue;
+    }
+    try {
+      const index = await loadFhirPackage({
+        ...reference, registry, fetch: fetchImpl, cache, retries, signal: AbortSignal.timeout(timeout)
+      });
+      indexes.set(reference.name, selectKinds(index, kinds));
+    } catch (cause) {
+      throw new Error(describeFailure(reference, registry, retries, cause), { cause });
+    }
+  }
+  return [...indexes.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * Write a package index as an ES module with a default export. The content is
+ * a JSON string that is parsed when the module is evaluated, which is faster
+ * than an object literal of this size and works in every bundler.
+ *
+ * @param {FhirPackageIndex} index - The index.
+ * @returns {string} Source text of the module.
+ */
+export function toIndexModule(index) {
+  return `export default JSON.parse(${JSON.stringify(JSON.stringify(index))});\n`;
+}
+
+/**
+ * Write a module whose default export lists package indexes as references that
+ * load each index on demand, see `FhirPackageIndexReference`.
+ *
+ * @param {ReadonlyArray<FhirPackageIndex>} indexes - The indexes.
+ * @param {(index: FhirPackageIndex) => string} specifierOf - Module specifier of the module with an index.
+ * @returns {string} Source text of the module.
+ */
+export function toReferenceModule(indexes, specifierOf) {
+  const references = indexes.map(index => '  { '
+    + `name: ${JSON.stringify(index.name)}, version: ${JSON.stringify(index.version)}, fhirVersion: ${JSON.stringify(index.fhirVersion)}, `
+    + `load: () => import(${JSON.stringify(specifierOf(index))}).then(module => module.default) }`);
+  return `export default [\n${references.join(',\n')}\n];\n`;
 }

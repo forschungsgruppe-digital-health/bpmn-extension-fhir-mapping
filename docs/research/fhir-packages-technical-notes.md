@@ -8,12 +8,11 @@ Machine-readable companion (R4, R4B and R5, generated from the packages and spec
 [`fhir-resource-classification.json`](fhir-resource-classification.json)
 
 > **Editorial note.** This document is a research note imported unchanged in substance; see the
-> [research index](README.md) for the conclusions drawn from it. Two points have been settled since it was written:
-> the meaning of "Level 1–5" was decided by the maintainer on 2026-12-21 —
-> the **front-page module levels**, with FMM as metadata only
-> ([ADR-0005](../adr/0005-level-1-5-module-levels.md)) — and the package-loading approach is proposed in
-> [ADR-0006](../adr/0006-fhir-package-loading.md). Where the note recommends otherwise (section c), the ADR takes
-> precedence. First-person statements ("my heuristic") are the note author's.
+> [research index](README.md) for the conclusions drawn from it. Decided since it was written, and taking precedence
+> over its recommendations: the extension has **no levels** and contains no FHIR content; it groups and filters by what
+> the packages state ([ADR-0007](../adr/0007-no-fhir-content-scan-packages.md), which supersedes
+> [ADR-0005](../adr/0005-level-1-5-module-levels.md)). The way packages are loaded is described in
+> [ADR-0006](../adr/0006-fhir-package-loading.md). First-person statements ("my heuristic") are the note author's.
 
 Three findings that change the design:
 
@@ -42,7 +41,7 @@ Specification" could not be fetched (HTTP 405).
 | Version listing | `GET https://packages.fhir.org/{name}` | `GET https://packages2.fhir.org/packages/{name}` |
 | Tarball | `GET https://packages.fhir.org/{name}/{version}` → 200, `Content-Type: application/tar+gzip` (also `/{name}/-/{name}-{version}.tgz`) | `GET https://packages2.fhir.org/packages/{name}/{version}` → **302** to `https://packages-cdn.fhir.org/web/{name}-{version}.tgz` (`application/octet-stream`) |
 | `latest` as version | 404 | 302 to the latest tarball |
-| Version wildcard (`5.4.x`) | not tested | 404 ("not known by this server") — resolve wildcards client-side |
+| Version wildcard (`5.4.x`) | 404 (tested on 2026-12-22) | 404 ("not known by this server") — resolve wildcards client-side |
 | Catalog search | `GET /catalog?name=…` (also `canonical=`, `fhirversion=`) | `GET /packages/catalog?name=…` (also `canonical=`, `fhirversion=`; `op=` is rejected) |
 | Unknown package | 404, empty body | 404, `{"error":"Package \"x\" not found"}` |
 | `HEAD` | **405** (use `GET`) | 200 |
@@ -99,6 +98,18 @@ Browser `fetch(url)` works against all of them as long as the request stays "sim
 packages2 → CDN redirect is cross-origin; after it the browser sends `Origin: null`, which the CDN's `*` accepts
 (tested with `Origin: null`). Simplifier tarball responses carry `Content-Length` but do not expose it via
 `Access-Control-Expose-Headers`; only the CDN does, so progress bars are reliable only there.
+
+#### Browser check (2026-12-22)
+
+A page on `http://localhost` in Chromium 156 loaded packages with the loader of the extension and with plain `fetch`:
+
+- `packages2.fhir.org`: version listing 200; tarball 200 after the redirect to `packages-cdn.fhir.org`, readable
+  (`response.type` is `cors`, `response.redirected` is `true`); unknown package 404 with a readable body.
+- `packages.fhir.org`: tarball 200 without a redirect; unknown package 404 with an empty body.
+- R4, R4B, R5 and `de.basisprofil.r4` 1.5.0 were loaded side by side from `packages2.fhir.org` and scanned in 10.5 s. A
+  second visit took them from IndexedDB in milliseconds and sent no request.
+- With the content security policy `connect-src 'self' https://packages2.fhir.org` the listing works and the tarball is
+  blocked at the redirect. A policy has to name `https://packages-cdn.fhir.org` as well.
 
 ### Tarball sizes (observed)
 
@@ -268,11 +279,9 @@ Present on every resource StructureDefinition in R4, R4B and R5, next to
 https://hl7.org/fhir/R4/versions.html#maturity . **Clarify with the requester which "level" is meant**; both are cheap
 to support because both come from the StructureDefinition.
 
-> **Editorial note.** Clarified on 2026-12-21: "Level 1–5" means the front-page module levels (the column
-> `Level(s) of those modules` below, `moduleLevels` in the companion JSON). FMM is shown as metadata only. The
-> `Suggested level` heuristic of this section is therefore **not** the level filter; it remains documented as a
-> possible fallback for resource types that no module index lists. See
-> [ADR-0005](../adr/0005-level-1-5-module-levels.md).
+> **Editorial note.** The extension uses neither the front-page module levels (the column `Level(s) of those modules`
+> below, `moduleLevels` in the companion JSON) nor the `Suggested level` heuristic of this section. It offers the
+> category itself as a filter. See [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md).
 
 ### Complete R4 table (146 resource types)
 
@@ -926,8 +935,8 @@ is lossy and should say so.
   from memory and should be checked against `java -jar validator_cli.jar -help` before use in CI.
 - The Simplifier package API (SwaggerHub) was not read; endpoint behaviour is from direct requests. On
   `packages.fhir.org/catalog`, `canonical=` returned loosely related results; treat its semantics as unknown.
-- CORS was measured with `curl`, not in a browser. The headers are sufficient per the Fetch standard, but a browser
-  smoke test should be the first implementation step. CORS behaviour is not contractual and may change.
+- CORS was first measured with `curl` and verified in a browser on 2026-12-22; see
+  [Browser check](#browser-check-2026-12-22). CORS behaviour is not contractual and may change.
 - `Content-Length` values are point-in-time; the registries may re-pack tarballs (the R4 core already differs between
   them).
 - Module index membership was extracted with a script from each module page's "Index" section (Workflow module

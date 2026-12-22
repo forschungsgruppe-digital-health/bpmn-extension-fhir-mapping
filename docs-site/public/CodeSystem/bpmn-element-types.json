@@ -1,0 +1,481 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "bpmn-element-types",
+  "url": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types",
+  "name": "BpmnElementTypes",
+  "title": "BPMN 2.0 element types",
+  "status": "draft",
+  "publisher": "Technische Universität Dresden, Forschungsgruppe Digital Health",
+  "contact": [
+    {
+      "telecom": [
+        {
+          "system": "url",
+          "value": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"
+        }
+      ]
+    }
+  ],
+  "description": "Element types of BPMN 2.0 in the spelling of bpmn-moddle: the prefix bpmn, a colon and the name of the type in the BPMN 2.0 metamodel. Abstract types are left out.",
+  "caseSensitive": true,
+  "content": "complete",
+  "count": 114,
+  "concept": [
+    {
+      "code": "bpmn:AdHocSubProcess",
+      "display": "Ad Hoc Sub Process"
+    },
+    {
+      "code": "bpmn:Assignment",
+      "display": "Assignment"
+    },
+    {
+      "code": "bpmn:Association",
+      "display": "Association"
+    },
+    {
+      "code": "bpmn:Auditing",
+      "display": "Auditing"
+    },
+    {
+      "code": "bpmn:BoundaryEvent",
+      "display": "Boundary Event"
+    },
+    {
+      "code": "bpmn:BusinessRuleTask",
+      "display": "Business Rule Task"
+    },
+    {
+      "code": "bpmn:CallActivity",
+      "display": "Call Activity"
+    },
+    {
+      "code": "bpmn:CallChoreography",
+      "display": "Call Choreography"
+    },
+    {
+      "code": "bpmn:CallConversation",
+      "display": "Call Conversation"
+    },
+    {
+      "code": "bpmn:CancelEventDefinition",
+      "display": "Cancel Event Definition"
+    },
+    {
+      "code": "bpmn:Category",
+      "display": "Category"
+    },
+    {
+      "code": "bpmn:CategoryValue",
+      "display": "Category Value"
+    },
+    {
+      "code": "bpmn:Choreography",
+      "display": "Choreography"
+    },
+    {
+      "code": "bpmn:ChoreographyTask",
+      "display": "Choreography Task"
+    },
+    {
+      "code": "bpmn:Collaboration",
+      "display": "Collaboration"
+    },
+    {
+      "code": "bpmn:CompensateEventDefinition",
+      "display": "Compensate Event Definition"
+    },
+    {
+      "code": "bpmn:ComplexBehaviorDefinition",
+      "display": "Complex Behavior Definition"
+    },
+    {
+      "code": "bpmn:ComplexGateway",
+      "display": "Complex Gateway"
+    },
+    {
+      "code": "bpmn:ConditionalEventDefinition",
+      "display": "Conditional Event Definition"
+    },
+    {
+      "code": "bpmn:Conversation",
+      "display": "Conversation"
+    },
+    {
+      "code": "bpmn:ConversationAssociation",
+      "display": "Conversation Association"
+    },
+    {
+      "code": "bpmn:ConversationLink",
+      "display": "Conversation Link"
+    },
+    {
+      "code": "bpmn:CorrelationKey",
+      "display": "Correlation Key"
+    },
+    {
+      "code": "bpmn:CorrelationProperty",
+      "display": "Correlation Property"
+    },
+    {
+      "code": "bpmn:CorrelationPropertyBinding",
+      "display": "Correlation Property Binding"
+    },
+    {
+      "code": "bpmn:CorrelationPropertyRetrievalExpression",
+      "display": "Correlation Property Retrieval Expression"
+    },
+    {
+      "code": "bpmn:CorrelationSubscription",
+      "display": "Correlation Subscription"
+    },
+    {
+      "code": "bpmn:DataAssociation",
+      "display": "Data Association"
+    },
+    {
+      "code": "bpmn:DataInput",
+      "display": "Data Input"
+    },
+    {
+      "code": "bpmn:DataInputAssociation",
+      "display": "Data Input Association"
+    },
+    {
+      "code": "bpmn:DataObject",
+      "display": "Data Object"
+    },
+    {
+      "code": "bpmn:DataObjectReference",
+      "display": "Data Object Reference"
+    },
+    {
+      "code": "bpmn:DataOutput",
+      "display": "Data Output"
+    },
+    {
+      "code": "bpmn:DataOutputAssociation",
+      "display": "Data Output Association"
+    },
+    {
+      "code": "bpmn:DataState",
+      "display": "Data State"
+    },
+    {
+      "code": "bpmn:DataStore",
+      "display": "Data Store"
+    },
+    {
+      "code": "bpmn:DataStoreReference",
+      "display": "Data Store Reference"
+    },
+    {
+      "code": "bpmn:Definitions",
+      "display": "Definitions"
+    },
+    {
+      "code": "bpmn:Documentation",
+      "display": "Documentation"
+    },
+    {
+      "code": "bpmn:EndEvent",
+      "display": "End Event"
+    },
+    {
+      "code": "bpmn:EndPoint",
+      "display": "End Point"
+    },
+    {
+      "code": "bpmn:Error",
+      "display": "Error"
+    },
+    {
+      "code": "bpmn:ErrorEventDefinition",
+      "display": "Error Event Definition"
+    },
+    {
+      "code": "bpmn:Escalation",
+      "display": "Escalation"
+    },
+    {
+      "code": "bpmn:EscalationEventDefinition",
+      "display": "Escalation Event Definition"
+    },
+    {
+      "code": "bpmn:EventBasedGateway",
+      "display": "Event Based Gateway"
+    },
+    {
+      "code": "bpmn:ExclusiveGateway",
+      "display": "Exclusive Gateway"
+    },
+    {
+      "code": "bpmn:Expression",
+      "display": "Expression"
+    },
+    {
+      "code": "bpmn:FormalExpression",
+      "display": "Formal Expression"
+    },
+    {
+      "code": "bpmn:GlobalBusinessRuleTask",
+      "display": "Global Business Rule Task"
+    },
+    {
+      "code": "bpmn:GlobalChoreographyTask",
+      "display": "Global Choreography Task"
+    },
+    {
+      "code": "bpmn:GlobalConversation",
+      "display": "Global Conversation"
+    },
+    {
+      "code": "bpmn:GlobalManualTask",
+      "display": "Global Manual Task"
+    },
+    {
+      "code": "bpmn:GlobalScriptTask",
+      "display": "Global Script Task"
+    },
+    {
+      "code": "bpmn:GlobalTask",
+      "display": "Global Task"
+    },
+    {
+      "code": "bpmn:GlobalUserTask",
+      "display": "Global User Task"
+    },
+    {
+      "code": "bpmn:Group",
+      "display": "Group"
+    },
+    {
+      "code": "bpmn:HumanPerformer",
+      "display": "Human Performer"
+    },
+    {
+      "code": "bpmn:ImplicitThrowEvent",
+      "display": "Implicit Throw Event"
+    },
+    {
+      "code": "bpmn:InclusiveGateway",
+      "display": "Inclusive Gateway"
+    },
+    {
+      "code": "bpmn:InputOutputSpecification",
+      "display": "Input Output Specification"
+    },
+    {
+      "code": "bpmn:InputSet",
+      "display": "Input Set"
+    },
+    {
+      "code": "bpmn:Interface",
+      "display": "Interface"
+    },
+    {
+      "code": "bpmn:IntermediateCatchEvent",
+      "display": "Intermediate Catch Event"
+    },
+    {
+      "code": "bpmn:IntermediateThrowEvent",
+      "display": "Intermediate Throw Event"
+    },
+    {
+      "code": "bpmn:ItemAwareElement",
+      "display": "Item Aware Element"
+    },
+    {
+      "code": "bpmn:ItemDefinition",
+      "display": "Item Definition"
+    },
+    {
+      "code": "bpmn:Lane",
+      "display": "Lane"
+    },
+    {
+      "code": "bpmn:LaneSet",
+      "display": "Lane Set"
+    },
+    {
+      "code": "bpmn:LinkEventDefinition",
+      "display": "Link Event Definition"
+    },
+    {
+      "code": "bpmn:ManualTask",
+      "display": "Manual Task"
+    },
+    {
+      "code": "bpmn:Message",
+      "display": "Message"
+    },
+    {
+      "code": "bpmn:MessageEventDefinition",
+      "display": "Message Event Definition"
+    },
+    {
+      "code": "bpmn:MessageFlow",
+      "display": "Message Flow"
+    },
+    {
+      "code": "bpmn:MessageFlowAssociation",
+      "display": "Message Flow Association"
+    },
+    {
+      "code": "bpmn:Monitoring",
+      "display": "Monitoring"
+    },
+    {
+      "code": "bpmn:MultiInstanceLoopCharacteristics",
+      "display": "Multi Instance Loop Characteristics"
+    },
+    {
+      "code": "bpmn:Operation",
+      "display": "Operation"
+    },
+    {
+      "code": "bpmn:OutputSet",
+      "display": "Output Set"
+    },
+    {
+      "code": "bpmn:ParallelGateway",
+      "display": "Parallel Gateway"
+    },
+    {
+      "code": "bpmn:Participant",
+      "display": "Participant"
+    },
+    {
+      "code": "bpmn:ParticipantAssociation",
+      "display": "Participant Association"
+    },
+    {
+      "code": "bpmn:ParticipantMultiplicity",
+      "display": "Participant Multiplicity"
+    },
+    {
+      "code": "bpmn:PartnerEntity",
+      "display": "Partner Entity"
+    },
+    {
+      "code": "bpmn:PartnerRole",
+      "display": "Partner Role"
+    },
+    {
+      "code": "bpmn:Performer",
+      "display": "Performer"
+    },
+    {
+      "code": "bpmn:PotentialOwner",
+      "display": "Potential Owner"
+    },
+    {
+      "code": "bpmn:Process",
+      "display": "Process"
+    },
+    {
+      "code": "bpmn:Property",
+      "display": "Property"
+    },
+    {
+      "code": "bpmn:ReceiveTask",
+      "display": "Receive Task"
+    },
+    {
+      "code": "bpmn:Relationship",
+      "display": "Relationship"
+    },
+    {
+      "code": "bpmn:Rendering",
+      "display": "Rendering"
+    },
+    {
+      "code": "bpmn:Resource",
+      "display": "Resource"
+    },
+    {
+      "code": "bpmn:ResourceAssignmentExpression",
+      "display": "Resource Assignment Expression"
+    },
+    {
+      "code": "bpmn:ResourceParameter",
+      "display": "Resource Parameter"
+    },
+    {
+      "code": "bpmn:ResourceParameterBinding",
+      "display": "Resource Parameter Binding"
+    },
+    {
+      "code": "bpmn:ResourceRole",
+      "display": "Resource Role"
+    },
+    {
+      "code": "bpmn:ScriptTask",
+      "display": "Script Task"
+    },
+    {
+      "code": "bpmn:SendTask",
+      "display": "Send Task"
+    },
+    {
+      "code": "bpmn:SequenceFlow",
+      "display": "Sequence Flow"
+    },
+    {
+      "code": "bpmn:ServiceTask",
+      "display": "Service Task"
+    },
+    {
+      "code": "bpmn:Signal",
+      "display": "Signal"
+    },
+    {
+      "code": "bpmn:SignalEventDefinition",
+      "display": "Signal Event Definition"
+    },
+    {
+      "code": "bpmn:StandardLoopCharacteristics",
+      "display": "Standard Loop Characteristics"
+    },
+    {
+      "code": "bpmn:StartEvent",
+      "display": "Start Event"
+    },
+    {
+      "code": "bpmn:SubChoreography",
+      "display": "Sub Choreography"
+    },
+    {
+      "code": "bpmn:SubConversation",
+      "display": "Sub Conversation"
+    },
+    {
+      "code": "bpmn:SubProcess",
+      "display": "Sub Process"
+    },
+    {
+      "code": "bpmn:Task",
+      "display": "Task"
+    },
+    {
+      "code": "bpmn:TerminateEventDefinition",
+      "display": "Terminate Event Definition"
+    },
+    {
+      "code": "bpmn:TextAnnotation",
+      "display": "Text Annotation"
+    },
+    {
+      "code": "bpmn:TimerEventDefinition",
+      "display": "Timer Event Definition"
+    },
+    {
+      "code": "bpmn:Transaction",
+      "display": "Transaction"
+    },
+    {
+      "code": "bpmn:UserTask",
+      "display": "User Task"
+    }
+  ]
+}

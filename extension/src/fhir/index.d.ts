@@ -5,17 +5,22 @@
 import type {
   FhirCatalog,
   FhirCatalogEntry,
+  FhirCatalogFacets,
   FhirCatalogKind,
+  FhirCatalogLoadState,
+  FhirCatalogLookupOptions,
+  FhirCatalogMatch,
   FhirCatalogQuery,
   FhirExtensionData,
   FhirMappingConfig,
   FhirMappingConfigOverrides,
   FhirMappingData,
+  FhirPackageCache,
   FhirPackageRef,
+  FhirReleaseFacts,
+  FhirTypeFacts,
   FhirWorkflowPattern
 } from '../types.d.ts';
-
-export type FhirLevel = 1 | 2 | 3 | 4 | 5;
 
 // ─── Versions ───────────────────────────────────────────────
 
@@ -27,46 +32,16 @@ export interface FhirRelease {
 }
 
 export declare const FHIR_RELEASES: ReadonlyArray<Readonly<FhirRelease>>;
-/** `['4.0.1', '4.3.0', '5.0.0']` — the FHIR versions with a bundled offline index. */
+/** `['4.0.1', '4.3.0', '5.0.0']` — the versions of the supported FHIR releases. */
 export declare const SUPPORTED_FHIR_VERSIONS: ReadonlyArray<string>;
-export declare function normalizeFhirVersion(value: string): string | undefined;
+/** Every spelling of a supported release (`R4`, `4.0`, `4.0.1`) gives the version of the release. */
+export declare function normalizeFhirVersion(value: unknown): string | undefined;
+/** Whether two versions, in any spelling, belong to one FHIR release. */
+export declare function isSameFhirRelease(a: string | undefined, b: string | undefined): boolean;
 export declare function getFhirReleaseLabel(fhirVersion: string): string | undefined;
 export declare function getFhirRelease(fhirVersion: string): Readonly<FhirRelease> | undefined;
 export declare function isSupportedFhirVersion(fhirVersion: string): boolean;
 export declare function getFhirVersionOfCorePackage(packageName: string): string | undefined;
-
-// ─── Classification ─────────────────────────────────────────
-
-export interface FhirResourceClassification {
-  /** Module level of the FHIR specification front page. */
-  level?: FhirLevel;
-  /** Module title, for example `Workflow`. Absent for a fallback result. */
-  module?: string;
-  moduleId?: string;
-  /** `module`: from the resource's module; `category-fallback`: derived from the resource-list category. */
-  levelSource?: 'module' | 'category-fallback';
-}
-
-export interface FhirModule {
-  id: string;
-  title: string;
-  level: FhirLevel;
-  url: string;
-}
-
-export declare const FHIR_LEVELS: ReadonlyArray<Readonly<{ level: FhirLevel; description: string }>>;
-export declare const WORKFLOW_PATTERN_OVERRIDES: Readonly<Record<string, ReadonlyArray<FhirWorkflowPattern>>>;
-export declare function listFhirModules(fhirVersion?: string): FhirModule[];
-export declare function getModulesOfResourceType(resourceType: string, fhirVersion?: string): string[];
-export declare function classifyResourceType(
-  resourceType: string,
-  fhirVersion?: string,
-  options?: { category?: string }
-): FhirResourceClassification;
-export declare function resolveWorkflowPatterns(
-  resourceType: string,
-  patterns?: ReadonlyArray<string>
-): FhirWorkflowPattern[];
 
 // ─── Packages ───────────────────────────────────────────────
 
@@ -88,9 +63,39 @@ export interface FhirDefinition {
   contexts?: string[];
 }
 
+/**
+ * One element of a type: path below the type, types, flags (`*` repeats, `@` XML attribute),
+ * value set, binding strength. A type with targets is an array that starts with its name; a
+ * content reference is a string that starts with `#`.
+ */
+export type FhirElementRow = readonly [
+  path: string,
+  types: string | ReadonlyArray<string | ReadonlyArray<string>>,
+  flags?: string,
+  valueSet?: string,
+  strength?: string
+];
+
+/** Structure of a resource type or complex data type a package defines. */
+export interface FhirTypeStructure {
+  type: string;
+  kind: 'resource' | 'complex-type';
+  abstract?: true;
+  elements: ReadonlyArray<FhirElementRow>;
+}
+
+/** Codes of a value set a `code` element is bound to, by code system. */
+export interface FhirValueSetCodes {
+  url: string;
+  systems: ReadonlyArray<readonly [system: string, codes: ReadonlyArray<string>]>;
+}
+
+/** Version of the index format; an index of another version is rejected. */
+export declare const FHIR_PACKAGE_INDEX_FORMAT: 2;
+
 /** Compact, JSON-serialisable content of one FHIR package. */
 export interface FhirPackageIndex {
-  formatVersion: 1;
+  formatVersion: 2;
   name: string;
   version: string;
   /** Empty when unknown. */
@@ -98,13 +103,27 @@ export interface FhirPackageIndex {
   title?: string;
   canonical?: string;
   dependencies?: Record<string, string>;
-  kinds: FhirCatalogKind[];
-  definitions: FhirDefinition[];
+  kinds: ReadonlyArray<FhirCatalogKind>;
+  definitions: ReadonlyArray<FhirDefinition>;
+  /** Empty for a package that defines no types. Read it through `createFhirReleaseFacts()`. */
+  structures: ReadonlyArray<FhirTypeStructure>;
+  valueSets: ReadonlyArray<FhirValueSetCodes>;
+}
+
+/** A supplied index that is loaded when it is needed, for example from a chunk of its own. */
+export interface FhirPackageIndexReference {
+  name: string;
+  version: string;
+  /** State it when the application supplies packages for several FHIR releases. */
+  fhirVersion?: string;
+  load(): Promise<FhirPackageIndex | { default: FhirPackageIndex }>;
 }
 
 export type FhirPackageErrorKind =
   | 'network' | 'not-found' | 'http' | 'aborted' | 'timeout'
-  | 'too-large' | 'format' | 'argument' | 'unsupported';
+  | 'too-large' | 'format' | 'argument' | 'unsupported'
+  /** A core package is needed; `packageName` and `packageVersion` say which one to load. */
+  | 'missing-package';
 
 export declare class FhirPackageError extends Error {
   constructor(message: string, details?: {
@@ -155,10 +174,10 @@ export interface LoadFhirPackageOptions extends FhirRegistryRequest, FhirPackage
   /** Exact version, `latest` or a wildcard such as `5.4.x`; `latest` when omitted. */
   version?: string;
   includePrerelease?: boolean;
-  kinds?: FhirCatalogKind[];
-  /** `false` bypasses the in-memory cache. */
-  cache?: boolean;
-  descriptionLength?: number;
+  /** Persistent cache; `false` also switches off sharing in memory. An own `fetch` shares nothing without a cache. */
+  cache?: FhirPackageCache | false;
+  /** How often to try again when the registry cannot be reached or answers with a server error. Default 0. */
+  retries?: number;
 }
 
 export interface FhirPackageVersionInfo {
@@ -177,6 +196,12 @@ export declare const DEFAULT_DESCRIPTION_LENGTH: number;
 
 export declare function loadFhirPackage(options: LoadFhirPackageOptions): Promise<FhirPackageIndex>;
 export declare function clearFhirPackageCache(): void;
+/** Package cache in the browser's IndexedDB. */
+export declare function createIndexedDbPackageCache(options?: {
+  /** Database name; `fdh-fhir-packages` when omitted. */
+  name?: string;
+  indexedDB?: IDBFactory;
+}): FhirPackageCache & { clear(): Promise<void> };
 export declare function listFhirPackageVersions(
   options: FhirRegistryRequest
 ): Promise<{ name: string; latest?: string; versions: FhirPackageVersionInfo[] }>;
@@ -195,6 +220,8 @@ export declare function createFhirPackageIndex(
   resources: Iterable<object>,
   options?: { kinds?: FhirCatalogKind[]; descriptionLength?: number; name?: string; version?: string }
 ): FhirPackageIndex;
+/** What a core package says about the types of its FHIR release. */
+export declare function createFhirReleaseFacts(index: FhirPackageIndex): FhirReleaseFacts;
 export declare function getPackageFhirVersion(manifest: object | undefined): string;
 export declare function isFhirPackageIndex(value: unknown): value is FhirPackageIndex;
 export declare function getStructureDefinitionKind(resource: object | null | undefined): FhirCatalogKind | undefined;
@@ -205,71 +232,61 @@ export declare function summarizeStructureDefinition(
 
 // ─── Catalog ────────────────────────────────────────────────
 
-/** A catalog entry as `createFhirCatalog()` produces it: the contract plus optional details. */
-export interface FhirCatalogEntryWithDetails extends FhirCatalogEntry {
-  level?: FhirLevel;
-  /** How `level` was determined. */
-  levelSource?: 'module' | 'category-fallback';
-  moduleId?: string;
-  /** Resource-list category, for example `Clinical.Diagnostics`. */
-  category?: string;
-  /** All workflow patterns; `workflowPattern` is the first. */
-  workflowPatterns?: ReadonlyArray<FhirWorkflowPattern>;
-  standardsStatus?: string;
-  /** For an extension: the element paths it may be used on. */
-  contexts?: ReadonlyArray<string>;
-}
-
 export interface FhirCatalogPackage {
   name: string;
   version: string;
   fhirVersion: string;
   entries?: number;
-  source?: 'bundled' | 'registry' | 'added';
+  /** `registry`: from the registry or its cache; `added`: an index the application supplied. */
+  source?: 'registry' | 'added';
 }
 
 /** The catalog returned by `createFhirCatalog()`: `FhirCatalog` plus package management. */
 export interface FhirPackageCatalog extends FhirCatalog {
   readonly fhirVersion: string;
+  readonly fhirVersions: ReadonlyArray<string>;
+  setFhirVersions(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
   readonly kinds: ReadonlyArray<FhirCatalogKind>;
-  /** Waits for the initial packages, at most until `options.signal` aborts (rejects with kind `aborted`). */
+  /** Waits while packages are loading, at most until `options.signal` aborts (rejects with kind `aborted`). */
   search(
     query?: FhirCatalogQuery,
-    options?: { signal?: AbortSignal }
-  ): Promise<{ entries: FhirCatalogEntryWithDetails[]; total: number }>;
-  /** Prefers the definition of the catalog's own FHIR release. */
-  get(url: string, options?: { signal?: AbortSignal }): Promise<FhirCatalogEntryWithDetails | undefined>;
+    options?: FhirCatalogLookupOptions
+  ): Promise<{ entries: FhirCatalogMatch[]; total: number }>;
+  facets(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;
   listPackages(): FhirCatalogPackage[];
-  /** Resolves when the initial packages are loaded or have failed; never rejects. */
   ready(): Promise<void>;
+  getLoadState(): FhirCatalogLoadState;
+  subscribe(listener: (state: FhirCatalogLoadState) => void): () => void;
+  retry(): Promise<FhirCatalogLoadState>;
+  getReleaseFacts(fhirVersion?: string, options?: { signal?: AbortSignal }): Promise<FhirReleaseFacts>;
+  getTypeFacts(type: string, options?: { fhirVersion?: string; signal?: AbortSignal }): Promise<FhirTypeFacts | undefined>;
   addPackage(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[] }): FhirCatalogPackage;
   loadPackage(
     reference: { name: string; version?: string } | string,
     options?: { kinds?: FhirCatalogKind[]; signal?: AbortSignal }
   ): Promise<FhirCatalogPackage>;
   removePackage(name: string): boolean;
+  /** The packages with the status `failed`. */
   getLoadErrors(): Array<{ package: FhirPackageRef; error: Error }>;
 }
 
 export interface CreateFhirCatalogOptions {
   config?: FhirMappingConfig | FhirMappingConfigOverrides;
+  /** What an own `fetch` loads is neither shared nor cached, unless `cache` is given. */
   fetch?: typeof fetch;
-  /** `false` keeps the catalog from requesting configured packages without a bundled index. */
+  /** Persistent cache, for example `createIndexedDbPackageCache()`. Omitted: shared in memory only; `false`: not at all. */
+  cache?: FhirPackageCache | false;
+  /** `false` keeps the catalog from requesting packages on its own. */
   autoLoad?: boolean;
-  /** Pre-built package indexes, for example from `fdh-fhir-index` or the Vite plugin. */
-  indexes?: FhirPackageIndex[];
+  /** Indexes created by `fdh-fhir-index` or the Vite plugin, complete or loaded on demand. */
+  indexes?: Array<FhirPackageIndex | FhirPackageIndexReference>;
   onError?: (error: Error, reference: FhirPackageRef) => void;
-  /** Time limit in ms for one initial package load from the registry. Default 60000; `0` waits without limit. */
+  /** Time limit in ms for loading one configured or supplied package. Default 300000; `0` waits without limit. */
   loadTimeout?: number;
 }
 
 export declare function createFhirCatalog(options?: CreateFhirCatalogOptions): FhirPackageCatalog;
 export declare function toFhirMappingData(entry: FhirCatalogEntry): FhirMappingData;
-export declare function hasBundledFhirIndex(reference: string | { name: string; version?: string }): boolean;
-export declare function loadBundledFhirIndex(
-  reference: string | { name: string; version?: string },
-  options?: { kinds?: ReadonlyArray<FhirCatalogKind> }
-): Promise<FhirPackageIndex | undefined>;
 
 // ─── Extensions ─────────────────────────────────────────────
 
@@ -299,7 +316,7 @@ export declare function parseCrossVersionExtensionUrl(url: string): CrossVersion
 export declare function isCrossVersionExtensionUrl(url: string): boolean;
 export declare function buildCrossVersionExtensionUrl(options: { path: string; sourceVersion: string }): string;
 export declare function extensionAppliesTo(
-  entry: FhirCatalogEntry & { contexts?: ReadonlyArray<string> },
+  entry: FhirCatalogEntry,
   resourceType: string
 ): boolean;
 export declare function toFhirExtensionData(entry: FhirCatalogEntry): FhirExtensionData;

@@ -1,7 +1,6 @@
 /**
  * Conversion of a catalog entry to mapping data. Kept apart from the catalog
- * so that the properties panel can use it without pulling in the bundled
- * FHIR index.
+ * so that the properties panel can use it without pulling in the package loader.
  *
  * @module fhir/mapping-data
  */

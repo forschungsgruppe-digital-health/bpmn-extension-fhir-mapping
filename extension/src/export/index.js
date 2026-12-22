@@ -12,8 +12,13 @@
  * The correspondence rules, their sources and the limits are documented in
  * `docs/export.md`.
  *
+ * What a FHIR release looks like — element order, codes, reference targets,
+ * workflow patterns — is read from its core package through `options.catalog`.
+ * One call writes one release.
+ *
  * The module has no DOM dependency and no runtime dependency, and its output
- * is deterministic: the same model and options always yield the same bytes.
+ * is deterministic: the same model, options and packages always yield the same
+ * bytes.
  *
  * @module export
  *
@@ -24,15 +29,16 @@
 
 import { clean, is, isAny, readMappings, walkBpmn } from './bpmn-reader.js';
 import { BPMN_ELEMENT_TYPE_SYSTEM, buildConceptMap } from './concept-map.js';
-import { FHIR_RELEASES, getReleaseProfile, resolveFhirRelease } from './fhir-version.js';
 import { createIdRegistry, toFhirId } from './ids.js';
+import { createTargetLookup, isForRelease, selectMappings } from './mapping-selection.js';
 import { EXPORT_EXTENSION_URLS, isFhirDateTime } from './mapping-translation.js';
 import { buildPlanDefinition } from './plan-definition.js';
-import { DEFAULT_WORKFLOW_PATTERNS, createPatternResolver } from './workflow-patterns.js';
+import { createReleaseProfile, getExportFacts } from './release-profile.js';
 import { toFhirXml } from './xml/serialize.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 
 /**
  * A construct the export could not represent, or a decision it took that the
@@ -50,16 +56,16 @@ import { toFhirXml } from './xml/serialize.js';
  * Options of the FHIR export.
  *
  * @typedef {object} FhirExportOptions - Options accepted by the export functions.
- * @property {string} [fhirVersion] - FHIR version or release to write: `4.0.1`
- *   (default), `4.3.0`, `5.0.0`, or `R4`, `R4B`, `R5`. When omitted, the
- *   version of the first mapping that names a supported version is used, else
- *   R4. R5 support is experimental.
- * @property {Pick<FhirCatalog, 'get'>} [catalog] - FHIR catalog used to look
- *   up the workflow pattern (and, for mappings without `resourceType`, the
- *   type) of a mapping target.
+ * @property {Pick<FhirCatalog, 'get' | 'getReleaseFacts' | 'getTypeFacts'>} catalog - FHIR
+ *   catalog that holds the core package of the release to write. The export
+ *   waits for a package that is still loading.
+ * @property {string} [fhirVersion] - FHIR release to write, in any spelling:
+ *   `R4` or `4.0.1`, `R4B` or `4.3.0`, `R5` or `5.0.0`; for another release its
+ *   full version. The default version of the catalog when omitted. The export to
+ *   R5 and to any release outside `FHIR_RELEASES` is experimental.
  * @property {(type: string, mapping: object) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
- *   Workflow pattern lookup; takes precedence over `catalog`. Return
- *   `undefined` to fall through to the catalog and the built-in table.
+ *   Workflow pattern lookup; takes precedence over what the FHIR packages
+ *   state. Return `undefined` to use the pattern of the packages.
  * @property {string} [canonicalBase] - Base of the canonical URLs of the
  *   generated resources (`<base>/PlanDefinition/<id>`). Defaults to the
  *   `targetNamespace` of the BPMN definitions when that is an http(s) URL.
@@ -90,7 +96,9 @@ import { toFhirXml } from './xml/serialize.js';
 const DEFAULT_CANONICAL_BASE = 'http://example.org/fhir';
 const BPMN_IO_NAMESPACE = 'http://bpmn.io/schema/bpmn';
 const STATUSES = ['draft', 'active', 'retired', 'unknown'];
-const DATA_TYPES = ['bpmn:DataObjectReference', 'bpmn:DataStoreReference', 'bpmn:DataInput', 'bpmn:DataOutput', 'bpmn:DataObject'];
+const DATA_TYPES = [
+  'bpmn:DataObjectReference', 'bpmn:DataStoreReference', 'bpmn:DataInput', 'bpmn:DataOutput', 'bpmn:DataObject', 'bpmn:Property'
+];
 
 /** Remove `undefined`, `null`, empty strings, empty arrays and empty objects, recursively. */
 function prune(value) {
@@ -118,8 +126,46 @@ function assertDefinitions(definitions) {
   }
 }
 
+/**
+ * The mappings this export uses and what they point to. Resolved up front, so
+ * that the builders stay synchronous, and per mapping: `getWorkflowPattern`
+ * may decide on any of its fields.
+ */
+async function chooseMappings(definitions, { catalog, getWorkflowPattern, release, warn }) {
+  const annotated = [];
+  walkBpmn(definitions, element => {
+    const mappings = readMappings(element);
+    if (mappings.length) annotated.push({ element, mappings });
+  });
+
+  const lookup = createTargetLookup({ catalog, getWorkflowPattern, release, warn });
+  /** @type {Map<ModdleElement, FhirMappingData[]>} */
+  const mapped = new Map();
+  /** @type {Map<FhirMappingData, { type: string | undefined, pattern: string | null }>} */
+  const targets = new Map();
+  for (const { element, mappings } of annotated) {
+    const elementId = element.id;
+    const types = new Map();
+    const defined = new Set();
+    for (const mapping of mappings) {
+      const type = await lookup.typeOf(mapping, elementId);
+      types.set(mapping, type);
+      if (type && await lookup.describe(type, elementId)) defined.add(type);
+    }
+    const selected = selectMappings(mappings, {
+      typeOf: mapping => types.get(mapping), isDefined: type => defined.has(type), release, elementId, warn
+    });
+    if (selected.length) mapped.set(element, selected);
+    for (const mapping of selected) {
+      const type = types.get(mapping);
+      targets.set(mapping, { type, pattern: type ? await lookup.patternOf(mapping, type, elementId) : null });
+    }
+  }
+  return { mapped, targets };
+}
+
 /** Shared set-up of the two exporters. */
-async function prepare(definitions, options) {
+async function prepare(definitions, options = {}) {
   assertDefinitions(definitions);
 
   const { status = 'draft', date } = options;
@@ -143,24 +189,9 @@ async function prepare(definitions, options) {
     }
   }
 
-  // mappings of the whole model
-  const mapped = [];
-  walkBpmn(definitions, element => {
-    const mappings = readMappings(element);
-    if (mappings.length) mapped.push({ element, mappings });
-  });
-
   // FHIR release
-  let release;
-  if (options.fhirVersion !== undefined) {
-    release = getReleaseProfile(options.fhirVersion);
-  } else {
-    const found = mapped
-      .flatMap(entry => entry.mappings)
-      .map(mapping => resolveFhirRelease(mapping.fhirVersion))
-      .find(Boolean);
-    release = FHIR_RELEASES[found || 'R4'];
-  }
+  const facts = await getExportFacts(options.catalog, options.fhirVersion);
+  const release = createReleaseProfile(facts);
   if (release.experimental) {
     warn({
       code: 'experimental-fhir-release',
@@ -168,16 +199,7 @@ async function prepare(definitions, options) {
     });
   }
 
-  // Workflow patterns, resolved up front so that the builders stay synchronous,
-  // and per mapping: `getWorkflowPattern` may decide on any of its fields.
-  const resolvePattern = createPatternResolver(options, warn);
-  const patterns = new Map();
-  for (const { element, mappings } of mapped) {
-    for (const mapping of mappings) {
-      patterns.set(mapping, await resolvePattern(mapping, element.id));
-    }
-  }
-  const mappingsByElement = new Map(mapped.map(({ element, mappings }) => [ element, mappings ]));
+  const { mapped, targets } = await chooseMappings(definitions, { ...options, release, warn });
 
   const namespace = clean(definitions.targetNamespace);
   let canonicalBase = clean(options.canonicalBase);
@@ -213,6 +235,7 @@ async function prepare(definitions, options) {
   const reportedWithoutId = new Set();
 
   const env = {
+    facts,
     release,
     warn,
     warnings,
@@ -224,11 +247,10 @@ async function prepare(definitions, options) {
     consumed: new Set(),
     processUrls: new Map(),
     participantNames: new Map(),
-    // The one source of an element's mappings during a run, so that a mapping
-    // keeps its identity. `walkBpmn` does not reach every element a data
-    // association can point to (a bpmn:Property, for example).
-    mappingsOf: element => mappingsByElement.get(element) || readMappings(element),
-    patternOf: mapping => patterns.get(mapping) || { type: mapping.resourceType, pattern: null },
+    /** The mappings of an element that this export uses. */
+    mappingsOf: element => mapped.get(element) || [],
+    /** Resource type and workflow pattern of one of these mappings. */
+    targetOf: mapping => targets.get(mapping),
     sourceId(element) {
       const id = clean(element.id);
       if (id) return id;
@@ -248,9 +270,9 @@ async function prepare(definitions, options) {
     },
     canonical: (type, id) => `${canonicalBase}/${type}/${id}`,
     identifier: value => ({ system: identifierSystem, value }),
+    /** Report, once, that a mapping of another release is exported. */
     checkVersion(mapping, element) {
-      const mappingRelease = resolveFhirRelease(mapping.fhirVersion);
-      if (!mapping.fhirVersion || mappingRelease === release.release || mismatched.has(mapping)) return;
+      if (isForRelease(mapping, release) || mismatched.has(mapping)) return;
       mismatched.add(mapping);
       warn({
         code: 'fhir-version-mismatch',
@@ -270,19 +292,28 @@ async function prepare(definitions, options) {
  * `workflow-definition`) per `bpmn:Process`, each followed by the
  * `ActivityDefinition` resources generated for its Request-pattern mappings.
  *
+ * One call writes one FHIR release. It uses the mappings of that release and
+ * those without `fhirVersion`; an element that has only mappings of other
+ * releases is exported with these and a warning.
+ *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model:
  *   `modeler.getDefinitions()` in bpmn-js, or the `rootElement` returned by
  *   `BpmnModdle#fromXML`. The model is not changed.
- * @param {FhirExportOptions} [options] - Export options.
+ * @param {FhirExportOptions} options - Export options; `catalog` is required.
  * @returns {Promise<FhirExportResult>} Generated resources and warnings.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When `options.fhirVersion` is not supported.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
+ *   when the catalog does not hold the core package of the release;
+ *   `packageName` and `packageVersion` say which one is needed.
  * @example
  * ```js
  * import { exportFhir } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
  *
  * const { bundle, warnings } = await exportFhir(modeler.getDefinitions(), {
+ *   catalog: modeler.get('fhirMappingServices').catalog,
+ *   fhirVersion: 'R4',
  *   canonicalBase: 'https://example.org/fhir'
  * });
  * for (const warning of warnings) {
@@ -291,7 +322,12 @@ async function prepare(definitions, options) {
  * ```
  * @category FHIR export
  */
-export async function exportFhir(definitions, options = {}) {
+export async function exportFhir(definitions, options) {
+  return (await runExport(definitions, options)).result;
+}
+
+/** The export with the facts it used, which the XML serialiser needs as well. */
+async function runExport(definitions, options) {
   const env = await prepare(definitions, options);
   const { warn } = env;
 
@@ -339,7 +375,7 @@ export async function exportFhir(definitions, options = {}) {
     resources.push(planDefinition, ...activityDefinitions);
   }
 
-  for (const { element } of env.mapped) {
+  for (const element of env.mapped.keys()) {
     if (env.consumed.has(element)) continue;
     const isData = isAny(element, DATA_TYPES);
     warn({
@@ -364,10 +400,13 @@ export async function exportFhir(definitions, options = {}) {
   });
 
   return {
-    fhirVersion: env.release.fhirVersion,
-    bundle,
-    resources: pruned,
-    warnings: env.warnings
+    facts: env.facts,
+    result: {
+      fhirVersion: env.release.fhirVersion,
+      bundle,
+      resources: pruned,
+      warnings: env.warnings
+    }
   };
 }
 
@@ -382,23 +421,26 @@ export async function exportFhir(definitions, options = {}) {
  * invariants, terminology bindings or profiles.
  *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model.
- * @param {FhirExportOptions} [options] - Export options.
+ * @param {FhirExportOptions} options - Export options; `catalog` is required.
  * @returns {Promise<{ xml: string, warnings: ExportWarning[], fhirVersion: string }>}
  *   The XML document, the warnings and the FHIR version written.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When `options.fhirVersion` is not supported.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
+ *   when the catalog does not hold the core package of the release.
  * @example
  * ```js
  * import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
  *
- * const { xml, warnings } = await exportFhirXml(modeler.getDefinitions());
+ * const { catalog } = modeler.get('fhirMappingServices');
+ * const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), { catalog });
  * ```
  * @category FHIR export
  */
-export async function exportFhirXml(definitions, options = {}) {
-  const { bundle, warnings, fhirVersion } = await exportFhir(definitions, options);
-  return { xml: toFhirXml(bundle, { fhirVersion }), warnings, fhirVersion };
+export async function exportFhirXml(definitions, options) {
+  const { facts, result: { bundle, warnings, fhirVersion } } = await runExport(definitions, options);
+  return { xml: toFhirXml(bundle, { facts }), warnings, fhirVersion };
 }
 
 /**
@@ -410,21 +452,24 @@ export async function exportFhirXml(definitions, options = {}) {
  *
  * @param {string} bpmnXml - BPMN 2.0 XML.
  * @param {FhirExportOptions & { moddle: { fromXML: (xml: string) => Promise<{ rootElement: ModdleElement, warnings?: Array<{ message?: string }> }> } }} options
- *   Export options plus `moddle`, a `BpmnModdle` instance created with
- *   `{ fm: fhirMappingModdle }`.
+ *   Export options (`catalog` is required) plus `moddle`, a `BpmnModdle`
+ *   instance created with `{ fm: fhirMappingModdle }`.
  * @returns {Promise<{ xml: string, warnings: ExportWarning[], fhirVersion: string }>}
  *   The XML document, the warnings (parse warnings first, code
  *   `bpmn-parse-warning`) and the FHIR version written.
  * @throws {TypeError} When `options.moddle` is missing.
+ * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
+ *   when the catalog does not hold the core package of the release.
  * @example
  * ```js
  * import { readFileSync } from 'node:fs';
  * import { BpmnModdle } from 'bpmn-moddle';
- * import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+ * import { createFhirCatalog, fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  * import { exportFhirXmlFromBpmnXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
  *
  * const moddle = new BpmnModdle({ fm: fhirMappingModdle });
- * const { xml } = await exportFhirXmlFromBpmnXml(readFileSync('diagram.bpmn', 'utf8'), { moddle });
+ * const catalog = createFhirCatalog({ config: { fhirVersion: 'R4' } }); // loads the core package
+ * const { xml } = await exportFhirXmlFromBpmnXml(readFileSync('diagram.bpmn', 'utf8'), { moddle, catalog });
  * ```
  * @category FHIR export
  */
@@ -459,29 +504,32 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
  * they are listed in the target's `comment`. The shape follows the FHIR
  * release (R4/R4B: `equivalence`; R5: `relationship`).
  *
- * The ConceptMap is documentation. The extension does not read it back, and
+ * As in {@link exportFhir}, only the mappings for the FHIR release written are
+ * used. The ConceptMap is documentation. The extension does not read it back, and
  * it does not replace the `fm:` data in the BPMN file. This function may
  * change in a minor release.
  *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model.
- * @param {FhirExportOptions} [options] - Export options (`fhirVersion`,
- *   `catalog`, `canonicalBase`, `identifierSystem`, `status`, `date`).
+ * @param {FhirExportOptions} options - Export options (`catalog`, which is
+ *   required, `fhirVersion`, `canonicalBase`, `identifierSystem`, `status`, `date`).
  * @returns {Promise<{ conceptMap: object, warnings: ExportWarning[], fhirVersion: string }>}
  *   The ConceptMap (FHIR JSON form; pass it to {@link toFhirXml} for XML),
  *   warnings and the FHIR version written.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When `options.fhirVersion` is not supported.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
+ *   when the catalog does not hold the core package of the release.
  * @experimental
  * @category FHIR export
  */
-export async function exportConceptMap(definitions, options = {}) {
+export async function exportConceptMap(definitions, options) {
   const env = await prepare(definitions, options);
 
   const rows = [];
-  for (const { element, mappings } of env.mapped) {
+  for (const [element, mappings] of env.mapped) {
     for (const mapping of mappings) {
-      const { type } = env.patternOf(mapping);
+      const { type } = env.targetOf(mapping);
       if (!type) {
         env.warn({
           code: 'mapping-without-type',
@@ -490,6 +538,7 @@ export async function exportConceptMap(definitions, options = {}) {
         });
         continue;
       }
+      env.checkVersion(mapping, element);
       rows.push({ elementType: element.$type, elementId: element.id, resourceType: type, profile: mapping.profile });
     }
   }
@@ -514,9 +563,6 @@ export async function exportConceptMap(definitions, options = {}) {
 export {
   toFhirXml,
   toFhirId,
-  resolveFhirRelease,
-  FHIR_RELEASES,
-  DEFAULT_WORKFLOW_PATTERNS,
   EXPORT_EXTENSION_URLS,
   BPMN_ELEMENT_TYPE_SYSTEM
 };

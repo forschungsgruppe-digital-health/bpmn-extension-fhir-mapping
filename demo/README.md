@@ -21,21 +21,57 @@ npm run build                    # production build to demo/dist
 
 | Control | What it does |
 |---|---|
-| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), or an empty diagram. The referral pathway has mappings of all three workflow patterns, FHIR extensions, element mappings and an `annotationRef` |
-| **FHIR version** | R4, R4B or R5. Calls `modeler.get('fhirMappingServices').setFhirVersion(…)`: a new catalog for that release replaces the current one, and the export writes that release. Mappings already in the diagram keep the version they were created with; packages loaded for the previous release are dropped |
+| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own example for two FHIR versions, or an empty diagram. The referral pathway has mappings of all three workflow patterns, FHIR extensions, element mappings and an `annotationRef` |
+| **FHIR versions** | Switches R4, R4B and R5 on and off; several can be on at once. Calls `modeler.get('fhirMappingServices').setFhirVersions([…])`. The first active version (underlined) is the default for new mappings, and the last one cannot be switched off. The properties panel has the same buttons; both follow each other. Mappings in the diagram keep the version they were created with |
 | **Badges**, **Comments** | Show or hide the `FM` badges and the generated BPMN comments. The same switches are in the properties panel; both follow each other |
 | **Open BPMN…**, **Save BPMN** | Open a `.bpmn` file from disk; download the current diagram |
+| **Export for** | The FHIR version the export writes: one of the active versions. One export writes one version |
 | **Export FHIR XML** | Runs `exportFhirXml()` with the current catalog and shows the warnings and the XML before you download it. A warning names its BPMN element; click the id to select it |
 | **Export ConceptMap (experimental)** | Runs `exportConceptMap()`: BPMN element types to FHIR resource types, as documentation |
-| Properties panel → **FHIR mapping** | The mapping list with search, filters for level, workflow pattern and kind, the mapping editor, and the FHIR package list |
+| Properties panel → **FHIR mapping** | The mapping list with search and filters, the mapping editor, the FHIR versions and the FHIR package list |
+
+### One element mapped for R4 and R5
+
+Choose the example **Two FHIR versions**
+([`src/examples/two-fhir-versions.bpmn`](src/examples/two-fhir-versions.bpmn)).
+It switches R4 and R5 on. Each task has one `fm:mapping` per version:
+
+- "Order synthetic test" and "Analyse synthetic specimen" have the same resource
+  type in both versions.
+- "Transport synthetic specimen" has `Task` in R4 and `Transport` in R5, a type
+  that R4 does not have.
+
+Switch **Comments** on to see the version of every mapping in the diagram, then
+export once for R4 and once for R5. The export for one version reports the
+mapping of the transport task that belongs to the other version. To create such
+mappings yourself, add a mapping while both versions are on and choose both in
+the editor.
 
 ### Loading a FHIR package
 
-The catalogs of FHIR R4, R4B and R5 are bundled with the extension; the demo
-works offline. Under **FHIR mapping → FHIR packages** the panel loads a further
-package from the registry <https://packages.fhir.org> into the catalog, in the
-browser. Enter a package name and, optionally, a version (without one the
-newest release is loaded), for example:
+**The demo loads FHIR packages at run time.** When the page opens, it requests
+the core package of R4 from `packages2.fhir.org`, which redirects to
+`packages-cdn.fhir.org`, scans it in the browser and keeps the resulting index
+in the browser's IndexedDB. The next visit needs no request. A bar over the
+diagram shows what is being loaded; if that fails, it offers **Retry**.
+
+| Request | When | Download |
+|---|---|---|
+| `hl7.fhir.r4.core` `4.0.1` | The page opens | 4.5 MB |
+| `hl7.fhir.r4b.core` `4.3.0` | R4B is switched on | 14.4 MB |
+| `hl7.fhir.r5.core` `5.0.0` | R5 is switched on, or the example with two versions is opened | 17.1 MB |
+| A package you name | **FHIR mapping → FHIR packages → Load package** | depends on the package |
+
+These are the only requests the demo makes to other hosts. They carry the
+package name and version and, as any web request does, the visitor's IP address;
+no model content is sent. The notice on the page says so. Neither the build of
+the demo nor the Docker preview downloads a package, so the build works offline
+and the page needs a connection on the first visit.
+
+The demo is configured for resource types, profiles and extensions
+(`kinds: ['resource', 'profile', 'extension']`). Under **FHIR packages**, enter a
+package name and, optionally, a version (without one the newest release is
+loaded), for example:
 
 | Package | Version | Content |
 |---|---|---|
@@ -43,10 +79,10 @@ newest release is loaded), for example:
 | `hl7.fhir.uv.subscriptions-backport.r4` | `1.1.0` | R5 subscriptions in R4 (small) |
 | `de.basisprofil.r4` | `1.5.0` | German base profiles |
 
-This is the only request the demo makes. It carries the package name and, as
-any web request does, your IP address; no model content is sent. The demo is
-configured for resource types, profiles and extensions
-(`kinds: ['resource', 'profile', 'extension']`).
+An application can avoid these requests: it can scan the packages at build time
+or point `registry` to a server of its own. See
+[FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/)
+in the documentation.
 
 ## Use with bpmn-extension-medical-terminology
 
@@ -84,6 +120,9 @@ and add its modules to `additionalModules`.
 |---|---|
 | `index.html` | Page: header with the selectors and switches, toolbar, notice, modeler, export dialog |
 | `src/main.js` | Modeler set-up and the controls |
+| `src/fhir-versions.js` | The FHIR version buttons, the version of the export and the loading bar |
+| `src/fit-diagram.js` | Shows the whole diagram beside the palette |
+| `src/examples/` | The example with two FHIR versions; the conformance checks of the repository cover it |
 | `src/export-dialog.js` | Export preview: warnings, XML, download and copy |
 | `src/style.css` | Styles of the page; the panel's own styles come from the package |
 

@@ -21,7 +21,8 @@ this implementation. All three documents were written on 2026-12-21.
 - **Extrapolation.** A recommendation marked *extrapolation* is a design
   proposal derived from the literature, not a finding reported by it.
 - **Observed.** Registry behaviour (endpoints, CORS, sizes) was measured on
-  2026-12-21 with `curl`, not in a browser, and is not contractual.
+  2026-12-21 with `curl`. Cross-origin access was confirmed in a browser on
+  2026-12-22. Neither is contractual.
 - The reference numbers `R1`–`R38` below are those of the related-work survey.
 
 ## Executive summary
@@ -73,7 +74,8 @@ levels, and module pages list resources incompletely (in the research data
 set, 40 of 146 R4 resource types are in no module index and 8 are in modules
 of different levels; the curated table of the implementation counts 38
 without a module, see the implementation note of
-[ADR-0005](../adr/0005-level-1-5-module-levels.md)).
+[ADR-0005](../adr/0005-level-1-5-module-levels.md)). This is one reason why the
+extension no longer has levels ([ADR-0007](../adr/0007-no-fhir-content-scan-packages.md)).
 
 **Cross-version content.** HL7 publishes cross-version extension packages
 (`hl7.fhir.uv.xver-r5.r4`): a backported R5 element is an extension with a
@@ -102,18 +104,18 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 2 | Keep the annotation declarative and independent of any export | #5, #17 | adopted |
 | 3 | Never store patient data or patient-specific values in the model | #4 | adopted — hard rule in `AGENTS.md` and `SECURITY.md`; requirement NFR-01 |
 | 4 | Record the workflow pattern of the target, derived from the resource type | #11 | adopted with a change — the pattern is derived in the catalog and not persisted in the XML, so it cannot go stale |
-| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` exists as a free token; a closed vocabulary is deferred (open point of ADR-0002) |
+| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` with a closed vocabulary, checked by a lint rule (issue #45) |
 | 6 | Make annotations composable with the terminology extension | #20 | adopted — implemented: `annotationRef`; the panel offers the annotations of the element for binding, the export writes the bound coding |
-| 7 | Export at Definition level: one `PlanDefinition` per process, one `action` per flow node | #17 | adopted (proposed) — [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
-| 8 | Translate annotations by workflow pattern (*extrapolation*) | #17 | adopted (proposed) — ADR-0003 |
-| 9 | Use the consensus control-flow encoding and nothing more | #17 | adopted (proposed) — ADR-0003 |
-| 10 | Report every construct the export cannot represent | #17 | adopted (proposed) — ADR-0003; requirement EXP-06 |
-| 11 | Copy condition expressions through unchanged, labelled with their language | #17 | adopted (proposed) — ADR-0003 |
-| 12 | Keep BPMN element ids traceable in the export (*extrapolation*) | #17 | adopted (proposed) — ADR-0003; requirement EXP-04; to be confirmed against a FHIR validator |
+| 7 | Export at Definition level: one `PlanDefinition` per process, one `action` per flow node | #17 | adopted — [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
+| 8 | Translate annotations by workflow pattern (*extrapolation*) | #17 | adopted as a first version — ADR-0003 |
+| 9 | Use the consensus control-flow encoding and nothing more | #17 | adopted — ADR-0003 |
+| 10 | Report every construct the export cannot represent | #17 | adopted — ADR-0003; requirement EXP-06 |
+| 11 | Copy condition expressions through unchanged, labelled with their language | #17 | adopted — ADR-0003 |
+| 12 | Keep BPMN element ids traceable in the export (*extrapolation*) | #17 | adopted — ADR-0003; requirement EXP-04; to be confirmed against a FHIR validator |
 | 13 | Exclude generated visual comments from the export | #15, #17 | adopted |
 | 14 | Emit only valid FHIR and validate it in CI | #17 | adopted for the FHIR XML Schema; validation with the HL7 validator is deferred (proposed new issue) |
 | 15 | Default to FHIR R4 | #8 | adopted — implemented |
-| 16 | Isolate version differences in the `PlanDefinition` writer | #17 | adopted (proposed) — ADR-0003 |
+| 16 | Isolate version differences in the `PlanDefinition` writer | #17 | adopted — ADR-0003; the differences are read from the core package of the release (ADR-0007) |
 | 17 | For R4, represent R5-only concepts with HL7 cross-version extensions (*extrapolation*) | #12, #17 | adopted — implemented in the R4 and R4B export (`action.linkId`, titles of inputs and outputs); how lanes are written per release is described in [export.md](../export.md#lanes) |
 | 18 | Pin package and version in every annotation | #5 | adopted — implemented (`fhirVersion`, `packageName`, `packageVersion`) |
 | 19 | No bidirectional or "lossless" BPMN ↔ `PlanDefinition` round trip | #17 | rejected as a feature — non-goal in ADR-0003 |
@@ -130,7 +132,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | Recommendation | Issue | Status |
 |---|---|---|
 | BPMN extension elements remain the only persisted mapping | #5 | adopted |
-| FHIR XML export implemented directly in JavaScript, driven by `StructureDefinition`s | #17 | adopted (proposed) — ADR-0003, ADR-0004 |
+| FHIR XML export implemented directly in JavaScript, driven by `StructureDefinition`s | #17 | adopted — ADR-0003, ADR-0007 |
 | Option B1: one-way export of a `ConceptMap` plus a small `CodeSystem` of BPMN element types, in the shape of the configured FHIR version | #18 | adopted — implemented as `exportConceptMap`, optional and experimental; ADR-0004 (proposed) |
 | Option B2: generated FML text or `StructureMap` per diagram | #18 | rejected — documented non-goal; ADR-0004 |
 | Option C: `StructureMap`-driven transformation | #3 | rejected — ADR-0004 |
@@ -139,25 +141,27 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | Recommendation | Issue | Status |
 |---|---|---|
-| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted (proposed) — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS to be confirmed in a browser |
-| Decompress and untar in the browser without a dependency; read only `package.json`, `.index.json` and `StructureDefinition` files | #9 | adopted (proposed) — ADR-0006 |
-| Fall back to scanning files when `.index.json` is missing or empty | #9, #10 | adopted |
+| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted (proposed) — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS confirmed in a browser on 2026-12-22 |
+| Decompress and untar in the browser without a dependency; read only `package.json`, `.index.json` and `StructureDefinition` files | #9 | adopted with a change (proposed) — ADR-0006; `.index.json` is not read, `ValueSet` and `CodeSystem` files are |
+| Fall back to scanning files when `.index.json` is missing or empty | #9, #10 | adopted with a change — the files are always scanned |
 | Do not pin a checksum across registries; resolve version wildcards and `latest` client-side | #9 | adopted |
-| Bundled compact index of the default R4 core for offline use | #9 | adopted (proposed) — ADR-0006 |
+| Bundled compact index of the default R4 core for offline use | #9, #59 | rejected — the extension ships no FHIR content; offline use needs packages scanned at build time ([ADR-0007](../adr/0007-no-fhir-content-scan-packages.md)) |
 | Classify `StructureDefinition`s by `kind`, `derivation`, `abstract`, `type` | #10, #12 | adopted |
-| Use the resource-list category as the primary filter and "Level 1–5" as a derived heuristic | #11 | rejected as the level definition — the maintainer decided on 2026-12-21 that Level 1–5 means the front-page module levels, FMM is metadata only ([ADR-0005](../adr/0005-level-1-5-module-levels.md), accepted) |
-| Derive the workflow pattern from the package mapping, with a small override for the page-only cases | #11 | adopted |
+| Use the resource-list category as the primary filter and "Level 1–5" as a derived heuristic | #11, #59 | adopted in part — the category is a filter as the packages state it, and there are no levels (ADR-0007, which supersedes [ADR-0005](../adr/0005-level-1-5-module-levels.md)) |
+| Derive the workflow pattern from the package mapping, with a small override for the page-only cases | #11, #59 | adopted without the override — the package decides (ADR-0007) |
 | Treat extension definitions as a third kind; offer the extension and cross-version packages on demand | #12 | adopted |
 | Label `Basic` profiles from the cross-version package as backported R5 resource types | #12, #14 | deferred — depends on the catalog and panel |
 | Implement the FHIR XML serialisation rules 1–14 | #17 | adopted |
 | Validate exported XML offline with `xmllint` and the FHIR XML Schema | #17 | adopted |
 | Validate with the HL7 validator CLI in CI | — | deferred — proposed new issue |
-| `ActivityDefinition.kind` can only name a Request-pattern resource | #17 | adopted (proposed) — shapes the translation by pattern in ADR-0003 |
+| `ActivityDefinition.kind` can only name a Request-pattern resource | #17 | adopted — shapes the translation by pattern in ADR-0003 |
 
 ## Decisions
 
 Decisions that follow from the research are recorded as ADRs in
 [`../adr/`](../adr/): ADR-0003 (export target), ADR-0004 (FHIR mapping
-artefacts), ADR-0005 (meaning of Level 1–5) and ADR-0006 (package loading).
+artefacts), ADR-0005 (meaning of Level 1–5, superseded), ADR-0006 (package
+loading), ADR-0007 (no FHIR content in the extension) and ADR-0008 (several FHIR
+versions at once).
 The complete requirements catalogue, including the requirements derived from
 this research, is [`../requirements.md`](../requirements.md).

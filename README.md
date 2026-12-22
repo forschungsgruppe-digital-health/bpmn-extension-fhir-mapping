@@ -35,14 +35,15 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
 | `fm:` moddle descriptor and generated XML Schema | available ([format decision](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
 | Programmatic read/write helpers with undo/redo | available |
-| Configuration: FHIR version, packages, annotatable BPMN element types | available |
+| Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
-| FHIR catalog with bundled offline indexes of FHIR R4, R4B and R5 | available ([reference](extension/src/fhir/README.md)) |
-| Loading FHIR packages from an npm-compatible FHIR registry, in the browser and in Node.js | available |
+| FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
+| Loading from an npm-compatible FHIR registry in the browser, with a persistent cache, or scanning at build time for offline use | available |
 | Properties panel with search over the loaded FHIR packages | available |
-| Filtering by specification level 1–5 and by workflow pattern (definition, request, event) | available |
+| Filtering and grouping by what the packages state: category, workflow pattern, maturity, standards status, package | available |
+| Several FHIR versions at the same time, also on one BPMN element | available |
 | "FM" badge and generated BPMN comments that make mappings visible and printable | available |
 | One-call setup `createDefaultFhirMappingModule()` with runtime FHIR version switching | available |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
@@ -69,9 +70,10 @@ sources without a build step, and has no runtime dependencies.
 ## Quick start
 
 `createDefaultFhirMappingModule()` returns one bpmn-js module with the FHIR
-catalog (FHIR R4, bundled, no network), the **FHIR mapping** group of the
-properties panel, the "FM" badge and the generated comments. Register the
-moddle descriptor next to it:
+catalog (FHIR R4 by default), the **FHIR mapping** group of the properties
+panel, the "FM" badge and the generated comments. With the defaults, the first
+use [downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it).
+Register the moddle descriptor next to it:
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -104,11 +106,12 @@ createDefaultFhirMappingModule(
 );
 ```
 
-Switch the FHIR version at runtime; an open properties panel follows, and
-mappings already in the diagram keep the version they were created with:
+The user switches FHIR versions in the properties panel. In code, name the
+active ones; mappings already in the diagram keep the version they were created
+with:
 
 ```js
-await modeler.get('fhirMappingServices').setFhirVersion('5.0.0'); // or 'R5'
+await modeler.get('fhirMappingServices').setFhirVersions(['R4', 'R5']); // the first is the default
 ```
 
 Export FHIR XML:
@@ -125,6 +128,46 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 libraries and need a bundler (Vite, webpack, Rollup, esbuild). The main entry
 point, `…/fhir` and `…/export` also load in plain Node.js; this is why
 `createDefaultFhirMappingModule` is not exported from the main entry point.
+
+### FHIR packages: what is downloaded and how to avoid it
+
+The extension contains no FHIR content and no list of resource types. It scans
+FHIR packages for what can be selected and exported
+([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). **With the
+defaults, the browser of every user downloads the core package of each active
+FHIR version on first use:**
+
+| FHIR version | Package | Download | Index kept in the browser |
+|---|---|---|---|
+| R4 (default) | `hl7.fhir.r4.core` 4.0.1 | 4.5 MB | 635 kB |
+| R4B | `hl7.fhir.r4b.core` 4.3.0 | 14.4 MB | 644 kB |
+| R5 | `hl7.fhir.r5.core` 5.0.0 | 17.1 MB | 603 kB |
+
+- The requests go to `packages2.fhir.org`, which redirects to
+  `packages-cdn.fhir.org`. These third-party servers see the name of the package
+  and the IP address of the user. Nothing from the diagram is sent. A content
+  security policy has to allow both hosts.
+- The index is kept in the browser's IndexedDB, so a package is downloaded once.
+  `cache: false` turns that off.
+
+To avoid every request to a third party, scan the packages when you build your
+application:
+
+```js
+// vite.config.js
+import { fhirMappingVitePlugin } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite';
+export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] })] };
+
+// application
+import indexes from 'virtual:fdh-fhir-packages';
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: false });
+```
+
+`autoLoad: false` forbids requests the user does not ask for, and
+`showPackages: false` removes the form with which a user can load a further
+package. Without Vite, the command `fdh-fhir-index` does the same. Alternatively,
+point `registry` in the configuration to a server of your own. Details:
+[`extension/src/fhir/README.md`](extension/src/fhir/README.md#build-time-indexing).
 
 ### Read and edit mappings in code
 
@@ -147,6 +190,9 @@ const mapping = addMapping(element, {
   elements: [{ path: 'Observation.status', value: 'final', valueType: 'code' }]
 }, ctx);
 
+// One element for several FHIR versions: a list is added in one undo step.
+addMapping(element, ['4.0.1', '5.0.0'].map(fhirVersion => ({ resourceType: 'Task', fhirVersion })), ctx);
+
 updateMapping(element, mapping, { label: 'Blood pressure' }, ctx);
 getMappings(element).map(toMappingData);
 removeMapping(element, mapping.id, ctx);
@@ -155,15 +201,16 @@ removeMapping(element, mapping.id, ctx);
 ### Configuration
 
 The defaults are FHIR R4 (`4.0.1`, package `hl7.fhir.r4.core`), resource types
-only, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
+and profiles, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
 `createMappingConfig()` merges your settings into them:
 
 ```js
 import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const config = createMappingConfig({
-  fhirVersion: '5.0.0',                 // selects hl7.fhir.r5.core
-  kinds: ['resource', 'profile'],       // also offer profiles from the packages
+  fhirVersions: ['R4', 'R5'],           // both core packages; the first is the default
+  packages: ['de.basisprofil.r4@1.5.0'], // loaded in addition
+  kinds: ['resource', 'profile', 'extension'],
   includeTypes: ['bpmn:MessageFlow'],
   excludeTypes: ['bpmn:SequenceFlow']
 });
@@ -173,7 +220,7 @@ const config = createMappingConfig({
 
 | Entry point | Names |
 |---|---|
-| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `setFhirVersion()`, `setConfig()` |
+| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
 | `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
@@ -250,11 +297,11 @@ descriptor and pre-annotated diagrams. See
 |---|---|
 | `extension/` | Published package: `src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/` |
 | `schema/` | XML Schema generated from the moddle descriptor |
-| `demo/` | Private bpmn-js demo (npm workspace, not published) |
+| `demo/` | Private bpmn-js demo (npm workspace, not published); loads FHIR packages at run time |
 | `examples/valid/`, `examples/invalid/` | Positive and negative BPMN fixtures |
 | `tools/` | Deterministic conformance and packaging checks |
 | `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
-| `docs-site/` | Documentation site (Astro + Starlight) |
+| `docs-site/` | Documentation site (Astro + Starlight), including the published FHIR extensions of the export |
 | `docker/`, `compose.yaml` | Local Docker preview of the documentation site and the demo |
 | `skills/` | Agent skills that orchestrate the checks |
 
@@ -262,7 +309,7 @@ descriptor and pre-annotated diagrams. See
 
 ```bash
 npm install --legacy-peer-deps
-npm run verify     # packages + versions + conformance + tests
+npm run verify     # packages + versions + no FHIR content + conformance + tests
 npm run dev        # demo modeler
 ```
 
@@ -278,7 +325,7 @@ to GitHub Pages once [Pages is enabled](CONTRIBUTING.md#documentation-site-and-g
 - Preview of `dev`: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/>
 
 It covers getting started, configuration, the properties panel, the diagram
-badge and comments, FHIR packages, the FHIR export, use with
+badge and comments, FHIR packages, network and privacy, the FHIR export, use with
 bpmn-extension-medical-terminology, the XML schema and namespace, and a
 generated API reference. Build it locally with `npm run docs:install` and
 `npm run docs:build`.

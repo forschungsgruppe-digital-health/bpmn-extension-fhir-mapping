@@ -1,27 +1,29 @@
 /**
  * Loading FHIR packages from an npm-style FHIR package registry.
  *
- * The default registry is `https://packages.fhir.org` (the same service as
- * `https://packages.simplifier.net`). Any registry that answers
+ * The default registry is `https://packages2.fhir.org/packages`. It redirects
+ * package downloads to `https://packages-cdn.fhir.org`, so a content security
+ * policy has to allow both hosts (`connect-src`). Any registry that answers
  * `GET {registry}/{name}` with an npm-style version listing and
  * `GET {registry}/{name}/{version}` with the package tarball works, for
- * example `https://packages2.fhir.org/packages` or a private registry. All of
- * these send CORS headers that allow a browser `fetch` without a proxy, as
- * long as the request carries no custom headers — which is why this module
- * sends none.
+ * example `https://packages.fhir.org` or a private registry. The public ones
+ * send CORS headers that allow a browser `fetch` without a proxy, as long as
+ * the request carries no custom headers — which is why this module sends none.
  *
  * @module fhir/registry
  */
 
 import { DEFAULT_MAPPING_CONFIG } from '../config/mapping-config.js';
-import { FhirPackageError } from './FhirPackageError.js';
+import { isTimeout, untilAborted } from './abort.js';
+import { FhirPackageError, isFhirPackageError } from './FhirPackageError.js';
+import { getPackageCacheKey, isPackageCache, readCachedIndex, writeCachedIndex } from './package-cache.js';
 import { readFhirPackageArchive } from './package.js';
 
+/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
-/** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
 
 /**
- * The registry used when none is configured: `https://packages.fhir.org`.
+ * The registry used when none is configured: `https://packages2.fhir.org/packages`.
  *
  * @type {string}
  * @category FHIR packages
@@ -35,11 +37,11 @@ export const DEFAULT_FHIR_REGISTRY = DEFAULT_MAPPING_CONFIG.registry;
  * @category FHIR packages
  */
 export const FHIR_REGISTRIES = Object.freeze({
-  /** HL7's primary registry, operated by Firely. */
+  /** The registry operated by Firely; its core package of R4 is 12 MB instead of 4.5 MB. */
   fhir: 'https://packages.fhir.org',
   /** The same service under its Simplifier name. */
   simplifier: 'https://packages.simplifier.net',
-  /** HL7's secondary registry; smaller R4 core tarball, also serves `latest`. */
+  /** HL7's own registry, the default. Package names are case-sensitive here. */
   fhir2: 'https://packages2.fhir.org/packages'
 });
 
@@ -47,10 +49,32 @@ const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]*$/;
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/;
 
-/** @type {Map<string, FhirPackageIndex>} */
-const cache = new Map();
-/** @type {Map<string, Promise<FhirPackageIndex>>} */
-const pending = new Map();
+/** Pause before the first retry in milliseconds; it doubles with every further one. */
+const RETRY_DELAY = 500;
+
+/**
+ * A download several callers wait for. It is cancelled when the last of them
+ * has given up.
+ *
+ * @typedef {object} SharedDownload
+ * @property {Promise<FhirPackageIndex>} promise - The result.
+ * @property {AbortController} controller - Cancels the download.
+ * @property {number} waiting - Number of callers that still wait.
+ */
+
+/** Indexes loaded with the global `fetch`; shared by all catalogs of the page. */
+let memory = /** @type {Map<string, FhirPackageIndex>} */ (new Map());
+/** Downloads with the global `fetch` that are under way. */
+let downloads = /** @type {Map<string, SharedDownload>} */ (new Map());
+/**
+ * Downloads with a caller's `fetch` that are under way, by the cache the
+ * caller passed: who shares the cache may share the download.
+ *
+ * @type {WeakMap<FhirPackageCache, Map<string, SharedDownload>>}
+ */
+const downloadsByCache = new WeakMap();
+/** Keys known to be in a cache, so that they are not written again. */
+const stored = /** @type {WeakMap<FhirPackageCache, Set<string>>} */ (new WeakMap());
 
 function argumentError(message, details) {
   return new FhirPackageError(message, { kind: 'argument', ...details });
@@ -79,28 +103,43 @@ function assertName(name) {
   }
 }
 
+/** Whether a caller brings a `fetch` of its own, which may send credentials. */
+function isOwnFetch(fetchImpl) {
+  return Boolean(fetchImpl) && fetchImpl !== globalThis.fetch;
+}
+
+/**
+ * The function that performs a request. The global `fetch` is told to send no
+ * credentials: what it loads is shared between catalogs and kept in the cache,
+ * so it must not depend on who is signed in.
+ */
 function resolveFetch(fetchImpl) {
-  const resolved = fetchImpl || globalThis.fetch;
-  if (typeof resolved !== 'function') {
+  if (isOwnFetch(fetchImpl)) {
+    if (typeof fetchImpl !== 'function') throw argumentError('fetch must be a function.');
+    return (url, init) => fetchImpl(url, init);
+  }
+  if (typeof globalThis.fetch !== 'function') {
     throw new FhirPackageError('No fetch implementation is available; pass one as "fetch".', { kind: 'unsupported' });
   }
-  return resolved;
+  return (url, init) => globalThis.fetch(url, { ...init, credentials: 'omit' });
+}
+
+function cancelled(reason, details) {
+  return isTimeout(reason)
+    ? new FhirPackageError('The FHIR package request timed out.', { kind: 'timeout', ...details, cause: reason })
+    : new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause: reason });
 }
 
 async function request(url, { fetchImpl, signal, packageName, packageVersion }) {
   const details = { packageName, packageVersion, url };
-  if (signal?.aborted) {
-    throw signal.reason?.name === 'TimeoutError'
-      ? new FhirPackageError('The FHIR package request timed out.', { kind: 'timeout', ...details, cause: signal.reason })
-      : new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause: signal.reason });
-  }
+  if (signal?.aborted) throw cancelled(signal.reason, details);
   let response;
   try {
     response = await fetchImpl(url, { signal, redirect: 'follow' });
   } catch (cause) {
     const host = new URL(url).host;
     // AbortSignal.timeout() aborts with a TimeoutError as reason.
-    const timedOut = cause?.name === 'TimeoutError' || signal?.reason?.name === 'TimeoutError';
+    const timedOut = isTimeout(cause) || isTimeout(signal?.reason);
     if (!timedOut && (signal?.aborted || cause?.name === 'AbortError')) {
       throw new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause });
     }
@@ -280,8 +319,97 @@ export function getFhirPackageUrl(name, version, registry) {
   return `${resolveRegistry(registry)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
 }
 
-function cacheKey(registry, name, version, kinds, descriptionLength) {
-  return [registry, name, version, (kinds || []).join('+'), descriptionLength ?? ''].join('|');
+/** Whether trying again can help: the registry was unreachable, overloaded or slow. */
+function isTransient(error) {
+  return isFhirPackageError(error, 'network')
+    || (isFhirPackageError(error, 'http') && (error.status >= 500 || error.status === 408 || error.status === 429));
+}
+
+/** Wait before a retry; ends at once, without an error, when `signal` aborts. */
+function pause(milliseconds, signal) {
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve(undefined);
+    };
+    const timer = setTimeout(done, milliseconds);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+}
+
+/** Repeat an action that failed for a transient reason. */
+async function withRetries(action, retries, signal) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await action();
+    } catch (error) {
+      if (attempt >= retries || signal?.aborted || !isTransient(error)) throw error;
+      await pause(RETRY_DELAY * 2 ** attempt, signal);
+    }
+  }
+}
+
+/** Fetch and scan one package version. */
+async function download({ name, version, registry, fetchImpl, limits }, signal) {
+  const url = getFhirPackageUrl(name, version, registry);
+  const response = await request(url, { fetchImpl, signal, packageName: name, packageVersion: version });
+  try {
+    const index = await readFhirPackageArchive(response, { ...limits, name, version, signal });
+    // The registry does not choose the identity of what was asked for: a
+    // catalog replaces the package of that name.
+    if (index.name.toLowerCase() !== name.toLowerCase() || index.version !== version) {
+      throw new FhirPackageError(
+        `The archive contains ${index.name}@${index.version}, not the requested package.`,
+        { kind: 'format' }
+      );
+    }
+    return index;
+  } catch (error) {
+    if (error?.name === 'FhirPackageError') {
+      error.packageName ??= name;
+      error.packageVersion ??= version;
+      error.url ??= url;
+      if (error.kind !== 'argument') error.message = `${name}@${version}: ${error.message}`;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Wait for a download that others may wait for, too. Each caller has its own
+ * `signal`: aborting it ends the waiting of that caller only.
+ *
+ * @param {Map<string, SharedDownload>} pending - Downloads under way.
+ * @param {string} key - Key of the package version.
+ * @param {(signal: AbortSignal) => Promise<FhirPackageIndex>} start - Starts the download when none is under way.
+ * @param {AbortSignal | undefined} signal - Signal of this caller.
+ * @param {object} details - Package the errors relate to.
+ * @returns {Promise<FhirPackageIndex>} The index.
+ */
+async function joinDownload(pending, key, start, signal, details) {
+  if (signal?.aborted) throw cancelled(signal.reason, details);
+  let shared = pending.get(key);
+  if (!shared) {
+    const controller = new AbortController();
+    shared = { promise: start(controller.signal), controller, waiting: 0 };
+    pending.set(key, shared);
+  }
+  shared.waiting += 1;
+  try {
+    return await untilAborted(shared.promise, signal, reason => cancelled(reason, details));
+  } finally {
+    shared.waiting -= 1;
+    if (!shared.waiting) {
+      if (pending.get(key) === shared) pending.delete(key);
+      shared.controller.abort(); // no effect on a download that is finished
+    }
+  }
+}
+
+function resolveCache(cache) {
+  if (cache === undefined || cache === false || isPackageCache(cache)) return cache;
+  throw argumentError('cache must be an object with get and set, or false.');
 }
 
 /**
@@ -289,30 +417,41 @@ function cacheKey(registry, name, version, kinds, descriptionLength) {
  *
  * The tarball is fetched, unpacked in memory (gzip via `DecompressionStream`,
  * tar in plain JavaScript) and reduced to the resource types, profiles and
- * extensions it defines; see {@link readFhirPackageArchive}. Works in browsers
- * and in Node.js 22 without dependencies. Package content is treated as data:
- * only JSON is parsed.
+ * extensions it defines and the structure of its types; see
+ * {@link readFhirPackageArchive}. Works in browsers and in Node.js 22 without
+ * dependencies. Package content is treated as data: only JSON is parsed.
  *
- * Successful results are cached in memory per registry, package, version and
- * options; {@link clearFhirPackageCache} empties the cache. Concurrent calls
- * for the same package share one download unless a `signal` is passed.
+ * ## Sharing and caching
+ *
+ * | `fetch` | `cache` | Behaviour |
+ * |---|---|---|
+ * | global | omitted | The index is kept in memory for all callers of the page |
+ * | global | a cache | The same, and the cache is read first and filled afterwards |
+ * | own | omitted | Nothing is shared or kept: an own `fetch` may load with credentials |
+ * | own | a cache | Only this cache is used; callers with the same cache share a download |
+ * | any | `false` | Nothing is shared or kept |
+ *
+ * Callers that share get one download for concurrent calls, each with its own
+ * `signal`; the download is cancelled when the last of them has given up. The
+ * global `fetch` sends no credentials.
  *
  * @param {object} options - Request.
  * @param {string} options.name - Package name, for example `de.basisprofil.r4`.
  * @param {string} [options.version] - Exact version, `latest` or a wildcard; `latest` when omitted
- *   (see {@link resolveFhirPackageVersion}).
+ *   (see {@link resolveFhirPackageVersion}). Only an exact version can be answered from a cache without a request.
+ * @param {boolean} [options.includePrerelease] - Whether `latest` and wildcards also consider pre-release versions.
  * @param {string} [options.registry] - Registry base URL; {@link DEFAULT_FHIR_REGISTRY} when omitted.
- * @param {FhirCatalogKind[]} [options.kinds] - Kinds to keep; all three when omitted.
  * @param {typeof fetch} [options.fetch] - Fetch implementation; the global `fetch` when omitted.
+ * @param {FhirPackageCache | false} [options.cache] - Persistent cache, or `false`; see above.
+ * @param {number} [options.retries] - How often to try again when the registry cannot be reached
+ *   or answers with a server error; the pauses double from half a second. Default `0`.
  * @param {AbortSignal} [options.signal] - Cancels the download and the unpacking. There is no
  *   built-in timeout, because a package can be many megabytes; pass `AbortSignal.timeout(ms)` to
  *   set one (reported as `kind: 'timeout'`).
- * @param {boolean} [options.cache] - `false` bypasses the in-memory cache.
  * @param {number} [options.maxBytes] - Download size guard (default 64 MiB).
  * @param {number} [options.maxUnpackedBytes] - Unpacked size guard (default 512 MiB).
  * @param {number} [options.maxFileBytes] - Size guard for one file (default 32 MiB).
- * @param {number} [options.descriptionLength] - Maximum length of kept descriptions.
- * @returns {Promise<FhirPackageIndex>} The package index. Treat it as read-only; it may be shared through the cache.
+ * @returns {Promise<FhirPackageIndex>} The package index with all kinds of definitions, deeply frozen.
  * @throws {FhirPackageError} With `kind` `not-found`, `network`, `http`, `aborted`,
  *   `timeout`, `too-large`, `format`, `argument` or `unsupported`.
  * @example
@@ -325,67 +464,71 @@ function cacheKey(registry, name, version, kinds, descriptionLength) {
  * @category FHIR packages
  */
 export async function loadFhirPackage(options = {}) {
-  const { name, signal, kinds, descriptionLength } = options;
+  const { name, signal, retries = 0 } = options;
   assertName(name);
   const registry = resolveRegistry(options.registry);
+  const cache = resolveCache(options.cache);
   const fetchImpl = resolveFetch(options.fetch);
-  const version = await resolveFhirPackageVersion({ ...options, registry, fetch: fetchImpl });
-  const key = cacheKey(registry, name, version, kinds, descriptionLength);
-  const useCache = options.cache !== false;
-  if (useCache && cache.has(key)) return /** @type {FhirPackageIndex} */ (cache.get(key));
-  if (useCache && !signal && pending.has(key)) return /** @type {Promise<FhirPackageIndex>} */ (pending.get(key));
+  const own = isOwnFetch(options.fetch);
+  /** What a caller waits for ends with its signal, even when an own `fetch` ignores it. */
+  const whileWanted = (promise, details) => untilAborted(promise, signal, reason => cancelled(reason, details));
+  const version = await whileWanted(
+    withRetries(() => resolveFhirPackageVersion({ ...options, registry }), retries, signal),
+    { packageName: name }
+  );
+  const details = { packageName: name, packageVersion: version };
+  const { maxBytes, maxUnpackedBytes, maxFileBytes } = options;
+  const start = downloadSignal => withRetries(
+    () => download({ name, version, registry, fetchImpl, limits: { maxBytes, maxUnpackedBytes, maxFileBytes } }, downloadSignal),
+    retries, downloadSignal
+  );
+  if (cache === false || (own && !cache)) return whileWanted(start(signal), details);
 
-  const load = (async () => {
-    const url = getFhirPackageUrl(name, version, registry);
-    const response = await request(url, { fetchImpl, signal, packageName: name, packageVersion: version });
-    try {
-      const index = await readFhirPackageArchive(response, {
-        kinds,
-        descriptionLength,
-        name,
-        version,
-        signal,
-        maxBytes: options.maxBytes,
-        maxUnpackedBytes: options.maxUnpackedBytes,
-        maxFileBytes: options.maxFileBytes
-      });
-      // The registry does not choose the identity of what was asked for: a
-      // catalog replaces the package of that name.
-      if (index.name.toLowerCase() !== name.toLowerCase() || index.version !== version) {
-        throw new FhirPackageError(
-          `The archive contains ${index.name}@${index.version}, not the requested package.`,
-          { kind: 'format' }
-        );
-      }
-      if (useCache) cache.set(key, index);
-      return index;
-    } catch (error) {
-      if (error?.name === 'FhirPackageError') {
-        error.packageName ??= name;
-        error.packageVersion ??= version;
-        error.url ??= url;
-        if (error.kind !== 'argument') error.message = `${name}@${version}: ${error.message}`;
-      }
-      throw error;
+  const key = getPackageCacheKey({ registry, name, version });
+  const held = own ? undefined : memory;
+  const keep = index => {
+    held?.set(key, index);
+    if (cache && !stored.get(cache)?.has(key)) {
+      setStored(cache, key, true);
+      writeCachedIndex(cache, key, index);
     }
-  })();
+    return index;
+  };
 
-  if (!useCache || signal) return load;
-  pending.set(key, load);
-  try {
-    return await load;
-  } finally {
-    pending.delete(key);
+  if (!held?.has(key) && cache) {
+    const cached = await whileWanted(readCachedIndex(cache, key, { name, version }), details);
+    setStored(cache, key, Boolean(cached));
+    if (cached) return keep(cached);
   }
+  // Asked for after the wait: another caller may have finished meanwhile.
+  const found = held?.get(key);
+  if (found) return keep(found);
+
+  let pending = downloads;
+  if (own) {
+    pending = downloadsByCache.get(/** @type {FhirPackageCache} */ (cache)) || new Map();
+    downloadsByCache.set(/** @type {FhirPackageCache} */ (cache), pending);
+  }
+  // The result is kept before the download counts as finished, so that no call falls in between.
+  return keep(await joinDownload(pending, key, downloadSignal => start(downloadSignal).then(keep), signal, details));
+}
+
+/** Note whether a cache holds a key. */
+function setStored(cache, key, value) {
+  const keys = stored.get(cache) || new Set();
+  stored.set(cache, keys);
+  if (value) keys.add(key);
+  else keys.delete(key);
 }
 
 /**
- * Empty the in-memory cache of {@link loadFhirPackage}.
+ * Forget the packages kept in memory by {@link loadFhirPackage}. Persistent
+ * caches are not touched. Downloads under way go on, but new calls do not join them.
  *
  * @returns {void}
  * @category FHIR packages
  */
 export function clearFhirPackageCache() {
-  cache.clear();
-  pending.clear();
+  memory = new Map();
+  downloads = new Map();
 }

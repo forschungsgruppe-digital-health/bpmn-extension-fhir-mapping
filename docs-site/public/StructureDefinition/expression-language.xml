@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StructureDefinition xmlns="http://hl7.org/fhir">
+  <id value="expression-language"/>
+  <url value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/expression-language"/>
+  <name value="ExpressionLanguage"/>
+  <title value="Media type of an expression"/>
+  <status value="draft"/>
+  <publisher value="Technische Universität Dresden, Forschungsgruppe Digital Health"/>
+  <contact>
+    <telecom>
+      <system value="url"/>
+      <value value="https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"/>
+    </telecom>
+  </contact>
+  <description value="Media type of an expression whose language the FHIR release does not list, for example text/plain. The language element carries this extension instead of a value."/>
+  <fhirVersion value="4.0.1"/>
+  <kind value="complex-type"/>
+  <abstract value="false"/>
+  <context>
+    <type value="element"/>
+    <expression value="Expression.language"/>
+  </context>
+  <type value="Extension"/>
+  <baseDefinition value="http://hl7.org/fhir/StructureDefinition/Extension"/>
+  <derivation value="constraint"/>
+  <differential>
+    <element id="Extension">
+      <path value="Extension"/>
+      <short value="Media type of an expression"/>
+      <definition value="Media type of an expression whose language the FHIR release does not list, for example text/plain. The language element carries this extension instead of a value."/>
+      <min value="0"/>
+      <max value="1"/>
+    </element>
+    <element id="Extension.extension">
+      <path value="Extension.extension"/>
+      <max value="0"/>
+    </element>
+    <element id="Extension.url">
+      <path value="Extension.url"/>
+      <fixedUri value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/expression-language"/>
+    </element>
+    <element id="Extension.value[x]">
+      <path value="Extension.value[x]"/>
+      <min value="1"/>
+      <type>
+        <code value="code"/>
+      </type>
+      <binding>
+        <strength value="required"/>
+        <valueSet value="http://hl7.org/fhir/ValueSet/mimetypes"/>
+      </binding>
+    </element>
+  </differential>
+</StructureDefinition>

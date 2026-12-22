@@ -24,7 +24,7 @@ const TARGET = 'docs-site/src/content/docs/configuration/defaults.md';
 
 /** Keys rendered in a dedicated section; any other key lands in "Other settings". */
 const RENDERED_KEYS = new Set([
-  'fhirVersion', 'registry', 'kinds', 'packages', 'targetTypes', 'excludeTypes'
+  'fhirVersions', 'fhirVersion', 'registry', 'kinds', 'packages', 'targetTypes', 'excludeTypes'
 ]);
 
 const code = value => (value === undefined || value === null || value === '' ? '—' : `\`${value}\``);
@@ -71,7 +71,8 @@ export function renderDefaultsPage({ defaults, config, corePackages }) {
     '',
     '| Setting | Default |',
     '| --- | --- |',
-    `| \`fhirVersion\` | ${code(config.fhirVersion)} |`,
+    `| \`fhirVersions\` | ${config.fhirVersions.map(code).join(', ')} |`,
+    `| \`fhirVersion\` (the first of them) | ${code(config.fhirVersion)} |`,
     `| \`registry\` | ${code(config.registry)} |`,
     `| \`kinds\` | ${config.kinds.map(code).join(', ')} |`,
     '',
@@ -81,17 +82,16 @@ export function renderDefaultsPage({ defaults, config, corePackages }) {
     '| --- | --- |',
     ...config.packages.map(pkg => `| ${code(pkg.name)} | ${code(pkg.version)} |`),
     '',
-    'With `kinds` at its default, only resource types are offered as mapping targets.',
-    'Add `profile` to offer profiles from implementation-guide packages and `extension`',
-    'to offer extension definitions.',
+    'Which resource types, profiles and extensions there are is read from the packages. Add',
+    '`extension` to `kinds` to offer extension definitions as well.',
     '',
     '## Core package per FHIR version',
     '',
-    'When only `fhirVersion` is configured, `createMappingConfig` selects the core package',
-    'from [`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/). For any other version,',
+    'Every active FHIR version loads its core package, listed in',
+    '[`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/). For any other version,',
     '`packages` must be set explicitly.',
     '',
-    '| `fhirVersion` | Core package |',
+    '| FHIR version | Core package |',
     '| --- | --- |',
     ...Object.entries(corePackages).map(([version, name]) => `| ${code(version)} | ${code(name)} |`),
     '',

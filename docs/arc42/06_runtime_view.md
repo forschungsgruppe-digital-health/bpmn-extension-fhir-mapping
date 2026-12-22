@@ -22,14 +22,14 @@ sequenceDiagram
     participant BO as Business object
 
     M->>P: select element, type "obs"
-    P->>C: search({ text, kinds, levels, workflowPatterns }, { signal })
-    C-->>P: entries, total
+    P->>C: facets(query), search(query) with { signal, wait: false }
+    C-->>P: filter values, entries, total
     M->>P: choose "Observation"
-    P->>P: toFhirMappingData(entry)
-    P->>MM: addMapping(element, data, { moddle, modeling })
-    MM->>MM: mint id fm-map-n, create fm:Mapping
+    P->>P: toFhirMappingData(release) for every chosen FHIR version
+    P->>MM: addMapping(element, [data, …], { moddle, modeling })
+    MM->>MM: mint ids fm-map-n, create one fm:Mapping per item
     MM->>CS: modeling.updateModdleProperties (one step)
-    CS->>BO: extensionElements gets fm:Mappings with the new value
+    CS->>BO: extensionElements gets fm:Mappings with the new values
     CS-->>P: elements.changed
     P-->>M: mapping listed
     M->>CS: undo
@@ -40,7 +40,8 @@ Points that hold:
 
 - `addMapping`, `updateMapping` and `removeMapping` each perform exactly one
   `modeling.updateModdleProperties` call. New arrays are assigned; existing
-  ones are not mutated, because the command stack keeps them for undo.
+  ones are not mutated, because the command stack keeps them for undo. A list
+  of mappings is one step as well, and none is added when one is invalid.
 - Removing the last mapping removes the empty `fm:Mappings` container and, if
   nothing else is left, the `bpmn:extensionElements`.
 - Extension elements of other namespaces on the same element are never
@@ -55,31 +56,34 @@ sequenceDiagram
     participant H as Host application
     participant L as Package loader
     participant R as FHIR package registry
-    participant X as Classifier
+    participant K as Cache
     participant C as FhirCatalog
 
     H->>L: createFhirCatalog({ config }), or loadPackage() from the panel
-    alt core package of R4, R4B or R5
-        L->>C: add entries from the bundled index (no network)
-    else other package
-        L->>R: GET {registry}/{name}/{version}
-        R-->>L: tarball (gzip)
-        L->>L: gunzip, untar, enforce limits
-        L->>L: read package.json, .index.json, StructureDefinition files
-        loop each StructureDefinition
-            L->>X: classify
-            X-->>L: kind, level, module, workflow pattern, maturity
+    alt the application supplies the index
+        L->>C: add its entries (no network)
+    else
+        L->>K: get(registry, name, version, index format)
+        alt found
+            K-->>L: compact index
+        else
+            L->>R: GET {registry}/{name}/{version}
+            R-->>L: tarball (gzip)
+            L->>L: gunzip, untar, enforce limits
+            L->>L: scan StructureDefinition, ValueSet and CodeSystem files
+            L->>K: set(…, compact index)
         end
-        L->>C: add compact entries
+        L->>C: add the entries
     end
-    C-->>H: listPackages()
-    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>listed by getLoadErrors(); existing mappings stay editable
+    C-->>H: load state: loading → ready or failed
+    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
 ```
 
-Design points from [ADR-0006](../adr/0006-fhir-package-loading.md): simple
-`GET` requests without custom headers; fall back to scanning when the package
-index is missing or empty; resolve wildcards and `latest` in the loader;
-packages are untrusted input.
+Design points from [ADR-0006](../adr/0006-fhir-package-loading.md) and
+[ADR-0007](../adr/0007-no-fhir-content-scan-packages.md): simple
+`GET` requests without custom headers; read the files, not the index of the
+package, which can be missing or empty; resolve wildcards and `latest` in the
+loader; packages are untrusted input. A cache that fails is ignored.
 
 ## 6.3 Export FHIR XML
 
@@ -87,13 +91,17 @@ packages are untrusted input.
 sequenceDiagram
     participant H as Host application
     participant E as exportFhirXml
+    participant C as FHIR catalog
     participant W as Model walker
     participant T as Translator
     participant S as XML serialiser
 
     H->>E: exportFhirXml(definitions, options)
+    E->>C: getReleaseFacts(fhirVersion)
+    C-->>E: facts of the core package, or FhirPackageError (missing-package)
     E->>W: walk processes, flow nodes, flows
     W-->>E: elements with their fm:Mapping data (generated comments skipped)
+    E->>E: choose the mappings of the release
     E->>T: build PlanDefinition per process
     T->>T: sequence flow → relatedAction, gateways → selectionBehavior
     T->>T: mapping by workflow pattern → ActivityDefinition or data requirement
@@ -105,8 +113,8 @@ sequenceDiagram
 ```
 
 The result is `{ xml, warnings, fhirVersion }`. The workflow pattern of a
-target comes from `options.getWorkflowPattern`, then from `options.catalog`,
-then from a built-in table. Rules, warnings and limits:
+target comes from `options.getWorkflowPattern`, else from the FHIR package, of
+the profile first and then of the resource type. Rules, warnings and limits:
 [`docs/export.md`](../export.md); target structure and non-goals:
 [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md).
 
@@ -122,20 +130,33 @@ then from a built-in table. Rules, warnings and limits:
    its association and its BPMN-DI. Annotations without the marker, and
    comments generated by other extensions, are left alone.
 
-## 6.5 Switch the FHIR version
+## 6.5 Switch FHIR versions while packages load
 
-With the composition root (`createDefaultFhirMappingModule`), the service
-`fhirMappingServices` owns the configuration and the catalog.
+The catalog decides which FHIR versions are active. The service
+`fhirMappingServices` holds the catalog and the configuration of one modeler;
+its configuration always names the versions of the catalog.
 
-1. The host calls `setFhirVersion('5.0.0')` (or `setConfig(config)`).
-2. The service builds a new configuration — same registry, kinds and BPMN
-   types, core package of the new release — and a new catalog for it. Packages
-   loaded for the previous release are not carried over.
-3. It fires `fhirMapping.packages.changed` and
-   `propertiesPanel.providersChanged`; an open panel re-renders against the new
-   catalog. The returned promise resolves when the catalog's `ready()` does.
-4. Mappings in the diagram are not touched: each keeps the FHIR version and
+1. The user switches a version in the panel, or the host calls
+   `setFhirVersions(['R4', 'R5'])`. The catalog changes its versions at once and
+   loads the core packages that are missing. Loaded packages stay.
+2. The catalog tells its subscribers about every change: a package is loading,
+   loaded or failed. The panel renders the load state, and an open search
+   repeats itself with the same text, filters and selected result. It never
+   waits for a package (`wait: false`).
+3. The service relays each change as `fhirMapping.packages.changed`, and
+   resolves the promise of `setFhirVersions()` with the load state when nothing
+   is loading any more. When the version is switched again in the meantime, both
+   promises resolve with the last state.
+4. When a package fails, the panel shows the reason and a Retry button, which
+   calls `retry()` of the catalog.
+5. Mappings in the diagram are not touched: each keeps the FHIR version and
    package it was created with.
+
+`setConfig(config)` replaces the configuration, and the catalog with it, and
+fires `propertiesPanel.providersChanged` because other elements may be
+annotatable. When the modeler is destroyed, the service and the panel stop
+listening and cancel a running search. A package under way is still loaded,
+because another catalog may wait for the same download.
 
 ## 6.6 Conformance pipeline
 
@@ -143,6 +164,7 @@ With the composition root (`createDefaultFhirMappingModule`), the service
 graph LR
     V["npm run verify"] --> P["check:packages"]
     V --> VS["check:versions"]
+    V --> FN["check:fhir-names"]
     V --> CF["check:conformance"]
     V --> T["npm test (Vitest)"]
     CF --> L["lint:bpmn"]
@@ -153,6 +175,7 @@ graph LR
     CF --> XC["check:xsd (informational)"]
     CF --> DD["docs:defaults:check"]
     CF --> DN["docs:namespace:check"]
+    CF --> DF["docs:fhir:check"]
     CF --> NS["check:namespace"]
 ```
 

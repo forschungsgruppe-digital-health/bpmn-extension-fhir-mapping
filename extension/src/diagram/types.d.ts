@@ -26,9 +26,6 @@ export declare const COMMENTS_CHANGED_EVENT: string;
 /** Moddle type of the marker on a generated comment: `fm:GeneratedComment`. */
 export declare const GENERATED_COMMENT_TYPE: string;
 
-/** Short release name of a FHIR version, for example `R4` for `4.0.1`; unknown versions are returned unchanged. */
-export declare function getFhirReleaseLabel(fhirVersion?: string): string;
-
 /** Summarise `fm:Mapping` elements as unwrapped text lines. */
 export declare function getGeneratedCommentLines(mappings: ModdleElement[]): string[];
 

@@ -1,26 +1,39 @@
 /**
  * Where the catalog gets a package from.
  *
- * A source is a function that looks at a package reference and either
- * answers for it or passes. The catalog asks its sources in order — pre-built
- * indexes, the bundled offline indexes, the registry — and the first one that
- * answers decides everything the loading policy needs to know: whether the
- * index is at hand right away, how to load it, and whether loading it needs
- * the network. The decision is made here once, so the configured packages and
+ * A source looks at a package reference and either answers for it or passes.
+ * The catalog asks its sources in order — the indexes the application
+ * supplies, then the registry — and the first one that answers decides
+ * everything the loading policy needs to know: whether the index is at hand
+ * right away, how to load it, and whether loading it needs a request to the
+ * registry. The decision is made here once, so the configured packages and
  * `loadPackage()` cannot disagree about it.
- *
- * The list is fixed: `createFhirCatalog()` builds it from these three sources
- * and has no option for another one.
  *
  * @module fhir/package-sources
  */
 
 import { FhirPackageError } from './FhirPackageError.js';
-import { getBundledFhirIndexSync, hasBundledFhirIndex, loadBundledFhirIndex } from './bundled-index.js';
+import { assertFhirPackageIndex } from './package.js';
 import { loadFhirPackage } from './registry.js';
+import { FHIR_RELEASES } from './versions.js';
 
+/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
-/** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
+
+/**
+ * A supplied package index that is loaded only when it is needed, for example
+ * from a chunk of its own. The Vite plugin and `fdh-fhir-index --out-dir`
+ * create such references.
+ *
+ * @typedef {object} FhirPackageIndexReference - Lazily loaded package index.
+ * @property {string} name - Package name.
+ * @property {string} version - Package version.
+ * @property {string} [fhirVersion] - FHIR version of the package. State it when the application
+ *   supplies packages for several releases: a catalog adds only those for its active FHIR versions.
+ * @property {() => Promise<FhirPackageIndex | { default: FhirPackageIndex }>} load - Loads the
+ *   index; may return a module with the index as default export, as `import()` does.
+ * @category FHIR packages
+ */
 
 /**
  * A package reference as the sources see it: the version may be missing when
@@ -31,16 +44,13 @@ import { loadFhirPackage } from './registry.js';
  * @property {string} [version] - Package version, `latest` or a wildcard; any version when omitted.
  */
 
-/** The version that asks for the newest stable release of a package. */
-const LATEST = 'latest';
-
 /**
  * The answer of a source for one package reference.
  *
  * @typedef {object} ResolvedPackageSource
- * @property {'added'|'bundled'|'registry'} origin - What `listPackages()` reports as the `source` of the package.
- * @property {boolean} remote - `true` when loading needs the network. Only a
- *   remote load is held back by `autoLoad: false` and bounded by `loadTimeout`.
+ * @property {'added'|'registry'} origin - What `listPackages()` reports as the `source` of the package.
+ * @property {boolean} remote - `true` when loading may need a request to the
+ *   registry. Such a load is held back by `autoLoad: false`.
  * @property {() => FhirPackageIndex | undefined} immediate - The index when it
  *   is at hand without waiting, otherwise `undefined`.
  * @property {(signal?: AbortSignal) => Promise<FhirPackageIndex>} load - Loads the index.
@@ -51,59 +61,88 @@ const LATEST = 'latest';
  *
  * @callback PackageSource
  * @param {PackageReference} reference - The package asked for.
- * @param {ReadonlyArray<FhirCatalogKind>} kinds - Kinds the caller needs.
  * @returns {ResolvedPackageSource | undefined}
  */
 
+/** The version that asks for the newest stable release of a package. */
+const LATEST = 'latest';
+
 /**
- * The pre-built indexes handed to the catalog. An index answers for a
- * reference of the same name and, when the reference states one, the same
- * version; an index of another version does not stand in for it.
- *
- * @param {ReadonlyArray<FhirPackageIndex>} indexes - Pre-built package indexes.
- * @returns {PackageSource} The source.
+ * Whether a package version satisfies a version request: the same version,
+ * `latest`, no version, or a wildcard such as `1.5.x`.
  */
-export function providedSource(indexes) {
-  return reference => {
-    const index = indexes.find(candidate => candidate?.name === reference.name
-      && (reference.version === undefined || candidate.version === reference.version));
-    return index && {
-      origin: 'added',
-      remote: false,
-      immediate: () => index,
-      load: async () => index
-    };
-  };
+function satisfies(version, requested) {
+  if (requested === undefined || requested === LATEST || requested === version) return true;
+  const wildcard = /^(.*?)(?:\.[xX*])+$/.exec(requested);
+  return wildcard ? version.startsWith(`${wildcard[1]}.`) : /^[xX*]$/.test(requested);
 }
 
 /**
- * The offline indexes of the FHIR core packages that ship with the package.
- * The R4 resource types and profiles are at hand immediately; the other
- * indexes are loaded as separate modules, without a registry request.
+ * Give `latest` of a FHIR core package its version. Every FHIR release has a
+ * core package of its own, so the newest version of the package is the version
+ * of the release — known without asking the registry, and an exact version can
+ * be answered from a cache.
  *
- * A reference without a version, or with the version `latest`, names the
- * bundled version: every FHIR release has a core package of its own, and its
- * newest stable version is the one that ships here. `latest` is what a caller
- * sends for "no particular version" (the properties panel does, when the user
- * enters none) and what a registry resolves an omitted version to, so the two
- * must not part ways here — otherwise a core package that is in the bundle
- * would be requested from the registry and fail offline. A pre-built index is
- * different: only the registry knows whether it is the newest version of its
- * package, so {@link providedSource} does not answer for `latest`.
+ * @param {PackageReference} reference - The package asked for.
+ * @returns {PackageReference} The reference, with an exact version for a core package of a known release.
+ */
+export function pinCorePackage(reference) {
+  if (reference.version !== undefined && reference.version !== LATEST) return reference;
+  const release = FHIR_RELEASES.find(candidate => candidate.corePackage === reference.name);
+  return release ? { name: reference.name, version: release.fhirVersion } : reference;
+}
+
+/** Whether a supplied value is loaded on demand. */
+export function isIndexReference(value) {
+  return Boolean(value) && typeof value === 'object'
+    && typeof value.name === 'string' && typeof value.version === 'string' && typeof value.load === 'function';
+}
+
+/** Load a supplied reference and make sure it delivers what it announces. */
+async function loadReference(supplied) {
+  let loaded;
+  try {
+    loaded = /** @type {any} */ (await supplied.load());
+  } catch (cause) {
+    throw new FhirPackageError(
+      `The supplied index of ${supplied.name}@${supplied.version} could not be loaded.`,
+      { kind: 'network', packageName: supplied.name, packageVersion: supplied.version, cause }
+    );
+  }
+  const index = loaded?.default ?? loaded;
+  assertFhirPackageIndex(index);
+  if (index.name !== supplied.name || index.version !== supplied.version) {
+    throw new FhirPackageError(
+      `The supplied index is one of ${index.name}@${index.version}, not of ${supplied.name}@${supplied.version}.`,
+      { kind: 'format', packageName: supplied.name, packageVersion: supplied.version }
+    );
+  }
+  return index;
+}
+
+/**
+ * The indexes the application supplies, each as an index or as a
+ * {@link FhirPackageIndexReference}. One answers for a reference of the same
+ * name whose version request it satisfies: the application decided which
+ * version of a package it ships, so `latest` needs no request. An index of
+ * another exact version does not stand in.
  *
+ * @param {ReadonlyArray<FhirPackageIndex | FhirPackageIndexReference>} indexes - Supplied indexes.
  * @returns {PackageSource} The source.
  */
-export function bundledSource() {
-  return (reference, kinds) => {
-    const wanted = reference.version === LATEST ? { name: reference.name } : reference;
-    return hasBundledFhirIndex(wanted)
-      ? {
-        origin: 'bundled',
+export function suppliedSource(indexes) {
+  return reference => {
+    const supplied = indexes.find(candidate => candidate.name === reference.name
+      && satisfies(candidate.version, reference.version));
+    if (!supplied) return undefined;
+    return isIndexReference(supplied)
+      ? { origin: 'added', remote: false, immediate: () => undefined, load: () => loadReference(supplied) }
+      : {
+        origin: 'added',
         remote: false,
-        immediate: () => getBundledFhirIndexSync(wanted, kinds),
-        load: async () => /** @type {FhirPackageIndex} */ (await loadBundledFhirIndex(wanted, { kinds }))
-      }
-      : undefined;
+        immediate: () => /** @type {FhirPackageIndex} */ (supplied),
+        load: async () => /** @type {FhirPackageIndex} */ (supplied)
+      };
   };
 }
 
@@ -114,15 +153,16 @@ export function bundledSource() {
  * @param {object} [options] - Options.
  * @param {string} [options.registry] - Registry base URL; the default registry when omitted.
  * @param {typeof fetch} [options.fetch] - Fetch implementation; the global `fetch` when omitted.
+ * @param {FhirPackageCache | false} [options.cache] - Cache, see {@link loadFhirPackage}.
  * @param {typeof loadFhirPackage} [options.load] - Loader for a registry package; `loadFhirPackage` when omitted.
  * @returns {PackageSource} The source.
  */
-export function registrySource({ registry, fetch, load = loadFhirPackage } = {}) {
+export function registrySource({ registry, fetch, cache, load = loadFhirPackage } = {}) {
   return reference => ({
     origin: 'registry',
     remote: true,
     immediate: () => undefined,
-    load: async signal => load({ name: reference.name, version: reference.version, registry, fetch, signal })
+    load: async signal => load({ ...pinCorePackage(reference), registry, fetch, cache, signal })
   });
 }
 
@@ -132,14 +172,14 @@ export function registrySource({ registry, fetch, load = loadFhirPackage } = {})
  * a source that answers for every reference, as {@link registrySource} does.
  *
  * @param {ReadonlyArray<PackageSource>} sources - Sources, most preferred first.
- * @returns {(reference: PackageReference, kinds: ReadonlyArray<FhirCatalogKind>) => ResolvedPackageSource}
+ * @returns {(reference: PackageReference) => ResolvedPackageSource}
  *   The resolver. It throws a `FhirPackageError` of kind `unsupported` when
  *   every source passes.
  */
 export function createSourceResolver(sources) {
-  return (reference, kinds) => {
+  return reference => {
     for (const source of sources) {
-      const resolved = source(reference, kinds);
+      const resolved = source(reference);
       if (resolved) return resolved;
     }
     throw new FhirPackageError(

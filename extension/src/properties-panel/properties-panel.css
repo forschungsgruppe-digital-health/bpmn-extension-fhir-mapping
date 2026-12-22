@@ -88,9 +88,14 @@
   white-space: nowrap;
 }
 
-.fhir-mapping .fm-tag--kind {
+.fhir-mapping .fm-tag--kind,
+.fhir-mapping .fm-tag--mapped {
   border-color: var(--fm-accent);
   color: var(--fm-accent);
+}
+
+.fhir-mapping .fm-tag--mapped {
+  font-weight: 600;
 }
 
 .fhir-mapping button.fm-chip {
@@ -112,6 +117,15 @@
 .fhir-mapping button.fm-chip--pressed:hover {
   background: var(--fm-accent);
   opacity: 0.85;
+}
+
+.fhir-mapping button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.fhir-mapping .fm-button[aria-disabled="true"],
+.fhir-mapping input[readonly] {
+  opacity: 0.6;
 }
 
 .fhir-mapping .fm-hint,
@@ -148,7 +162,7 @@
   cursor: pointer;
 }
 
-.fhir-mapping .fm-button:hover:not(:disabled) {
+.fhir-mapping .fm-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--fm-hover-surface);
 }
 
@@ -189,29 +203,28 @@
 
 /* ─── Packages ───────────────────────────────────────────── */
 
-.fhir-mapping .fm-packages__version {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.fhir-mapping .fm-packages__version .bio-properties-panel-label {
-  margin: 0;
-}
-
 .fhir-mapping .fm-packages__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   padding: 1px 0;
   font-size: 0.9em;
   overflow-wrap: anywhere;
 }
 
-.fhir-mapping .fm-packages__errors {
+.fhir-mapping .fm-packages__note {
+  color: var(--fm-muted);
+}
+
+.fhir-mapping .fm-packages__item--failed .fm-packages__note {
+  color: var(--fm-warning);
+}
+
+.fhir-mapping .fm-load-problem {
   margin: 4px 0;
-  padding: 0;
-  list-style: none;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 .fhir-mapping .fm-packages__load {
@@ -389,7 +402,7 @@
 
 .fhir-mapping .fm-inline-field {
   display: flex;
-  flex: 1 1 140px;
+  flex: 1 1 100%;
   align-items: center;
   gap: 6px;
   color: var(--fm-muted);
@@ -397,7 +410,22 @@
 }
 
 .fhir-mapping .fm-inline-field span {
-  white-space: nowrap;
+  flex: 0 0 104px;
+}
+
+.fhir-mapping .fm-inline-field select {
+  flex: 1;
+  min-width: 0;
+}
+
+.fhir-mapping .fm-more-filters {
+  margin-top: 6px;
+}
+
+.fhir-mapping .fm-more-filters summary {
+  color: var(--fm-accent);
+  cursor: pointer;
+  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-results {

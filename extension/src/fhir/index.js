@@ -4,16 +4,17 @@
  * types, profiles and extensions built from them.
  *
  * - **Catalog** — {@link createFhirCatalog} implements the `FhirCatalog`
- *   contract. It starts from a bundled offline index of the configured FHIR
- *   release (R4 by default; R4B and R5 are loaded on demand) and takes further
- *   packages at runtime.
+ *   contract. It loads and scans the configured packages (by default the core
+ *   package of FHIR R4) on its own and takes further packages at runtime.
  * - **Packages** — {@link loadFhirPackage} fetches a package tarball from an
  *   npm-style FHIR registry and reduces it to a compact
  *   `FhirPackageIndex`; {@link readFhirPackageArchive} does the same for
  *   a tarball that is already at hand. No dependencies, browser and Node.js 22.
- * - **Classification** — {@link classifyResourceType} assigns the module and
- *   the module level (1–5) of the FHIR specification front page;
- *   the workflow pattern (definition, request, event) is read from the package.
+ * - **Cache** — {@link createIndexedDbPackageCache} keeps the indexes in the browser.
+ * - **Release facts** — {@link createFhirReleaseFacts} tells how a FHIR release
+ *   builds its types: elements in order, bindings, reference targets.
+ * - **FHIR versions** — {@link normalizeFhirVersion} understands every spelling
+ *   of a FHIR version; {@link FHIR_RELEASES} is the table of the supported releases.
  * - **Extensions** — entries of kind `extension`, cross-version extension URLs
  *   and the known extension and backport packages.
  *
@@ -23,31 +24,25 @@
  * @module fhir
  *
  * @categoryDescription FHIR catalog
- * Searching resource types, profiles and extensions; module levels and workflow patterns.
+ * Searching, grouping and filtering resource types, profiles and extensions.
  *
  * @categoryDescription FHIR packages
- * Loading FHIR packages from a registry and reading package archives.
+ * Loading, scanning and caching FHIR packages, and what they say about a FHIR release.
  *
  * @categoryDescription FHIR extensions
  * Extension entries, cross-version extensions and R5 backports.
  */
 
 export { createFhirCatalog, toFhirMappingData } from './catalog.js';
-export { hasBundledFhirIndex, loadBundledFhirIndex } from './bundled-index.js';
-export {
-  FHIR_LEVELS,
-  WORKFLOW_PATTERN_OVERRIDES,
-  classifyResourceType,
-  getModulesOfResourceType,
-  listFhirModules,
-  resolveWorkflowPatterns
-} from './classification.js';
+export { createFhirReleaseFacts } from './release-facts.js';
+export { createIndexedDbPackageCache } from './package-cache.js';
 export {
   FHIR_RELEASES,
   SUPPORTED_FHIR_VERSIONS,
   getFhirRelease,
   getFhirReleaseLabel,
   getFhirVersionOfCorePackage,
+  isSameFhirRelease,
   isSupportedFhirVersion,
   normalizeFhirVersion
 } from './versions.js';
@@ -64,6 +59,7 @@ export {
 } from './registry.js';
 export {
   DEFAULT_PACKAGE_LIMITS,
+  FHIR_PACKAGE_INDEX_FORMAT,
   createFhirPackageIndex,
   getPackageFhirVersion,
   isFhirPackageIndex,

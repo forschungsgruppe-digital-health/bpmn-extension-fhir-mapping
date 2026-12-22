@@ -1,44 +1,58 @@
 import { h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
-import { getFhirReleaseLabel } from '../../diagram/generated-comment.js';
+import { getFhirVersionName } from '../../diagram/generated-comment.js';
+import { getActiveFhirVersions, getLoadState } from '../../services/catalog-state.js';
 import {
-  ENTRY_KINDS,
-  FHIR_LEVELS,
-  GROUP_BY_OPTIONS,
-  WORKFLOW_PATTERNS,
   buildCatalogQuery,
   getEntryLabel,
+  getReleases,
   getResultSummary,
-  getWorkflowPatternKey,
-  groupCatalogEntries
+  getTargetReleases,
+  getValueText,
+  groupCatalogEntries,
+  keepOfferedValues
 } from '../catalog-utils.js';
-import { FHIR_MAPPING_ERROR_EVENT, FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '../error-contract.js';
-import { listCatalogPackages } from './PackagesEntry.js';
+import { FHIR_MAPPING_ERROR_EVENT } from '../error-contract.js';
+import { useCatalogState } from '../useCatalogState.js';
+import { CatalogFilters } from './CatalogFilters.js';
+import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 
-function toggle(list, value) {
-  return list.includes(value) ? list.filter(item => item !== value) : [ ...list, value ];
-}
+/** @typedef {import('../../core/types.js').FhirCatalogMatch} FhirCatalogMatch */
+/** @typedef {import('../../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
 
 /**
- * Type-ahead search over a FHIR catalog with filters for the module level
- * (1–5), the workflow pattern and the entry kind, and grouped results.
+ * @type {{ entries: FhirCatalogMatch[], total: number | undefined, facets: FhirCatalogFacets | undefined, revision: number | undefined }}
+ *   `revision` is the state of the catalog that was searched; `undefined` before the first result.
+ */
+const NOTHING_FOUND = { entries: [], total: undefined, facets: undefined, revision: undefined };
+const keyOf = entry => [ entry.url || entry.name, entry.fhirVersion, entry.package?.name ].join('|');
+
+/**
+ * Type-ahead search over a FHIR catalog with filters for everything the
+ * packages state about their content, and grouped results.
+ *
+ * The search does not wait for packages: it shows what is loaded, says that
+ * more is on its way, and repeats itself whenever the catalog changes. A
+ * package that failed can be tried again from here.
  *
  * The search is debounced, a newer search supersedes a running one (its
- * `AbortSignal` is passed to `catalog.search(query, { signal })`), and the
- * result list is a keyboard-operable listbox: Arrow keys move, Enter selects,
- * Escape cancels. Filter and grouping state is UI state of this component; it
- * is not stored in the diagram.
+ * `AbortSignal` is passed to the catalog), and the result list is a
+ * keyboard-operable listbox: Arrow keys move, Enter selects, Escape cancels.
+ * Filter and grouping state is UI state of this component; it is not stored in
+ * the diagram.
  *
  * @param {object} props - Component properties.
  * @param {string} props.id - Id prefix for the controls.
- * @param {object} props.catalog - FHIR catalog (`search(query, options)`).
+ * @param {object} props.catalog - FHIR catalog.
  * @param {string[]} props.kinds - Entry kinds the search may return.
- * @param {boolean} [props.showFilters=true] - Show the level, workflow and grouping controls.
+ * @param {string[]} [props.fhirVersions] - FHIR versions to search; the active versions when omitted.
+ * @param {string[]} [props.targetVersions] - FHIR versions a result is mapped for. When given,
+ *   every result shows its versions and which of them are mapped.
+ * @param {boolean} [props.showFilters=true] - Show the filters and the grouping.
  * @param {string} props.label - Label of the search field.
- * @param {string} [props.defaultFhirVersion] - FHIR version preselected when the catalog holds several.
  * @param {number} [props.debounceMs=200] - Delay after the last keystroke.
  * @param {number} [props.limit=50] - Maximum number of results requested.
- * @param {(entry: object) => void} props.onSelect - Called with the chosen entry.
+ * @param {(match: FhirCatalogMatch) => void} props.onSelect - Called with the chosen result.
  * @param {() => void} [props.onCancel] - Called on Escape.
  * @param {(error: string) => void} [props.onError] - Called with the current search error text, or `''`.
  * @param {Function} props.translate - The `translate` service.
@@ -50,10 +64,11 @@ export function CatalogSearch(props) {
   const {
     id,
     catalog,
-    kinds: availableKinds,
+    kinds,
+    fhirVersions,
+    targetVersions,
     showFilters = true,
     label,
-    defaultFhirVersion,
     debounceMs = 200,
     limit = 50,
     onSelect,
@@ -65,139 +80,121 @@ export function CatalogSearch(props) {
     autoFocus = true
   } = props;
 
-  const packages = listCatalogPackages(catalog);
-  const fhirVersions = [ ...new Set(packages.map(pkg => pkg.fhirVersion).filter(Boolean)) ];
-
+  const { loadState, revision } = useCatalogState(catalog, eventBus);
   const [ text, setText ] = useState('');
-  const [ levels, setLevels ] = useState([]);
-  const [ patterns, setPatterns ] = useState([]);
-  const [ kinds, setKinds ] = useState([]);
-  const [ groupBy, setGroupBy ] = useState(showFilters ? 'level' : 'none');
-  const [ fhirVersion, setFhirVersion ] = useState(
-    fhirVersions.length > 1 && fhirVersions.includes(defaultFhirVersion) ? defaultFhirVersion : ''
-  );
-  const [ entries, setEntries ] = useState([]);
-  const [ total, setTotal ] = useState(undefined);
+  const [ filters, setFilters ] = useState({});
+  const [ groupBy, setGroupBy ] = useState(showFilters ? 'categories' : 'none');
+  const [ found, setFound ] = useState(NOTHING_FOUND);
   const [ busy, setBusy ] = useState(false);
   const [ error, setError ] = useState('');
-  const [ searched, setSearched ] = useState(false);
-  const [ activeIndex, setActiveIndex ] = useState(-1);
-  const [ reloadToken, setReloadToken ] = useState(0);
+  const [ activeKey, setActiveKey ] = useState(undefined);
   const sequence = useRef(0);
   const abortController = useRef(null);
   const timeout = useRef(null);
   const inputRef = useRef(null);
   const optionRefs = useRef([]);
-  const firstRun = useRef(true);
 
-  const selectedFhirVersion = fhirVersions.includes(fhirVersion) ? fhirVersion : '';
-  const kindsKey = availableKinds.join(',');
-  const criteriaKey = JSON.stringify([ text.trim(), levels, patterns, kinds, selectedFhirVersion, kindsKey, reloadToken ]);
+  const criteriaKey = JSON.stringify([ text.trim(), filters, kinds, fhirVersions ]);
 
   function reportError(message) {
     setError(message);
     onError?.(message);
   }
 
-  async function runSearch() {
+  function stop() {
+    if (timeout.current) clearTimeout(timeout.current);
+    timeout.current = null;
     abortController.current?.abort();
+    abortController.current = null;
+    sequence.current += 1;
+  }
+
+  async function runSearch() {
+    stop();
+    const requestId = sequence.current;
     const controller = new AbortController();
     abortController.current = controller;
-    const requestId = ++sequence.current;
-    const query = buildCatalogQuery({
-      text,
-      kinds,
-      availableKinds,
-      levels,
-      workflowPatterns: patterns,
-      fhirVersion: selectedFhirVersion,
-      limit
-    });
+    const options = { signal: controller.signal, wait: false };
 
     setBusy(true);
     try {
-      const result = await catalog.search(query, { signal: controller.signal });
+      const query = buildCatalogQuery({ text, kinds, filters, fhirVersions });
+      const facets = showFilters ? await catalog.facets?.(query, options) : undefined;
       if (requestId !== sequence.current) return;
-      const found = Array.isArray(result?.entries) ? result.entries : [];
-      setEntries(found);
-      setTotal(Number.isSafeInteger(result?.total) ? result.total : undefined);
-      setActiveIndex(found.length ? 0 : -1);
-      setSearched(true);
+      const offered = keepOfferedValues(
+        filters,
+        getActiveFhirVersions(catalog),
+        getLoadState(catalog).status === 'loading' ? undefined : facets
+      );
+      if (offered !== filters) {
+        setFilters(offered); // starts the next search
+        return;
+      }
+      const { entries, total } = await catalog.search({ ...query, limit }, options);
+      if (requestId !== sequence.current) return;
+      setFound({ entries, total, facets, revision });
       reportError('');
     } catch (searchError) {
-      if (requestId !== sequence.current || controller.signal.aborted) return;
-      setEntries([]);
-      setTotal(undefined);
-      setActiveIndex(-1);
-      setSearched(true);
+      if (requestId !== sequence.current) return;
+      setFound({ ...NOTHING_FOUND, revision });
       eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: searchError, operation: 'search' });
       reportError(translate('The FHIR catalog search failed: {message}', {
         message: searchError?.message || translate('unknown error')
       }));
-    } finally {
-      if (requestId === sequence.current) {
-        setBusy(false);
-        if (abortController.current === controller) {
-          abortController.current = null;
-        }
-      }
     }
+    setBusy(false);
   }
 
-  // Search when the criteria change: at once when the field opens or a filter
-  // is toggled, debounced while typing.
+  // Search when the criteria or the catalog change: debounced while typing,
+  // at once otherwise.
   const lastText = useRef(text);
+  const lastCriteria = useRef(criteriaKey);
   useEffect(() => {
-    if (timeout.current) {
-      clearTimeout(timeout.current);
-      timeout.current = null;
-    }
     const typed = lastText.current !== text;
+    // After a change of the catalog the selected result stays selected.
+    if (lastCriteria.current !== criteriaKey) setActiveKey(undefined);
     lastText.current = text;
+    lastCriteria.current = criteriaKey;
 
-    if (firstRun.current || !typed || debounceMs <= 0) {
-      firstRun.current = false;
+    if (!typed || debounceMs <= 0) {
       void runSearch();
       return;
     }
 
     // Stale results must not be selectable while the next search waits.
-    sequence.current += 1;
-    abortController.current?.abort();
+    stop();
     setBusy(true);
-    setEntries([]);
-    setActiveIndex(-1);
-    timeout.current = setTimeout(() => {
-      timeout.current = null;
-      void runSearch();
-    }, debounceMs);
-  }, [ criteriaKey, catalog ]);
+    setFound(current => ({ ...NOTHING_FOUND, facets: current.facets }));
+    timeout.current = setTimeout(() => void runSearch(), debounceMs);
+  }, [ criteriaKey, catalog, revision ]);
 
-  // Nothing may reach the catalog, or report an error, after the search is gone.
-  useEffect(() => () => {
-    if (timeout.current) clearTimeout(timeout.current);
-    abortController.current?.abort();
-    sequence.current += 1;
-  }, []);
-
+  // Nothing may reach the catalog, or report an error, after the search is
+  // gone. A destroyed modeler does not unmount the panel.
   useEffect(() => {
-    if (!eventBus) return undefined;
-    const reload = () => setReloadToken(value => value + 1);
-    eventBus.on(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, reload);
-    return () => eventBus.off(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, reload);
+    eventBus?.on('diagram.destroy', stop);
+    return () => {
+      eventBus?.off('diagram.destroy', stop);
+      stop();
+    };
   }, [ eventBus ]);
 
+  const focusInput = () => inputRef.current?.focus?.();
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus?.();
+    if (autoFocus) focusInput();
   }, []);
 
-  const groups = groupCatalogEntries(entries, groupBy);
+  // Enter takes the best match of a text, so its group comes first.
+  const groups = groupCatalogEntries(found.entries, groupBy, translate, { byRelevance: Boolean(text.trim()) });
   const ordered = groups.flatMap(group => group.entries);
-  const active = activeIndex >= 0 && activeIndex < ordered.length ? activeIndex : (ordered.length ? 0 : -1);
+  const active = ordered.length
+    ? Math.max(0, ordered.findIndex(entry => keyOf(entry) === activeKey))
+    : -1;
 
   useEffect(() => {
     optionRefs.current[active]?.scrollIntoView?.({ block: 'nearest' });
   }, [ active, criteriaKey ]);
+
+  const activate = index => setActiveKey(keyOf(ordered[index]));
 
   function handleKeyDown(event) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -205,17 +202,12 @@ export function CatalogSearch(props) {
       event.stopPropagation();
       if (!ordered.length) return;
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      setActiveIndex((active + step + ordered.length) % ordered.length);
+      activate((active + step + ordered.length) % ordered.length);
       return;
     }
-    if (event.key === 'Home' && ordered.length && event.ctrlKey) {
+    if ((event.key === 'Home' || event.key === 'End') && ordered.length && event.ctrlKey) {
       event.preventDefault();
-      setActiveIndex(0);
-      return;
-    }
-    if (event.key === 'End' && ordered.length && event.ctrlKey) {
-      event.preventDefault();
-      setActiveIndex(ordered.length - 1);
+      activate(event.key === 'Home' ? 0 : ordered.length - 1);
       return;
     }
     if (event.key === 'Enter') {
@@ -233,95 +225,50 @@ export function CatalogSearch(props) {
     }
   }
 
+  function getStatusText() {
+    // A result of the catalog as it was before is not announced as that of the catalog as it is.
+    const outdated = found.revision !== undefined && found.revision !== revision;
+    if (busy || outdated) return translate('Searching…');
+    if (error || found.revision === undefined) return '';
+    const loading = loadState.status === 'loading' ? translate('FHIR packages are still loading…') : '';
+    const summary = getResultSummary(ordered.length, found.total);
+    if (summary) return [ translate(summary.template, summary.replacements), loading ].filter(Boolean).join(' · ');
+    if (loading) return loading;
+    return loadState.status === 'ready'
+      ? translate('No matching FHIR definitions found.')
+      : translate('No matching FHIR definitions found in the loaded packages.');
+  }
+
+  function renderVersions(entry) {
+    const mapped = entry.kind === 'extension' ? [] : getTargetReleases(entry, targetVersions || []);
+    return getReleases(entry).map(release => {
+      const isMapped = mapped.includes(release);
+      const name = getFhirVersionName(release.fhirVersion);
+      return h('span', {
+        class: `fm-tag fm-tag--version ${isMapped ? 'fm-tag--mapped' : ''}`,
+        title: isMapped
+          ? translate('Is mapped for {version} ({package})', { version: name, package: getPackageText(release) })
+          : getPackageText(release)
+      }, isMapped ? `✓ ${name}` : name);
+    });
+  }
+
   const listId = `${id}-results`;
   const inputId = `${id}-input`;
   const optionId = (index) => `${id}-option-${index}`;
-  const summary = getResultSummary(ordered.length, total);
-  const statusText = busy
-    ? translate('Searching…')
-    : error
-      ? ''
-      : summary
-        ? translate(summary.template, summary.replacements)
-        : searched ? translate('No matching FHIR definitions found.') : '';
-  const showKindFilter = showFilters && availableKinds.length > 1;
-
-  function chip({ pressed, onClick, text: chipText, title }) {
-    return h('button', {
-      type: 'button',
-      class: `fm-chip ${pressed ? 'fm-chip--pressed' : ''}`,
-      'aria-pressed': pressed ? 'true' : 'false',
-      title,
-      onClick
-    }, chipText);
-  }
-
-  function filterRow(ariaLabel, rowLabel, chips) {
-    return h('div', { class: 'fm-filter-row', role: 'group', 'aria-label': ariaLabel },
-      h('span', { class: 'fm-filter-row__label', 'aria-hidden': 'true' }, rowLabel),
-      chips
-    );
-  }
-
   let optionIndex = -1;
 
   return h('div', { class: 'fm-search' },
-    showFilters && h('fieldset', { class: 'fm-filters' },
-      h('legend', null, translate('Filter')),
-      filterRow(translate('Level'), translate('Level'),
-        FHIR_LEVELS.map(({ level, label: levelLabel }) => chip({
-          pressed: levels.includes(level),
-          onClick: () => setLevels(current => toggle(current, level)),
-          text: String(level),
-          title: translate(`Level {level}: ${levelLabel}`, { level })
-        }))
-      ),
-      filterRow(translate('Workflow pattern'), translate('Workflow'),
-        WORKFLOW_PATTERNS.map(({ pattern, label: patternLabel }) => chip({
-          pressed: patterns.includes(pattern),
-          onClick: () => setPatterns(current => toggle(current, pattern)),
-          text: translate(patternLabel),
-          title: pattern === 'other'
-            ? translate('Definitions that follow no workflow pattern')
-            : translate('Workflow pattern: {pattern}', { pattern: translate(patternLabel) })
-        }))
-      ),
-      showKindFilter && filterRow(translate('Kind'), translate('Kind'),
-        ENTRY_KINDS.filter(({ kind }) => availableKinds.includes(kind)).map(({ kind, label: kindLabel }) => chip({
-          pressed: kinds.includes(kind),
-          onClick: () => setKinds(current => toggle(current, kind)),
-          text: translate(kindLabel),
-          title: translate('Kind: {kind}', { kind: translate(kindLabel) })
-        }))
-      ),
-      h('div', { class: 'fm-filter-row fm-filter-row--selects' },
-        fhirVersions.length > 1 && h('label', { class: 'fm-inline-field' },
-          h('span', null, translate('FHIR version')),
-          h('select', {
-            class: 'bio-properties-panel-input',
-            value: selectedFhirVersion,
-            onChange: (event) => setFhirVersion(event.target.value)
-          },
-            h('option', { value: '' }, translate('All versions')),
-            fhirVersions.map(version =>
-              h('option', { value: version }, getFhirReleaseLabel(version), ' (', version, ')')
-            )
-          )
-        ),
-        h('label', { class: 'fm-inline-field' },
-          h('span', null, translate('Group by')),
-          h('select', {
-            class: 'bio-properties-panel-input',
-            value: groupBy,
-            onChange: (event) => { setGroupBy(event.target.value); setActiveIndex(0); }
-          },
-            GROUP_BY_OPTIONS.map(option =>
-              h('option', { value: option.value }, translate(option.label))
-            )
-          )
-        )
-      )
-    ),
+    showFilters && h(CatalogFilters, {
+      facets: found.facets,
+      kinds,
+      filters,
+      onFilter: setFilters,
+      groupBy,
+      onGroupBy: (value) => { setGroupBy(value); setActiveKey(undefined); },
+      onClear: () => { setFilters({}); focusInput(); },
+      translate
+    }),
     h('label', { class: 'bio-properties-panel-label', for: inputId }, label),
     h('input', {
       ref: inputRef,
@@ -341,20 +288,18 @@ export function CatalogSearch(props) {
       onInput: (event) => setText(event.target.value),
       onKeyDown: handleKeyDown
     }),
-    h('div', { class: 'fm-hint fm-search__status', role: 'status', 'aria-live': 'polite' }, statusText),
+    h('div', { class: 'fm-hint fm-search__status', role: 'status', 'aria-live': 'polite' }, getStatusText()),
+    h(CatalogLoadProblem, { catalog, loadState, onRecovered: focusInput, translate }),
     h('div', { id: listId, class: 'fm-results', role: 'listbox', 'aria-label': translate('Search results') },
       groups.map(group => h('div', {
         class: 'fm-results__group',
         role: 'group',
-        'aria-label': group.label ? translate(group.label, group.replacements) : undefined
+        'aria-label': group.label || undefined
       },
-        group.label && h('div', { class: 'fm-results__group-label', 'aria-hidden': 'true' },
-          translate(group.label, group.replacements)
-        ),
+        group.label && h('div', { class: 'fm-results__group-label', 'aria-hidden': 'true' }, group.label),
         group.entries.map(entry => {
           optionIndex += 1;
           const index = optionIndex;
-          const pattern = getWorkflowPatternKey(entry);
           const title = getEntryLabel(entry);
           return h('div', {
             id: optionId(index),
@@ -362,7 +307,7 @@ export function CatalogSearch(props) {
             role: 'option',
             'aria-selected': index === active ? 'true' : 'false',
             ref: (node) => { optionRefs.current[index] = node; },
-            onMouseMove: () => { if (index !== active) setActiveIndex(index); },
+            onMouseMove: () => { if (index !== active) activate(index); },
             onMouseDown: (event) => event.preventDefault(),
             onClick: () => onSelect(entry)
           },
@@ -371,27 +316,22 @@ export function CatalogSearch(props) {
               title && title !== entry.name && h('span', { class: 'fm-result__text' }, title)
             ),
             h('div', { class: 'fm-result__meta' },
-              h('span', { class: 'fm-tag fm-tag--kind' },
-                translate(ENTRY_KINDS.find(({ kind }) => kind === entry.kind)?.label || 'Other')
-              ),
-              entry.kind !== 'resource' && entry.type && entry.type !== entry.name && entry.type !== 'Extension'
+              h('span', { class: 'fm-tag fm-tag--kind' }, getValueText('kinds', entry.kind, translate)),
+              entry.kind === 'profile' && entry.type && entry.type !== entry.name
                 && h('span', { class: 'fm-tag' }, entry.type),
-              entry.level && h('span', { class: 'fm-tag', title: translate('Level {level}', { level: entry.level }) },
-                'L',
-                entry.level
-              ),
-              pattern !== 'other' && h('span', { class: 'fm-tag' },
-                translate(WORKFLOW_PATTERNS.find(item => item.pattern === pattern).label)
-              ),
-              entry.package?.name && h('span', { class: 'fm-result__package' },
-                entry.package.name,
-                '@',
-                entry.package.version
-              )
+              entry.workflowPattern
+                && h('span', { class: 'fm-tag' }, getValueText('workflowPatterns', entry.workflowPattern, translate)),
+              targetVersions
+                ? renderVersions(entry)
+                : entry.package?.name && h('span', { class: 'fm-result__package' }, getPackageText(entry))
             )
           );
         })
       ))
     )
   );
+}
+
+function getPackageText({ package: pkg }) {
+  return pkg?.name ? `${pkg.name}@${pkg.version}` : '';
 }

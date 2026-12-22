@@ -9,6 +9,7 @@
  * @module generated-comment
  */
 
+import { getFhirReleaseLabel } from '../fhir/versions.js';
 import { FM_TYPES } from '../services/MappingHelper.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
@@ -23,27 +24,26 @@ const TEXT_ANNOTATION_PADDING = 7;
 const INDENT_WIDTH = 16;
 const TEXT_ANNOTATION_INDENT = '\u00a0\u00a0';
 
-const FHIR_RELEASES = Object.freeze({
-  '1.0': 'DSTU2',
-  '3.0': 'STU3',
-  '4.0': 'R4',
-  '4.3': 'R4B',
-  '5.0': 'R5',
-  '6.0': 'R6'
-});
+/**
+ * What the user interface calls a FHIR version: the release label (`R4` for
+ * `4.0.1`) or, for a version without one, the version itself.
+ *
+ * @param {string} [fhirVersion] - FHIR version as stored in a mapping.
+ * @returns {string} The name, or an empty string without a version.
+ */
+export function getFhirVersionName(fhirVersion) {
+  return getFhirReleaseLabel(fhirVersion) ?? (fhirVersion || '');
+}
 
 /**
- * Short release name of a FHIR version, for example `R4` for `4.0.1`. A
- * version without a known release name is returned unchanged.
+ * The FHIR versions a list of mappings is made for. More than one means that
+ * a mapping can only be told apart from the others together with its version.
  *
- * @param {string} [fhirVersion] - FHIR version such as `4.0.1`.
- * @returns {string} Release label, or an empty string without a version.
- * @category Diagram
+ * @param {ModdleElement[]} mappings - `fm:Mapping` elements.
+ * @returns {string[]} Names of the versions, each once, in the order of the mappings.
  */
-export function getFhirReleaseLabel(fhirVersion) {
-  if (typeof fhirVersion !== 'string' || !fhirVersion) return '';
-  const [ major, minor ] = fhirVersion.split('.');
-  return FHIR_RELEASES[`${major}.${minor}`] || fhirVersion;
+export function getMappedVersionNames(mappings) {
+  return [ ...new Set(mappings.map(mapping => getFhirVersionName(mapping.fhirVersion)).filter(Boolean)) ];
 }
 
 /**
@@ -86,13 +86,13 @@ export function isGeneratedComment(businessObject) {
  */
 export function getGeneratedCommentLines(mappings) {
   return (mappings || []).flatMap(mapping => {
-    const release = getFhirReleaseLabel(mapping.fhirVersion);
+    const version = getFhirVersionName(mapping.fhirVersion);
     const profile = getCanonicalShortName(mapping.profile);
     const target = mapping.resourceType || (profile ? `profile ${profile}` : '?');
     const parts = [
       `FHIR: ${target}`
         + (mapping.label && mapping.label !== mapping.resourceType ? ` "${mapping.label}"` : '')
-        + (release ? ` (${release})` : '')
+        + (version ? ` (${version})` : '')
     ];
     if (mapping.role) parts.push(`role ${mapping.role}`);
     if (profile && mapping.resourceType) parts.push(`profile ${profile}`);

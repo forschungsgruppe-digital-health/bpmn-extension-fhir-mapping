@@ -157,6 +157,62 @@ describe('addMapping', () => {
   });
 });
 
+describe('addMapping with a list', () => {
+  const versions = [
+    { ...observation, extensions: [], elements: [] },
+    { resourceType: 'Observation', kind: 'resource', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core', packageVersion: '5.0.0' }
+  ];
+
+  it('adds one fm:mapping per item in one undo step', async () => {
+    const { moddle, bo, element, ctx, commandStack } = setup();
+    const existing = addMapping(element, { resourceType: 'Task' }, ctx);
+    const before = await xmlOf(moddle, bo);
+
+    const added = addMapping(element, versions, ctx);
+    expect(added.map(({ id, fhirVersion, packageName }) => [id, fhirVersion, packageName])).toEqual([
+      ['fm-map-2', '4.0.1', 'example.synthetic'],
+      ['fm-map-3', '5.0.0', 'hl7.fhir.r5.core']
+    ]);
+    expect(getMappings(bo)).toEqual([existing, ...added]);
+    expect(getMappingsContainers(bo)).toHaveLength(1);
+    expect(added.every(mapping => mapping.$parent === getMappingsContainer(bo))).toBe(true);
+    const after = await xmlOf(moddle, bo);
+
+    commandStack.undo();
+    expect(await xmlOf(moddle, bo)).toBe(before);
+    commandStack.redo();
+    expect(await xmlOf(moddle, bo)).toBe(after);
+  });
+
+  it('creates the container for the first mappings and does not share the returned list', () => {
+    const { bo, element, ctx } = setup();
+    const added = addMapping(element, versions, ctx);
+    added.pop();
+    expect(getMappings(bo)).toHaveLength(2);
+    expect(addMapping(element, [{ resourceType: 'Task' }], ctx)).toHaveLength(1);
+  });
+
+  it('leaves the element unchanged when one item is invalid', () => {
+    const { bo, element, ctx, commandStack } = setup();
+    for (const list of [
+      [],
+      [versions[0], {}],
+      [versions[0], undefined],
+      [{ ...versions[0], id: 'same' }, { ...versions[1], id: 'same' }]
+    ]) {
+      expect(() => addMapping(element, list, ctx), JSON.stringify(list)).toThrow();
+    }
+    expect(bo.extensionElements).toBeUndefined();
+    expect(commandStack.canUndo?.() ?? false).toBe(false);
+  });
+
+  it('keeps given ids and generates the others around them', () => {
+    const { element, ctx } = setup();
+    expect(addMapping(element, [{ resourceType: 'Task' }, { id: 'fm-map-1', resourceType: 'Task' }], ctx)
+      .map(({ id }) => id)).toEqual(['fm-map-2', 'fm-map-1']);
+  });
+});
+
 describe('updateMapping', () => {
   it('patches only the given attributes, by element or by id', () => {
     const { element, ctx } = setup();

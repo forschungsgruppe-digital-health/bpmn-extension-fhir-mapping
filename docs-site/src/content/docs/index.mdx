@@ -58,7 +58,7 @@ does not know the extension keeps the model intact.
 | Keep the mapping in the `.bpmn` file instead of a sidecar | **Yes** |
 | Read and edit mappings programmatically, with undo and redo | **Yes** — available today |
 | Pick targets from FHIR packages in a properties panel, with search and filters | **Yes** — see [Properties panel](/properties-panel/) |
-| Use FHIR R4B or R5, or profiles from an implementation guide | **Yes** — R4, R4B and R5 are bundled; other [FHIR packages](/fhir-packages/) are loaded from a registry |
+| Use FHIR R4B or R5, or profiles from an implementation guide | **Yes** — the [FHIR packages](/fhir-packages/) you configure are loaded from a registry, or scanned when you build your application |
 | Qualify a target with a clinical code | **Yes**, together with [bpmn-extension-medical-terminology](/compatibility/) |
 | Export FHIR XML derived from the model | **Yes** — a definition-level, one-way export that reports what it cannot represent; see [FHIR export](/export/) |
 | Convert a `PlanDefinition` back into BPMN | **No** — see the [research summary](/research/) for the reasons |
@@ -70,15 +70,16 @@ does not know the extension keeps the model intact.
 | Capability | State |
 | --- | --- |
 | `fm:` moddle descriptor and generated XML Schema | available ([format](/schema/)) |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
 | Programmatic read and write helpers with undo and redo | available |
-| Configuration: FHIR version, packages, annotatable BPMN element types | available |
+| Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
 | One-call setup `createDefaultFhirMappingModule()` | available |
 | Properties panel with search over loaded FHIR packages | available |
-| Bundled offline indexes of FHIR R4, R4B and R5 | available |
+| Automatic scan of FHIR packages for resource types, profiles and extensions (R4, R4B, R5) | available |
 | Loading FHIR packages from an npm-compatible FHIR registry | available |
-| Filtering by specification level and by workflow pattern | available |
+| Filtering by what the packages state: category, workflow pattern, maturity, package and more | available |
+| Several FHIR versions at the same time, also on one BPMN element | available |
 | "FM" badge and generated BPMN comments | available |
 | FHIR XML export (R4, R4B; R5 experimental) | available |
 | ConceptMap export | experimental |
@@ -88,12 +89,15 @@ does not know the extension keeps the model intact.
 - **A bpmn-js application.** The package is ESM-only, ships its sources without a build
   step and has no runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
   `@bpmn-io/properties-panel` are peer dependencies supplied by your application.
+- **A decision about FHIR packages.** With the defaults, the browser of every user downloads
+  them from a public server on first use (4.5 MB for FHIR R4). You can scan them when you build
+  your application instead; see [Network and privacy](/privacy/).
 - **Synthetic or process-level data only.** A mapping describes a process definition.
   Never enter patient data or patient-specific values into a BPMN model.
 
 ## Next steps
 
 - [Getting started](/getting-started/) — set up a modeler with one call, edit and export mappings.
-- [Configuration](/configuration/) — FHIR version, packages and annotatable element types.
+- [Configuration](/configuration/) — FHIR versions, packages and annotatable element types.
 - [XML schema](/schema/) — the serialized format for tools other than bpmn-js.
 - [API reference](/api/) — generated from the source.

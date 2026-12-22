@@ -125,6 +125,7 @@ export default defineConfig({
           { label: 'Default configuration', link: '/configuration/defaults/' },
           { label: 'Configuration options', link: '/configuration/' },
           { label: 'FHIR packages', link: '/fhir-packages/' },
+          { label: 'Network and privacy', link: '/privacy/' },
           { label: 'Properties panel', link: '/properties-panel/' },
           { label: 'Diagram: badge and comments', link: '/diagram/' },
           { label: 'FHIR export', link: '/export/' }
@@ -132,6 +133,10 @@ export default defineConfig({
         { label: 'Format & reference', items: [
           { label: 'XML schema', link: '/schema/' },
           { label: 'Namespace v1', link: '/ns/fhir-mapping/v1/' },
+          { label: 'FHIR extensions of the export', collapsed: true, items: [
+            { autogenerate: { directory: 'StructureDefinition' } },
+            { autogenerate: { directory: 'CodeSystem' } }
+          ] },
           { label: 'Version matrix', link: '/version-matrix/' }
         ] },
         ...apiSidebar,

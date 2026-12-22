@@ -66,11 +66,12 @@ describe('main-module guard of the tools', () => {
   it.skipIf(!linkedRepo).each([
     ['bpmn-files.mjs', ['nope.bpmn'], 1, /not found: nope\.bpmn/],
     ['check-api-docs.mjs', [], 2, /No coverage report/],
+    ['check-fhir-resource-names.mjs', ['empty'], 1, /core packages are missing/],
     ['check-invalid-fixtures.mjs', ['empty'], 1, /no fixtures found/],
     ['check-site-links.mjs', ['missing-site'], 2, /\S/],
     ['check-versions.mjs', ['--tag', 'bogus'], 1, /release tag/],
     ['generate-config-defaults.mjs', ['--bogus'], 1, /Usage:/],
-    ['generate-fhir-index.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
+    ['generate-fhir-fixtures.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
     ['generate-namespace-docs.mjs', ['--bogus'], 2, /Usage:/],
     ['generate-version-matrix.mjs', ['--bogus'], 1, /Usage:/],
     ['moddle-roundtrip.mjs', ['nope.bpmn'], 1, /not found: nope\.bpmn/],

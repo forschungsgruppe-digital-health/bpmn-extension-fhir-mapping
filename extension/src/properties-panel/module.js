@@ -22,7 +22,7 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
  *
  * @param {Partial<FhirMappingPropertiesConfig>} [config] - Display options.
  * @param {boolean} [config.showMappings=true] - Show the mapping list.
- * @param {boolean} [config.showPackages=true] - Show the FHIR version and package list.
+ * @param {boolean} [config.showPackages=true] - Show the FHIR versions and the package list.
  * @param {boolean} [config.showBadges=true] - Draw `FM` badges initially.
  * @param {boolean} [config.showComments=false] - Generate BPMN comments after
  *   import when the diagram has none.

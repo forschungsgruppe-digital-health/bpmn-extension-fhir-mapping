@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import { MAPPING_ROLES } from '../../src/core/roles.js';
 
 const require = createRequire(import.meta.url);
 const pluginDir = '../../lint/bpmnlint-plugin-fhir-mapping';
@@ -26,6 +27,7 @@ describe('bpmnlint-plugin-fhir-mapping', () => {
       'mapping-in-container': 'error',
       'mapping-requires-id': 'error',
       'mapping-requires-target': 'error',
+      'mapping-role-known': 'error',
       'element-mapping-requires-path': 'error',
       'fhir-extension-requires-url': 'error'
     });
@@ -114,6 +116,27 @@ describe('mapping-requires-target', () => {
     expect(reports).toHaveLength(2);
     expect(reports[0][1]).toContain('unknown "kind" "extension"');
     expect(reports[1][1]).toContain('of kind "profile" requires a "profile" attribute');
+  });
+});
+
+describe('mapping-role-known', () => {
+  it('accepts every role of the vocabulary and a mapping without role', () => {
+    expect(MAPPING_ROLES).toHaveLength(7);
+    expect(lint('mapping-role-known', {
+      Task_1: [...MAPPING_ROLES, undefined, '', ' '].map((role, index) => mapping({ id: `m-${index}`, role }))
+    })).toEqual([]);
+  });
+
+  it('reports any other value and names the vocabulary of the extension', () => {
+    const reports = lint('mapping-role-known', {
+      Task_1: [mapping({ role: 'writes' }), mapping({ id: undefined, role: 'Output' }), mapping({ role: 'output ' })]
+    });
+    const expected = `(expected ${MAPPING_ROLES.join(', ')})`;
+    expect(reports).toEqual([
+      ['Task_1', `fm:Mapping "fm-map-1" has an unknown "role" "writes" ${expected}`],
+      ['Task_1', `fm:Mapping has an unknown "role" "Output" ${expected}`],
+      ['Task_1', `fm:Mapping "fm-map-1" has an unknown "role" "output " ${expected}`]
+    ]);
   });
 });
 

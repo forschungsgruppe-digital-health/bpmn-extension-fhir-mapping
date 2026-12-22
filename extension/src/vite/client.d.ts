@@ -8,6 +8,7 @@
  * module, `declare module` augments an existing module instead of declaring one.
  */
 declare module 'virtual:fdh-fhir-packages' {
-  const indexes: import('../fhir/index.js').FhirPackageIndex[];
+  /** Pass them to `createFhirCatalog({ indexes })`; each index is loaded when it is needed. */
+  const indexes: import('../fhir/index.js').FhirPackageIndexReference[];
   export default indexes;
 }

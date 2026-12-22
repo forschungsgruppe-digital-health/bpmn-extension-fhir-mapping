@@ -29,8 +29,8 @@
  *
  * Besides these, `hl7.fhir.uv.extensions.r4` (the FHIR Extensions Pack) holds
  * the current versions of HL7's general-purpose extensions; R4 and R4B core
- * also carry the extensions that were current at their publication, which are
- * part of the bundled index (`kinds: ['extension']`).
+ * also carry the extensions that were current at their publication
+ * (`kinds: ['extension']`).
  *
  * In a diagram, extensions are stored as `fm:FhirExtension` children of an
  * `fm:Mapping`; {@link toFhirExtensionData} converts a catalog entry.
@@ -52,7 +52,8 @@ const ELEMENT_PATH = /^[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/;
  * @typedef {object} CrossVersionReference - Parts of a cross-version extension or profile URL.
  * @property {'extension'|'profile'} kind - `extension` for an element, `profile` for a whole resource type.
  * @property {string} sourceVersion - Major.minor of the release that defines the content, for example `5.0`.
- * @property {string} [sourceRelease] - Release label of that version, for example `R5`.
+ * @property {string} [sourceRelease] - Release label of that version, for example `R5`;
+ *   absent for a release that is not in `FHIR_RELEASES`.
  * @property {string} path - Element path (`PlanDefinition.action.linkId`) or, for a profile, the resource type.
  * @property {string} resourceType - First segment of the path.
  * @category FHIR extensions
@@ -63,7 +64,7 @@ const ELEMENT_PATH = /^[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/;
  *
  * @typedef {object} FhirExtensionPackage - Known extension package for a FHIR release.
  * @property {string} name - Package name.
- * @property {string} version - Version verified against `packages.fhir.org`.
+ * @property {string} version - Version verified to be in the default registry.
  * @property {'extensions-pack'|'cross-version'|'backport'} purpose - What the package provides.
  * @property {string} description - One-line description.
  * @property {string} [sourceRelease] - For `cross-version`: the release whose content is made available.
@@ -72,10 +73,11 @@ const ELEMENT_PATH = /^[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/;
 
 /**
  * Known extension and backport packages per FHIR version of the model.
- * Names and versions were checked against `https://packages.fhir.org` on
- * 2026-12-21. None of them is loaded by default: add one with
- * `catalog.loadPackage()` or list it in the configuration's `packages`. The
- * cross-version packages are about as large as a core package (12 MB).
+ * Names and versions were checked against `https://packages2.fhir.org/packages`
+ * and `https://packages.fhir.org` on 2026-12-22. None of them is loaded by
+ * default: add one with `catalog.loadPackage()` or list it in the
+ * configuration's `packages`. The cross-version packages are about as large as
+ * a core package (12 MB).
  *
  * @type {Readonly<Record<string, ReadonlyArray<Readonly<FhirExtensionPackage>>>>}
  * @category FHIR extensions
@@ -142,7 +144,7 @@ export function parseCrossVersionExtensionUrl(url) {
     path,
     resourceType: path.split('.')[0]
   };
-  const sourceRelease = getFhirReleaseLabel(`${sourceVersion}.0`);
+  const sourceRelease = getFhirReleaseLabel(sourceVersion);
   if (sourceRelease) reference.sourceRelease = sourceRelease;
   return reference;
 }
@@ -186,7 +188,7 @@ export function buildCrossVersionExtensionUrl({ path, sourceVersion } = {}) {
  * contexts, or with the context `Element` or `Resource`/`DomainResource`,
  * applies everywhere.
  *
- * @param {FhirCatalogEntry & { contexts?: string[] }} entry - Catalog entry of kind `extension`.
+ * @param {FhirCatalogEntry} entry - Catalog entry of kind `extension`.
  * @param {string} resourceType - FHIR resource type name, for example `PlanDefinition`.
  * @returns {boolean} `true` when the extension can appear in that resource type.
  * @category FHIR extensions
