@@ -16,8 +16,8 @@ import { bundledSource, createSourceResolver, providedSource, registrySource } f
 /** @typedef {import('../core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides */
 /** @typedef {import('../core/types.js').FhirPackageRef} FhirPackageRef */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
-/** @typedef {import('./definitions.js').FhirDefinition} FhirDefinition */
 /** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
+/** @typedef {import('./catalog-store.js').FhirCatalogPackage} FhirCatalogPackage */
 
 /**
  * A catalog entry as this implementation produces it: the `FhirCatalogEntry`
@@ -40,18 +40,6 @@ import { bundledSource, createSourceResolver, providedSource, registrySource } f
  *   workflow patterns; `workflowPattern` is the first. `Task` has `['request', 'event']`.
  * @property {string} [standardsStatus] - Standards status, for example `normative` or `trial-use`.
  * @property {string[]} [contexts] - For an extension: the element paths it may be used on.
- * @category FHIR catalog
- */
-
-/**
- * A package of a catalog.
- *
- * @typedef {object} FhirCatalogPackage - Entry of `listPackages()`.
- * @property {string} name - Package name.
- * @property {string} version - Package version.
- * @property {string} fhirVersion - FHIR version of the package.
- * @property {number} [entries] - Number of catalog entries the package contributes.
- * @property {'bundled'|'registry'|'added'} [source] - Where the package came from.
  * @category FHIR catalog
  */
 

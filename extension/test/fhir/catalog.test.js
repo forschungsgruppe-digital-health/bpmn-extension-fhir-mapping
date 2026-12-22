@@ -482,6 +482,35 @@ describe('createFhirCatalog – review regressions', () => {
     expect(configured.listPackages().map(pkg => pkg.source)).toEqual(['bundled']);
   });
 
+  it('is left as it was when addPackage() throws', async () => {
+    const catalog = createFhirCatalog({ config: { kinds: ['resource', 'profile'] }, fetch: noNetwork });
+    catalog.addPackage(syntheticIndex());
+    const state = async () => ({ packages: catalog.listPackages(), entries: (await catalog.search({})).entries });
+    const before = await state();
+
+    // a hand-made index of a newer version, with one definition that has no URL
+    const broken = {
+      formatVersion: 1,
+      name: 'example.synthetic.ig',
+      version: '2.0.0',
+      fhirVersion: '4.0.1',
+      definitions: [
+        { kind: 'profile', name: 'SyntheticNew', type: 'Observation', url: 'http://example.org/fhir/StructureDefinition/synthetic-new' },
+        { kind: 'profile', name: 'SyntheticBroken', type: 'Observation' }
+      ]
+    };
+    expect(() => catalog.addPackage(broken)).toThrow(TypeError);
+    expect(await state()).toEqual(before);
+
+    // the catalog is not stuck with the rejected package
+    const other = createFhirPackageIndex(
+      { name: 'example.other', version: '1.0.0', fhirVersions: ['4.0.1'] }, [resourceDefinition('SyntheticThing')]
+    );
+    expect(catalog.addPackage(other)).toMatchObject({ entries: 1 });
+    expect(catalog.removePackage('example.other')).toBe(true);
+    expect(await state()).toEqual(before);
+  });
+
   it('gives up waiting for the initial packages when the caller aborts', async () => {
     const catalog = createFhirCatalog({ config, fetch: stalled, loadTimeout: 0 });
     const controller = new AbortController();

@@ -130,4 +130,63 @@ describe('createCatalogStore', () => {
     held.prioritize(['example.synthetic.profiles']);
     expect(held.get(`${SD}/thing-profile`)).toBe(entry);
   });
+
+  it('builds again only the packages that asked about a resource type that changed', () => {
+    const held = store(['resource', 'profile', 'extension']);
+    held.add(thingProfile());
+    held.add(ig()); // profiles on Observation and ServiceRequest, extensions on other types
+    const profile = held.get(`${SD}/thing-profile`);
+    const order = held.get(`${SD}/synthetic-order`);
+
+    // a resource type nobody asked about: every entry stays the object it was
+    held.add(createFhirPackageIndex(
+      { name: 'example.unrelated', version: '1.0.0', fhirVersions: ['4.0.1'] },
+      [resourceDefinition('SyntheticUnrelated', { workflow: 'Event' })]
+    ));
+    const unrelated = held.get(`${CORE}/SyntheticUnrelated`);
+    expect(held.get(`${SD}/thing-profile`)).toBe(profile);
+    expect(held.get(`${SD}/synthetic-order`)).toBe(order);
+
+    // the type of one profile arrives: that package is built again, the others are not
+    held.add(types('example.request', { workflow: 'Request' }));
+    expect(held.get(`${SD}/thing-profile`)).not.toBe(profile);
+    expect(held.get(`${SD}/thing-profile`)).toMatchObject({ workflowPattern: 'request' });
+    expect(held.get(`${SD}/synthetic-order`)).toBe(order);
+    expect(held.get(`${CORE}/SyntheticUnrelated`)).toBe(unrelated);
+  });
+
+  it('is left as it was by a package that cannot be turned into entries', () => {
+    const held = store();
+    held.add(types('example.request', { workflow: 'Request' }));
+    held.add(thingProfile());
+    held.add(ig());
+    const before = snapshot(held);
+    const entry = held.get(`${SD}/thing-profile`);
+
+    // a hand-made index: isFhirPackageIndex accepts it, but one definition has no URL
+    const broken = (name, version) => ({
+      formatVersion: 1,
+      name,
+      version,
+      fhirVersion: '4.0.1',
+      definitions: [
+        // would change what the profile above inherits, if it were taken
+        { kind: 'resource', name: 'SyntheticThing', type: 'SyntheticThing', url: `${CORE}/SyntheticThing`, workflowPatterns: ['event'] },
+        { kind: 'profile', name: 'SyntheticBroken', type: 'Observation' }
+      ]
+    });
+    // as a new package, and in place of one that is held
+    expect(() => held.add(broken('example.broken', '1.0.0'))).toThrow(TypeError);
+    expect(() => held.add(broken('example.request', '2.0.0'))).toThrow(TypeError);
+    expect(snapshot(held)).toEqual(before);
+    expect(held.has('example.broken')).toBe(false);
+    expect(held.get(`${SD}/thing-profile`)).toBe(entry);
+
+    // and it goes on working
+    expect(held.add(types('example.later')).entries).toBe(1);
+    expect(held.remove('example.later')).toBe(true);
+    held.prioritize(['example.synthetic.ig']);
+    expect(held.remove('example.request')).toBe(true);
+    expect(held.get(`${SD}/thing-profile`).workflowPattern).toBeNull();
+  });
 });

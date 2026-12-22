@@ -26,6 +26,14 @@ import { FHIR_RELEASES, getFhirReleaseLabel } from './versions.js';
  */
 
 /**
+ * The part of a fact table that classifying an entry reads: whether a
+ * resource type is known, and what is known about it. A `Map` by resource
+ * type name is one.
+ *
+ * @typedef {Pick<ReadonlyMap<string, ResourceTypeFacts>, 'has' | 'get'>} TypeFactLookup
+ */
+
+/**
  * A catalog entry with the lower-cased fields the search matches against.
  *
  * @typedef {object} CatalogRecord
@@ -99,21 +107,28 @@ export function collectTypeFacts(indexes) {
 }
 
 /**
- * Test whether two fact tables say the same about the same resource types.
+ * The resource types two fact tables disagree about: a type only one of them
+ * knows, or one they describe differently. An entry that was classified
+ * without asking about any of these types comes out the same with either
+ * table.
  *
- * @param {Map<string, ResourceTypeFacts>} a - Facts by resource type name.
- * @param {Map<string, ResourceTypeFacts>} b - Facts by resource type name.
- * @returns {boolean} `true` when entries classified with either table come out the same.
+ * @param {ReadonlyMap<string, ResourceTypeFacts>} a - Facts by resource type name.
+ * @param {ReadonlyMap<string, ResourceTypeFacts>} b - Facts by resource type name.
+ * @returns {string[]} The names of the types; empty when the tables say the same.
  */
-export function sameTypeFacts(a, b) {
-  if (a.size !== b.size) return false;
+export function changedTypes(a, b) {
+  const same = (left, right) => left.category === right.category
+    && left.workflowPatterns.length === right.workflowPatterns.length
+    && left.workflowPatterns.every((pattern, position) => pattern === right.workflowPatterns[position]);
+  const changed = [];
   for (const [type, left] of a) {
     const right = b.get(type);
-    if (!right || left.category !== right.category
-      || left.workflowPatterns.length !== right.workflowPatterns.length
-      || left.workflowPatterns.some((pattern, position) => pattern !== right.workflowPatterns[position])) return false;
+    if (!right || !same(left, right)) changed.push(type);
   }
-  return true;
+  for (const type of b.keys()) {
+    if (!a.has(type)) changed.push(type);
+  }
+  return changed;
 }
 
 /**
@@ -125,7 +140,7 @@ export function sameTypeFacts(a, b) {
  *
  * @param {FhirDefinition} definition - Definition to classify.
  * @param {string} fhirVersion - FHIR version the definition is written for.
- * @param {ReadonlyMap<string, ResourceTypeFacts>} typeFacts - Resource types the packages of the catalog define.
+ * @param {TypeFactLookup} typeFacts - Resource types the packages of the catalog define.
  * @returns {{ type: string, fhirVersion: string } | undefined} The resource
  *   type and its FHIR version; `undefined` when no single resource type applies.
  */
@@ -159,7 +174,7 @@ export function classifiedType(definition, fhirVersion, typeFacts) {
  * @param {object} context - What the catalog knows beyond the package.
  * @param {string} context.fhirVersion - FHIR version of the catalog, used when
  *   neither the definition nor the package states one.
- * @param {ReadonlyMap<string, ResourceTypeFacts>} context.typeFacts - Resource
+ * @param {TypeFactLookup} context.typeFacts - Resource
  *   types the packages of the catalog define, see {@link collectTypeFacts}.
  * @returns {CatalogRecord} The frozen entry and its search fields.
  */

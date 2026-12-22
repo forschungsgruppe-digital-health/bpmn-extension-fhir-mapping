@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changedTypes,
   classifiedType,
   collectTypeFacts,
   releaseKey,
   releaseVersion,
   sameRelease,
-  sameTypeFacts,
   toCatalogRecord
 } from '../../src/fhir/catalog-entries.js';
 
@@ -42,18 +42,27 @@ describe('collectTypeFacts', () => {
     expect(collectTypeFacts([]).size).toBe(0);
   });
 
-  it('compares fact tables by content', () => {
-    const a = collectTypeFacts([index('a', [resource('SyntheticThing', { category: 'Base', workflowPatterns: ['request', 'event'] })])]);
-    const same = collectTypeFacts([index('b', [resource('SyntheticThing', { category: 'Base', workflowPatterns: ['request', 'event'] })])]);
-    expect(sameTypeFacts(a, same)).toBe(true);
-    expect(sameTypeFacts(a, NONE)).toBe(false);
+  it('names the resource types two fact tables disagree about', () => {
+    const thing = { category: 'Base', workflowPatterns: ['request', 'event'] };
+    const a = collectTypeFacts([index('a', [resource('SyntheticThing', thing), resource('SyntheticKept')])]);
+    const same = collectTypeFacts([index('b', [resource('SyntheticKept'), resource('SyntheticThing', thing)])]);
+    expect(changedTypes(a, same)).toEqual([]);
+    expect(changedTypes(NONE, NONE)).toEqual([]);
+    // a type only one table knows, from either side
+    expect(changedTypes(a, NONE)).toEqual(['SyntheticThing', 'SyntheticKept']);
+    expect(changedTypes(NONE, a)).toEqual(['SyntheticThing', 'SyntheticKept']);
+    // a type the tables describe differently; the one they agree about is not named
     const variants = [
-      resource('SyntheticOther', { category: 'Base', workflowPatterns: ['request', 'event'] }),
-      resource('SyntheticThing', { category: 'Clinical', workflowPatterns: ['request', 'event'] }),
-      resource('SyntheticThing', { category: 'Base', workflowPatterns: ['request'] }),
-      resource('SyntheticThing', { category: 'Base', workflowPatterns: ['event', 'request'] })
+      { category: 'Clinical', workflowPatterns: ['request', 'event'] },
+      { category: 'Base', workflowPatterns: ['request'] },
+      { category: 'Base', workflowPatterns: ['event', 'request'] }
     ];
-    for (const variant of variants) expect(sameTypeFacts(a, collectTypeFacts([index('c', [variant])]))).toBe(false);
+    for (const variant of variants) {
+      const other = collectTypeFacts([index('c', [resource('SyntheticThing', variant), resource('SyntheticKept')])]);
+      expect(changedTypes(a, other)).toEqual(['SyntheticThing']);
+    }
+    const more = collectTypeFacts([index('d', [resource('SyntheticThing', thing), resource('SyntheticKept'), resource('SyntheticNew')])]);
+    expect(changedTypes(a, more)).toEqual(['SyntheticNew']);
   });
 });
 
