@@ -119,8 +119,9 @@ graph TB
 | Model walker | Traverse the moddle tree; collect processes, flow nodes, flows and their mappings |
 | Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
 | Translator (`plan-definition.js`) | Turn that structure, the lanes, the events and the mappings into `PlanDefinition`, `ActivityDefinition` and data requirements by workflow pattern; collect warnings |
-| Version writer | Hide R4 / R4B / R5 differences |
-| XML serialiser | Element order from the definitions, primitives as attributes, escaping, deterministic output |
+| Mapping selection (`mapping-selection.js`) | Choose the mappings of the release that is written; find the type and workflow pattern of their targets |
+| Release profile (`release-profile.js`) | Derive the differences between R4, R4B and R5 from the release facts of the core package; fail when the package is missing |
+| XML serialiser (`xml/serialize.js`) | Element order from the release facts, primitives as attributes, escaping, deterministic output |
 
 ## Level 2: generated comments (`diagram/`)
 
@@ -147,4 +148,5 @@ services of their own, so the diagram module keeps its two services.
 | `check-namespace-consistency.mjs` | One namespace across descriptor, schema, fixtures and documents |
 | `check-package-conventions.mjs`, `check-versions.mjs` | Publishing conventions; one version across release artifacts |
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
+| `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |

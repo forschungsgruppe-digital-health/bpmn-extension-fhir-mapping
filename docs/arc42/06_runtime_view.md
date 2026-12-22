@@ -89,13 +89,17 @@ loader; packages are untrusted input. A cache that fails is ignored.
 sequenceDiagram
     participant H as Host application
     participant E as exportFhirXml
+    participant C as FHIR catalog
     participant W as Model walker
     participant T as Translator
     participant S as XML serialiser
 
     H->>E: exportFhirXml(definitions, options)
+    E->>C: getReleaseFacts(fhirVersion)
+    C-->>E: facts of the core package, or FhirPackageError (missing-package)
     E->>W: walk processes, flow nodes, flows
     W-->>E: elements with their fm:Mapping data (generated comments skipped)
+    E->>E: choose the mappings of the release
     E->>T: build PlanDefinition per process
     T->>T: sequence flow → relatedAction, gateways → selectionBehavior
     T->>T: mapping by workflow pattern → ActivityDefinition or data requirement
@@ -107,8 +111,8 @@ sequenceDiagram
 ```
 
 The result is `{ xml, warnings, fhirVersion }`. The workflow pattern of a
-target comes from `options.getWorkflowPattern`, then from `options.catalog`,
-then from a built-in table. Rules, warnings and limits:
+target comes from `options.getWorkflowPattern`, else from the FHIR package, of
+the profile first and then of the resource type. Rules, warnings and limits:
 [`docs/export.md`](../export.md); target structure and non-goals:
 [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md).
 

@@ -12,8 +12,11 @@ counterpart. The export reports each of them as a structured warning and never
 drops one silently. The `fm:` data in the BPMN file stays the only stored form
 of the mappings; nothing is read back from FHIR.
 
-The default target is FHIR R4 (4.0.1). R4B (4.3.0) uses the same shapes. R5
-(5.0.0) is supported **experimentally**.
+One call writes one FHIR release: R4 (4.0.1), R4B (4.3.0) or, **experimentally**,
+R5 (5.0.0). What the export has to know about the release — element order,
+workflow patterns, allowed codes and references — it reads from the core package
+of that release through the [FHIR catalog](#fhir-catalog). The extension carries
+no tables of FHIR content.
 
 ## API
 
@@ -22,15 +25,13 @@ The five functions marked ● are also exported from the package root.
 
 | Export | Purpose |
 |---|---|
-| ● `exportFhir(definitions, options?)` | `Promise<{ fhirVersion, bundle, resources, warnings }>` — resources as objects |
-| ● `exportFhirXml(definitions, options?)` | `Promise<{ xml, warnings, fhirVersion }>` — the bundle as FHIR XML |
+| ● `exportFhir(definitions, options)` | `Promise<{ fhirVersion, bundle, resources, warnings }>` — resources as objects |
+| ● `exportFhirXml(definitions, options)` | `Promise<{ xml, warnings, fhirVersion }>` — the bundle as FHIR XML |
 | ● `exportFhirXmlFromBpmnXml(bpmnXml, { moddle, ...options })` | Same, from BPMN XML; for Node.js and command-line use. The caller passes a `BpmnModdle` instance, so the package needs no runtime dependency |
-| ● `exportConceptMap(definitions, options?)` | Experimental, see [ConceptMap](#conceptmap-experimental) |
-| ● `toFhirXml(resource, { fhirVersion? })` | FHIR XML serialiser for Bundle, PlanDefinition, ActivityDefinition and ConceptMap |
+| ● `exportConceptMap(definitions, options)` | Experimental, see [ConceptMap](#conceptmap-experimental) |
+| ● `toFhirXml(resource, { facts })` | FHIR XML serialiser for any resource of a release; `facts` is `await catalog.getReleaseFacts(version)` |
 | `toFhirId(text)` | The id rewrite described under [Ids](#ids-and-traceability) |
-| `resolveFhirRelease(version)`, `FHIR_RELEASES` | Release detection and the per-release facts |
-| `DEFAULT_WORKFLOW_PATTERNS` | Built-in resource type → workflow pattern table |
-| `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes |
+| `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes, see [Ids and traceability](#ids-and-traceability) |
 
 `definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in
 bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`. The model is not
@@ -41,6 +42,7 @@ input (no timestamps, no random ids).
 import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
 
 const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  catalog: modeler.get('fhirMappingServices').catalog,
   canonicalBase: 'https://example.org/fhir'
 });
 ```
@@ -49,9 +51,9 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 
 | Option | Default | Meaning |
 |---|---|---|
-| `fhirVersion` | version of the first mapping that names a supported one, else `4.0.1` | `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5` |
-| `catalog` | — | Object with `get(url)` (the `FhirCatalog` contract). Supplies the workflow pattern, and the type of a mapping that has only a profile |
-| `getWorkflowPattern(type, mapping)` | — | Pattern lookup that takes precedence over `catalog`; return `undefined` to fall through |
+| `catalog` | required | The [FHIR catalog](#fhir-catalog) with the core package of the release |
+| `fhirVersion` | default version of the catalog: its first active FHIR version | The release to write: `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5`. Another release is a `RangeError` |
+| `getWorkflowPattern(type, mapping)` | — | Workflow pattern of a target, instead of the one in the FHIR package; return `undefined` to use the package |
 | `canonicalBase` | `targetNamespace` of the definitions if it is an http(s) URL, else `http://example.org/fhir` with a warning | Base of the canonical URLs: `<base>/PlanDefinition/<id>` |
 | `identifierSystem` | `targetNamespace` | `Identifier.system` of the identifiers that carry BPMN ids |
 | `status` | `draft` | Publication status of the generated resources |
@@ -59,34 +61,55 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `expressionLanguage` | `text/plain` | Media type for condition expressions whose BPMN `language` is not a media type |
 | `includeTerminology` | `false` | Also write the `mt:` annotations of a flow node to `action.code` |
 
-Workflow pattern lookup order: `getWorkflowPattern`, then `catalog` (by profile
-URL, then by `http://hl7.org/fhir/StructureDefinition/<Type>`), then the
-built-in table. The built-in table follows the resource lists of the
-[R4 Workflow page](https://hl7.org/fhir/R4/workflow.html#list) plus the types
-R5 renames or adds. `Task` follows both the Request and the Event pattern; the
-table lists it as Request.
+### FHIR catalog
 
-#### Workflow pattern of a target
+The export asks the catalog of `createFhirCatalog()` for the facts of the
+release (`getReleaseFacts()`), and for profiles (`get()`). It waits until the
+packages are loaded.
 
-The catalog of `createFhirCatalog()` reads the pattern from the
-`StructureDefinition` of the FHIR package; the built-in table follows the
-Workflow page. The two sources differ for a few resource types, so an export
-**with** a catalog can translate a mapping to one of these types differently
-from an export without one. With a catalog, the catalog wins. For FHIR R4:
+Without the core package of the release the export fails with a
+`FhirPackageError` of kind `missing-package` that names the package, for example
+`hl7.fhir.r4.core@4.0.1`. This also happens when no catalog is passed. The
+export never guesses what a release looks like. In plain Node.js, give the
+catalog a scanned package (`indexes`) or let it load from the registry; see
+[`extension/src/fhir/README.md`](../extension/src/fhir/README.md).
 
-| Resource type | Built-in table | Catalog (package) |
-|---|---|---|
-| `EventDefinition`, `Evidence`, `EvidenceVariable`, `EffectEvidenceSynthesis`, `RiskEvidenceSynthesis`, `ResearchDefinition`, `ResearchElementDefinition` | none → `action.output` | Definition → `action.definitionCanonical` |
-| `ObservationDefinition` | Definition | none → `action.output` |
-| `AuditEvent`, `DetectedIssue`, `ImmunizationEvaluation`, `Provenance` | none | Event (same result: `action.output`) |
+### Several FHIR versions in one model
 
-R4 and R4B agree on every Request type. In R5 the one difference that
-involves the Request pattern is `Contract` (Request in the table, Event in the
-package, so no `ActivityDefinition` is written for it); other R5 types differ
-in the same way as the R4 rows above. The diagrams in `examples/valid/` export to the same bytes with and
-without the catalog; `extension/test/integration/catalog-export.test.js` pins
-both the equality and this list. Pass `getWorkflowPattern` to decide a type
-yourself.
+An element can be mapped for more than one FHIR release. One call writes one
+release; call the export once per release to get several documents. For each
+element it chooses:
+
+1. The element has mappings for the release, or mappings without `fhirVersion`:
+   only these are exported. A mapping of another release is left out. That is
+   reported (`other-version-not-exported`), unless a mapping with the same type
+   and role is exported.
+2. The element has only mappings of other releases: these are exported and
+   reported (`fhir-version-mismatch`). Of several mappings with the same type
+   and role for different releases, only those of the first release are used.
+
+In both cases a mapping whose type the release does not define is left out and
+reported (`type-not-in-release`). For example, `Transport` exists only in R5.
+
+### Workflow pattern of a target
+
+The export translates a mapping by the workflow pattern of its target. The
+pattern comes from `getWorkflowPattern`, else from the profile the mapping
+names, if the catalog holds it, else from the resource type. The last two are
+what the `StructureDefinition` in the FHIR package states.
+
+The packages do not always agree with the resource lists of the
+[Workflow page](https://hl7.org/fhir/R4/workflow.html#list), nor with each
+other. The export follows the package of the release it writes:
+
+- `Contract` is a Request in R4 and R4B and an Event in R5. The R5 export
+  therefore writes no `ActivityDefinition` for it.
+- `Task` follows both the Request and the Event pattern. The export treats it as
+  a Request.
+- `ObservationDefinition` states no pattern in R4 and R4B, and `SpecimenDefinition`
+  states none in any release. Both then become an output.
+
+Pass `getWorkflowPattern` to decide a type yourself.
 
 ## Correspondence rules
 
@@ -125,11 +148,12 @@ Conditions and languages: when the BPMN `language` attribute is a media type
 otherwise `options.expressionLanguage` is used and the original language (a URI
 such as `http://www.w3.org/1999/XPath`, or a token such as `feel`) is reported
 with `expression-language-not-exported`. The binding of
-`Expression.language` is extensible, but the R4 and R4B XML schemas enumerate
-`text/cql`, `text/fhirpath` and `application/x-fhir-query`. For R4 and R4B any
-other media type is therefore written as an extension
-(`…/StructureDefinition/expression-language`, `valueCode`) on a `language`
-element without value; R5 takes the code directly.
+`Expression.language` is extensible, but R4 and R4B list the codes, and their
+XML schemas allow no other: `text/cql`, `text/fhirpath` and
+`application/x-fhir-query`, in R4B also `text/cql-identifier` and
+`text/cql-expression`. In these releases any other media type is written as an
+extension (`…/StructureDefinition/expression-language`, `valueCode`) on a
+`language` element without value. R5 allows every media type.
 
 Nesting uses the dominator tree of the flow graph: a node belongs to a branch
 when every path to it runs through that branch. Actions appear in topological
@@ -150,7 +174,8 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 
 | Target | Role | FHIR |
 |---|---|---|
-| Definition pattern (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`, `SpecimenDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns and falls back to an output requirement |
+| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns (`definition-without-canonical`) and writes an output requirement |
+| Definition pattern, any other type (`EventDefinition`, `Measure`, `OperationDefinition`, …) | not `input` | `action.output` as `DataRequirement`, with the warning `definition-not-referenceable`: `action.definitionCanonical` does not allow the type |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
 | any | `input`, `reads`, `subject` | `action.input` as `DataRequirement` |
@@ -161,9 +186,11 @@ Defaults and limits:
 - **Roles**: the role tokens the export knows are the ones the properties panel
   suggests (one table, `extension/src/core/roles.js`). `input`, `reads` and
   `subject` mean that the activity consumes the resource ("`input`" in the
-  table above). `output`, `performs`, `creates` and `updates`, and a mapping
-  without `role`, mean that the activity produces, records or changes it ("not
-  `input`"). Any other token is treated as `output` with a warning.
+  table above). `output`, `performs`, `creates` and `updates` mean that the
+  activity produces, records or changes it ("not `input`"). A mapping of a flow
+  node without `role` is treated as `output` with the warning `role-defaulted`,
+  because the model does not say which direction is meant. Any other token is
+  treated as `output` with the warning `unknown-role`.
 - **One definition per action**: `action.definition[x]` occurs once. The first
   candidate wins (call activity target, then mappings in document order);
   further ones become output requirements with a warning.
@@ -199,8 +226,8 @@ Defaults and limits:
   (`Patient`, `Practitioner`, `PractitionerRole`, `RelatedPerson`, `Device`,
   `CareTeam`, `Group`, `HealthcareService`, `Location`, `Organization`) gets
   that `type` in the actor's `option`.
-- **R4, R4B**: `action.participant.type` is required and limited to patient,
-  practitioner, related-person and device. Only a lane mapped to `Patient`,
+- **R4, R4B**: `action.participant.type` is required and its value set has only
+  patient, practitioner, related-person and device. Only a lane mapped to `Patient`,
   `Practitioner`, `RelatedPerson` or `Device` is exported
   (`participant.type` plus `role.text` = lane name); other lanes are reported.
 - **Nested lanes**: a flow node belongs to the innermost lane that lists it.
@@ -224,11 +251,26 @@ in order of first use. The original BPMN id is kept:
 | `DataRequirement` from a data object or store | extension `…/StructureDefinition/bpmn-element-id` (`valueString`) |
 
 Each action also carries `…/StructureDefinition/bpmn-element-type`
-(`valueCode`, for example `bpmn:UserTask`). The extensions under
-`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/`
-(`bpmn-element-id`, `bpmn-element-type`, `mapping-target-extension`,
-`expression-language`) are not yet published as StructureDefinitions; a
-validator reports them as unknown extensions.
+(`valueCode`, for example `bpmn:UserTask`).
+
+The four extensions of this project and the code system of BPMN element types
+are published at their canonical URLs, each as a page with the resource as JSON
+and XML beside it (`<url>.json`, `<url>.xml`). `…` stands for
+`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping`:
+
+| Canonical URL | Written on | Value |
+|---|---|---|
+| `…/StructureDefinition/bpmn-element-id` | `DataRequirement` | `valueString` |
+| `…/StructureDefinition/bpmn-element-type` | `PlanDefinition.action` | `valueCode` from the code system below |
+| `…/StructureDefinition/mapping-target-extension` | `DataRequirement`, `ActivityDefinition` | `valueCanonical` |
+| `…/StructureDefinition/expression-language` | `Expression.language` | `valueCode`, a media type |
+| `…/CodeSystem/bpmn-element-types` | — | element types of BPMN 2.0 |
+
+The files are in `docs-site/public/`, generated by `npm run docs:fhir` from the
+URLs the export writes. `npm run verify` fails when they are out of date, and the
+link check of the site fails when a URL is not served. The URLs resolve once the
+release site with these files is deployed. A validator does not fetch them by
+itself; pass the files to it (`-ig` for the HL7 validator).
 
 `Bundle.entry.fullUrl` is the canonical URL of the resource.
 
@@ -240,7 +282,8 @@ when elements are added or removed before it.
 
 ## FHIR releases
 
-All differences are in `extension/src/export/fhir-version.js`.
+The differences below are not written down in the code:
+`extension/src/export/release-profile.js` derives them from the core package.
 
 | | R4, R4B | R5 (experimental) |
 |---|---|---|
@@ -249,12 +292,10 @@ All differences are in `extension/src/export/fhir-version.js`.
 | Stable element id | cross-version `linkId` extension | `action.linkId` |
 | Lanes | `participant.type` only for four types | `PlanDefinition.actor` + `participant.actorId` |
 | `action.code` (`includeTerminology`) | repeats | once; further annotations are reported |
+| Types `action.definitionCanonical` may reference | `ActivityDefinition`, `PlanDefinition`, `Questionnaire` | also `MessageDefinition`, `ObservationDefinition`, `SpecimenDefinition` |
 | `ActivityDefinition.kind` | 15 codes, with `Contract`, without `CoverageEligibilityRequest` | 17 codes, without `Contract`, with `CoverageEligibilityRequest`, `RequestOrchestration`, `Transport` |
-| `Expression.language` | three codes in the XML schema, others as extension | any code |
-| ConceptMap | `equivalence` = `relatedto`, target system `http://hl7.org/fhir/resource-types` | `relationship` = `related-to`, target system `http://hl7.org/fhir/fhir-types` |
-
-A mapping whose `fhirVersion` belongs to another release than the export is
-exported unchanged and reported (`fhir-version-mismatch`).
+| `Expression.language` | R4: three codes, R4B: five; others as extension | any media type |
+| ConceptMap | `equivalence` = `relatedto`, target systems `http://hl7.org/fhir/resource-types` and `http://hl7.org/fhir/data-types` | `relationship` = `related-to`, target system `http://hl7.org/fhir/fhir-types` |
 
 ## Warnings
 
@@ -286,9 +327,12 @@ Every warning is `{ code, elementId?, message }`.
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
+| `role-defaulted` | Mapping of a flow node without role: exported as output |
 | `unknown-role` | Role token other than `input`, `output`, `performs`, `creates`, `updates`, `reads`, `subject` |
-| `fhir-version-mismatch` | Mapping of another FHIR release |
-| `catalog-lookup-failed` | The catalog threw; the built-in table was used |
+| `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
+| `other-version-not-exported` | Mapping of another FHIR release, left out because the element has others for this one |
+| `type-not-in-release` | Mapping to a type the release does not define, left out |
+| `catalog-lookup-failed` | The catalog could not look up a profile; the export uses only what the mapping itself states |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
 | `experimental-fhir-release` | Export to R5 |
 | `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
@@ -321,8 +365,8 @@ Every warning is `{ code, elementId?, message }`.
 BPMN element types are mapped to which FHIR resource types. Source codes are
 moddle type names (`bpmn:UserTask`) in the code system
 `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types`;
-no HL7 or OMG code system for BPMN element types exists, and the export does
-not publish this one as a `CodeSystem` resource. The relationship is always
+no HL7 or OMG code system for BPMN element types exists, so this project
+[publishes one](#ids-and-traceability). The relationship is always
 "related to": a BPMN element type is never equivalent to a resource type.
 ConceptMap targets are codes, so profiles appear only in the target's
 `comment`, together with the BPMN element ids. The map is documentation; the
@@ -335,12 +379,9 @@ function may change in a minor release.
 in StructureDefinition order, repeated elements as siblings, inline resources
 wrapped (`Bundle.entry.resource`), extensions on primitives merged into the
 element, empty values omitted, line breaks and tabs in values written as
-character references. The element order comes from the tables
-`extension/src/export/xml/element-order-{r4,r4b,r5}.json`, generated from the
-snapshots of the FHIR core packages by
-`tools/generate-fhir-element-order.mjs`. The serialiser throws on a resource,
-datatype or element that is not in its tables; it does not write XHTML
-narrative.
+character references. The element order comes from the core package of the
+release (`facts`). The serialiser throws on a resource type, datatype or element
+the release does not define; it does not write XHTML narrative.
 
 Checks:
 
@@ -348,8 +389,8 @@ Checks:
   the golden files in `examples/export/` (R4) and `examples/export/r5/`.
   Regenerate after an intended change with `UPDATE_FHIR_EXAMPLES=1 npm test`
   and review the diff.
-- `npm run check:fhir-xml` validates the golden files against the official
-  FHIR XML schema (`fhir-single.xsd` from `fhir-all-xsd.zip` of the release)
+- `npm run check:fhir-xml` validates the golden files and the published
+  StructureDefinitions and CodeSystem against the official FHIR XML schema (`fhir-single.xsd` from `fhir-all-xsd.zip` of the release)
   with `xmllint`. It downloads the schema on first use into a cache directory
   outside the repository, so it is not part of `npm run verify`.
 
