@@ -12,14 +12,15 @@
  */
 
 import { FhirPackageError } from '../fhir/FhirPackageError.js';
-import { FHIR_RELEASES, getFhirRelease } from '../fhir/versions.js';
+import { FHIR_RELEASES, getFhirRelease, getFhirReleaseLabel, normalizeFhirVersion } from '../fhir/versions.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
 /** @typedef {import('../core/types.js').FhirElementFacts} FhirElementFacts */
+/** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 
-/** Releases whose export is not considered stable yet. */
-const EXPERIMENTAL_RELEASES = ['R5'];
+/** Releases whose export is considered stable; that of any other release is experimental. */
+const STABLE_RELEASES = ['R4', 'R4B'];
 
 /** Base URL of HL7's cross-version extensions that make R5 elements usable in R4 and R4B. */
 const XVER_R5 = 'http://hl7.org/fhir/5.0/StructureDefinition/extension-';
@@ -38,11 +39,10 @@ const MEDIA_TYPES = 'urn:ietf:bcp:13';
  * The FHIR release the export writes.
  *
  * @typedef {object} ReleaseProfile - Release-specific facts used by the export.
- * @property {string} release - Release label, for example `R4`.
+ * @property {string} release - Release label, for example `R4`; the version for a release without label.
  * @property {string} fhirVersion - Version number of the release, for example `4.0.1`.
  * @property {boolean} experimental - `true` when export support for the release is experimental.
- * @property {(type: string) => boolean} hasType - Whether the release defines a resource or data type.
- * @property {(type: string) => string | null} patternOf - Workflow pattern of a resource type.
+ * @property {(type: string) => FhirTypeFacts | undefined} getType - A resource or data type the release defines.
  * @property {string} relatedActionKey - Element of `relatedAction` that identifies the other action.
  * @property {boolean} wrapsDataRequirement - `true` when `action.input`/`output` wrap the
  *   `DataRequirement` in a backbone element (`requirement`).
@@ -71,43 +71,43 @@ function simplify(name) {
  * @param {Pick<FhirCatalog, 'getReleaseFacts'> | undefined} catalog - The catalog of the export options.
  * @param {string} [fhirVersion] - Version or release label; the default release of the catalog when omitted.
  * @returns {Promise<FhirReleaseFacts>} The facts of the core package.
- * @throws {RangeError} When the version is not a supported FHIR release.
+ * @throws {RangeError} When the value names no FHIR version.
  * @throws {FhirPackageError} `missing-package` when there is no catalog or it
  *   does not hold the core package of the release.
  * @internal
  */
 export async function getExportFacts(catalog, fhirVersion) {
-  const requested = fhirVersion === undefined ? undefined : getFhirRelease(fhirVersion);
-  if (fhirVersion !== undefined && !requested) throw unsupported(fhirVersion);
+  const requested = normalizeFhirVersion(fhirVersion);
+  if (fhirVersion !== undefined && !requested) {
+    const known = FHIR_RELEASES.map(({ release, fhirVersion: version }) => `${release} (${version})`).join(', ');
+    throw new RangeError(`"${fhirVersion}" is not a FHIR version. Expected ${known} or the full version of another release.`);
+  }
 
   if (typeof catalog?.getReleaseFacts !== 'function') {
-    const { release, fhirVersion: version, corePackage } = requested || FHIR_RELEASES[0];
+    const { release = requested, fhirVersion: version, corePackage } =
+      /** @type {Partial<import('../fhir/versions.js').FhirRelease>} */ (requested ? getFhirRelease(requested) || {} : FHIR_RELEASES[0]);
     throw new FhirPackageError(
-      `The FHIR export reads the structure of FHIR ${release} from the core package ${corePackage}@${version}. `
+      `The FHIR export reads the structure of FHIR ${release} from ${corePackage ? `the core package ${corePackage}@${version}` : 'its core package'}. `
         + 'Pass a catalog that holds it as options.catalog, for example the one of createFhirCatalog().',
       { kind: 'missing-package', packageName: corePackage, packageVersion: version }
     );
   }
-  return catalog.getReleaseFacts(requested?.fhirVersion);
-}
-
-function unsupported(fhirVersion) {
-  const supported = FHIR_RELEASES.map(release => `${release.release} (${release.fhirVersion})`).join(', ');
-  return new RangeError(`The export does not support FHIR version "${fhirVersion}". Supported: ${supported}.`);
+  return catalog.getReleaseFacts(requested);
 }
 
 /**
- * Derive the release profile from the facts of a core package.
+ * Derive the release profile from the facts of a core package. Nothing depends
+ * on which release it is: a new one can be exported as soon as its core package
+ * states what is asked for here.
  *
  * @param {FhirReleaseFacts} facts - Facts of the core package.
  * @returns {Readonly<ReleaseProfile>} The profile.
- * @throws {RangeError} When the facts belong to a release the export does not support.
  * @throws {FhirPackageError} `format` when the package does not state something the export needs.
  * @internal
  */
 export function createReleaseProfile(facts) {
-  const known = getFhirRelease(facts.fhirVersion);
-  if (!known) throw unsupported(facts.fhirVersion);
+  if (!facts.fhirVersion) throw incomplete('the FHIR version');
+  const release = getFhirReleaseLabel(facts.fhirVersion) ?? facts.fhirVersion;
 
   const has = path => facts.getElement(path) !== undefined;
 
@@ -150,11 +150,10 @@ export function createReleaseProfile(facts) {
   const typeSystems = needBinding('DataRequirement.type').systems;
 
   return Object.freeze({
-    release: known.release,
-    fhirVersion: known.fhirVersion,
-    experimental: EXPERIMENTAL_RELEASES.includes(known.release),
-    hasType: type => facts.getType(type) !== undefined,
-    patternOf: type => facts.getType(type)?.workflowPattern ?? null,
+    release,
+    fhirVersion: facts.fhirVersion,
+    experimental: !STABLE_RELEASES.includes(release),
+    getType: facts.getType,
     relatedActionKey: nameOf(need('PlanDefinition.action.relatedAction.targetId', 'PlanDefinition.action.relatedAction.actionId').path),
     wrapsDataRequirement: has('PlanDefinition.action.input.requirement'),
     hasLinkId: has('PlanDefinition.action.linkId'),

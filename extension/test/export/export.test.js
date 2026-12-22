@@ -123,7 +123,8 @@ describe('exportFhir – resources and identity', () => {
     await expect(exportFhir(undefined)).rejects.toThrow(TypeError);
     await expect(exportFhir({ $type: 'bpmn:Process' })).rejects.toThrow(/bpmn:Definitions/);
     const definitions = await parse(bpmn(linear));
-    await expect(exportFhir(definitions, { catalog, fhirVersion: '3.0.2' })).rejects.toThrow(RangeError);
+    await expect(exportFhir(definitions, { catalog, fhirVersion: 'R6' })).rejects.toThrow(RangeError);
+    await expect(exportFhir(definitions, { catalog, fhirVersion: '3.0.2' })).rejects.toMatchObject({ kind: 'missing-package' });
     await expect(exportFhir(definitions, { catalog, status: 'final' })).rejects.toThrow(/Invalid status/);
     await expect(exportFhir(definitions, { catalog, date: 'yesterday' })).rejects.toThrow(/Invalid date/);
   });
@@ -890,15 +891,42 @@ describe('exportFhir – mappings for several FHIR versions', () => {
     expect(types((await run(two('5.0.0'))).plan)).toEqual(['Observation', 'Observation']);
   });
 
-  it('leaves out a type the release does not define', async () => {
+  it('leaves out a type of another release that the release does not define', async () => {
     const { plan, resources, warnings } = await run(task(map('r5', 'Transport', '5.0.0')));
     expect(resources).toHaveLength(1);
     expect(plan.action[0].output).toBeUndefined();
     expect(notes(warnings)).toEqual(['type-not-in-release r5']);
-    expect(warnings[0].message).toContain('FHIR R4 does not define the type Transport');
-    // also when the mapping claims to be for the release
-    expect(notes((await run(task(map('r4', 'Transport', '4.0.1')))).warnings)).toEqual(['type-not-in-release r4']);
+    expect(warnings[0].message).toContain('the core package of FHIR R4 does not define the type Transport');
     expect((await run(task(map('r5', 'Transport', '5.0.0')), { fhirVersion: 'R5' })).resources[1].kind).toBe('Transport');
+  });
+
+  it('keeps a mapping for the release whose type it does not define, and says so', async () => {
+    for (const version of ['4.0.1', '']) {
+      const { plan, warnings } = await run(task(map('own', 'Transport', version) + map('r5', 'Transport', '5.0.0')));
+      expect(types(plan)).toEqual(['Transport']); // a plain requirement: nobody states a pattern
+      expect(codes(warnings)).toEqual(['type-not-in-core-package']);
+      expect(warnings[0]).toMatchObject({ elementId: 'T', message: expect.stringContaining('no other loaded package does either') });
+    }
+  });
+
+  it('reports a second mapping of other releases that says something else', async () => {
+    const observation = (id, version, attributes = '', content = '') =>
+      `<fm:mapping id="${id}" resourceType="Observation" fhirVersion="${version}" role="output" ${attributes}>${content}</fm:mapping>`;
+    const reported = async second => {
+      const { plan, warnings } = await run(task(
+        observation('a', '4.0.1', 'profile="https://example.invalid/a"') + second
+      ), { fhirVersion: 'R4B' });
+      expect(plan.action[0].output).toEqual([{ type: 'Observation', profile: ['https://example.invalid/a'] }]);
+      return notes(warnings);
+    };
+    expect(await reported(observation('b', '5.0.0', 'profile="https://example.invalid/a"'))).toEqual(['fhir-version-mismatch a']);
+    for (const second of [
+      observation('b', '5.0.0', 'profile="https://example.invalid/b"'),
+      observation('b', '5.0.0', 'profile="https://example.invalid/a"', '<fm:elementMapping path="Observation.status" value="final" />'),
+      observation('b', '5.0.0', 'profile="https://example.invalid/a"', '<fm:fhirExtension url="https://example.invalid/x" />')
+    ]) {
+      expect(await reported(second)).toEqual(['other-version-not-exported b', 'fhir-version-mismatch a']);
+    }
   });
 
   it('does not keep a start event as an action for a mapping it leaves out', async () => {

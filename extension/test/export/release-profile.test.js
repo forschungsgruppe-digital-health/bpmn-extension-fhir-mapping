@@ -61,15 +61,21 @@ describe('release profile', () => {
   });
 
   it('knows the types of its release and their pattern', () => {
-    expect(profile('R4').hasType('Transport')).toBe(false);
-    expect(profile('R5').hasType('Transport')).toBe(true);
-    expect([profile('R4').patternOf('Contract'), profile('R5').patternOf('Contract')]).toEqual(['request', 'event']);
-    expect(profile('R4').patternOf('Patient')).toBeNull();
+    const patternOf = (release, type) => profile(release).getType(type)?.workflowPattern;
+    expect(patternOf('R4', 'Transport')).toBeUndefined();
+    expect(patternOf('R5', 'Transport')).toBe('request');
+    expect([patternOf('R4', 'Contract'), patternOf('R5', 'Contract')]).toEqual(['request', 'event']);
+    expect(patternOf('R4', 'Patient')).toBeNull();
     // follows two patterns; the export needs the request
-    expect(profile('R4').patternOf('Task')).toBe('request');
+    expect(patternOf('R4', 'Task')).toBe('request');
   });
 
-  it('refuses a release the export does not support', () => {
-    expect(() => createReleaseProfile({ ...readReleaseFacts('R4'), fhirVersion: '3.0.2' })).toThrow(RangeError);
+  it('describes a release without label by what its core package states', () => {
+    const { fhirVersion, release, experimental, relatedActionKey } =
+      createReleaseProfile({ ...readReleaseFacts('R5'), fhirVersion: '7.0.0' });
+    expect({ fhirVersion, release, experimental, relatedActionKey })
+      .toEqual({ fhirVersion: '7.0.0', release: '7.0.0', experimental: true, relatedActionKey: 'targetId' });
+    expect(() => createReleaseProfile({ ...readReleaseFacts('R4'), fhirVersion: '' }))
+      .toThrow(expect.objectContaining({ kind: 'format', message: expect.stringContaining('the FHIR version') }));
   });
 });

@@ -56,12 +56,13 @@ import { toFhirXml } from './xml/serialize.js';
  * Options of the FHIR export.
  *
  * @typedef {object} FhirExportOptions - Options accepted by the export functions.
- * @property {Pick<FhirCatalog, 'get' | 'getReleaseFacts'>} catalog - FHIR
+ * @property {Pick<FhirCatalog, 'get' | 'getReleaseFacts' | 'getTypeFacts'>} catalog - FHIR
  *   catalog that holds the core package of the release to write. The export
  *   waits for a package that is still loading.
  * @property {string} [fhirVersion] - FHIR release to write, in any spelling:
- *   `R4` or `4.0.1`, `R4B` or `4.3.0`, `R5` or `5.0.0`. The default version of
- *   the catalog when omitted. R5 support is experimental.
+ *   `R4` or `4.0.1`, `R4B` or `4.3.0`, `R5` or `5.0.0`; for another release its
+ *   full version. The default version of the catalog when omitted. The export to
+ *   R5 and to any release outside `FHIR_RELEASES` is experimental.
  * @property {(type: string, mapping: object) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
  *   Workflow pattern lookup; takes precedence over what the FHIR packages
  *   state. Return `undefined` to use the pattern of the packages.
@@ -145,8 +146,15 @@ async function chooseMappings(definitions, { catalog, getWorkflowPattern, releas
   for (const { element, mappings } of annotated) {
     const elementId = element.id;
     const types = new Map();
-    for (const mapping of mappings) types.set(mapping, await lookup.typeOf(mapping, elementId));
-    const selected = selectMappings(mappings, { typeOf: mapping => types.get(mapping), release, elementId, warn });
+    const defined = new Set();
+    for (const mapping of mappings) {
+      const type = await lookup.typeOf(mapping, elementId);
+      types.set(mapping, type);
+      if (type && await lookup.describe(type, elementId)) defined.add(type);
+    }
+    const selected = selectMappings(mappings, {
+      typeOf: mapping => types.get(mapping), isDefined: type => defined.has(type), release, elementId, warn
+    });
     if (selected.length) mapped.set(element, selected);
     for (const mapping of selected) {
       const type = types.get(mapping);
@@ -295,7 +303,7 @@ async function prepare(definitions, options = {}) {
  * @returns {Promise<FhirExportResult>} Generated resources and warnings.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When the export does not support `options.fhirVersion`.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
  * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
  *   when the catalog does not hold the core package of the release;
  *   `packageName` and `packageVersion` say which one is needed.
@@ -418,7 +426,7 @@ async function runExport(definitions, options) {
  *   The XML document, the warnings and the FHIR version written.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When the export does not support `options.fhirVersion`.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
  * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
  *   when the catalog does not hold the core package of the release.
  * @example
@@ -509,7 +517,7 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
  *   warnings and the FHIR version written.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
  *   or an option is invalid.
- * @throws {RangeError} When the export does not support `options.fhirVersion`.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
  * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
  *   when the catalog does not hold the core package of the release.
  * @experimental
