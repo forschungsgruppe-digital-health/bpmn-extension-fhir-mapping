@@ -115,7 +115,7 @@ graph TB
 | Part | Responsibility |
 |---|---|
 | Model walker | Traverse the moddle tree; collect processes, flow nodes, flows and their mappings |
-| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Knows BPMN and graphs, not FHIR; mapping and condition lookups are passed in |
+| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
 | Translator (`plan-definition.js`) | Turn that structure, the lanes, the events and the mappings into `PlanDefinition`, `ActivityDefinition` and data requirements by workflow pattern; collect warnings |
 | Version writer | Hide R4 / R4B / R5 differences |
 | XML serialiser | Element order from the definitions, primitives as attributes, escaping, deterministic output |
@@ -125,9 +125,9 @@ graph TB
 | Part | Responsibility |
 |---|---|
 | Switch (`FhirMappingCommentVisibility`) | The service `fhirMappingCommentVisibility`: `isVisible`, `setVisible`, the changed event, and the reconciliation when a diagram is imported. Composes the parts below around one shared state (`GeneratedCommentState`: visible, syncing) |
-| Command handlers (`comment-commands.js`) | The three command-stack handlers: show or hide all comments, complete missing ones, set the text of one |
-| Behaviour (`GeneratedCommentBehavior`) | Keep comments in step with edits, pastes and deletions, within the command that caused the change |
-| Factory (`GeneratedCommentFactory`) | Create, update and remove the annotation, its `fm:GeneratedComment` marker and its association for one element |
+| Command handlers (`comment-commands.js`) | The two command-stack handlers that work on all comments: show or hide them, complete missing ones |
+| Behaviour (`GeneratedCommentBehavior`) | Keep comments in step with edits, pastes and deletions, within the command that caused the change. Decides when a comment is due; changes the diagram through the factory only |
+| Factory (`GeneratedCommentFactory`) | Create, update and remove the annotation, its `fm:GeneratedComment` marker and its association for one element. The only part that calls `modeling`; registers the command that sets the text of one comment |
 | Queries, text and placement (`comment-targets.js`, `generated-comment.js`, `comment-placement.js`) | Which elements can carry a comment and which comments exist; the text and size of a comment; where it goes |
 
 The parts are composed in the constructor of the switch and are not bpmn-js
