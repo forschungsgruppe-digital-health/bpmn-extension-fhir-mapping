@@ -6,12 +6,16 @@
  * indexes, the bundled offline indexes, the registry — and the first one that
  * answers decides everything the loading policy needs to know: whether the
  * index is at hand right away, how to load it, and whether loading it needs
- * the network. The decision is made here once, so the initial packages and
+ * the network. The decision is made here once, so the configured packages and
  * `loadPackage()` cannot disagree about it.
+ *
+ * The list is fixed: `createFhirCatalog()` builds it from these three sources
+ * and has no option for another one.
  *
  * @module fhir/package-sources
  */
 
+import { FhirPackageError } from './FhirPackageError.js';
 import { getBundledFhirIndexSync, hasBundledFhirIndex, loadBundledFhirIndex } from './bundled-index.js';
 import { loadFhirPackage } from './registry.js';
 
@@ -34,7 +38,6 @@ const LATEST = 'latest';
  * The answer of a source for one package reference.
  *
  * @typedef {object} ResolvedPackageSource
- * @property {'provided'|'bundled'|'registry'} kind - The source that answers.
  * @property {'added'|'bundled'|'registry'} origin - What `listPackages()` reports as the `source` of the package.
  * @property {boolean} remote - `true` when loading needs the network. Only a
  *   remote load is held back by `autoLoad: false` and bounded by `loadTimeout`.
@@ -65,7 +68,6 @@ export function providedSource(indexes) {
     const index = indexes.find(candidate => candidate?.name === reference.name
       && (reference.version === undefined || candidate.version === reference.version));
     return index && {
-      kind: 'provided',
       origin: 'added',
       remote: false,
       immediate: () => index,
@@ -96,7 +98,6 @@ export function bundledSource() {
     const wanted = reference.version === LATEST ? { name: reference.name } : reference;
     return hasBundledFhirIndex(wanted)
       ? {
-        kind: 'bundled',
         origin: 'bundled',
         remote: false,
         immediate: () => getBundledFhirIndexSync(wanted, kinds),
@@ -118,7 +119,6 @@ export function bundledSource() {
  */
 export function registrySource({ registry, fetch, load = loadFhirPackage } = {}) {
   return reference => ({
-    kind: 'registry',
     origin: 'registry',
     remote: true,
     immediate: () => undefined,
@@ -128,11 +128,13 @@ export function registrySource({ registry, fetch, load = loadFhirPackage } = {})
 
 /**
  * Combine sources into one resolver: the first source that answers for a
- * reference wins.
+ * reference wins. The callers rely on an answer, so the list has to end with
+ * a source that answers for every reference, as {@link registrySource} does.
  *
  * @param {ReadonlyArray<PackageSource>} sources - Sources, most preferred first.
- * @returns {(reference: PackageReference, kinds: ReadonlyArray<FhirCatalogKind>) => ResolvedPackageSource | undefined}
- *   The resolver; `undefined` when no source answers.
+ * @returns {(reference: PackageReference, kinds: ReadonlyArray<FhirCatalogKind>) => ResolvedPackageSource}
+ *   The resolver. It throws a `FhirPackageError` of kind `unsupported` when
+ *   every source passes.
  */
 export function createSourceResolver(sources) {
   return (reference, kinds) => {
@@ -140,6 +142,9 @@ export function createSourceResolver(sources) {
       const resolved = source(reference, kinds);
       if (resolved) return resolved;
     }
-    return undefined;
+    throw new FhirPackageError(
+      `No package source answers for ${reference.name}@${reference.version}.`,
+      { kind: 'unsupported', packageName: reference.name, packageVersion: reference.version }
+    );
   };
 }

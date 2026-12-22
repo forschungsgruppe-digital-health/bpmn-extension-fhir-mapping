@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFhirPackageIndex } from '../../src/fhir/index.js';
+import { createFhirPackageIndex, isFhirPackageError } from '../../src/fhir/index.js';
 import {
   bundledSource,
   createSourceResolver,
@@ -17,7 +17,7 @@ describe('package sources', () => {
     const index = syntheticIndex();
     const source = providedSource([undefined, index]);
     const resolved = source(IG, KINDS);
-    expect(resolved).toMatchObject({ kind: 'provided', origin: 'added', remote: false });
+    expect(resolved).toMatchObject({ origin: 'added', remote: false });
     expect(resolved.immediate()).toBe(index);
     await expect(resolved.load()).resolves.toBe(index);
     // a reference without a version accepts any version
@@ -30,7 +30,7 @@ describe('package sources', () => {
   it('answers for the FHIR core packages from the bundled indexes', async () => {
     const source = bundledSource();
     const r4 = source({ name: 'hl7.fhir.r4.core', version: '4.0.1' }, KINDS);
-    expect(r4).toMatchObject({ kind: 'bundled', origin: 'bundled', remote: false });
+    expect(r4).toMatchObject({ origin: 'bundled', remote: false });
     expect(r4.immediate()).toMatchObject({ name: 'hl7.fhir.r4.core', version: '4.0.1' });
     await expect(r4.load()).resolves.toBe(r4.immediate());
 
@@ -49,7 +49,7 @@ describe('package sources', () => {
   it('reads "latest" of a core package as the bundled version, but not "latest" of a pre-built index', async () => {
     const bundled = bundledSource();
     const r4 = bundled({ name: 'hl7.fhir.r4.core', version: 'latest' }, KINDS);
-    expect(r4).toMatchObject({ kind: 'bundled', remote: false });
+    expect(r4).toMatchObject({ origin: 'bundled', remote: false });
     expect(r4.immediate()).toMatchObject({ name: 'hl7.fhir.r4.core', version: '4.0.1' });
     for (const [name, version] of [['hl7.fhir.r4b.core', '4.3.0'], ['hl7.fhir.r5.core', '5.0.0']]) {
       await expect(bundled({ name, version: 'latest' }, KINDS).load()).resolves.toMatchObject({ name, version });
@@ -59,8 +59,8 @@ describe('package sources', () => {
     // … and so is "latest" of a pre-built index: it may not be the newest version
     expect(providedSource([syntheticIndex()])({ name: IG.name, version: 'latest' }, KINDS)).toBeUndefined();
     const resolve = createSourceResolver([providedSource([syntheticIndex()]), bundledSource(), registrySource()]);
-    expect(resolve({ name: IG.name, version: 'latest' }, KINDS).kind).toBe('registry');
-    expect(resolve({ name: 'hl7.fhir.r5.core', version: 'latest' }, KINDS).kind).toBe('bundled');
+    expect(resolve({ name: IG.name, version: 'latest' }, KINDS).origin).toBe('registry');
+    expect(resolve({ name: 'hl7.fhir.r5.core', version: 'latest' }, KINDS).origin).toBe('bundled');
   });
 
   it('answers for anything from the registry, through the injected loader', async () => {
@@ -69,7 +69,7 @@ describe('package sources', () => {
     const fetch = async () => new Response('');
     const source = registrySource({ registry: 'https://registry.example.org/fhir', fetch, load });
     const resolved = source(IG, KINDS);
-    expect(resolved).toMatchObject({ kind: 'registry', origin: 'registry', remote: true });
+    expect(resolved).toMatchObject({ origin: 'registry', remote: true });
     expect(resolved.immediate()).toBeUndefined();
     expect(load).not.toHaveBeenCalled(); // resolving a source requests nothing
 
@@ -93,24 +93,39 @@ describe('package sources', () => {
   it('asks the sources in order and takes the first answer', () => {
     const index = syntheticIndex();
     const resolve = createSourceResolver([providedSource([index]), bundledSource(), registrySource()]);
-    expect(resolve(IG, KINDS).kind).toBe('provided');
-    expect(resolve({ name: 'hl7.fhir.r4b.core', version: '4.3.0' }, KINDS).kind).toBe('bundled');
-    expect(resolve({ name: IG.name, version: '1.0.0' }, KINDS).kind).toBe('registry');
-    expect(resolve({ name: 'example.other', version: '0.0.1' }, KINDS).kind).toBe('registry');
+    expect(resolve(IG, KINDS).origin).toBe('added');
+    expect(resolve({ name: 'hl7.fhir.r4b.core', version: '4.3.0' }, KINDS).origin).toBe('bundled');
+    expect(resolve({ name: IG.name, version: '1.0.0' }, KINDS).origin).toBe('registry');
+    expect(resolve({ name: 'example.other', version: '0.0.1' }, KINDS).origin).toBe('registry');
     // a pre-built index of a core package wins over the bundled one
     const core = { ...index, name: 'hl7.fhir.r4.core', version: '4.0.1' };
     expect(createSourceResolver([providedSource([core]), bundledSource()])({ name: core.name, version: core.version }, KINDS).immediate())
       .toBe(core);
   });
 
-  it('is open for another source without touching the existing ones', async () => {
+  it('asks any function of that shape, and fails when every source passes', async () => {
     const index = syntheticIndex();
     const cache = reference => (reference.name === IG.name
-      ? { kind: 'cache', origin: 'added', remote: false, immediate: () => undefined, load: async () => index }
+      ? { origin: 'added', remote: false, immediate: () => undefined, load: async () => index }
       : undefined);
     const resolve = createSourceResolver([cache, bundledSource(), registrySource()]);
     await expect(resolve(IG, KINDS).load()).resolves.toBe(index);
-    expect(resolve({ name: 'hl7.fhir.r4.core', version: '4.0.1' }, KINDS).kind).toBe('bundled');
-    expect(createSourceResolver([cache])({ name: 'example.other' }, KINDS)).toBeUndefined();
+    expect(resolve({ name: 'hl7.fhir.r4.core', version: '4.0.1' }, KINDS).origin).toBe('bundled');
+
+    // The catalog ends its list with the registry, which answers for
+    // everything. A list that does not is a mistake of the caller, and the
+    // resolver says so instead of handing back nothing.
+    let thrown;
+    try {
+      createSourceResolver([cache])({ name: 'example.other', version: '0.0.1' }, KINDS);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(isFhirPackageError(thrown, 'unsupported')).toBe(true);
+    expect(thrown).toMatchObject({
+      message: 'No package source answers for example.other@0.0.1.',
+      packageName: 'example.other',
+      packageVersion: '0.0.1'
+    });
   });
 });
