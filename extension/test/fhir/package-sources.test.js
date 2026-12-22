@@ -46,6 +46,23 @@ describe('package sources', () => {
     expect(source(IG, KINDS)).toBeUndefined();
   });
 
+  it('reads "latest" of a core package as the bundled version, but not "latest" of a pre-built index', async () => {
+    const bundled = bundledSource();
+    const r4 = bundled({ name: 'hl7.fhir.r4.core', version: 'latest' }, KINDS);
+    expect(r4).toMatchObject({ kind: 'bundled', remote: false });
+    expect(r4.immediate()).toMatchObject({ name: 'hl7.fhir.r4.core', version: '4.0.1' });
+    for (const [name, version] of [['hl7.fhir.r4b.core', '4.3.0'], ['hl7.fhir.r5.core', '5.0.0']]) {
+      await expect(bundled({ name, version: 'latest' }, KINDS).load()).resolves.toMatchObject({ name, version });
+    }
+    // "latest" of a package that is not bundled is the registry's to answer …
+    expect(bundled({ name: IG.name, version: 'latest' }, KINDS)).toBeUndefined();
+    // … and so is "latest" of a pre-built index: it may not be the newest version
+    expect(providedSource([syntheticIndex()])({ name: IG.name, version: 'latest' }, KINDS)).toBeUndefined();
+    const resolve = createSourceResolver([providedSource([syntheticIndex()]), bundledSource(), registrySource()]);
+    expect(resolve({ name: IG.name, version: 'latest' }, KINDS).kind).toBe('registry');
+    expect(resolve({ name: 'hl7.fhir.r5.core', version: 'latest' }, KINDS).kind).toBe('bundled');
+  });
+
   it('answers for anything from the registry, through the injected loader', async () => {
     const index = syntheticIndex();
     const load = vi.fn(async () => index);

@@ -40,7 +40,9 @@ const { entries, total } = await catalog.search({
   `resource` (default), optionally `profile` and `extension`.
 - **Offline first.** Core packages of R4, R4B and R5 come from bundled
   indexes. With the default configuration the catalog is filled synchronously
-  and never touches the network.
+  and never touches the network. `loadPackage()` takes a core package from the
+  bundle as well, whether the bundled version, `latest` or no version is asked
+  for; any other version of a core package is requested from the registry.
 - **Configured packages.** Other packages listed in the configuration are
   fetched from the configured registry in the background. `search()` and
   `get()` wait for them, at most until the `signal` passed to them aborts

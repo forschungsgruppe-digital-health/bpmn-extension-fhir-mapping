@@ -24,8 +24,11 @@ import { loadFhirPackage } from './registry.js';
  *
  * @typedef {object} PackageReference
  * @property {string} name - Package name.
- * @property {string} [version] - Package version; any version when omitted.
+ * @property {string} [version] - Package version, `latest` or a wildcard; any version when omitted.
  */
+
+/** The version that asks for the newest stable release of a package. */
+const LATEST = 'latest';
 
 /**
  * The answer of a source for one package reference.
@@ -76,18 +79,31 @@ export function providedSource(indexes) {
  * The R4 resource types and profiles are at hand immediately; the other
  * indexes are loaded as separate modules, without a registry request.
  *
+ * A reference without a version, or with the version `latest`, names the
+ * bundled version: every FHIR release has a core package of its own, and its
+ * newest stable version is the one that ships here. `latest` is what a caller
+ * sends for "no particular version" (the properties panel does, when the user
+ * enters none) and what a registry resolves an omitted version to, so the two
+ * must not part ways here — otherwise a core package that is in the bundle
+ * would be requested from the registry and fail offline. A pre-built index is
+ * different: only the registry knows whether it is the newest version of its
+ * package, so {@link providedSource} does not answer for `latest`.
+ *
  * @returns {PackageSource} The source.
  */
 export function bundledSource() {
-  return (reference, kinds) => (hasBundledFhirIndex(reference)
-    ? {
-      kind: 'bundled',
-      origin: 'bundled',
-      remote: false,
-      immediate: () => getBundledFhirIndexSync(reference, kinds),
-      load: async () => /** @type {FhirPackageIndex} */ (await loadBundledFhirIndex(reference, { kinds }))
-    }
-    : undefined);
+  return (reference, kinds) => {
+    const wanted = reference.version === LATEST ? { name: reference.name } : reference;
+    return hasBundledFhirIndex(wanted)
+      ? {
+        kind: 'bundled',
+        origin: 'bundled',
+        remote: false,
+        immediate: () => getBundledFhirIndexSync(wanted, kinds),
+        load: async () => /** @type {FhirPackageIndex} */ (await loadBundledFhirIndex(wanted, { kinds }))
+      }
+      : undefined;
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   clearFhirPackageCache,
   createFhirCatalog,
   createFhirPackageIndex,
+  hasBundledFhirIndex,
   toFhirMappingData
 } from '../../src/fhir/index.js';
 import { createMappingConfig } from '../../src/config/mapping-config.js';
@@ -305,6 +306,23 @@ describe('createFhirCatalog – packages at runtime', () => {
     await catalog.loadPackage('hl7.fhir.r4.core@4.0.1', { kinds: ['resource', 'profile', 'extension'] });
     expect(calls).toHaveLength(2);
     expect(catalog.listPackages().find(pkg => pkg.name === 'hl7.fhir.r4.core')).toMatchObject({ entries: 585, source: 'bundled' });
+  });
+
+  it('loads a bundled core package offline when no version or "latest" is asked for', async () => {
+    // What the "load package" form of the properties panel sends when the
+    // user enters a name only.
+    for (const version of [undefined, 'latest', '5.0.0']) {
+      const catalog = createFhirCatalog({ fetch: noNetwork });
+      const loaded = await catalog.loadPackage({ name: 'hl7.fhir.r5.core', version });
+      expect(loaded).toMatchObject({ name: 'hl7.fhir.r5.core', version: '5.0.0', source: 'bundled' });
+    }
+    const catalog = createFhirCatalog({ fetch: noNetwork });
+    await expect(catalog.loadPackage('hl7.fhir.r4b.core@latest')).resolves
+      .toMatchObject({ version: '4.3.0', source: 'bundled' });
+    // another version of a core package is not in the bundle
+    await expect(catalog.loadPackage('hl7.fhir.r4b.core@4.1.0')).rejects.toThrow();
+    // the exported predicate keeps its strict reading of a version
+    expect(hasBundledFhirIndex({ name: 'hl7.fhir.r5.core', version: 'latest' })).toBe(false);
   });
 
   it('loads configured packages in the background and reports failures without breaking', async () => {
