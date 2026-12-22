@@ -84,12 +84,12 @@ The properties panel and the export depend on the `FhirCatalog` contract in
 | Field | Source | Decision |
 |---|---|---|
 | `kind` (`resource`, `profile`, `extension`) | `kind`, `derivation`, `type` of the `StructureDefinition` | technical notes, section b |
-| `level` 1–5, `module` | Module level of the FHIR front page; curated table per FHIR version | [ADR-0005](../adr/0005-level-1-5-module-levels.md) |
+| `level` 1–5 | Level of the FHIR front page, derived from the resource-list category of the `StructureDefinition`; none without a category | [ADR-0005](../adr/0005-level-1-5-module-levels.md), changed by issue #59 |
 | `workflowPattern` (`definition`, `request`, `event`, none) | The resource's mapping to the FHIR workflow patterns | technical notes, section d |
 | `maturity` | FMM level and standards status of the definition; metadata only | ADR-0005 |
 | `fhirVersion`, `package` | The package the entry was loaded from | [ADR-0006](../adr/0006-fhir-package-loading.md) |
 
-A profile inherits level, module and pattern from the resource type it
+A profile inherits level and pattern from the resource type it
 constrains. A mapping whose package is not loaded stays valid: the diagram is
 the record, the catalog only helps to pick.
 

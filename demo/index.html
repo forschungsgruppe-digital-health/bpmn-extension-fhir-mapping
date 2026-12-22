@@ -46,10 +46,11 @@
       <span class="demo-notice__badge">DEMO ONLY</span>
       <p class="demo-notice__text">
         <strong>Preview and evaluation only.</strong> All examples are synthetic; do not enter patient data.
-        The catalog of FHIR R4, R4B and R5 resource types is bundled and works offline. The demo contacts
-        <strong id="registry-host">packages.fhir.org</strong> only when you load a package under
+        The demo loads the FHIR core package of the selected release from
+        <strong id="registry-host">packages.fhir.org</strong> and keeps an index of it in your browser. It
+        contacts the registry again when you select a release for the first time or load a package under
         “FHIR mapping → FHIR packages” in the properties panel, for example
-        <code>hl7.fhir.uv.extensions.r4</code> <code>5.4.1</code>; the request carries the package name and,
+        <code>hl7.fhir.uv.extensions.r4</code> <code>5.4.1</code>. A request carries the package name and,
         as with any web request, your IP address.
       </p>
     </aside>

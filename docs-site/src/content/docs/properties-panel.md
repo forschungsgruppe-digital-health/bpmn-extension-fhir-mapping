@@ -74,10 +74,9 @@ resolved version and how many definitions the package contributes, and says so w
 package has none of the configured kinds. The form is shown when the catalog can load
 packages (`loadPackage`), which the catalog of `createFhirCatalog()` can.
 
-Packages are fetched from the configured registry, in the browser. This is the only request
-the extension makes, and it carries the package name; no model content is sent. The core
-packages of R4, R4B and R5 are an exception: they ship with the extension, so loading one of
-them by name, with or without its version, needs no request and works offline.
+Packages are fetched from the configured registry, in the browser, unless the application
+supplies them or the browser has them in its cache. These are the only requests the extension
+makes, and they carry the package name; no model content is sent.
 
 ## Errors
 

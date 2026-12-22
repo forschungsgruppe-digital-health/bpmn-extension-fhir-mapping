@@ -19,7 +19,8 @@ namespace.
 
 ## Use
 
-One call wires the FHIR catalog (FHIR R4, bundled, no network), the **FHIR
+One call wires the FHIR catalog (FHIR R4, loaded from the FHIR package registry
+and cached in the browser; see [offline use](#offline-use)), the **FHIR
 mapping** group of the properties panel, the `FM` badge and the generated
 comments:
 
@@ -38,7 +39,7 @@ const modeler = new BpmnModeler({
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
-    createDefaultFhirMappingModule({ kinds: ['resource', 'profile'] })
+    createDefaultFhirMappingModule()
   ],
   moddleExtensions: { fm: fhirMappingModdle }
 });
@@ -52,10 +53,33 @@ overrides of `createMappingConfig()` (`fhirVersion`, `packages`, `registry`,
 `kinds`, `targetTypes`, `includeTypes`, `excludeTypes`); `options` takes
 `showBadges`, `showComments`, `showMappings`, `showPackages`,
 `searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
-`autoLoad`, `indexes`, `onError`, `loadTimeout`. The service `fhirMappingServices` has
+`cache`, `autoLoad`, `indexes`, `onError`, `loadTimeout`. The service `fhirMappingServices` has
 `config`, `catalog`, `setFhirVersion(version)` and `setConfig(config, { catalog }?)`.
 
-Read and edit mappings; edits are undoable:
+### Offline use
+
+The package contains no FHIR content. By default the browser downloads the core
+package of the configured FHIR release (13–17 MB) from `packages.fhir.org` once,
+scans it and keeps the compact index (about 0.6 MB) in IndexedDB. An application
+that must not depend on the registry scans the packages when it is built:
+
+```js
+// vite.config.js
+import { fhirMappingVitePlugin } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite';
+export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] })] };
+
+// application
+import indexes from 'virtual:fdh-fhir-packages';
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false });
+```
+
+Without Vite, `npx fdh-fhir-index --out-dir src/fhir-packages --fetch hl7.fhir.r4.core@4.0.1`
+writes the same as files. See the
+[reference](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
+
+### Read and edit mappings
+
+Edits are undoable:
 
 ```js
 import { addMapping, getMappings, toMappingData } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';

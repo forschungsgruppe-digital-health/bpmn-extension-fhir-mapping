@@ -55,31 +55,33 @@ sequenceDiagram
     participant H as Host application
     participant L as Package loader
     participant R as FHIR package registry
-    participant X as Classifier
+    participant K as Cache
     participant C as FhirCatalog
 
     H->>L: createFhirCatalog({ config }), or loadPackage() from the panel
-    alt core package of R4, R4B or R5
-        L->>C: add entries from the bundled index (no network)
-    else other package
-        L->>R: GET {registry}/{name}/{version}
-        R-->>L: tarball (gzip)
-        L->>L: gunzip, untar, enforce limits
-        L->>L: read package.json, .index.json, StructureDefinition files
-        loop each StructureDefinition
-            L->>X: classify
-            X-->>L: kind, level, module, workflow pattern, maturity
+    alt the application supplies the index
+        L->>C: add its entries (no network)
+    else
+        L->>K: get(registry, name, version, index format)
+        alt found
+            K-->>L: compact index
+        else
+            L->>R: GET {registry}/{name}/{version}
+            R-->>L: tarball (gzip)
+            L->>L: gunzip, untar, enforce limits
+            L->>L: scan StructureDefinition, ValueSet and CodeSystem files
+            L->>K: set(…, compact index)
         end
-        L->>C: add compact entries
+        L->>C: add the entries
     end
-    C-->>H: listPackages()
-    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>listed by getLoadErrors(); existing mappings stay editable
+    C-->>H: load state: loading → ready or failed
+    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
 ```
 
 Design points from [ADR-0006](../adr/0006-fhir-package-loading.md): simple
-`GET` requests without custom headers; fall back to scanning when the package
-index is missing or empty; resolve wildcards and `latest` in the loader;
-packages are untrusted input.
+`GET` requests without custom headers; read the files, not the index of the
+package, which can be missing or empty; resolve wildcards and `latest` in the
+loader; packages are untrusted input. A cache that fails is ignored.
 
 ## 6.3 Export FHIR XML
 

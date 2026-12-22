@@ -33,7 +33,7 @@ graph TB
         CORE["core/types.js<br/>contracts"]
         CFG["config/<br/>defaults, createMappingConfig"]
         SVC["services/<br/>MappingHelper, MappingModeling"]
-        FHIR["fhir/<br/>package loader, catalog, bundled indexes"]
+        FHIR["fhir/<br/>package loader, scanner, catalog, release facts"]
         PANEL["properties-panel/<br/>provider, entries"]
         DIAG["diagram/<br/>badge, generated comments"]
         ROOT["modeler/<br/>composition root"]
@@ -72,7 +72,7 @@ graph TB
 | `services/MappingHelper` | Read access: find the container, list mappings, convert to plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `toMappingData`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
-| `fhir/` | Load FHIR packages from a registry, classify `StructureDefinition`s, provide the searchable catalog; bundled indexes of the R4, R4B and R5 core packages | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed), ADR-0005 |
+| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed), ADR-0005 |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; package list and loading; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003 (proposed); R5 and ConceptMap experimental |
@@ -99,16 +99,17 @@ graph TB
 
 | Part | Responsibility |
 |---|---|
-| Registry client | Resolve `name@version` against the configured registry, fetch the tarball, honour abort |
-| Archive reader | Gunzip and untar in the browser without a dependency; read `package.json`, `.index.json` and `StructureDefinition` files only; enforce size limits |
-| Classifier | Decide resource / profile / extension from `kind`, `derivation`, `type`; derive module level, module and workflow pattern; read maturity |
-| Catalog (`catalog.js`) | The loading policy: which packages are loaded at the start, their time limit, their order and the load errors. Delegates everything else to the three parts below |
-| Package sources (`package-sources.js`) | Decide where a package comes from: a pre-built index, a bundled index or the registry. One ordered list of sources, asked for the configured packages and for `loadPackage()` alike; `latest` of a core package is the bundled version |
+| Registry client (`registry.js`) | Resolve `name@version` against the configured registry, fetch the tarball with retries, honour abort; share one download between catalogs |
+| Scanner (`package.js`, `definitions.js`, `structures.js`) | Gunzip and untar in the browser without a dependency; reduce `StructureDefinition`, `ValueSet` and `CodeSystem` files to the compact index: definitions, elements of every type, codes of bound value sets; enforce size limits |
+| Classification (`classification.js`) | Level from the resource-list category; workflow patterns from the mapping of the root element |
+| Catalog (`catalog.js`) | The loading policy: which packages are loaded at the start, their time limit, the load state, retries. Delegates everything else to the parts below |
+| Package sources (`package-sources.js`) | Decide where a package comes from: an index the application supplies, or the registry. One ordered list of sources, asked for the configured packages and for `loadPackage()` alike |
 | Package store (`catalog-store.js`) | Hold the packages in precedence order and answer `search`, `get`, `listPackages`. Everything it answers is derived from the packages held at that moment |
 | Entries and search (`catalog-entries.js`, `catalog-search.js`) | Pure functions: from a definition to a classified entry, including what profiles and extensions inherit from their resource type; filtering and ranking |
-| Bundled indexes | Compact entries of `hl7.fhir.r4.core` 4.0.1, `hl7.fhir.r4b.core` 4.3.0 and `hl7.fhir.r5.core` 5.0.0 for offline use, generated by `tools/generate-fhir-index.mjs`. R4 resource types are imported statically; the others are separate chunks behind a dynamic import |
+| Caches (`package-cache.js`) | Contract of the persistent cache, checks on what it returns, the IndexedDB implementation; content loaded with the application's own `fetch` is only kept when the application says so |
+| Release facts (`release-facts.js`) | Answer questions about the types of a FHIR release from the index of its core package, for the export |
 | Extensions | Known extension and cross-version packages per release; cross-version extension URLs |
-| Build-time helpers | `fhir/node`, the `fdh-fhir-index` command and the Vite plugin index FHIR packages installed with npm |
+| Build-time helpers | `fhir/node`, the `fdh-fhir-index` command and the Vite plugin scan FHIR packages installed with npm or fetched by name, as chunks that are loaded on demand |
 
 ## Level 2: export (`export/`)
 

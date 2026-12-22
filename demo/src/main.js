@@ -12,8 +12,8 @@ import {
 } from 'bpmn-js-properties-panel';
 
 // The extension, wired the way a consumer wires it. The composition root
-// returns one bpmn-js module: the FHIR catalog (bundled offline index of the
-// configured release), the "FHIR mapping" properties-panel group, the FM
+// returns one bpmn-js module: the FHIR catalog (loads and scans the core package
+// of the configured release), the "FHIR mapping" properties-panel group, the FM
 // badges and the generated comments.
 import {
   createDefaultFhirMappingModule,

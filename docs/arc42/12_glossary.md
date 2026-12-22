@@ -21,7 +21,7 @@ _Defines technical and domain terms as they are used in this repository._
 | **Implementation guide (IG)** | A published set of FHIR profiles, extensions and terminology for a use case, distributed as a FHIR package. |
 | **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages.fhir.org`. |
 | **Catalog** | The searchable collection of resource types, profiles and extensions from the loaded packages (`FhirCatalog`). |
-| **Level 1–5** | The level of the FHIR module that lists a resource type, as shown on the front page of the FHIR specification (ADR-0005). Not the maturity level. |
+| **Level 1–5** | The five levels of the front page of the FHIR specification; a resource type gets its level from its resource-list category (ADR-0005). Not the maturity level. |
 | **FMM** | FHIR Maturity Model: a rating from 0 to 5, or normative, of how mature a resource is. Shown as metadata. |
 | **Workflow pattern** | Definition, Request or Event: the pattern of the FHIR Workflow module a resource follows. |
 | **`PlanDefinition`** | FHIR resource that describes a plan as a tree of actions; the proposed centre of the FHIR export (ADR-0003). |

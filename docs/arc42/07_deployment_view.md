@@ -57,13 +57,12 @@ placeholder: the run fails and the deployed site stays as it is. What a maintain
 
 The package runs in the browser of the integrator's application, inside
 bpmn-js. It needs no server. The package loader contacts the configured FHIR
-package registry directly from the browser, and only for packages that are not
-bundled; with the bundled indexes of the R4, R4B and R5 core packages the
-default configuration needs no network at all. The loader relies on
+package registry directly from the browser, once per package and version: the
+compact index is kept in IndexedDB. An application that scans its packages at
+build time needs no registry at runtime. The loader relies on
 `fetch`, `DecompressionStream` and `AbortSignal`, which current browsers and
 Node.js 22 provide. The entry points `…/modeler` and `…/properties-panel` need a
-bundler in the host's build; the on-demand indexes are JavaScript modules that
-import JSON statically, which bundlers and Vite's dev server handle.
+bundler in the host's build.
 
 ## Development environment
 

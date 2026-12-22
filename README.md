@@ -39,8 +39,8 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Programmatic read/write helpers with undo/redo | available |
 | Configuration: FHIR version, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
-| FHIR catalog with bundled offline indexes of FHIR R4, R4B and R5 | available ([reference](extension/src/fhir/README.md)) |
-| Loading FHIR packages from an npm-compatible FHIR registry, in the browser and in Node.js | available |
+| FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
+| Loading from an npm-compatible FHIR registry in the browser, with a persistent cache, or scanning at build time for offline use | available |
 | Properties panel with search over the loaded FHIR packages | available |
 | Filtering by specification level 1–5 and by workflow pattern (definition, request, event) | available |
 | "FM" badge and generated BPMN comments that make mappings visible and printable | available |
@@ -69,7 +69,8 @@ sources without a build step, and has no runtime dependencies.
 ## Quick start
 
 `createDefaultFhirMappingModule()` returns one bpmn-js module with the FHIR
-catalog (FHIR R4, bundled, no network), the **FHIR mapping** group of the
+catalog (FHIR R4, loaded from the FHIR package registry and cached in the
+browser), the **FHIR mapping** group of the
 properties panel, the "FM" badge and the generated comments. Register the
 moddle descriptor next to it:
 

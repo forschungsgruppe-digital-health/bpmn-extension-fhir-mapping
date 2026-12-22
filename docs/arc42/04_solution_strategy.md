@@ -24,7 +24,7 @@ a prerequisite for reading a diagram.
 | A diagram stays interpretable over time | Each mapping pins FHIR version, package name and package version | ADR-0002 |
 | Coexistence with the terminology extension | No package dependency in either direction; the only coupling is the string `annotationRef` | ADR-0002 |
 | Loose coupling between loading, editing and export | Consumers depend on the `FhirCatalog` contract (`search`, `get`, `listPackages`), not on how packages are loaded | `extension/src/core/types.js` |
-| Works without a server and, for the default, without a network | Packages are fetched from the registry in the browser; a compact index of the R4 core is bundled | [ADR-0006](../adr/0006-fhir-package-loading.md) (proposed) |
+| Works without a server, contains no FHIR content | Packages are fetched from the registry in the browser, scanned and cached as compact indexes; for offline use the application scans them at build time | [ADR-0006](../adr/0006-fhir-package-loading.md) (proposed; its bundled index was dropped, issue #59) |
 | Long resource lists are navigable | Classification by front-page module level 1–5 and by workflow pattern; FMM as metadata | [ADR-0005](../adr/0005-level-1-5-module-levels.md) (accepted) |
 | The FHIR export is comparable with published work | Definition-level export: a `Bundle` centred on `PlanDefinition`; one-way; losses are reported | [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) (proposed) |
 | No second source of truth | No `StructureMap` / FML; an optional, experimental `ConceptMap` export | [ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) (proposed) |

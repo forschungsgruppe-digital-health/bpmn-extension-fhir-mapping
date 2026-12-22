@@ -19,7 +19,7 @@ import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-exten
 
 const config = createMappingConfig({
   fhirVersion: '5.0.0',                 // selects hl7.fhir.r5.core
-  kinds: ['resource', 'profile'],       // also offer profiles from the packages
+  kinds: ['resource'],                  // offer resource types only
   includeTypes: ['bpmn:MessageFlow'],
   excludeTypes: ['bpmn:SequenceFlow']
 });
@@ -63,9 +63,8 @@ createMappingConfig({
 });
 ```
 
-The configuration lists the packages a catalog loads when it is created. A FHIR core
-package of R4, R4B or R5 comes from the index bundled with the extension; any other package
-is fetched from the `registry` in the background. Further packages can be added later, in
+The configuration lists the packages a catalog loads and scans when it is created: from the
+indexes your application supplies, from the cache, or from the `registry`. Further packages can be added later, in
 the properties panel or with `catalog.loadPackage()`; see [FHIR packages](/fhir-packages/).
 
 Every mapping records the FHIR version and the package it was selected from
@@ -77,7 +76,7 @@ when the configured default changes later.
 | Kind | What it is | Default |
 | --- | --- | --- |
 | `resource` | A concrete FHIR resource type, such as `Observation` | on |
-| `profile` | A `StructureDefinition` that constrains a resource type, usually from an implementation guide | off |
+| `profile` | A `StructureDefinition` that constrains a resource type, often from an implementation guide | on |
 | `extension` | An extension definition, including cross-version extensions (R5 elements in R4) | off |
 
 ## Where the configuration goes
@@ -89,8 +88,8 @@ one-call setup you pass the overrides once:
 import { createDefaultFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 
 createDefaultFhirMappingModule(
-  { fhirVersion: '4.3.0', kinds: ['resource', 'profile'] },   // createMappingConfig() overrides
-  { showBadges: true, showComments: false }                    // display and catalog options
+  { fhirVersion: '4.3.0', kinds: ['resource', 'extension'] },   // createMappingConfig() overrides
+  { showBadges: true, showComments: false }                      // display and catalog options
 );
 ```
 
@@ -103,6 +102,7 @@ createDefaultFhirMappingModule(
 | `searchDebounceMs` | `200` | Milliseconds the search waits after the last keystroke |
 | `searchLimit` | `50` | Maximum number of search results requested |
 | `catalog` | — | A catalog to use instead of the default one |
+| `cache` | IndexedDB | Where loaded packages are kept; `false` for nowhere, or an object with `get` and `set`. With an own `fetch` nothing is kept unless you pass a cache |
 | `fetch`, `autoLoad`, `indexes`, `onError`, `loadTimeout` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
 
 When you compose the parts yourself, pass the same configuration to both:
@@ -132,7 +132,7 @@ await fhirMapping.setConfig({ fhirVersion: '4.0.1', kinds: ['resource', 'profile
 - **Mappings already in the diagram are not changed.** Each records the FHIR version and
   the package it was created with.
 
-`SUPPORTED_FHIR_VERSIONS` (`4.0.1`, `4.3.0`, `5.0.0`) lists the versions with a bundled index.
+`SUPPORTED_FHIR_VERSIONS` (`4.0.1`, `4.3.0`, `5.0.0`) lists the versions with a known core package.
 With `createFhirMappingModule({ catalog, config })` the service is a plain value; to switch
 there, create the modeler again with another catalog.
 

@@ -22,7 +22,7 @@ repository's demo is built with.
 ## One-call setup in a modeler
 
 `createDefaultFhirMappingModule()` returns one bpmn-js module with everything wired: the
-FHIR catalog with the bundled offline index (FHIR R4 by default), the **FHIR mapping**
+FHIR catalog (FHIR R4 by default), the **FHIR mapping**
 group of the properties panel, the "FM" badge and the generated comments. Register the
 moddle descriptor next to it so that bpmn-js reads and writes `fm:` data as typed objects.
 
@@ -47,7 +47,12 @@ const modeler = new BpmnModeler({
 });
 ```
 
-With the defaults this makes no network request. The first argument takes the same
+With the defaults the browser loads the FHIR R4 core package from `packages.fhir.org` once
+(about 13 MB), scans it for resource types and profiles, and keeps a compact index for the next
+visit. To avoid that request, for example in a restricted network, scan the package when you
+build your application: see [Without a registry in the browser](/fhir-packages/#without-a-registry-in-the-browser).
+
+The first argument takes the same
 overrides as [`createMappingConfig`](/api/functions/createmappingconfig/); the second takes
 display and catalog options:
 
@@ -55,7 +60,7 @@ display and catalog options:
 createDefaultFhirMappingModule(
   {
     fhirVersion: '4.0.1',
-    kinds: ['resource', 'profile', 'extension'],   // also offer profiles and extensions
+    kinds: ['resource', 'profile', 'extension'],   // also offer extensions
     registry: 'https://packages.fhir.org',
     excludeTypes: ['bpmn:SequenceFlow']
   },

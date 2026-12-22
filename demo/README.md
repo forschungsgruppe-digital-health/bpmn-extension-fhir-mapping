@@ -31,10 +31,11 @@ npm run build                    # production build to demo/dist
 
 ### Loading a FHIR package
 
-The catalogs of FHIR R4, R4B and R5 are bundled with the extension; the demo
-works offline. Under **FHIR mapping → FHIR packages** the panel loads a further
-package from the registry <https://packages.fhir.org> into the catalog, in the
-browser. Enter a package name and, optionally, a version (without one the
+The demo loads the core package of the selected FHIR release from the registry
+<https://packages.fhir.org> when it starts and when you select another release
+(13–17 MB each), scans it in the browser and keeps the compact index in the
+browser's IndexedDB, so the next visit needs no download. Under **FHIR mapping →
+FHIR packages** the panel loads a further package in the same way. Enter a package name and, optionally, a version (without one the
 newest release is loaded), for example:
 
 | Package | Version | Content |
@@ -43,7 +44,7 @@ newest release is loaded), for example:
 | `hl7.fhir.uv.subscriptions-backport.r4` | `1.1.0` | R5 subscriptions in R4 (small) |
 | `de.basisprofil.r4` | `1.5.0` | German base profiles |
 
-This is the only request the demo makes. It carries the package name and, as
+These are the only requests the demo makes. They carry the package name and, as
 any web request does, your IP address; no model content is sent. The demo is
 configured for resource types, profiles and extensions
 (`kinds: ['resource', 'profile', 'extension']`).
