@@ -136,6 +136,51 @@ describe('StructureCollector – value sets', () => {
     ], ['too-many', 'too-many-parts', 'chain0'])).toEqual({});
   });
 
+  it('bounds intersections of value sets', () => {
+    const { maxCodes, maxExpansion, maxValueSetParts } = STRUCTURE_LIMITS;
+    const everything = codeSystem('everything', Array.from({ length: maxCodes }, (_, position) => `c${position}`));
+    const whole = { system: `${CS}/everything` };
+    const parts = Array.from({ length: maxValueSetParts - 2 }, (_, position) => valueSet(`part${position}`, { include: [whole] }));
+    const names = parts.map(({ url }) => url);
+
+    // a value set named again changes nothing and costs nothing
+    const collector = new StructureCollector();
+    const repeated = valueSet('repeated', { include: [{ ...whole, valueSet: Array(maxValueSetParts - 1).fill(names[0]) }] });
+    collector.add(typeDefinition('SyntheticThing', [{ path: 'code', type: [{ code: 'code' }], binding: { strength: 'required', valueSet: repeated.url } }]));
+    for (const resource of [everything, parts[0], repeated]) collector.add(resource);
+    expect(collector.finish().valueSets[0].systems[0][1]).toHaveLength(maxCodes);
+    expect(collector.expansion).toBeLessThan(5 * (maxCodes + 1));
+
+    // different ones cost, also when the result stays small
+    const bound = Array.from({ length: 50 }, (_, position) => `bound${position}`);
+    const costly = new StructureCollector();
+    costly.add(typeDefinition('SyntheticThing', bound.map(id => ({
+      path: id, type: [{ code: 'code' }], binding: { strength: 'required', valueSet: `${VS}/${id}` }
+    }))));
+    for (const resource of [everything, ...parts]) costly.add(resource);
+    for (const id of bound) costly.add(valueSet(id, { include: [{ ...whole, concept: [{ code: 'c0' }], valueSet: names }] }));
+    expect(costly.finish().valueSets).toEqual([]);
+    expect(costly.expansion).toBeLessThan(maxExpansion + bound.length * 2 * (maxCodes + 1));
+
+    // the value sets an include names count as parts
+    expect(enumerate([everything, parts[0], valueSet('too-many', {
+      include: [{ ...whole, valueSet: Array(maxValueSetParts).fill(names[0]) }]
+    })], ['too-many'])).toEqual({});
+  });
+
+  it('judges the length of a chain from the value set that is bound', () => {
+    const last = STRUCTURE_LIMITS.maxValueSetDepth + 3;
+    const chain = Array.from({ length: last }, (_, position) => valueSet(`k${position}`, { include: [{ valueSet: [`${VS}/k${position + 1}`] }] }));
+    chain.push(valueSet(`k${last}`, { include: [{ system: 'urn:x', concept: [{ code: 'x' }] }] }));
+    // `a` sorts before the chain, so that part of it is known when `k0` is looked at
+    chain.push(valueSet('a', { include: [{ valueSet: [`${VS}/k4`] }] }));
+    const listed = bound => Object.keys(enumerate(chain, bound));
+    expect(listed(['k3'])).toEqual(['k3']);
+    for (const bound of [['k0'], ['k2'], ['a', 'k0'], ['k0', 'k3'], ['a', 'k0', 'k2', 'k3']]) {
+      expect(listed(bound), bound.join()).toEqual(bound.filter(id => id === 'a' || id === 'k3'));
+    }
+  });
+
   it('is not misled by names that mean something to JavaScript', () => {
     const systems = enumerate([valueSet('proto', { include: [{ system: '__proto__', concept: [{ code: 'constructor' }, { code: '__proto__' }] }] })], ['proto']);
     expect(systems.proto).toEqual([['__proto__', ['constructor', '__proto__']]]);

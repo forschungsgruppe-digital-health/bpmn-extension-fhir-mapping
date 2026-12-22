@@ -62,14 +62,15 @@ export const STRUCTURE_LIMITS = Object.freeze({
   maxElements: 10000,
   /** Codes of one code system or value set; one with more counts as not enumerable. */
   maxCodes: 5000,
-  /** Includes and excludes of one value set; one with more counts as not enumerable. */
+  /** Includes and excludes of one value set and the value sets they name; one with more counts as not enumerable. */
   maxValueSetParts: 500,
-  /** Value sets that include value sets. */
+  /** Value sets that include value sets, counted from the one an element is bound to. */
   maxValueSetDepth: 8,
   /**
-   * Codes handled in all while the value sets of a package are enumerated.
-   * Value sets that include each other can multiply a few bytes; when this is
-   * used up, the remaining ones count as not enumerable. R5 needs about 3,000.
+   * Codes and code systems handled in all while the value sets of a package are
+   * enumerated. Value sets that include or intersect each other can multiply a
+   * few bytes; when this is used up, the remaining ones count as not
+   * enumerable. R5 needs about 3,100.
    */
   maxExpansion: 1000000
 });
@@ -176,7 +177,7 @@ function toPart(part) {
   return {
     system: typeof part?.system === 'string' ? canonical(part.system) : undefined,
     codes: Array.isArray(part?.concept) && part.concept.length ? listCodes(part.concept) ?? null : undefined,
-    valueSets: array(part?.valueSet).map(canonical).filter(Boolean),
+    valueSets: [...new Set(array(part?.valueSet).map(canonical).filter(Boolean))],
     filtered: array(part?.filter).length > 0
   };
 }
@@ -210,6 +211,17 @@ function count(systems) {
 }
 
 /**
+ * The codes of a value set, or `null` when the package does not enumerate them.
+ *
+ * @typedef {object} Expansion
+ * @property {Map<string, string[]> | null} systems - Codes by code system.
+ * @property {number} depth - Value sets below this one, on the longest way down; 0 for one that includes none.
+ */
+
+/** @type {Readonly<Expansion>} */
+const NOT_ENUMERABLE = Object.freeze({ systems: null, depth: 0 });
+
+/**
  * Collects the structural facts of one package while its files are read. Only
  * reduced forms are kept, so the parsed resources can be garbage-collected.
  */
@@ -221,7 +233,7 @@ export class StructureCollector {
     this.valueSets = new Map();
     /** @type {Map<string, string[]>} */
     this.codeSystems = new Map();
-    /** Codes handled so far, see `STRUCTURE_LIMITS.maxExpansion`. */
+    /** Codes and code systems handled so far, see `STRUCTURE_LIMITS.maxExpansion`. */
     this.expansion = 0;
   }
 
@@ -242,7 +254,8 @@ export class StructureCollector {
     if (resource.resourceType === 'ValueSet' && resource.compose && !this.valueSets.has(url)) {
       const include = array(resource.compose.include);
       const exclude = array(resource.compose.exclude);
-      if (include.length + exclude.length > STRUCTURE_LIMITS.maxValueSetParts) return;
+      const size = [...include, ...exclude].reduce((total, part) => total + 1 + array(part?.valueSet).length, 0);
+      if (size > STRUCTURE_LIMITS.maxValueSetParts) return;
       this.valueSets.set(url, { include: include.map(toPart), exclude: exclude.map(toPart) });
     } else if (resource.resourceType === 'CodeSystem' && resource.content === 'complete' && !this.codeSystems.has(url)) {
       const codes = listCodes(resource.concept);
@@ -260,54 +273,87 @@ export class StructureCollector {
   finish() {
     const structures = [...this.structures.values()].sort((a, b) => (a.type < b.type ? -1 : 1));
     const bound = new Set(structures.flatMap(structure => structure.elements.map(row => row[3]).filter(Boolean)));
+    /** @type {Map<string, Expansion>} */
     const expanded = new Map();
     const valueSets = [];
     for (const url of /** @type {string[]} */ ([...bound].sort())) {
-      const systems = this.#expand(url, expanded, 0);
+      const { systems } = this.#expand(url, expanded, 0) || NOT_ENUMERABLE;
       if (systems?.size) valueSets.push({ url, systems: /** @type {Array<[string, string[]]>} */ ([...systems]) });
     }
     return { structures, valueSets };
   }
 
-  /** Codes by system of a value set, or `null` when the package does not enumerate them. */
+  /**
+   * Enumerate a value set, once for all that include it.
+   *
+   * Whether a chain of value sets is too long depends on where it starts, so
+   * that answer is not kept: a value set further down can be fine on its own.
+   *
+   * @param {string} url - Canonical URL of the value set.
+   * @param {Map<string, Expansion>} expanded - What is known already.
+   * @param {number} depth - Value sets above this one.
+   * @returns {Expansion | undefined} The codes; `undefined` when the chain gets too long.
+   */
   #expand(url, expanded, depth) {
-    if (expanded.has(url)) return expanded.get(url);
+    const known = expanded.get(url);
+    if (known) return depth + known.depth > STRUCTURE_LIMITS.maxValueSetDepth ? undefined : known;
+    if (depth > STRUCTURE_LIMITS.maxValueSetDepth) return undefined;
     const definition = this.valueSets.get(url);
-    if (!definition || !definition.include.length || depth > STRUCTURE_LIMITS.maxValueSetDepth) return null;
-    expanded.set(url, null); // a value set that includes itself is not enumerable
+    if (!definition?.include.length) return NOT_ENUMERABLE;
+    expanded.set(url, NOT_ENUMERABLE); // a value set that includes itself is not enumerable
 
+    let below = 0;
+    /** @returns {Map<string, string[]> | null | undefined} */
     const expandAll = parts => {
       const results = [];
       for (const part of parts) {
-        const systems = this.#expandPart(part, expanded, depth);
-        if (!systems) return null;
-        results.push(systems);
+        const expansion = this.#expandPart(part, expanded, depth);
+        if (!expansion?.systems) return expansion?.systems;
+        below = Math.max(below, expansion.depth);
+        results.push(expansion.systems);
       }
       return union(results);
     };
     const included = expandAll(definition.include);
     const excluded = included && expandAll(definition.exclude);
+    if (included === undefined || excluded === undefined) {
+      expanded.delete(url);
+      return undefined;
+    }
     const systems = included && excluded ? select(included, excluded, false) : null;
-    const result = systems && count(systems) <= STRUCTURE_LIMITS.maxCodes ? systems : null;
+    const result = systems && count(systems) <= STRUCTURE_LIMITS.maxCodes ? { systems, depth: below } : NOT_ENUMERABLE;
     expanded.set(url, result);
     return result;
   }
 
+  /** @returns {Expansion | undefined} As `#expand`; `depth` counts the value sets the part names. */
   #expandPart(part, expanded, depth) {
-    if (part.filtered || part.codes === null) return null;
-    let result;
+    if (part.filtered || part.codes === null) return NOT_ENUMERABLE;
+    let systems;
+    let below = 0;
     if (part.system) {
       const codes = part.codes ?? this.codeSystems.get(part.system);
-      if (!codes) return null;
-      result = new Map([[part.system, codes]]);
+      if (!codes) return NOT_ENUMERABLE;
+      systems = new Map([[part.system, codes]]);
     }
     for (const url of part.valueSets) {
-      const systems = this.#expand(url, expanded, depth + 1);
-      if (!systems) return null;
-      result = result ? select(result, systems, true) : systems;
+      const included = this.#expand(url, expanded, depth + 1);
+      if (!included?.systems) return included;
+      below = Math.max(below, included.depth + 1);
+      if (!systems) {
+        systems = included.systems;
+      } else {
+        // Every intersection costs, however few codes are left at the end.
+        if (!this.#spend(systems) || !this.#spend(included.systems)) return NOT_ENUMERABLE;
+        systems = select(systems, included.systems, true);
+      }
     }
-    if (!result) return null;
-    this.expansion += count(result);
-    return this.expansion <= STRUCTURE_LIMITS.maxExpansion ? result : null;
+    return systems && this.#spend(systems) ? { systems, depth: below } : NOT_ENUMERABLE;
+  }
+
+  /** Count what is about to be handled; `false` when the package has used up what it may cause. */
+  #spend(systems) {
+    this.expansion += systems.size + count(systems);
+    return this.expansion <= STRUCTURE_LIMITS.maxExpansion;
   }
 }
