@@ -2,7 +2,7 @@
 
 import { h } from 'preact';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/preact';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMappingConfig } from '../../src/config/mapping-config.js';
 import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
@@ -90,6 +90,13 @@ describe('FHIR mapping properties panel', () => {
     vi.useRealTimers();
     serviceState.current = {};
   });
+
+  // Preact schedules effects with a timer that calls `cancelAnimationFrame`
+  // when it fires (35 ms after the render that queued it). Let the timers of
+  // the last test run out while the jsdom globals still exist; otherwise one
+  // that fires during environment teardown fails the run with a
+  // `ReferenceError` although every test passed.
+  afterAll(() => new Promise(resolve => setTimeout(resolve, 100)));
 
   describe('switches', () => {
     function createSwitchService(eventName, initial) {
