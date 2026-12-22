@@ -23,7 +23,6 @@
  *     - no peerDependencies         (bpmn-js modules should declare bpmn-js etc.)
  *     - no repository.directory     (monorepo provenance)
  *     - no publishConfig.registry   (target registry for `npm publish`)
- *     - a bare import listed in UNDECLARED_PENDING_DECISION below
  *
  * Packages marked `"private": true` (root, demo app) are skipped for the
  * publish-specific rules but still must be ESM.
@@ -42,17 +41,6 @@ const ACCEPTED_NAME = (name) =>
   name.startsWith('bpmn-js-') ||
   name.startsWith('bpmnlint-plugin-');
 
-/**
- * Bare imports that are known to be undeclared and wait for a maintainer
- * decision (AGENTS.md: adding a runtime dependency is "ask first"). They are
- * reported as warnings; every other undeclared import is an error.
- *
- * - htm: imported by src/properties-panel/html.js. It reaches a host only as
- *   a transitive dependency of diagram-js. To be declared as a dependency or
- *   peer dependency, or replaced.
- */
-const UNDECLARED_PENDING_DECISION = new Set(['htm']);
-
 function listSourceFiles(directory) {
   const files = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -67,7 +55,8 @@ function listSourceFiles(directory) {
 function listBareImports(source) {
   const code = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
   const names = new Set();
-  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)(['"])([^'"\n]+)\1/gm;
+  // Static and dynamic imports and `require()`, in any of the three quotes.
+  const pattern = /(?:\bfrom\s*|\b(?:import|require)\s*\(\s*|^\s*import\s*)(['"`])([^'"`\n]+)\1/gm;
   for (const match of code.matchAll(pattern)) {
     const specifier = match[2];
     if (/^(?:\.|\/|node:|virtual:|data:)/.test(specifier)) continue;
@@ -162,9 +151,7 @@ for (const file of files) {
   }
   for (const [name, importers] of undeclared) {
     const where = `imported by ${importers.slice(0, 3).join(', ')}${importers.length > 3 ? ', …' : ''}`;
-    if (UNDECLARED_PENDING_DECISION.has(name))
-      warn(label, `"${name}" is imported but not a declared dependency (decision pending) — ${where}`);
-    else err(label, `"${name}" is imported but neither a dependency nor a peer dependency — ${where}`);
+    err(label, `"${name}" is imported but neither a dependency nor a peer dependency — ${where}`);
   }
 
   if (!pkg.peerDependencies) warn(label, 'no "peerDependencies" (bpmn-js modules should declare them)');

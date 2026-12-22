@@ -12,8 +12,12 @@
  * The default export is the properties-panel module alone, for hosts that
  * provide `fhirMappingServices` themselves.
  *
- * This entry point imports `@bpmn-io/properties-panel`, `bpmn-js-properties-panel`
- * and `htm`; like bpmn-js itself it is meant to be bundled.
+ * This entry point imports `@bpmn-io/properties-panel` and
+ * `bpmn-js-properties-panel`, both peer dependencies; like bpmn-js itself it is
+ * meant to be bundled. Its components are plain `h()` calls on the Preact copy
+ * that `@bpmn-io/properties-panel` ships (`@bpmn-io/properties-panel/preact`),
+ * the copy the panel renders with and the hooks come from, so there is no
+ * template library and no second Preact.
  *
  * @module properties-panel
  */

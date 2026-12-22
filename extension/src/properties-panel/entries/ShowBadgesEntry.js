@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { ToggleSwitchEntry } from '@bpmn-io/properties-panel';
 import { useService } from 'bpmn-js-properties-panel';
@@ -35,12 +35,12 @@ export function ShowBadgesEntry(props) {
     return null;
   }
 
-  return html`<${ToggleSwitchEntry}
-    id=${id}
-    element=${element}
-    label=${translate('Show FM badges')}
-    inline=${true}
-    getValue=${() => badgeRenderer.isVisible()}
-    setValue=${(value) => badgeRenderer.setVisible(value)}
-  />`;
+  return h(ToggleSwitchEntry, {
+    id,
+    element,
+    label: translate('Show FM badges'),
+    inline: true,
+    getValue: () => badgeRenderer.isVisible(),
+    setValue: (value) => badgeRenderer.setVisible(value)
+  });
 }
