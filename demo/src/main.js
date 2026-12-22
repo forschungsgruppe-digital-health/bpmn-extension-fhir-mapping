@@ -35,7 +35,7 @@ import medicalTerminologyModdle from '../../extension/test/fixtures/medical-term
 
 import { showExport } from './export-dialog.js';
 import { connectFhirVersions, describeVersion } from './fhir-versions.js';
-import { fitDiagram } from './fit-diagram.js';
+import { connectDiagramFit } from './fit-diagram.js';
 import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
 import referralPathway from '../../examples/valid/referral-pathway.bpmn?raw';
 import labOrder from '../../examples/valid/lab-order.bpmn?raw';
@@ -97,6 +97,7 @@ const fhirMapping = modeler.get('fhirMappingServices');
 const badges = modeler.get('fhirMappingBadgeRenderer');
 const comments = modeler.get('fhirMappingCommentVisibility');
 
+const fitDiagram = connectDiagramFit(modeler);
 const versionControls = connectFhirVersions({ services: fhirMapping, eventBus, setStatus });
 
 let fileName = 'diagram.bpmn';
@@ -106,7 +107,7 @@ let fileName = 'diagram.bpmn';
 async function openDiagram(xml, name) {
   try {
     const { warnings } = xml === undefined ? await modeler.createDiagram() : await modeler.importXML(xml);
-    fitDiagram(modeler);
+    fitDiagram();
     fileName = name;
     setStatus(warnings.length
       ? `Opened ${name} with ${warnings.length} import warning(s); see the browser console.`
