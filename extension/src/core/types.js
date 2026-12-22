@@ -276,6 +276,10 @@
  *   makes no request of its own. Rejects with a `FhirPackageError` of kind
  *   `missing-package` that names the core package in `packageName` and
  *   `packageVersion` when the catalog has none for the release.
+ * @property {(type: string, options?: { fhirVersion?: string, signal?: AbortSignal }) => Promise<FhirTypeFacts | undefined>} [getTypeFacts]
+ *   What the packages of a FHIR release say about one type: the core package,
+ *   else another package the catalog holds for the release. `undefined` when
+ *   none defines the type. Waits like `getReleaseFacts` and makes no request.
  * @category Core types
  */
 
@@ -374,14 +378,15 @@
  */
 
 /**
- * A resource type or complex data type of a FHIR release.
+ * A resource type or complex data type, as a FHIR package defines it.
  *
  * @typedef {object} FhirTypeFacts - Facts about one type.
  * @property {string} name - Type name.
  * @property {'resource'|'complex-type'} kind - What the type is.
  * @property {boolean} abstract - `true` for a type without instances of its own.
  * @property {ReadonlyArray<FhirElementFacts>} elements - Every element below the
- *   type, at any depth, in the order of the snapshot.
+ *   type, at any depth, in the order of the snapshot; empty when the
+ *   definition has no snapshot.
  * @property {string|null} workflowPattern - The first of
  *   `workflowPatterns`; `null` when the type follows none.
  * @property {ReadonlyArray<string>} workflowPatterns - Workflow patterns of a

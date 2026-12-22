@@ -23,7 +23,7 @@ describe('cross-version extension URLs', () => {
     });
     expect(parseCrossVersionExtensionUrl(`${LINK_ID}|0.1.0`)?.path).toBe('PlanDefinition.action.linkId');
     expect(parseCrossVersionExtensionUrl('http://hl7.org/fhir/3.0/StructureDefinition/extension-Patient.animal'))
-      .toMatchObject({ sourceVersion: '3.0', sourceRelease: 'STU3', resourceType: 'Patient' });
+      .toEqual({ kind: 'extension', sourceVersion: '3.0', path: 'Patient.animal', resourceType: 'Patient' });
     expect(parseCrossVersionExtensionUrl('http://hl7.org/fhir/4.3/StructureDefinition/extension-Evidence.variableDefinition'))
       .toMatchObject({ sourceRelease: 'R4B' });
   });

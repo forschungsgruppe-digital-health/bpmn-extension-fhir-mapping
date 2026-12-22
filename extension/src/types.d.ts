@@ -231,6 +231,11 @@ export interface FhirCatalog {
    * `missing-package` when the catalog has no core package of the release.
    */
   getReleaseFacts?(fhirVersion?: string, options?: { signal?: AbortSignal }): Promise<FhirReleaseFacts>;
+  /**
+   * What the packages of a FHIR release say about one type: the core package, else another
+   * package the catalog holds for the release. `undefined` when none defines the type.
+   */
+  getTypeFacts?(type: string, options?: { fhirVersion?: string; signal?: AbortSignal }): Promise<FhirTypeFacts | undefined>;
 }
 
 // ─── Loading of FHIR packages ───────────────────────────────
@@ -297,12 +302,12 @@ export interface FhirReleaseFacts {
   getXmlElements(parent: string): ReadonlyMap<string, string> | undefined;
 }
 
-/** A resource type or complex data type of a FHIR release. */
+/** A resource type or complex data type, as a FHIR package defines it. */
 export interface FhirTypeFacts {
   readonly name: string;
   readonly kind: 'resource' | 'complex-type';
   readonly abstract: boolean;
-  /** Every element below the type, at any depth, in snapshot order. */
+  /** Every element below the type, at any depth, in snapshot order; empty when the definition has no snapshot. */
   readonly elements: ReadonlyArray<FhirElementFacts>;
   readonly workflowPattern: FhirWorkflowPattern | null;
   readonly workflowPatterns: ReadonlyArray<FhirWorkflowPattern>;
@@ -505,7 +510,7 @@ export type WorkflowPattern = 'definition' | 'request' | 'event' | null;
 /** Options of the FHIR export. */
 export interface FhirExportOptions {
   /** Catalog that holds the core package of the release to write; the export waits for it. */
-  catalog: Pick<FhirCatalog, 'get' | 'getReleaseFacts'>;
+  catalog: Pick<FhirCatalog, 'get' | 'getReleaseFacts' | 'getTypeFacts'>;
   /** The release to write in any spelling (`R4`, `4.0.1`); the default version of the catalog when omitted. R5 is experimental. */
   fhirVersion?: string;
   /** Workflow pattern lookup; takes precedence over the FHIR packages. `undefined` falls through. */

@@ -54,6 +54,8 @@ import { getFhirReleaseKey, getFhirVersionOfCorePackage, normalizeFhirVersion } 
  * @property {() => FhirCatalogPackage[]} list - The packages held, by FHIR version and, within one, in precedence order.
  * @property {(accept: (index: FhirPackageIndex) => boolean) => FhirPackageIndex | undefined} findIndex -
  *   The first package index, in precedence order, that `accept` approves of.
+ * @property {(type: string, version: string) => FhirPackageIndex | undefined} findDefining -
+ *   The first package index, in precedence order, that defines a resource type for a FHIR version.
  * @property {(query: FhirCatalogQuery, versions: ReadonlyArray<string>) => { entries: FhirCatalogMatch[], total: number }} search
  *   Finds entries of these FHIR versions.
  * @property {(query: FhirCatalogQuery, versions: ReadonlyArray<string>) => FhirCatalogFacets} facets
@@ -188,6 +190,13 @@ export function createCatalogStore({ fhirVersion: assumed, kinds: defaultKinds, 
 
     findIndex(accept) {
       return sorted().map(held => held.index).find(accept);
+    },
+
+    findDefining(type, version) {
+      const release = getFhirReleaseKey(version);
+      return sorted().map(held => held.index).find(index => index.definitions.some(definition =>
+        definition.kind === 'resource' && definition.type === type
+          && getFhirReleaseKey(getDefinitionVersion(definition, index, assumed)) === release));
     },
 
     list() {

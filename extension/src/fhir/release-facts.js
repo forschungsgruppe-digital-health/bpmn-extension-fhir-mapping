@@ -1,6 +1,6 @@
 /**
- * What the core package of a FHIR release says about its types, in a form
- * that is convenient to ask.
+ * What a FHIR package says about the types it defines, in a form that is
+ * convenient to ask. For a whole FHIR release that is its core package.
  *
  * The export writes FHIR resources and must know how the target release builds
  * them: whether an element exists, in which order elements are written, which
@@ -39,6 +39,19 @@ export function describesFhirRelease(index) {
   return index.structures.length > 0 && index.definitions.some(definition => definition.kind === 'resource');
 }
 
+/**
+ * Test whether an index is that of a FHIR core package, whatever its name.
+ * Other packages can define resource types, too, but only the core package
+ * defines the type that all of them are based on.
+ *
+ * @param {FhirPackageIndex} index - Package index.
+ * @returns {boolean} `true` for a FHIR core package.
+ */
+export function isFhirCoreIndex(index) {
+  return describesFhirRelease(index)
+    && index.structures.some(({ type, kind }) => type === 'Resource' && kind === 'resource');
+}
+
 function capitalise(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -61,6 +74,15 @@ function decodeRow(type, /** @type {FhirElementRow} */ row, bindings) {
   return Object.freeze(element);
 }
 
+function refuseChange() {
+  throw new TypeError('What a FHIR package states is read-only.');
+}
+
+/** `Object.freeze()` alone does not protect the entries of a Map. */
+function freezeMap(map) {
+  return Object.freeze(Object.assign(map, { set: refuseChange, delete: refuseChange, clear: refuseChange }));
+}
+
 /** The children of `parent` as FHIR XML writes them, from elements in snapshot order. */
 function toXmlElements(parent, elements) {
   const prefix = `${parent}.`;
@@ -78,7 +100,69 @@ function toXmlElements(parent, elements) {
       children.set(key, element.attribute ? '@' : INLINE_TYPES.includes(code) ? element.path : code);
     }
   }
-  return children.size ? children : undefined;
+  return children.size ? freezeMap(children) : undefined;
+}
+
+/**
+ * The types of a package index, decoded on first use.
+ *
+ * @typedef {object} PackageTypes
+ * @property {ReadonlyArray<string>} resourceTypes - Names of the resource types, sorted.
+ * @property {(name: string) => FhirTypeFacts | undefined} getType - A type the package defines.
+ */
+
+/** @type {WeakMap<FhirPackageIndex, PackageTypes>} */
+const packageTypes = new WeakMap();
+
+/** @returns {PackageTypes} The types of an index, decoded once for all that ask. */
+function readTypes(/** @type {FhirPackageIndex} */ index) {
+  let known = packageTypes.get(index);
+  if (known) return known;
+
+  const structures = new Map(index.structures.map(structure => [structure.type, structure]));
+  const definitions = new Map(index.definitions
+    .filter(definition => definition.kind === 'resource')
+    .map(definition => [definition.type, definition]));
+  const bindings = new Map(index.valueSets.map(({ url, systems }) => [url, {
+    codes: Object.freeze([...new Set(systems.flatMap(([, codes]) => codes))]),
+    systems: Object.freeze(systems.map(([system, codes]) => Object.freeze({ system, codes: Object.freeze([...codes]) })))
+  }]));
+  /** @type {Map<string, FhirTypeFacts>} */
+  const types = new Map();
+
+  known = {
+    resourceTypes: Object.freeze([...definitions.keys()].sort()),
+    getType(name) {
+      const structure = structures.get(name);
+      const definition = definitions.get(name);
+      if (!types.has(name) && (structure || definition)) {
+        types.set(name, Object.freeze({
+          name,
+          kind: structure?.kind ?? 'resource',
+          abstract: structure?.abstract === true,
+          // a definition without snapshot has no structure
+          elements: Object.freeze((structure?.elements || []).map(row => decodeRow(name, row, bindings))),
+          workflowPattern: definition?.workflowPatterns?.[0] ?? null,
+          workflowPatterns: Object.freeze([...(definition?.workflowPatterns || [])]),
+          ...(definition?.category ? { category: definition.category } : {})
+        }));
+      }
+      return types.get(name);
+    }
+  };
+  packageTypes.set(index, known);
+  return known;
+}
+
+/**
+ * What any package says about a type it defines.
+ *
+ * @param {FhirPackageIndex} index - Package index.
+ * @param {string} name - Type name.
+ * @returns {FhirTypeFacts | undefined} The facts; `undefined` when the package does not define the type.
+ */
+export function getPackageType(index, name) {
+  return readTypes(index).getType(name);
 }
 
 /**
@@ -109,44 +193,17 @@ export function createFhirReleaseFacts(index) {
       { kind: 'missing-package', packageName: index.name, packageVersion: index.version }
     );
   }
-  const structures = new Map(index.structures.map(structure => [structure.type, structure]));
-  const definitions = new Map(index.definitions
-    .filter(definition => definition.kind === 'resource' && structures.has(definition.type))
-    .map(definition => [definition.type, definition]));
-  const bindings = new Map(index.valueSets.map(({ url, systems }) => [url, {
-    codes: Object.freeze([...new Set(systems.flatMap(([, codes]) => codes))]),
-    systems: Object.freeze(systems.map(([system, codes]) => Object.freeze({ system, codes: Object.freeze([...codes]) })))
-  }]));
-
-  /** @type {Map<string, FhirTypeFacts | undefined>} */
-  const types = new Map();
+  const { resourceTypes, getType } = readTypes(index);
   /** @type {Map<string, Map<string, FhirElementFacts>>} */
   const elementsByPath = new Map();
   const xmlElements = new Map();
-
-  function getType(name) {
-    if (!types.has(name)) {
-      const structure = structures.get(name);
-      const definition = definitions.get(name);
-      types.set(name, structure && Object.freeze({
-        name,
-        kind: structure.kind,
-        abstract: structure.abstract === true,
-        elements: Object.freeze(structure.elements.map(row => decodeRow(name, row, bindings))),
-        workflowPattern: definition?.workflowPatterns?.[0] ?? null,
-        workflowPatterns: Object.freeze([...(definition?.workflowPatterns || [])]),
-        ...(definition?.category ? { category: definition.category } : {})
-      }));
-    }
-    return types.get(name);
-  }
 
   const typeOf = path => (typeof path === 'string' ? getType(path.split('.')[0]) : undefined);
 
   return Object.freeze({
     fhirVersion: normalizeFhirVersion(index.fhirVersion) || getFhirVersionOfCorePackage(index.name) || '',
     package: Object.freeze({ name: index.name, version: index.version }),
-    resourceTypes: Object.freeze([...definitions.keys()].sort()),
+    resourceTypes,
     getType,
     getElement(path) {
       const type = typeOf(path);

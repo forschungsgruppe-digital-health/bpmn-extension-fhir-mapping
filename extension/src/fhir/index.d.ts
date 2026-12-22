@@ -18,6 +18,7 @@ import type {
   FhirPackageCache,
   FhirPackageRef,
   FhirReleaseFacts,
+  FhirTypeFacts,
   FhirWorkflowPattern
 } from '../types.d.ts';
 
@@ -258,6 +259,7 @@ export interface FhirPackageCatalog extends FhirCatalog {
   subscribe(listener: (state: FhirCatalogLoadState) => void): () => void;
   retry(): Promise<FhirCatalogLoadState>;
   getReleaseFacts(fhirVersion?: string, options?: { signal?: AbortSignal }): Promise<FhirReleaseFacts>;
+  getTypeFacts(type: string, options?: { fhirVersion?: string; signal?: AbortSignal }): Promise<FhirTypeFacts | undefined>;
   addPackage(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[] }): FhirCatalogPackage;
   loadPackage(
     reference: { name: string; version?: string } | string,

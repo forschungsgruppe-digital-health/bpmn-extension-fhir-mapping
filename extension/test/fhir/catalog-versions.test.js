@@ -278,7 +278,7 @@ describe('packages of a FHIR version that is not active', () => {
 
     // … and for one nobody has listed
     catalog.addPackage(guide('6.0.0-ballot2', 'example.future'));
-    expect(catalog.getLoadState().versions.at(-1)).toEqual({ fhirVersion: '6.0.0-ballot2', release: 'R6', active: false, status: 'ready' });
+    expect(catalog.getLoadState().versions.at(-1)).toEqual({ fhirVersion: '6.0.0-ballot2', active: false, status: 'ready' });
     await catalog.setFhirVersions(['R4', '6.0.0-ballot2']);
     expect(versionsOf((await catalog.search({ text: 'SyntheticTask' })).entries[0])).toEqual(['6.0.0-ballot2']);
   });

@@ -185,7 +185,7 @@ describe('countFacets', () => {
   it('offers the versions even when there is nothing yet', () => {
     expect(countFacets([], {}, ['4.0.1', '3.0.2', '7.0.0'])).toEqual({
       total: 0, kinds: [], categories: [], workflowPatterns: [], maturities: [], standardsStatuses: [], types: [], packages: [],
-      fhirVersions: [{ value: '4.0.1', label: 'R4', count: 0 }, { value: '3.0.2', label: 'STU3', count: 0 }, { value: '7.0.0', count: 0 }]
+      fhirVersions: [{ value: '4.0.1', label: 'R4', count: 0 }, { value: '3.0.2', count: 0 }, { value: '7.0.0', count: 0 }]
     });
   });
 });

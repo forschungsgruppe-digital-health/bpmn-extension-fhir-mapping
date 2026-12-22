@@ -140,6 +140,16 @@ describe('createFhirReleaseFacts', () => {
     }
   });
 
+  it('refuses changes to the XML children, which every catalog with this index shares', () => {
+    const children = r4.getXmlElements('Bundle');
+    const before = [...children];
+    for (const change of [() => children.delete('type'), () => children.set('x', '@'), () => children.clear()]) {
+      expect(change).toThrow(TypeError);
+    }
+    expect([...r4.getXmlElements('Bundle')]).toEqual(before);
+    expect(Object.isFrozen(children)).toBe(true);
+  });
+
   it('rejects an index that does not describe a release', () => {
     const guide = createFhirPackageIndex(SYNTHETIC_IG, syntheticIgResources());
     expect(describesFhirRelease(guide)).toBe(false);

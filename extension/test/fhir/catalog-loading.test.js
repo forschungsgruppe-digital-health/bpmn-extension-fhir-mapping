@@ -264,6 +264,20 @@ describe('getReleaseFacts', () => {
     expect((await catalog.getReleaseFacts()).getType('Task').workflowPattern).toBe('request');
   });
 
+  it('takes only a core package for one, also for a release nobody has listed', async () => {
+    const own = createFhirPackageIndex({ name: 'aaa.example.vet', version: '1.0.0', fhirVersions: ['7.0.0'] }, [
+      typeDefinition('VetVisit', [{ path: 'note' }], { fhirVersion: '7.0.0' })
+    ]);
+    const catalog = createFixtureCatalog({ indexes: [own] });
+    catalog.addPackage(own);
+    await catalog.setFhirVersions(['7.0.0']);
+    await expect(catalog.getReleaseFacts('7.0.0')).rejects.toMatchObject({ kind: 'missing-package' });
+    expect((await catalog.getTypeFacts('VetVisit')).elements.map(({ path }) => path)).toEqual(['VetVisit.note']);
+
+    catalog.addPackage({ ...readCoreIndex('R5'), name: 'hl7.fhir.r7.core', version: '7.0.0', fhirVersion: '7.0.0' });
+    expect((await catalog.getReleaseFacts('7.0.0')).package.name).toBe('hl7.fhir.r7.core');
+  });
+
   it('says which package is missing, why, and what to do', async () => {
     const catalog = createFhirCatalog({ fetch: fakeRegistry({ [CORE_URL]: 503 }).fetch });
     await expect(catalog.getReleaseFacts()).rejects.toMatchObject({
@@ -312,5 +326,36 @@ describe('getReleaseFacts', () => {
     await expect(reserved).rejects.toMatchObject({ kind: 'aborted' });
     await expect(waiting).rejects.toMatchObject({ kind: 'aborted' });
     await expect(other.getReleaseFacts('R5', { signal: controller.signal })).rejects.toMatchObject({ kind: 'aborted' });
+  });
+});
+
+describe('getTypeFacts', () => {
+  const own = createFhirPackageIndex({ name: 'aaa.example.vet', version: '1.0.0', fhirVersions: ['4.0.1'] }, [
+    typeDefinition('VetVisit', [{ path: 'note' }], { workflow: 'Event' }),
+    typeDefinition('VetRitual', [], { snapshot: undefined }),
+    typeDefinition('Observation', [{ path: 'wrong' }])
+  ]);
+
+  it('asks the core package first, then the other packages of the release', async () => {
+    const catalog = createFixtureCatalog({ config: { packages: ['aaa.example.vet@1.0.0', 'hl7.fhir.r4.core@4.0.1'] }, indexes: [own] });
+    expect(await catalog.getTypeFacts('Observation')).toBe((await catalog.getReleaseFacts()).getType('Observation'));
+    expect(await catalog.getTypeFacts('Coding')).toMatchObject({ kind: 'complex-type' });
+    const visit = await catalog.getTypeFacts('VetVisit');
+    expect(visit).toMatchObject({ name: 'VetVisit', kind: 'resource', workflowPattern: 'event', elements: [{ path: 'VetVisit.note' }] });
+    expect(await catalog.getTypeFacts('VetVisit', { fhirVersion: '4.0' })).toBe(visit);
+    expect(Object.isFrozen(visit)).toBe(true);
+    // a definition without snapshot says that the type exists, but not how it is built
+    expect(await catalog.getTypeFacts('VetRitual')).toMatchObject({ kind: 'resource', elements: [], workflowPattern: null });
+    for (const [type, fhirVersion] of [['VetVisit', 'R5'], ['Nonexistent', 'R4'], ['constructor', 'R4']]) {
+      expect(await catalog.getTypeFacts(type, { fhirVersion })).toBeUndefined();
+    }
+  });
+
+  it('does without a core package, and rejects only what the caller did wrong or gave up', async () => {
+    const catalog = createFhirCatalog({ fetch: noNetwork, autoLoad: false, indexes: [own] });
+    expect(await catalog.getTypeFacts('VetVisit')).toMatchObject({ name: 'VetVisit' });
+    expect(await catalog.getTypeFacts('Patient')).toBeUndefined();
+    await expect(catalog.getTypeFacts('Patient', { fhirVersion: 'nonsense' })).rejects.toMatchObject({ kind: 'argument' });
+    await expect(catalog.getTypeFacts('Patient', { signal: AbortSignal.abort() })).rejects.toMatchObject({ kind: 'aborted' });
   });
 });

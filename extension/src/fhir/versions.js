@@ -31,9 +31,6 @@ const RELEASES = /** @type {Array<FhirRelease & { series: string[] }>} */ ([
   { release: 'R5', fhirVersion: '5.0.0', corePackage: 'hl7.fhir.r5.core', specUrl: 'https://hl7.org/fhir/R5/', series: ['5.0'] }
 ]);
 
-/** Labels of releases without a known core package, by major.minor; for display only. */
-const OTHER_LABELS = { __proto__: null, '1.0': 'DSTU2', '3.0': 'STU3', '6.0': 'R6' };
-
 const VERSION_PATTERN = /^(\d+\.\d+)(\.\d+(?:-[0-9A-Za-z.-]+)?)?$/;
 
 /**
@@ -59,8 +56,8 @@ export const SUPPORTED_FHIR_VERSIONS = Object.freeze(FHIR_RELEASES.map(release =
  *
  * Every spelling of a supported release gives the version of that release:
  * the label in any case (`R4`, `r4b`), major.minor (`4.0`), any patch or
- * ballot version (`4.0.0`, `5.0.0-ballot`). A full version of another release
- * (`3.0.2`) is returned as it is.
+ * ballot version (`4.0.0`, `5.0.0-ballot`). Another release has no label and no
+ * short form here: its full version (`3.0.2`, `6.0.0-ballot3`) is returned as it is.
  *
  * @param {unknown} value - Version or release label.
  * @returns {string | undefined} The full version, or `undefined` when the value names no FHIR version.
@@ -92,7 +89,11 @@ export function normalizeFhirVersion(value) {
 export function normalizeFhirVersions(values, name = 'fhirVersions') {
   const versions = Array.isArray(values) ? values.map(normalizeFhirVersion) : [];
   if (!versions.length || versions.includes(undefined)) {
-    throw new TypeError(`${name} must be a non-empty array of FHIR versions such as "4.0.1" or "R4".`);
+    const labels = RELEASES.map(({ release }) => release).join(', ');
+    throw new TypeError(
+      `${name} must be a non-empty array of FHIR versions such as "4.0.1" or "R4". `
+        + `A release other than ${labels} needs its full version, for example "6.0.0-ballot3".`
+    );
   }
   return /** @type {string[]} */ (versions)
     .filter((version, position) => versions.findIndex(other => isSameFhirRelease(other, version)) === position);
@@ -124,14 +125,15 @@ export function isSameFhirRelease(a, b) {
 
 /**
  * Release label of a FHIR version: `R4` for `4.0.1`, `R4B` for `4.3.0`,
- * `R5` for `5.0.0`; also `STU3`, `DSTU2` and `R6`.
+ * `R5` for `5.0.0`.
  *
  * @param {string} fhirVersion - Version in any spelling accepted by {@link normalizeFhirVersion}.
- * @returns {string | undefined} The release label, or `undefined` when unknown.
+ * @returns {string | undefined} The label, which {@link normalizeFhirVersion} accepts as well;
+ *   `undefined` for a release that is not in {@link FHIR_RELEASES}: show its version number.
  * @category FHIR packages
  */
 export function getFhirReleaseLabel(fhirVersion) {
-  return getFhirRelease(fhirVersion)?.release ?? OTHER_LABELS[getFhirReleaseKey(fhirVersion)];
+  return getFhirRelease(fhirVersion)?.release;
 }
 
 /**

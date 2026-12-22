@@ -248,7 +248,7 @@ export function typeDefinition(type, elements, overrides = {}) {
   return resourceDefinition(type, {
     snapshot: {
       element: [
-        { id: type, path: type, max: '*' },
+        { id: type, path: type, max: '*', ...(overrides.workflow && { mapping: [{ identity: 'workflow', map: overrides.workflow }] }) },
         ...elements.map(element => ({ max: '1', ...element, id: `${type}.${element.path}`, path: `${type}.${element.path}` }))
       ]
     },

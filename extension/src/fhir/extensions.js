@@ -52,7 +52,8 @@ const ELEMENT_PATH = /^[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*(?:\[x\])?)*$/;
  * @typedef {object} CrossVersionReference - Parts of a cross-version extension or profile URL.
  * @property {'extension'|'profile'} kind - `extension` for an element, `profile` for a whole resource type.
  * @property {string} sourceVersion - Major.minor of the release that defines the content, for example `5.0`.
- * @property {string} [sourceRelease] - Release label of that version, for example `R5`.
+ * @property {string} [sourceRelease] - Release label of that version, for example `R5`;
+ *   absent for a release that is not in `FHIR_RELEASES`.
  * @property {string} path - Element path (`PlanDefinition.action.linkId`) or, for a profile, the resource type.
  * @property {string} resourceType - First segment of the path.
  * @category FHIR extensions

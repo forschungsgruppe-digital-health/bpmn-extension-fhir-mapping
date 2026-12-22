@@ -11,7 +11,7 @@ import { createCatalogStore } from './catalog-store.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { assertFhirPackageIndex } from './package.js';
 import { createSourceResolver, isIndexReference, registrySource, suppliedSource } from './package-sources.js';
-import { createFhirReleaseFacts, describesFhirRelease } from './release-facts.js';
+import { createFhirReleaseFacts, getPackageType, isFhirCoreIndex } from './release-facts.js';
 import {
   SUPPORTED_FHIR_VERSIONS,
   getFhirRelease,
@@ -34,6 +34,7 @@ import {
 /** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('../core/types.js').FhirPackageRef} FhirPackageRef */
 /** @typedef {import('../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
+/** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
 /** @typedef {import('./package-sources.js').FhirPackageIndexReference} FhirPackageIndexReference */
 /** @typedef {import('./package-sources.js').ResolvedPackageSource} ResolvedPackageSource */
@@ -87,6 +88,11 @@ import {
  *   {@link createFhirReleaseFacts}. The release does not have to be active.
  *   Rejects with kind `missing-package` when neither the catalog nor the
  *   supplied indexes hold that core package.
+ * @property {(type: string, options?: { fhirVersion?: string, signal?: AbortSignal }) => Promise<FhirTypeFacts | undefined>} getTypeFacts
+ *   What the packages of a FHIR release — by default the first active one — say
+ *   about a type. The core package answers first, then the other packages the
+ *   catalog holds for the release, which can define resource types of their
+ *   own. `undefined` when none of them defines the type.
  * @property {(index: FhirPackageIndex, options?: { kinds?: FhirCatalogKind[] }) => FhirCatalogPackage} addPackage
  *   Adds a package index that is at hand, replacing a package of the same name.
  * @property {(reference: { name: string, version?: string } | string, options?: { kinds?: FhirCatalogKind[], signal?: AbortSignal }) => Promise<FhirCatalogPackage>} loadPackage
@@ -438,8 +444,42 @@ export function createFhirCatalog(options = {}) {
   // ─── Release facts ────────────────────────────────────────
   /** The package held by the catalog that describes a FHIR release. */
   function findHeld(fhirVersion, corePackage) {
-    return store.findIndex(index => (corePackage ? index.name === corePackage : describesFhirRelease(index))
+    return store.findIndex(index => (corePackage ? index.name === corePackage : isFhirCoreIndex(index))
       && isSameFhirRelease(index.fhirVersion || config.fhirVersion, fhirVersion));
+  }
+
+  function assertVersion(fhirVersion, caller) {
+    const version = normalizeFhirVersion(fhirVersion);
+    if (!version) {
+      throw new FhirPackageError(`${caller} expects a FHIR version such as "4.0.1" or "R4".`, { kind: 'argument' });
+    }
+    return version;
+  }
+
+  async function getReleaseFacts(fhirVersion = active[0], { signal } = {}) {
+    const version = assertVersion(fhirVersion, 'getReleaseFacts');
+    await settled(signal, [version]);
+    const release = getFhirRelease(version);
+    const held = findHeld(version, release?.corePackage);
+    if (held) return toReleaseFacts(held);
+
+    let cause = tracked.find(pkg => pkg.reference.name === release?.corePackage)?.error;
+    const reserved = release && supplied({ name: release.corePackage });
+    if (reserved && !cause) {
+      try {
+        return toReleaseFacts(await untilAborted(reserved.load(), signal, cancelled));
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        cause = error;
+      }
+    }
+    const name = release && `${release.corePackage}@${release.fhirVersion}`;
+    throw new FhirPackageError(
+      `${name ? `The FHIR core package ${name}` : `A core package of FHIR ${version}`} is needed, but the catalog does not hold it.`
+        + `${cause ? ` Loading it failed: ${cause.message}` : ''}`
+        + `${name ? ` Load it with catalog.loadPackage('${name}').` : ''}`,
+      { kind: 'missing-package', packageName: release?.corePackage, packageVersion: release?.fhirVersion, cause }
+    );
   }
 
   return {
@@ -513,33 +553,18 @@ export function createFhirCatalog(options = {}) {
       return state;
     },
 
-    async getReleaseFacts(fhirVersion = active[0], { signal } = {}) {
-      const version = normalizeFhirVersion(fhirVersion);
-      if (!version) {
-        throw new FhirPackageError('getReleaseFacts expects a FHIR version such as "4.0.1" or "R4".', { kind: 'argument' });
-      }
-      await settled(signal, [version]);
-      const release = getFhirRelease(version);
-      const held = findHeld(version, release?.corePackage);
-      if (held) return toReleaseFacts(held);
+    getReleaseFacts,
 
-      let cause = tracked.find(pkg => pkg.reference.name === release?.corePackage)?.error;
-      const reserved = release && supplied({ name: release.corePackage });
-      if (reserved && !cause) {
-        try {
-          return toReleaseFacts(await untilAborted(reserved.load(), signal, cancelled));
-        } catch (error) {
-          if (signal?.aborted) throw error;
-          cause = error;
-        }
-      }
-      const name = release && `${release.corePackage}@${release.fhirVersion}`;
-      throw new FhirPackageError(
-        `${name ? `The FHIR core package ${name}` : `A core package of FHIR ${version}`} is needed, but the catalog does not hold it.`
-          + `${cause ? ` Loading it failed: ${cause.message}` : ''}`
-          + `${name ? ` Load it with catalog.loadPackage('${name}').` : ''}`,
-        { kind: 'missing-package', packageName: release?.corePackage, packageVersion: release?.fhirVersion, cause }
-      );
+    async getTypeFacts(type, { fhirVersion = active[0], signal } = {}) {
+      const version = assertVersion(fhirVersion, 'getTypeFacts');
+      const core = await getReleaseFacts(version, { signal }).catch(error => {
+        if (error.kind !== 'missing-package') throw error;
+        return undefined;
+      });
+      const known = core?.getType(type);
+      if (known) return known;
+      const index = store.findDefining(type, version);
+      return index && getPackageType(index, type);
     },
 
     addPackage(index, addOptions = {}) {
