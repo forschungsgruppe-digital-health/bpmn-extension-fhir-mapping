@@ -15,17 +15,17 @@ import { isGeneratedComment } from './generated-comment.js';
  *
  * The behaviour reads `state.visible` and steps aside while `state.syncing`
  * is set, that is while the comments are changed by this extension itself.
+ * It decides when a comment is due and changes the diagram through the
+ * factory only.
  *
  * @param {object} eventBus - The `eventBus` service.
  * @param {object} deps - Collaborators.
  * @param {object} deps.elementRegistry - The `elementRegistry` service.
- * @param {object} [deps.modeling] - The `modeling` service; missing in a viewer.
  * @param {object} deps.state - The shared `GeneratedCommentState`.
  * @param {object} deps.comments - The `GeneratedCommentFactory`.
  */
-export default function GeneratedCommentBehavior(eventBus, { elementRegistry, modeling, state, comments }) {
+export default function GeneratedCommentBehavior(eventBus, { elementRegistry, state, comments }) {
   this._elementRegistry = elementRegistry;
-  this._modeling = modeling;
   this._state = state;
   this._comments = comments;
   // nesting depth of the running command, and what it created so far
@@ -84,12 +84,12 @@ export default function GeneratedCommentBehavior(eventBus, { elementRegistry, mo
   // A generated comment is found through its association. Without it the
   // comment would stay behind as an orphan, so it goes with the association.
   eventBus.on('commandStack.connection.delete.postExecute', ({ context }) => {
-    if (this._state.syncing || !this._modeling) {
+    if (this._state.syncing) {
       return;
     }
     const comment = (context.fhirMappingEnds || []).find(end => isGeneratedComment(end?.businessObject));
     if (comment && !this._deleting.has(comment) && this._elementRegistry.get(comment.id) === comment) {
-      this._state.withoutSync(() => this._modeling.removeShape(comment));
+      this._state.withoutSync(() => this._comments.removeOne(comment));
     }
   });
 
@@ -113,7 +113,7 @@ GeneratedCommentBehavior.prototype.reset = function() {
 
 /** Remove the generated comments of an element that is being deleted. */
 GeneratedCommentBehavior.prototype._removeCommentsOf = function(element) {
-  if (this._state.syncing || !this._modeling || !isCommentTarget(element)) {
+  if (this._state.syncing || !isCommentTarget(element)) {
     return;
   }
   const generatedComments = getGeneratedCommentsOf(element);

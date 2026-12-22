@@ -1,7 +1,9 @@
 /**
- * Command-stack handlers for generated comments. Each one is a plain object
- * with the handler methods of diagram-js (`preExecute`, `execute`, `revert`)
- * and is registered under its command name.
+ * Command-stack handlers that work on all generated comments of a diagram.
+ * Each one is a plain object with the handler methods of diagram-js
+ * (`preExecute`, `execute`, `revert`) and is registered under its command
+ * name. Both do their work through the `GeneratedCommentFactory`; the command
+ * that sets the text of one comment belongs to the factory itself.
  *
  * @module comment-commands
  */
@@ -16,8 +18,6 @@ import {
 export const SET_VISIBLE_COMMAND = 'fhirMapping.comments.setVisible';
 /** Create the comments that are missing while comments are visible. */
 export const COMPLETE_COMMAND = 'fhirMapping.comments.complete';
-/** Replace the text of one generated comment; context `{ comment, text }`. */
-export const SET_TEXT_COMMAND = 'fhirMapping.comments.setText';
 
 /**
  * Handler of `fhirMapping.comments.setVisible`: removes every generated
@@ -56,26 +56,6 @@ export function createSetVisibleHandler({ state, comments, elementRegistry, appl
 }
 
 /**
- * Handler of `fhirMapping.comments.setText`: sets the text of a generated
- * comment on its business object and marks the comment for a redraw.
- *
- * @returns {{ execute: Function, revert: Function }} The handler.
- */
-export function createSetTextHandler() {
-  return {
-    execute(context) {
-      context.previous = context.comment.businessObject.text;
-      context.comment.businessObject.text = context.text;
-      return [ context.comment ];
-    },
-    revert(context) {
-      context.comment.businessObject.text = context.previous;
-      return [ context.comment ];
-    }
-  };
-}
-
-/**
  * Handler of `fhirMapping.comments.complete`: gives every element with
  * mappings that has no generated comment yet its comment.
  *
@@ -100,13 +80,12 @@ export function createCompleteHandler({ state, comments, elementRegistry }) {
 }
 
 /**
- * Register the three handlers under their command names.
+ * Register the two handlers under their command names.
  *
  * @param {object} commandStack - The `commandStack` service.
  * @param {object} deps - Collaborators of the handlers, see the factories above.
  */
 export function registerCommentCommands(commandStack, deps) {
   commandStack.register(SET_VISIBLE_COMMAND, createSetVisibleHandler(deps));
-  commandStack.register(SET_TEXT_COMMAND, createSetTextHandler());
   commandStack.register(COMPLETE_COMMAND, createCompleteHandler(deps));
 }

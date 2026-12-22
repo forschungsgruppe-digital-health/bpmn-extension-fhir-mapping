@@ -34,8 +34,9 @@ export const COMMENTS_CHANGED_EVENT = 'fhirMapping.comments.changed';
  * This class is the switch and reconciles the comments when a diagram is
  * imported. It composes the parts that do the work and share one
  * `GeneratedCommentState`: `GeneratedCommentFactory` builds, updates and
- * removes a comment, `comment-commands.js` holds the command handlers, and
- * `GeneratedCommentBehavior` follows edits, pastes and deletions.
+ * removes a comment, `comment-commands.js` holds the handlers of the two
+ * commands that work on all comments, and `GeneratedCommentBehavior` follows
+ * edits, pastes and deletions.
  *
  * @param {object} eventBus - The `eventBus` service.
  * @param {object} elementRegistry - The `elementRegistry` service.
@@ -103,7 +104,6 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
   // and the import listener above. Do not reorder.
   this._behavior = new GeneratedCommentBehavior(eventBus, {
     elementRegistry,
-    modeling,
     state: this._state,
     comments: this._comments
   });

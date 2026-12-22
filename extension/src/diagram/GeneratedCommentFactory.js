@@ -1,5 +1,4 @@
 import { getMappings } from '../services/MappingHelper.js';
-import { SET_TEXT_COMMAND } from './comment-commands.js';
 import {
   getGeneratedCommentAssociationWaypoints,
   placeGeneratedComment
@@ -10,6 +9,29 @@ import {
   getGeneratedCommentText
 } from './generated-comment.js';
 
+/** Replace the text of one generated comment; context `{ comment, text }`. */
+export const SET_TEXT_COMMAND = 'fhirMapping.comments.setText';
+
+/**
+ * Handler of `fhirMapping.comments.setText`: sets the text of a generated
+ * comment on its business object and marks the comment for a redraw.
+ *
+ * @returns {{ execute: Function, revert: Function }} The handler.
+ */
+export function createSetTextHandler() {
+  return {
+    execute(context) {
+      context.previous = context.comment.businessObject.text;
+      context.comment.businessObject.text = context.text;
+      return [ context.comment ];
+    },
+    revert(context) {
+      context.comment.businessObject.text = context.previous;
+      return [ context.comment ];
+    }
+  };
+}
+
 /**
  * Creates, updates and removes the generated comment of one target: the
  * `bpmn:TextAnnotation` with its `fm:GeneratedComment` marker and the
@@ -18,6 +40,10 @@ import {
  * Every change goes through `modeling` and the command stack, so it becomes
  * part of the command that is running. The factory does not decide when a
  * comment is due; the command handlers and the behaviour do.
+ *
+ * `update()` sets a text through a command of its own. The factory registers
+ * that command when it is created, so a factory that is available can do
+ * everything it offers. One command stack therefore takes one factory.
  *
  * @param {object} services - bpmn-js services.
  * @param {object} services.elementRegistry - The `elementRegistry` service.
@@ -47,6 +73,10 @@ export default function GeneratedCommentFactory({
   this._commandStack = commandStack;
   this._elementFactory = elementFactory;
   this._bpmnFactory = bpmnFactory;
+
+  if (commandStack && modeling) {
+    commandStack.register(SET_TEXT_COMMAND, createSetTextHandler());
+  }
 }
 
 /**
@@ -137,12 +167,27 @@ GeneratedCommentFactory.prototype.update = function(target, comment, text) {
 
 /**
  * Remove generated comments; their associations and BPMN-DI go with them.
+ * Does nothing in a viewer.
  *
  * @param {object[]} comments - Generated comment shapes; may be empty.
  */
 GeneratedCommentFactory.prototype.remove = function(comments) {
-  if (comments.length) {
+  if (this._modeling && comments.length) {
     this._modeling.removeElements(comments);
+  }
+};
+
+/**
+ * Remove one generated comment as a single shape deletion. This is for the
+ * comment whose association is being deleted: unlike `remove()` it adds no
+ * `elements.delete` command around the deletion of the shape. Does nothing
+ * in a viewer.
+ *
+ * @param {object} comment - A generated comment shape.
+ */
+GeneratedCommentFactory.prototype.removeOne = function(comment) {
+  if (this._modeling) {
+    this._modeling.removeShape(comment);
   }
 };
 

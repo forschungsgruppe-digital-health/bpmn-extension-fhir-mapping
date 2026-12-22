@@ -15,12 +15,14 @@ import {
 } from '../../src/diagram/comment-targets.js';
 import {
   COMPLETE_COMMAND,
-  SET_TEXT_COMMAND,
   SET_VISIBLE_COMMAND,
   registerCommentCommands
 } from '../../src/diagram/comment-commands.js';
 import GeneratedCommentBehavior from '../../src/diagram/GeneratedCommentBehavior.js';
-import GeneratedCommentFactory, { withFixedLabels } from '../../src/diagram/GeneratedCommentFactory.js';
+import GeneratedCommentFactory, {
+  SET_TEXT_COMMAND,
+  withFixedLabels
+} from '../../src/diagram/GeneratedCommentFactory.js';
 import GeneratedCommentState from '../../src/diagram/GeneratedCommentState.js';
 
 const OBSERVATION = { resourceType: 'Observation', fhirVersion: '4.0.1' };
@@ -90,7 +92,8 @@ function recordingComments(state, calls = []) {
       if (comments.length) {
         calls.push([ 'remove', comments.map(comment => comment.id), state.syncing ]);
       }
-    }
+    },
+    removeOne: (comment) => calls.push([ 'removeOne', comment.id, state.syncing ])
   };
 }
 
@@ -198,19 +201,6 @@ describe('comment command handlers', () => {
     expect(commands.applied).toEqual([ false, true ]);
   });
 
-  it('setText replaces the text of a comment, marks it changed and restores it on undo', () => {
-    const commands = createCommands();
-    const { comment } = attachComment(commands, commands.task, 'before');
-    const changed = [];
-    commands.eventBus.on('elements.changed', ({ elements }) => changed.push(elements));
-
-    commands.commandStack.execute(SET_TEXT_COMMAND, { comment, text: 'after' });
-    expect(comment.businessObject.text).toBe('after');
-    commands.commandStack.undo();
-    expect(comment.businessObject.text).toBe('before');
-    expect(changed).toEqual([ [ comment ], [ comment ] ]);
-  });
-
   it('complete creates only the comments that are missing', () => {
     const commands = createCommands();
     const second = addShape(commands, 'Task_Second');
@@ -231,12 +221,9 @@ describe('GeneratedCommentBehavior', () => {
     const state = new GeneratedCommentState();
     state.visible = visible;
     const comments = recordingComments(state);
-    const modeling = {
-      removeShape: (shape) => comments.calls.push([ 'removeShape', shape.id, state.syncing ])
-    };
+    // the factory stand-in is all the behaviour changes the diagram through
     const behavior = new GeneratedCommentBehavior(diagram.eventBus, {
       elementRegistry: diagram.elementRegistry,
-      modeling,
       state,
       comments
     });
@@ -356,7 +343,7 @@ describe('GeneratedCommentBehavior', () => {
     test.eventBus.fire('commandStack.connection.delete.preExecute', { context });
     expect(context.fhirMappingEnds).toEqual([ test.task, comment ]);
     test.eventBus.fire('commandStack.connection.delete.postExecute', { context });
-    expect(test.calls).toEqual([ [ 'removeShape', 'Comment_1', true ] ]);
+    expect(test.calls).toEqual([ [ 'removeOne', 'Comment_1', true ] ]);
     test.eventBus.fire('commandStack.connection.delete.postExecuted', { context });
 
     // deleting the comment deletes its association: no second removal
@@ -370,7 +357,20 @@ describe('GeneratedCommentBehavior', () => {
     // once that command is done the comment is no longer remembered
     test.eventBus.fire('commandStack.shape.delete.postExecuted', { context: { shape: comment } });
     test.eventBus.fire('commandStack.connection.delete.postExecute', { context: nested });
-    expect(test.calls).toEqual([ [ 'removeShape', 'Comment_1', true ] ]);
+    expect(test.calls).toEqual([ [ 'removeOne', 'Comment_1', true ] ]);
+  });
+
+  it('leaves a deleted association alone while the extension removes the comment itself', () => {
+    const test = createBehavior();
+    const { association } = attachComment(test, test.task, 'text');
+    const context = { connection: association };
+
+    test.state.withoutSync(() => {
+      test.eventBus.fire('commandStack.connection.delete.preExecute', { context });
+      test.eventBus.fire('commandStack.connection.delete.postExecute', { context });
+    });
+
+    expect(test.calls).toEqual([]);
   });
 });
 
@@ -406,19 +406,25 @@ describe('GeneratedCommentFactory', () => {
       }),
       updateWaypoints: (connection, waypoints) => calls.push([ 'updateWaypoints', connection.id, waypoints ]),
       resizeShape: (shape, bounds) => calls.push([ 'resizeShape', shape.id, bounds ]),
-      removeElements: (elements) => calls.push([ 'removeElements', elements.map(element => element.id) ])
+      removeElements: (elements) => calls.push([ 'removeElements', elements.map(element => element.id) ]),
+      removeShape: (shape) => calls.push([ 'removeShape', shape.id ])
     };
-    const factory = new GeneratedCommentFactory({
+    const registered = [];
+    const services = {
       elementRegistry: diagram.elementRegistry,
       canvas: { getRootElement: () => diagram.root },
       textRenderer,
       moddle: diagram.moddle,
       modeling,
-      commandStack: { execute: (command, context) => calls.push([ 'execute', command, context ]) },
+      commandStack: {
+        register: (command) => registered.push(command),
+        execute: (command, context) => calls.push([ 'execute', command, context ])
+      },
       elementFactory: { createShape: (attrs) => ({ id: 'Comment_new', incoming: [], outgoing: [], ...attrs }) },
       bpmnFactory: { create: (type, attrs) => diagram.moddle.create(type, attrs) }
-    });
-    return { ...diagram, factory, calls, modeling };
+    };
+    const factory = new GeneratedCommentFactory(services);
+    return { ...diagram, factory, calls, modeling, services, registered };
   }
 
   it('is available only when the diagram can be changed', () => {
@@ -432,6 +438,44 @@ describe('GeneratedCommentFactory', () => {
 
     expect(viewer.isAvailable()).toBe(false);
     expect(createFactory().factory.isAvailable()).toBe(true);
+  });
+
+  it('registers the command its update needs, so an available factory can update', () => {
+    // A real command stack: the stub above would accept a command nobody registered.
+    const diagram = createDiagram();
+    const { comment } = attachComment(diagram, diagram.task, 'before');
+    Object.assign(comment, { width: 100, height: LINE_HEIGHT });
+    const factory = new GeneratedCommentFactory({
+      ...createFactory().services,
+      commandStack: diagram.commandStack
+    });
+    const changed = [];
+    diagram.eventBus.on('elements.changed', ({ elements }) => changed.push(elements));
+
+    expect(factory.isAvailable()).toBe(true);
+    factory.update(diagram.task, comment, 'after');
+    expect(comment.businessObject.text).toBe('after');
+    diagram.commandStack.undo();
+    expect(comment.businessObject.text).toBe('before');
+    diagram.commandStack.redo();
+    expect(comment.businessObject.text).toBe('after');
+    // the comment is marked changed each time, so that it is drawn again
+    expect(changed).toEqual([ [ comment ], [ comment ], [ comment ] ]);
+  });
+
+  it('registers its command once, and only where the diagram can be changed', () => {
+    const test = createFactory();
+    expect(test.registered).toEqual([ SET_TEXT_COMMAND ]);
+
+    // a command stack without modeling: nothing could execute the command
+    const registered = [];
+    const partial = new GeneratedCommentFactory({
+      ...test.services,
+      modeling: undefined,
+      commandStack: { register: (command) => registered.push(command) }
+    });
+    expect(registered).toEqual([]);
+    expect(partial.isAvailable()).toBe(false);
   });
 
   it('creates a marked annotation next to the target and connects it without moving labels', () => {
@@ -527,6 +571,29 @@ describe('GeneratedCommentFactory', () => {
     expect(test.calls).toEqual([]);
     test.factory.remove([ comment ]);
     expect(test.calls).toEqual([ [ 'removeElements', [ 'Comment_1' ] ] ]);
+  });
+
+  it('removes one comment as a plain shape deletion', () => {
+    const test = createFactory();
+    const { comment } = attachComment(test, test.task, 'text');
+
+    test.factory.removeOne(comment);
+    expect(test.calls).toEqual([ [ 'removeShape', 'Comment_1' ] ]);
+  });
+
+  it('removes nothing in a viewer', () => {
+    const diagram = createDiagram();
+    const { comment } = attachComment(diagram, diagram.task, 'text');
+    const viewer = new GeneratedCommentFactory({
+      elementRegistry: diagram.elementRegistry,
+      canvas: {},
+      textRenderer,
+      moddle: diagram.moddle
+    });
+
+    expect(() => viewer.remove([ comment ])).not.toThrow();
+    expect(() => viewer.removeOne(comment)).not.toThrow();
+    expect(diagram.elements).toContain(comment);
   });
 
   it('withFixedLabels leaves elements without a label collection alone', () => {
