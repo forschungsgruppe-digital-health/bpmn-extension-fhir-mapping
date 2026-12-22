@@ -8,7 +8,7 @@ the arc42 decision index; it does not replace the ADRs.
 | ADR | Decision | Status |
 |---|---|---|
 | [ADR-0001](../adr/0001-versioning-and-release-please.md) | One SemVer across all extension artifacts, namespace URI excluded | accepted |
-| [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) | Namespace, prefix and moddle shape of the FHIR mapping extension | proposed — awaiting maintainer sign-off |
+| [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) | Namespace, prefix and moddle shape of the FHIR mapping extension | accepted |
 | [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) | FHIR export target: a `Bundle` centred on `PlanDefinition`; one-way, losses reported | proposed — awaiting maintainer sign-off |
 | [ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) | `StructureMap` / FML are not the core; optional experimental `ConceptMap` export | proposed — awaiting maintainer sign-off |
 | [ADR-0005](../adr/0005-level-1-5-module-levels.md) | Level 1–5 means the FHIR front-page module levels; FMM is metadata only | accepted |
@@ -26,7 +26,7 @@ the arc42 decision index; it does not replace the ADRs.
 
 ## Open decisions
 
-Four of the six ADRs are proposed. Each lists its open points for the
+Three of the six ADRs (0003, 0004, 0006) are proposed. Each lists its open points for the
 maintainer. Until they are accepted, the building blocks that rest on them are
 implemented as proposals and may change without a migration, which is
 acceptable only because no release has been published.

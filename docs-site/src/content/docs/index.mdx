@@ -12,9 +12,9 @@ element maps to: this task produces an `Observation`, this data object is a
 `DocumentReference` that conforms to a given profile.
 
 :::caution[Early development]
-No version has been published. The XML format is
-[proposed, not yet accepted](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md)
-and may still change.
+No version has been published. The namespace and the XML format are
+[decided](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md);
+the API and the FHIR export may still change.
 :::
 
 {/* A component's href is not rewritten by the Markdown link plugin, so the site base is added here. */}
@@ -69,7 +69,7 @@ does not know the extension keeps the model intact.
 
 | Capability | State |
 | --- | --- |
-| `fm:` moddle descriptor and generated XML Schema | available ([proposed format](/schema/)) |
+| `fm:` moddle descriptor and generated XML Schema | available ([format](/schema/)) |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
 | Programmatic read and write helpers with undo and redo | available |
 | Configuration: FHIR version, packages, annotatable BPMN element types | available |

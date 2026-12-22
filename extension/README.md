@@ -12,8 +12,8 @@ namespace.
 > basis and an internal test of the research group. Do not use it in
 > production or in any clinical setting.
 
-> **Status: early development.** The package is not published yet and the XML
-> format is still a proposal. See the
+> **Status: early development.** The package is not published yet, and its API and
+> FHIR export may still change. See the
 > [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
 > for the current status.
 

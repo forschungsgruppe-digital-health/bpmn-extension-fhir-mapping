@@ -9,11 +9,10 @@ tool can read and write the `fm:` elements described here.
 The authoritative generated contract is the [namespace v1 reference](/ns/fhir-mapping/v1/).
 It publishes the moddle descriptor and the XML Schema. This page explains how to use them.
 
-:::caution[Proposed format]
+:::note[Format decision]
 The format is specified in
 [ADR-0002](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md),
-which is **proposed**. No release has been published; until a maintainer accepts the ADR,
-the shape may change without a migration.
+which is accepted. An incompatible change needs a new namespace version and a migration path.
 :::
 
 ## Namespace

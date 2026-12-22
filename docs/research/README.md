@@ -98,7 +98,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | # | Recommendation | Issue | Status |
 |---|---|---|---|
-| 1 | Dedicated, schema-backed annotation element in an own namespace, with typed fields | #5, #6 | adopted — implemented; format proposed in [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) |
+| 1 | Dedicated, schema-backed annotation element in an own namespace, with typed fields | #5, #6 | adopted — implemented; format in [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) |
 | 2 | Keep the annotation declarative and independent of any export | #5, #17 | adopted |
 | 3 | Never store patient data or patient-specific values in the model | #4 | adopted — hard rule in `AGENTS.md` and `SECURITY.md`; requirement NFR-01 |
 | 4 | Record the workflow pattern of the target, derived from the resource type | #11 | adopted with a change — the pattern is derived in the catalog and not persisted in the XML, so it cannot go stale |

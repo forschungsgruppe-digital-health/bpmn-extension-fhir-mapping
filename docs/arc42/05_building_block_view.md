@@ -67,7 +67,7 @@ graph TB
 
 | Block | Responsibility | Interface | State |
 |---|---|---|---|
-| `moddle/` | The `fm:` descriptor: `Mappings`, `Mapping`, `FhirExtension`, `ElementMapping`, `GeneratedComment` | `fhirMappingModdle`; subpath `./moddle` | available (format proposed, ADR-0002) |
+| `moddle/` | The `fm:` descriptor: `Mappings`, `Mapping`, `FhirExtension`, `ElementMapping`, `GeneratedComment` | `fhirMappingModdle`; subpath `./moddle` | available (format accepted, ADR-0002) |
 | `core/` | Shared type contracts: mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration | JSDoc typedefs, `types.d.ts` | available |
 | `services/MappingHelper` | Read access: find the container, list mappings, convert to plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `toMappingData`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |

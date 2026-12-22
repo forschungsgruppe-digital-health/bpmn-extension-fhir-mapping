@@ -20,9 +20,10 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 > a working basis and an internal test of the research group. Do not use it in
 > production or in any clinical setting.
 
-> **Status: early development.** No version has been published. The XML format
-> is [proposed, not yet accepted](docs/adr/0002-namespace-prefix-and-moddle-shape.md)
-> and may still change. See [Status](#status) for what exists today.
+> **Status: early development.** No version has been published. The namespace
+> and the XML format are
+> [decided](docs/adr/0002-namespace-prefix-and-moddle-shape.md); the API and the
+> FHIR export may still change. See [Status](#status) for what exists today.
 
 > **Research software — synthetic data only.** Do not commit or submit real
 > patient data to this repository; all examples and tests use synthetic data.
@@ -33,7 +34,7 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Capability | State |
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
-| `fm:` moddle descriptor and generated XML Schema | available ([proposed format](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
+| `fm:` moddle descriptor and generated XML Schema | available ([format decision](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
 | Programmatic read/write helpers with undo/redo | available |
 | Configuration: FHIR version, packages, annotatable BPMN element types | available |
@@ -221,7 +222,7 @@ Namespace: `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhi
 (prefix `fm`). The moddle descriptor
 [`extension/src/moddle/fhir-mapping.json`](extension/src/moddle/fhir-mapping.json)
 is the source of truth; the XML Schema [`schema/fhir-mapping.xsd`](schema/README.md)
-is generated from it. The complete proposed format is described in
+is generated from it. The complete format is described in
 [ADR-0002](docs/adr/0002-namespace-prefix-and-moddle-shape.md).
 
 ## Compatibility with bpmn-extension-medical-terminology
