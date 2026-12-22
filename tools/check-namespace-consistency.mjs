@@ -39,6 +39,9 @@ export function checkNamespaceConsistency(root = repoRoot) {
 
   const bpmnFiles = [
     ...walkBpmn(root, 'examples'),
+    // docs/ is a lint and roundtrip root (tools/bpmn-files.mjs), so its
+    // diagrams are namespace-checked as well.
+    ...walkBpmn(root, 'docs'),
     ...walkBpmn(root, 'demo/public')
   ];
   for (const file of bpmnFiles) {

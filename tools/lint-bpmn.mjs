@@ -11,18 +11,20 @@
  * the division of labour.
  *
  * Usage: node tools/lint-bpmn.mjs [file.bpmn ...]   (no args -> discover all)
- * Exit:  0 = clean, non-zero = lint errors (or bpmnlint failure).
+ * Exit:  0 = clean, non-zero = lint errors, a named file that does not exist,
+ *        no files found, or a bpmnlint failure.
  */
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { resolveBpmnFiles } from './bpmn-files.mjs';
+import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 
 const require = createRequire(import.meta.url);
-const files = resolveBpmnFiles(process.argv.slice(2));
+const files = resolveBpmnFilesOrExit('bpmnlint', process.argv.slice(2));
 
 if (!files.length) {
-  console.log('bpmnlint: no .bpmn files found — nothing to lint.');
-  process.exit(0);
+  // A gate that checked nothing must not report success.
+  console.error('bpmnlint: no .bpmn files found — nothing was linted.');
+  process.exit(1);
 }
 
 let bpmnlintBin;

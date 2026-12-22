@@ -23,6 +23,7 @@ describe('bpmnlint-plugin-fhir-mapping', () => {
   it('enables every shipped rule as an error in the recommended config', () => {
     const rules = plugin.configs.recommended.rules;
     expect(rules).toEqual({
+      'mapping-in-container': 'error',
       'mapping-requires-id': 'error',
       'mapping-requires-target': 'error',
       'element-mapping-requires-path': 'error',
@@ -64,6 +65,13 @@ describe('mapping-requires-id', () => {
     });
     expect(reports).toHaveLength(3);
     expect(reports[0]).toEqual(['Task_1', 'fm:Mapping requires a non-empty valid "id" attribute']);
+  });
+
+  it('reports ids with surrounding whitespace, which the helpers cannot address', () => {
+    const reports = lint('mapping-requires-id', {
+      Task_1: [mapping({ id: ' a ' }), mapping({ id: 'a ' }), mapping({ id: '\ta' }), mapping({ id: 'a' })]
+    });
+    expect(reports).toEqual(Array(3).fill(['Task_1', 'fm:Mapping requires a non-empty valid "id" attribute']));
   });
 
   it('reports duplicate ids on one element but allows reuse across elements', () => {
@@ -148,5 +156,48 @@ describe('fhir-extension-requires-url', () => {
     expect(reports).toEqual([
       ['Task_1', 'fm:FhirExtension in fm:Mapping "fm-map-1" requires a non-empty "url" attribute']
     ]);
+  });
+});
+
+describe('mapping-in-container', () => {
+  const check = (values) => {
+    const reports = [];
+    rule('mapping-in-container')().check(
+      { id: 'Task_1', extensionElements: { values } },
+      { report: (...args) => reports.push(args) }
+    );
+    return reports;
+  };
+
+  it('accepts mappings nested in fm:Mappings, also in several containers', () => {
+    expect(check([
+      { $type: 'fm:Mappings', values: [mapping()] },
+      { $type: 'mt:Annotations', values: [] },
+      { $type: 'fm:Mappings', values: [mapping({ id: 'fm-map-2' })] }
+    ])).toEqual([]);
+  });
+
+  it('reports fm: elements placed directly in extensionElements', () => {
+    expect(check([
+      mapping(),
+      { $type: 'fm:FhirExtension', url: 'https://example.invalid/ext' },
+      { $type: 'fm:ElementMapping', path: 'Observation.status' }
+    ])).toEqual([
+      ['Task_1', 'fm:Mapping must be nested in fm:Mappings, not placed directly in bpmn:extensionElements'],
+      ['Task_1', 'fm:FhirExtension must be nested in fm:Mapping, not placed directly in bpmn:extensionElements'],
+      ['Task_1', 'fm:ElementMapping must be nested in fm:Mapping, not placed directly in bpmn:extensionElements']
+    ]);
+  });
+
+  it('is the only rule that sees a bare mapping', () => {
+    const others = Object.keys(plugin.configs.recommended.rules).filter(name => name !== 'mapping-in-container');
+    for (const name of others) {
+      const reports = [];
+      rule(name)().check(
+        { id: 'Task_1', extensionElements: { values: [{ $type: 'fm:Mapping' }] } },
+        { report: (...args) => reports.push(args) }
+      );
+      expect(reports, name).toEqual([]);
+    }
   });
 });

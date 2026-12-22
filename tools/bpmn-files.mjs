@@ -8,18 +8,24 @@
  *   - tools/validate-xsd.sh      (CLI: `node tools/bpmn-files.mjs`)
  *
  * Behaviour:
- *   - With explicit `.bpmn` path arguments  -> use those (filtered to existing files).
- *     This lets git hooks pass the staged files only.
- *   - With no arguments                     -> discover every tracked `.bpmn` under
- *     the ROOTS below, excluding build output and dependencies.
+ *   - With explicit `.bpmn` path arguments  -> use those, resolved against the
+ *     current directory. This lets git hooks pass the staged files only. A
+ *     named file that does not exist is an error: a check that silently
+ *     skipped it would pass without having checked anything.
+ *   - With no arguments                     -> discover every `.bpmn` under the
+ *     ROOTS below (resolved against the repository root, so the result does
+ *     not depend on the current directory), excluding build output and
+ *     dependencies.
  *
  * CLI usage:
  *   node tools/bpmn-files.mjs            # print discovered files, one per line
- *   node tools/bpmn-files.mjs a.bpmn b   # echo the given files (existing ones only)
+ *   node tools/bpmn-files.mjs a.bpmn b   # echo the given files; exit 1 if one is missing
  */
 import { readdirSync, existsSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Directories scanned for `.bpmn` files when no explicit paths are given. */
 // Only the current FHIR mapping fixtures are part of the default conformance set.
@@ -46,18 +52,54 @@ function walk(dir, acc) {
   return acc;
 }
 
+/** Thrown when an explicitly named `.bpmn` file does not exist. */
+export class MissingBpmnFileError extends Error {
+  /** @param {string[]} missing */
+  constructor(missing) {
+    super(`.bpmn file(s) not found: ${missing.join(', ')}`);
+    this.name = 'MissingBpmnFileError';
+    this.missing = missing;
+  }
+}
+
 /**
  * @param {string[]} argv command-line arguments (may contain flags and paths)
+ * @param {{ root?: string, cwd?: string }} [options] repository root that the
+ *   default ROOTS are resolved against, and the directory discovered paths are
+ *   reported relative to
  * @returns {string[]} sorted list of existing `.bpmn` file paths
+ * @throws {MissingBpmnFileError} when an explicitly named file does not exist
  */
-export function resolveBpmnFiles(argv = []) {
+export function resolveBpmnFiles(argv = [], { root = REPO_ROOT, cwd = process.cwd() } = {}) {
   const explicit = argv.filter((a) => a.endsWith('.bpmn'));
   if (explicit.length) {
-    return explicit.filter((f) => existsSync(f)).sort();
+    const missing = explicit.filter((f) => !existsSync(resolve(cwd, f)));
+    if (missing.length) throw new MissingBpmnFileError(missing);
+    return explicit.sort();
   }
   const found = [];
-  for (const root of ROOTS) walk(root, found);
-  return found.sort();
+  for (const dir of ROOTS) walk(join(root, dir), found);
+  // Report paths relative to the working directory (repo-relative when run
+  // from the root, as the npm scripts do) to keep the output readable.
+  return found.map((file) => relative(cwd, file) || file).sort();
+}
+
+/**
+ * CLI wrapper around {@link resolveBpmnFiles}: prints the error and exits 1
+ * when a named file is missing.
+ *
+ * @param {string} tool name used as the message prefix
+ * @param {string[]} argv
+ * @returns {string[]}
+ */
+export function resolveBpmnFilesOrExit(tool, argv = []) {
+  try {
+    return resolveBpmnFiles(argv);
+  } catch (error) {
+    if (!(error instanceof MissingBpmnFileError)) throw error;
+    console.error(`${tool}: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 function isMain() {
@@ -73,6 +115,6 @@ if (isMain()) {
   process.stdout.on('error', (e) => {
     if (e && e.code === 'EPIPE') process.exit(0);
   });
-  const files = resolveBpmnFiles(process.argv.slice(2));
+  const files = resolveBpmnFilesOrExit('bpmn-files', process.argv.slice(2));
   if (files.length) process.stdout.write(files.join('\n') + '\n');
 }

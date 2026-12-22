@@ -6,7 +6,15 @@ on:
       - main
 
 # release-please maintains the release PR and tags releases.
-# Publishing stays in publish.yml, triggered by the published GitHub Release.
+#
+# It runs with GITHUB_TOKEN, and events caused by that token start no other
+# workflows (workflow_dispatch and repository_dispatch are the exceptions).
+# Neither the `release: published` trigger of publish.yml nor the
+# `pull_request` trigger of validate.yml would therefore fire for what this
+# workflow creates. So this workflow starts both itself:
+#   - `publish`             calls publish.yml (workflow_call) for a new release,
+#   - `validate-release-pr` dispatches validate.yml on the release branch.
+# No personal access token or GitHub App is needed for either.
 permissions:
   contents: write # create tags + GitHub Releases, commit version bumps
   pull-requests: write # open/update the release PR
@@ -17,6 +25,8 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs['extension--release_created'] }}
       tag_name: ${{ steps.release.outputs['extension--tag_name'] }}
+      prs_created: ${{ steps.release.outputs.prs_created }}
+      prs: ${{ steps.release.outputs.prs }}
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
         id: release
@@ -24,3 +34,47 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Publish the release that was just created. publish.yml keeps its
+  # `release: published` trigger for releases published by a person and its
+  # manual dispatch for recovery; publishing is idempotent, so a second trigger
+  # for the same version is skipped.
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets:
+      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+
+  # Run validate.yml on the head of the release PR, so that the version bumps
+  # Release Please wrote (extra-files, lockfile, XSD version line) are checked
+  # before the PR is merged. The dispatched run reports its checks on the
+  # release branch's head commit, where the pull request shows them.
+  validate-release-pr:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # dispatch validate.yml
+    steps:
+      - name: Dispatch validate.yml on the release branch(es)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRS: ${{ needs.release-please.outputs.prs }}
+        run: |
+          branches=$(printf '%s' "$PRS" | jq -r '.[].headBranchName // empty' || true)
+          if [ -z "$branches" ]; then
+            echo "::error::Release Please reported a release PR, but its branch could not be read. Run the validate workflow on the release branch by hand (Actions > validate > Run workflow) before merging."
+            exit 1
+          fi
+          for branch in $branches; do
+            echo "dispatching validate.yml on $branch"
+            gh workflow run validate.yml --ref "$branch"
+          done

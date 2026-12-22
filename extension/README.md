@@ -37,7 +37,7 @@ getMappings(element).map(toMappingData);
 | Group | Names |
 |---|---|
 | XML schema | `fhirMappingModdle`, `version` |
-| Reading | `getMappings`, `getMapping`, `hasMappings`, `getMappingsContainer`, `getUsedMappingIds`, `toMappingData`, `FM_TYPES` |
+| Reading | `getMappings`, `getMapping`, `hasMappings`, `getMappingsContainer`, `getMappingsContainers`, `getUsedMappingIds`, `toMappingData`, `FM_TYPES` |
 | Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId` |
 | Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
 

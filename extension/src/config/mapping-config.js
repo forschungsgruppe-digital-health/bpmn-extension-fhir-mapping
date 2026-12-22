@@ -55,6 +55,11 @@ export const FHIR_CORE_PACKAGES = Object.freeze({
   '5.0.0': 'hl7.fhir.r5.core'
 });
 
+/** FHIR version by core package name (reverse of {@link FHIR_CORE_PACKAGES}). */
+const CORE_PACKAGE_VERSIONS = Object.freeze(Object.fromEntries(
+  Object.entries(FHIR_CORE_PACKAGES).map(([fhirVersion, name]) => [name, fhirVersion])
+));
+
 const CATALOG_KINDS = ['resource', 'profile', 'extension'];
 const FHIR_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -126,16 +131,25 @@ function resolvePackages(value) {
 }
 
 function resolveRegistry(value) {
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    url = null;
+  let url = null;
+  if (typeof value === 'string') {
+    try {
+      url = new URL(value.trim());
+    } catch {
+      url = null;
+    }
   }
-  if (typeof value !== 'string' || !url || !['http:', 'https:'].includes(url.protocol)) {
+  if (!url || !['http:', 'https:'].includes(url.protocol)) {
     throw new TypeError('registry must be an http(s) URL.');
   }
-  return value.replace(/\/+$/, '');
+  if (url.search || url.hash || url.username || url.password
+    || /[?#]/.test(value)) {
+    throw new TypeError(
+      'registry must be a base URL without query string, fragment or credentials.'
+    );
+  }
+  // Normalised base URL: package paths are appended as `${registry}/<name>/<version>`.
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 
 function resolveKinds(value) {
@@ -161,7 +175,14 @@ function resolveTypes(name, value) {
  * - `fhirVersion` without `packages` selects the matching FHIR core package
  *   (see {@link FHIR_CORE_PACKAGES}); for a version without a known core
  *   package, `packages` is required.
- * - `packages` replaces the default list.
+ * - `packages` replaces the default list, including the core package: list
+ *   the core package yourself when the catalog should contain base resources.
+ * - `packages` without `fhirVersion` takes the FHIR version from a listed
+ *   core package (for example `hl7.fhir.r5.core` gives `5.0.0`), and falls
+ *   back to the default version when no core package is listed. A
+ *   `fhirVersion` that contradicts a listed core package is rejected.
+ * - `registry` is trimmed and normalised to a base URL without trailing
+ *   slash; a query string, fragment or credentials are rejected.
  * - `targetTypes` replaces the default annotatable types; `includeTypes` adds
  *   to them and `excludeTypes` removes from them.
  *
@@ -190,17 +211,35 @@ export function createMappingConfig(overrides = {}) {
     throw new TypeError(`Unknown mapping configuration key(s): ${unknown.join(', ')}.`);
   }
 
-  const fhirVersion = resolveFhirVersion(overrides.fhirVersion ?? DEFAULT_MAPPING_CONFIG.fhirVersion);
-
+  let fhirVersion;
   let packages;
   if (overrides.packages !== undefined) {
     packages = resolvePackages(overrides.packages);
-  } else if (FHIR_CORE_PACKAGES[fhirVersion]) {
-    packages = [{ name: FHIR_CORE_PACKAGES[fhirVersion], version: fhirVersion }];
-  } else {
-    throw new TypeError(
-      `No FHIR core package is known for fhirVersion "${fhirVersion}"; configure "packages" explicitly.`
+    // A listed FHIR core package fixes the FHIR version of the configuration.
+    const coreVersions = unique(
+      packages.map(pkg => CORE_PACKAGE_VERSIONS[pkg.name]).filter(Boolean)
     );
+    if (coreVersions.length > 1) {
+      throw new TypeError('packages must not list FHIR core packages of different FHIR versions.');
+    }
+    if (overrides.fhirVersion === undefined) {
+      fhirVersion = coreVersions[0] ?? DEFAULT_MAPPING_CONFIG.fhirVersion;
+    } else {
+      fhirVersion = resolveFhirVersion(overrides.fhirVersion);
+      if (coreVersions.length && coreVersions[0] !== fhirVersion) {
+        throw new TypeError(
+          `fhirVersion "${fhirVersion}" contradicts the configured FHIR core package for ${coreVersions[0]}.`
+        );
+      }
+    }
+  } else {
+    fhirVersion = resolveFhirVersion(overrides.fhirVersion ?? DEFAULT_MAPPING_CONFIG.fhirVersion);
+    if (!FHIR_CORE_PACKAGES[fhirVersion]) {
+      throw new TypeError(
+        `No FHIR core package is known for fhirVersion "${fhirVersion}"; configure "packages" explicitly.`
+      );
+    }
+    packages = [{ name: FHIR_CORE_PACKAGES[fhirVersion], version: fhirVersion }];
   }
 
   const excludeTypes = resolveTypes('excludeTypes', overrides.excludeTypes ?? []);

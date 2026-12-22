@@ -24,8 +24,9 @@ and how they nest. Every attribute is optional in the schema. Rules such as
 [`bpmnlint-plugin-fhir-mapping`](../extension/lint/bpmnlint-plugin-fhir-mapping/)
 rules, not here.
 
-Child elements are declared as an ordered sequence in descriptor order, which
-is the order bpmn-moddle writes them.
+Child elements of `fm:mapping` (`fm:fhirExtension`, `fm:elementMapping`) are
+accepted in any order, because bpmn-moddle reads them in any order. bpmn-moddle
+writes them in descriptor order (`fm:fhirExtension` first).
 
 `BPMN20.xsd` declares `bpmn:extensionElements` with `processContents="lax"`, so
 a validator checks `fm:` content only when it has been given this schema. To

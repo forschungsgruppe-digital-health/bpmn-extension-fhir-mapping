@@ -20,10 +20,11 @@ library ships raw ESM (no build step). The central upgrade risk is
 
 2. **Compatibility Analysis**
    - For bpmn-js ecosystem deps (`bpmn-js`, `bpmn-js-properties-panel`,
-     `@bpmn-io/properties-panel`, `bpmn-moddle`, `bpmnlint`): these appear as
-     **peer ranges** in multiple packages. Confirm the new version stays within a
-     single overlapping range across `extension` and `demo`, and
-     widen the peer ranges deliberately rather than pinning.
+     `@bpmn-io/properties-panel`, `bpmn-moddle`, `bpmnlint`): **peer ranges**
+     are declared only in `extension/package.json`; `demo` and the root
+     workspace install concrete versions as plain (dev) dependencies. Confirm
+     the versions `demo` and the root install stay inside the extension's peer
+     ranges, and widen the peer ranges deliberately rather than pinning.
    - Installs use `npm install --legacy-peer-deps` (intentional, per AGENTS.md);
      do not "fix" this by tightening peers without sign-off.
 
@@ -36,9 +37,15 @@ library ships raw ESM (no build step). The central upgrade risk is
      a properties-panel provider, follow `skills/moddle-extension-review/SKILL.md`.
 
 4. **Testing**
-   - `npm run verify` (runs `check:packages` + `check:conformance` + `npm test`).
-   - Or, narrower: `npm test` (Vitest), `npm run check:conformance`
-     (bpmnlint + moddle roundtrip + XSD core), `npm run check:packages`.
+   - `npm run verify` (runs `check:packages` + `check:versions` +
+     `check:conformance` + `npm test`). This is the gate; the narrower commands
+     below are for iterating, not a substitute.
+   - Narrower: `npm test` (Vitest), `npm run check:packages`,
+     `npm run check:versions` (release version lockstep, including the
+     workspace entries in `package-lock.json` — run it after every reinstall),
+     `npm run check:conformance` (bpmnlint + negative fixtures + moddle
+     roundtrip + XSD drift guard + extension XSD + XSD core + namespace
+     consistency).
    - If `.bpmn` files or moddle descriptors are affected, the
      `skills/bpmn-conformance/SKILL.md` gate is `npm run check:conformance`.
    - The `verify` script is the same gate the git hooks (`.githooks/pre-push`) and

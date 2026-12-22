@@ -27,7 +27,7 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
 | `fm:` moddle descriptor and generated XML Schema | available ([proposed format](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (four rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
 | Programmatic read/write helpers with undo/redo | available |
 | Configuration: FHIR version, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | data model available |

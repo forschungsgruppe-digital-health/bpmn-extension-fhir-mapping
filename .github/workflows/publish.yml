@@ -1,20 +1,44 @@
 name: publish
 
-# Decoupled publish: a published GitHub Release pushes the extension package to
-# GitHub Packages. This is independent of release-please's release-creation step —
-# a release, manual or automated, is the trigger. Prereleases (versions with a
+# Publishes the extension package to GitHub Packages for an existing release tag.
+#
+# Three ways in:
+#   - workflow_call      from release-please.yml, right after it created a release.
+#                        This is the automated path: Release Please publishes its
+#                        GitHub Release with GITHUB_TOKEN, and such a release does
+#                        NOT fire the `release` trigger below.
+#   - release: published for a release published by a person (or by a token other
+#                        than GITHUB_TOKEN).
+#   - workflow_dispatch  manual recovery for an existing tag, from main only.
+# Prereleases (versions with a
 # `-suffix`) are published under the `rc` dist-tag, everything else under `latest`.
 # This publish is idempotent: an already-published version is skipped, so re-runs
 # and multiple release events do not fail.
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: "Existing release tag to publish (fhir-mapping-vX.Y.Z)"
+        required: true
+        type: string
+    secrets:
+      GH_PACKAGES_TOKEN:
+        required: false
+      PACKAGES_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
         description: "Existing release tag to publish (fhir-mapping-vX.Y.Z)"
         required: true
         type: string
+
+# One publish per tag at a time, whichever trigger started it.
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -23,8 +47,9 @@ permissions:
 jobs:
   publish:
     # Manual runs are intentionally limited to the trusted main branch and
-    # remain available there for targeted recovery.
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    # remain available there for targeted recovery. A call from
+    # release-please.yml runs under that workflow's `push` event on main.
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5

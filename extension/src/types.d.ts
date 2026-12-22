@@ -79,9 +79,9 @@ export interface ElementMappingData {
 /** Plain-data form of `fm:Mapping`. At least one of `resourceType` and `profile` must be set. */
 export interface FhirMappingData {
   id?: string;
-  /** FHIR type name, for example `Observation`. */
-  resourceType: string;
-  /** Canonical URL of a StructureDefinition. */
+  /** FHIR type name, for example `Observation`. Optional when `profile` is set. */
+  resourceType?: string;
+  /** Canonical URL of a StructureDefinition. Optional when `resourceType` is set. */
   profile?: string;
   kind?: FhirMappingKind;
   fhirVersion?: string;
@@ -179,6 +179,7 @@ export declare const FM_TYPES: Readonly<{
 }>;
 
 export declare function getMappingsContainer(element: DiagramElement | ModdleElement): ModdleElement | undefined;
+export declare function getMappingsContainers(element: DiagramElement | ModdleElement): ModdleElement[];
 export declare function getMappings(element: DiagramElement | ModdleElement): ModdleElement[];
 export declare function getMapping(element: DiagramElement | ModdleElement, id: string): ModdleElement | undefined;
 export declare function hasMappings(element: DiagramElement | ModdleElement): boolean;

@@ -151,6 +151,7 @@ export const version = fhirMappingModdleJson.version;
 export {
   FM_TYPES,
   getMappingsContainer,
+  getMappingsContainers,
   getMappings,
   getMapping,
   hasMappings,

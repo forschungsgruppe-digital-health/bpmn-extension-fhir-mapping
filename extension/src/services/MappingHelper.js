@@ -55,7 +55,27 @@ export function getBusinessObject(element) {
 }
 
 /**
- * Return the `fm:Mappings` container of a BPMN element, if it has one.
+ * Return every `fm:Mappings` container of a BPMN element.
+ *
+ * The helpers of this package write at most one container per element, but
+ * hand-authored or merged XML can carry several. Reading therefore always
+ * covers all of them.
+ *
+ * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
+ * @returns {ModdleElement[]} The containers in document order; empty when the
+ *   element carries none.
+ * @category Mappings
+ */
+export function getMappingsContainers(element) {
+  const bo = getBusinessObject(element);
+  const values = bo?.extensionElements?.values;
+  return Array.isArray(values) ? values.filter(value => value?.$type === FM_TYPES.MAPPINGS) : [];
+}
+
+/**
+ * Return the first `fm:Mappings` container of a BPMN element, if it has one.
+ * New mappings are appended to this container. To read mappings use
+ * {@link getMappings}, which covers every container of the element.
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
  * @returns {ModdleElement | undefined} The container, or `undefined` when the
@@ -63,16 +83,16 @@ export function getBusinessObject(element) {
  * @category Mappings
  */
 export function getMappingsContainer(element) {
-  const bo = getBusinessObject(element);
-  return bo?.extensionElements?.values?.find(value => value.$type === FM_TYPES.MAPPINGS);
+  return getMappingsContainers(element)[0];
 }
 
 /**
  * Read all FHIR mappings of a BPMN element.
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
- * @returns {ModdleElement[]} The `fm:Mapping` elements in document order. The
- *   array is a copy; an element without mappings yields an empty array.
+ * @returns {ModdleElement[]} The `fm:Mapping` elements of all `fm:Mappings`
+ *   containers in document order. The array is a copy; an element without
+ *   mappings yields an empty array.
  * @example
  * ```js
  * import { getMappings, toMappingData } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
@@ -84,7 +104,7 @@ export function getMappingsContainer(element) {
  * @category Mappings
  */
 export function getMappings(element) {
-  return [...(getMappingsContainer(element)?.values || [])];
+  return getMappingsContainers(element).flatMap(container => container.values || []);
 }
 
 /**

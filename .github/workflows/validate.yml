@@ -3,14 +3,24 @@ name: validate
 on:
   push:
     branches: [dev, main]
+  # No base-branch filter: stacked pull requests (base = another feature
+  # branch) are validated too. `edited` covers retargeting a stacked pull
+  # request to dev after its parent merged; the job-level condition below
+  # keeps title/description edits from starting a run.
   pull_request:
-    branches: [dev, main]
+    types: [opened, synchronize, reopened, edited]
+  # Release Please opens its pull request with GITHUB_TOKEN, and events caused
+  # by that token start no workflows. release-please.yml therefore dispatches
+  # this workflow on the release branch; maintainers can also run it by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build-and-test:
+    # Skip `edited` events that did not change the base branch.
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -47,6 +57,7 @@ jobs:
 
   conformance:
     name: BPMN conformance & conventions
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
