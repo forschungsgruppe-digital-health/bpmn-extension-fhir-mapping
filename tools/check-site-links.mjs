@@ -4,14 +4,17 @@
  *
  * Checks root-relative and page-relative links exactly as a browser resolves
  * them under the GitHub Pages base path. It also verifies fragments against
- * ids in the target HTML document.
+ * ids in the target HTML document, and that the canonical URLs of the FHIR
+ * resources in `docs-site/public/` are served: the page at the URL itself, the
+ * JSON and the XML beside it.
  *
  * Usage:
  *   node tools/check-site-links.mjs [directory] [--base /prefix] [--repo-root dir]
  *
  * `--repo-root` names the checkout that links into the repository on GitHub
- * (`…/blob/dev/…`) are checked against; it defaults to this repository. It is
- * set when the tree of another branch is checked (see build-site-tree.sh).
+ * (`…/blob/dev/…`) are checked against, and whose FHIR resources the site has
+ * to serve; it defaults to this repository. It is set when the tree of another
+ * branch is checked (see build-site-tree.sh).
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -27,6 +30,8 @@ const CHECKED_REPO_REFS = new Set(['main', 'dev', 'HEAD']);
 const RELEASE_BASE = '/bpmn-extension-fhir-mapping';
 /** Other project sites on the same origin that pages may link to; not checked here. */
 const SIBLING_SITE_BASES = ['/bpmn-extension-medical-terminology'];
+/** Directories of `docs-site/public/` with FHIR resources that are published at their canonical URL. */
+const CONFORMANCE_RESOURCES = ['StructureDefinition', 'CodeSystem'];
 
 function isUnder(pathname, prefix) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -84,6 +89,45 @@ function targetFile(root, pathname, base) {
     `${localPath.replace(/\/$/, '')}.html`
   ];
   return candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile()) || null;
+}
+
+/** Whether `path` is a file below `root` in exactly this spelling; GitHub Pages is case-sensitive, macOS is not. */
+function isServed(root, path) {
+  let directory = root;
+  for (const name of path.split('/')) {
+    if (!existsSync(directory) || !statSync(directory).isDirectory() || !readdirSync(directory).includes(name)) return false;
+    directory = join(directory, name);
+  }
+  return statSync(directory).isFile();
+}
+
+/**
+ * Canonical URLs of published FHIR resources that the site does not answer.
+ *
+ * The URLs name the release site. In the tree of a preview the same files lie
+ * below the base of the preview, so the path is compared without its base.
+ */
+function checkCanonicalUrls(root, repoRoot, siteOrigin, broken) {
+  let checked = 0;
+  for (const type of CONFORMANCE_RESOURCES) {
+    const directory = join(repoRoot, 'docs-site', 'public', type);
+    if (!existsSync(directory)) continue;
+    for (const file of readdirSync(directory).filter(name => name.endsWith('.json'))) {
+      const source = `docs-site/public/${type}/${file}`;
+      const { url } = JSON.parse(readFileSync(join(directory, file), 'utf8'));
+      const prefix = `${siteOrigin}${RELEASE_BASE}/`;
+      checked += 1;
+      if (typeof url !== 'string' || !url.startsWith(prefix)) {
+        record(broken, `${url} -> not a URL of this site`, source);
+        continue;
+      }
+      const path = url.slice(prefix.length);
+      for (const target of [`${path}/index.html`, `${path}.json`, `${path}.xml`]) {
+        if (!isServed(root, target)) record(broken, `${url} -> missing ${target}`, source);
+      }
+    }
+  }
+  return checked;
 }
 
 function record(map, key, page) {
@@ -303,7 +347,9 @@ export function checkSiteLinks(
     }
   }
 
-  return { pages, broken, unprefixed, missingFragments, base };
+  const canonicalUrls = checkCanonicalUrls(root, repoRoot, siteOrigin, broken);
+
+  return { pages, broken, unprefixed, missingFragments, base, canonicalUrls };
 }
 
 function report(label, findings, hint) {
@@ -358,7 +404,8 @@ function cli() {
 
   console.log(
     `Link check passed: ${result.pages.length} pages, ` +
-    'no broken paths, fragments, or unprefixed internal links.'
+    'no broken paths, fragments, or unprefixed internal links; ' +
+    `${result.canonicalUrls} canonical URLs of FHIR resources are served.`
   );
 }
 

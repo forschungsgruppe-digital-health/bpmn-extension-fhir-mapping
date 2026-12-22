@@ -48,7 +48,7 @@ profile URL, FHIR version, package name and package version.
 
 Results are grouped by level, by workflow pattern, by kind, or not at all. Filters and
 grouping are state of the panel; nothing of it is stored in the diagram. See
-[FHIR packages](/fhir-packages/#classification-of-resource-types) for how an entry gets its
+[FHIR packages](/fhir-packages/#classification) for how an entry gets its
 level and pattern.
 
 ## Editing a mapping

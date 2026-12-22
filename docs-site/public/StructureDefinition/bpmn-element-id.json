@@ -1,0 +1,64 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "bpmn-element-id",
+  "url": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id",
+  "name": "BpmnElementId",
+  "title": "BPMN element id",
+  "status": "draft",
+  "publisher": "Technische Universität Dresden, Forschungsgruppe Digital Health",
+  "contact": [
+    {
+      "telecom": [
+        {
+          "system": "url",
+          "value": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"
+        }
+      ]
+    }
+  ],
+  "description": "Id of the BPMN element, a data object or data store, that this data requirement was generated from.",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "context": [
+    {
+      "type": "element",
+      "expression": "DataRequirement"
+    }
+  ],
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "BPMN element id",
+        "definition": "Id of the BPMN element, a data object or data store, that this data requirement was generated from.",
+        "min": 0,
+        "max": "1"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "type": [
+          {
+            "code": "string"
+          }
+        ]
+      }
+    ]
+  }
+}

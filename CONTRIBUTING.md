@@ -45,7 +45,7 @@ npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + names
 npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
-npm run check:fhir-xml      # validate examples/export against the FHIR XML schema (downloads it once; not part of verify)
+npm run check:fhir-xml      # validate examples/export and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
@@ -70,13 +70,16 @@ npm run docs:types          # type gate for the JSDoc behind the API reference
 npm run docs:gate           # API reference and its coverage gate
 npm run docs:defaults       # regenerate the default-configuration page
 npm run docs:namespace      # regenerate the namespace page
+npm run docs:fhir           # regenerate the published FHIR extensions and code system
 npm run docs:versions       # regenerate the version matrix
 ```
 
-Three pages are generated; do not edit them by hand. `npm run verify` runs
-`docs:defaults:check` and `docs:namespace:check`, so run `npm run docs:defaults`
-after changing `extension/src/config/mapping-config.json` and
-`npm run docs:namespace` after changing the moddle descriptor. The site build
+Generated pages say so at the top; do not edit them by hand. `npm run verify`
+runs `docs:defaults:check`, `docs:namespace:check` and `docs:fhir:check`, so run
+`npm run docs:defaults` after changing `extension/src/config/mapping-config.json`,
+`npm run docs:namespace` after changing the moddle descriptor and
+`npm run docs:fhir` after changing a URL the export writes or the version of
+bpmn-moddle. The site build
 itself is not part of `verify`. Every exported symbol needs a JSDoc summary and
 a `@category`; `npm run docs:gate` fails when coverage falls below
 `tools/api-docs-baseline.json`.

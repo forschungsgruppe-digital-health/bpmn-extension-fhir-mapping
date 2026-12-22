@@ -17,8 +17,9 @@
  * Usage:
  *   node tools/validate-fhir-xml.mjs [--release r4|r4b|r5] [--offline] [file.xml ...]
  *
- * Without files, validates the golden files: `examples/export/*.xml` against
- * R4 and `examples/export/r5/*.xml` against R5. With files, validates them
+ * Without files, validates the golden files, `examples/export/*.xml` against
+ * R4 and `examples/export/r5/*.xml` against R5, and the FHIR resources
+ * published on the documentation site against R4. With files, validates them
  * against `--release` (default r4).
  *
  * Environment:
@@ -154,10 +155,12 @@ if (!hasCommand('xmllint', ['--version'])) {
 if (!hasCommand('unzip', ['-v'])) abort('unzip not found.');
 
 const exportDir = join(repoRoot, 'examples', 'export');
+const publicDir = join(repoRoot, 'docs-site', 'public');
+const published = ['StructureDefinition', 'CodeSystem'].flatMap(type => listXml(join(publicDir, type)));
 const jobs = files.length
   ? [{ release, files }]
   : [
-    { release: 'r4', files: listXml(exportDir) },
+    { release: 'r4', files: [...listXml(exportDir), ...published] },
     { release: 'r5', files: listXml(join(exportDir, 'r5')) }
   ].filter(job => job.files.length);
 

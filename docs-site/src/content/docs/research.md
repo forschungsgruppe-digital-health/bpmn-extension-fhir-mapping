@@ -67,7 +67,7 @@ on task typing, and on whether a transformation can be lossless.
 | A dedicated, schema-backed annotation in its own namespace, with typed fields | [XML schema](/schema/) |
 | The annotation is declarative and independent of any export | [XML schema](/schema/), [FHIR export](/export/) |
 | No patient data in a model | [Is this package for me?](/) |
-| Each mapping pins FHIR version and package | [Configuration](/configuration/#fhir-version-and-packages) |
+| Each mapping pins FHIR version and package | [Configuration](/configuration/#fhir-versions-and-packages) |
 | Several mappings per element, each with a role | [XML schema](/schema/#content-model) |
 | Composable with terminology annotations, because a resource type alone is too coarse | [With medical terminology](/compatibility/) |
 | Export at Definition level, centred on `PlanDefinition`; one-way; losses are reported (proposed) | [FHIR export](/export/) |

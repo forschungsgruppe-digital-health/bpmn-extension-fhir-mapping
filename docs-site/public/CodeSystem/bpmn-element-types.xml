@@ -1,0 +1,475 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CodeSystem xmlns="http://hl7.org/fhir">
+  <id value="bpmn-element-types"/>
+  <url value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types"/>
+  <name value="BpmnElementTypes"/>
+  <title value="BPMN 2.0 element types"/>
+  <status value="draft"/>
+  <publisher value="Technische Universität Dresden, Forschungsgruppe Digital Health"/>
+  <contact>
+    <telecom>
+      <system value="url"/>
+      <value value="https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"/>
+    </telecom>
+  </contact>
+  <description value="Element types of BPMN 2.0 in the spelling of bpmn-moddle: the prefix bpmn, a colon and the name of the type in the BPMN 2.0 metamodel. Abstract types are left out."/>
+  <caseSensitive value="true"/>
+  <content value="complete"/>
+  <count value="114"/>
+  <concept>
+    <code value="bpmn:AdHocSubProcess"/>
+    <display value="Ad Hoc Sub Process"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Assignment"/>
+    <display value="Assignment"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Association"/>
+    <display value="Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Auditing"/>
+    <display value="Auditing"/>
+  </concept>
+  <concept>
+    <code value="bpmn:BoundaryEvent"/>
+    <display value="Boundary Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:BusinessRuleTask"/>
+    <display value="Business Rule Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CallActivity"/>
+    <display value="Call Activity"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CallChoreography"/>
+    <display value="Call Choreography"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CallConversation"/>
+    <display value="Call Conversation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CancelEventDefinition"/>
+    <display value="Cancel Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Category"/>
+    <display value="Category"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CategoryValue"/>
+    <display value="Category Value"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Choreography"/>
+    <display value="Choreography"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ChoreographyTask"/>
+    <display value="Choreography Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Collaboration"/>
+    <display value="Collaboration"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CompensateEventDefinition"/>
+    <display value="Compensate Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ComplexBehaviorDefinition"/>
+    <display value="Complex Behavior Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ComplexGateway"/>
+    <display value="Complex Gateway"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ConditionalEventDefinition"/>
+    <display value="Conditional Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Conversation"/>
+    <display value="Conversation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ConversationAssociation"/>
+    <display value="Conversation Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ConversationLink"/>
+    <display value="Conversation Link"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CorrelationKey"/>
+    <display value="Correlation Key"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CorrelationProperty"/>
+    <display value="Correlation Property"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CorrelationPropertyBinding"/>
+    <display value="Correlation Property Binding"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CorrelationPropertyRetrievalExpression"/>
+    <display value="Correlation Property Retrieval Expression"/>
+  </concept>
+  <concept>
+    <code value="bpmn:CorrelationSubscription"/>
+    <display value="Correlation Subscription"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataAssociation"/>
+    <display value="Data Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataInput"/>
+    <display value="Data Input"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataInputAssociation"/>
+    <display value="Data Input Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataObject"/>
+    <display value="Data Object"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataObjectReference"/>
+    <display value="Data Object Reference"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataOutput"/>
+    <display value="Data Output"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataOutputAssociation"/>
+    <display value="Data Output Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataState"/>
+    <display value="Data State"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataStore"/>
+    <display value="Data Store"/>
+  </concept>
+  <concept>
+    <code value="bpmn:DataStoreReference"/>
+    <display value="Data Store Reference"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Definitions"/>
+    <display value="Definitions"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Documentation"/>
+    <display value="Documentation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:EndEvent"/>
+    <display value="End Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:EndPoint"/>
+    <display value="End Point"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Error"/>
+    <display value="Error"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ErrorEventDefinition"/>
+    <display value="Error Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Escalation"/>
+    <display value="Escalation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:EscalationEventDefinition"/>
+    <display value="Escalation Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:EventBasedGateway"/>
+    <display value="Event Based Gateway"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ExclusiveGateway"/>
+    <display value="Exclusive Gateway"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Expression"/>
+    <display value="Expression"/>
+  </concept>
+  <concept>
+    <code value="bpmn:FormalExpression"/>
+    <display value="Formal Expression"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalBusinessRuleTask"/>
+    <display value="Global Business Rule Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalChoreographyTask"/>
+    <display value="Global Choreography Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalConversation"/>
+    <display value="Global Conversation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalManualTask"/>
+    <display value="Global Manual Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalScriptTask"/>
+    <display value="Global Script Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalTask"/>
+    <display value="Global Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:GlobalUserTask"/>
+    <display value="Global User Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Group"/>
+    <display value="Group"/>
+  </concept>
+  <concept>
+    <code value="bpmn:HumanPerformer"/>
+    <display value="Human Performer"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ImplicitThrowEvent"/>
+    <display value="Implicit Throw Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:InclusiveGateway"/>
+    <display value="Inclusive Gateway"/>
+  </concept>
+  <concept>
+    <code value="bpmn:InputOutputSpecification"/>
+    <display value="Input Output Specification"/>
+  </concept>
+  <concept>
+    <code value="bpmn:InputSet"/>
+    <display value="Input Set"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Interface"/>
+    <display value="Interface"/>
+  </concept>
+  <concept>
+    <code value="bpmn:IntermediateCatchEvent"/>
+    <display value="Intermediate Catch Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:IntermediateThrowEvent"/>
+    <display value="Intermediate Throw Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ItemAwareElement"/>
+    <display value="Item Aware Element"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ItemDefinition"/>
+    <display value="Item Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Lane"/>
+    <display value="Lane"/>
+  </concept>
+  <concept>
+    <code value="bpmn:LaneSet"/>
+    <display value="Lane Set"/>
+  </concept>
+  <concept>
+    <code value="bpmn:LinkEventDefinition"/>
+    <display value="Link Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ManualTask"/>
+    <display value="Manual Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Message"/>
+    <display value="Message"/>
+  </concept>
+  <concept>
+    <code value="bpmn:MessageEventDefinition"/>
+    <display value="Message Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:MessageFlow"/>
+    <display value="Message Flow"/>
+  </concept>
+  <concept>
+    <code value="bpmn:MessageFlowAssociation"/>
+    <display value="Message Flow Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Monitoring"/>
+    <display value="Monitoring"/>
+  </concept>
+  <concept>
+    <code value="bpmn:MultiInstanceLoopCharacteristics"/>
+    <display value="Multi Instance Loop Characteristics"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Operation"/>
+    <display value="Operation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:OutputSet"/>
+    <display value="Output Set"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ParallelGateway"/>
+    <display value="Parallel Gateway"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Participant"/>
+    <display value="Participant"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ParticipantAssociation"/>
+    <display value="Participant Association"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ParticipantMultiplicity"/>
+    <display value="Participant Multiplicity"/>
+  </concept>
+  <concept>
+    <code value="bpmn:PartnerEntity"/>
+    <display value="Partner Entity"/>
+  </concept>
+  <concept>
+    <code value="bpmn:PartnerRole"/>
+    <display value="Partner Role"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Performer"/>
+    <display value="Performer"/>
+  </concept>
+  <concept>
+    <code value="bpmn:PotentialOwner"/>
+    <display value="Potential Owner"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Process"/>
+    <display value="Process"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Property"/>
+    <display value="Property"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ReceiveTask"/>
+    <display value="Receive Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Relationship"/>
+    <display value="Relationship"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Rendering"/>
+    <display value="Rendering"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Resource"/>
+    <display value="Resource"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ResourceAssignmentExpression"/>
+    <display value="Resource Assignment Expression"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ResourceParameter"/>
+    <display value="Resource Parameter"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ResourceParameterBinding"/>
+    <display value="Resource Parameter Binding"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ResourceRole"/>
+    <display value="Resource Role"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ScriptTask"/>
+    <display value="Script Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SendTask"/>
+    <display value="Send Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SequenceFlow"/>
+    <display value="Sequence Flow"/>
+  </concept>
+  <concept>
+    <code value="bpmn:ServiceTask"/>
+    <display value="Service Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Signal"/>
+    <display value="Signal"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SignalEventDefinition"/>
+    <display value="Signal Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:StandardLoopCharacteristics"/>
+    <display value="Standard Loop Characteristics"/>
+  </concept>
+  <concept>
+    <code value="bpmn:StartEvent"/>
+    <display value="Start Event"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SubChoreography"/>
+    <display value="Sub Choreography"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SubConversation"/>
+    <display value="Sub Conversation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:SubProcess"/>
+    <display value="Sub Process"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Task"/>
+    <display value="Task"/>
+  </concept>
+  <concept>
+    <code value="bpmn:TerminateEventDefinition"/>
+    <display value="Terminate Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:TextAnnotation"/>
+    <display value="Text Annotation"/>
+  </concept>
+  <concept>
+    <code value="bpmn:TimerEventDefinition"/>
+    <display value="Timer Event Definition"/>
+  </concept>
+  <concept>
+    <code value="bpmn:Transaction"/>
+    <display value="Transaction"/>
+  </concept>
+  <concept>
+    <code value="bpmn:UserTask"/>
+    <display value="User Task"/>
+  </concept>
+</CodeSystem>

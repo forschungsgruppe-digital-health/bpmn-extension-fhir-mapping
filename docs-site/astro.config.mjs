@@ -132,6 +132,10 @@ export default defineConfig({
         { label: 'Format & reference', items: [
           { label: 'XML schema', link: '/schema/' },
           { label: 'Namespace v1', link: '/ns/fhir-mapping/v1/' },
+          { label: 'FHIR extensions of the export', collapsed: true, items: [
+            { autogenerate: { directory: 'StructureDefinition' } },
+            { autogenerate: { directory: 'CodeSystem' } }
+          ] },
           { label: 'Version matrix', link: '/version-matrix/' }
         ] },
         ...apiSidebar,
