@@ -2,9 +2,6 @@
 
 _Defines technical and domain terms as they are used in this repository._
 
-> **Stub.** This chapter is completed as the corresponding parts of the
-> extension are implemented.
-
 | Term | Definition |
 |---|---|
 | **BPMN 2.0** | OMG Business Process Model and Notation; the process-model format this package extends without changing its core. |
@@ -20,3 +17,19 @@ _Defines technical and domain terms as they are used in this repository._
 | **Mapping target** | The FHIR resource type or profile a BPMN element is mapped to (`fm:Mapping`). |
 | **Generated comment** | A `bpmn:TextAnnotation` with association, derived from mappings and marked with `fm:GeneratedComment`. |
 | **`mt:`** | Namespace prefix of bpmn-extension-medical-terminology. |
+| **`StructureDefinition`** | The FHIR resource that defines a resource type, a profile, an extension or a data type. The catalog is built from these. |
+| **Implementation guide (IG)** | A published set of FHIR profiles, extensions and terminology for a use case, distributed as a FHIR package. |
+| **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages.fhir.org`. |
+| **Catalog** | The searchable collection of resource types, profiles and extensions from the loaded packages (`FhirCatalog`). |
+| **Level 1–5** | The level of the FHIR module that lists a resource type, as shown on the front page of the FHIR specification (ADR-0005). Not the maturity level. |
+| **FMM** | FHIR Maturity Model: a rating from 0 to 5, or normative, of how mature a resource is. Shown as metadata. |
+| **Workflow pattern** | Definition, Request or Event: the pattern of the FHIR Workflow module a resource follows. |
+| **`PlanDefinition`** | FHIR resource that describes a plan as a tree of actions; the proposed centre of the FHIR export (ADR-0003). |
+| **`ActivityDefinition`** | FHIR resource that describes one activity that can be turned into a request resource. |
+| **Cross-version extension** | An extension with a derived URL that carries an element of another FHIR version, for example an R5 element in an R4 resource. |
+| **Backport** | Making content of a later FHIR version usable in an earlier one, through cross-version extensions or purpose-built implementation guides. |
+| **`StructureMap` / FML** | FHIR resource and text language for executable transformations between structures; not used by this extension (ADR-0004). |
+| **`ConceptMap`** | FHIR resource that maps codes to codes; proposed as an optional export of type-level defaults (ADR-0004). |
+| **"FM" badge** | Overlay that marks an element carrying FHIR mappings; not persisted. |
+| **Role** | Optional token on a mapping that says how the BPMN element relates to the resource, for example `input` or `output`. |
+| **Namespace version** | The `/v1` segment of the namespace URI; versions the XML format, independently of the package version. |

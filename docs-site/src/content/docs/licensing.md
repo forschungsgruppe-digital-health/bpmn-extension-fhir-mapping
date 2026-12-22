@@ -1,0 +1,71 @@
+---
+title: Licensing
+description: The licence of the package, of bpmn-js, and of the FHIR content the extension refers to or loads.
+---
+
+## This package
+
+The source code is licensed under the
+[MIT License](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/LICENSE).
+
+The published package currently bundles **no third-party content** and has no runtime
+dependencies. The authoritative statement is the package's
+[`THIRD_PARTY_NOTICES.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/THIRD_PARTY_NOTICES.md),
+which is updated whenever third-party content is added to the package.
+
+## bpmn-js
+
+`bpmn-js`, `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` are peer dependencies
+supplied by your application under their own licences. The bpmn.io licence requires the
+bpmn.io watermark to stay visible in applications built on bpmn-js; see
+<https://bpmn.io/license/>.
+
+## FHIR
+
+FHIR® is a registered trademark of Health Level Seven International (HL7).
+
+A mapping stores **references** to FHIR content: the name of a resource type and the
+canonical URL of a `StructureDefinition`. It does not copy the definition. The package does
+not redistribute the FHIR specification or any implementation guide.
+
+### Packages loaded at runtime
+
+FHIR packages that an application loads — the core specification or an implementation
+guide — remain under the terms of their publishers.
+
+- The registry metadata of `hl7.fhir.r4.core` 4.0.1 declares the licence `CC0-1.0`
+  (observed on 2026-12-21, see the
+  [technical notes](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/research/fhir-packages-technical-notes.md)).
+- Implementation-guide packages declare their own licence in their `package.json`, or none
+  at all. A missing declaration is not a permission. Check the terms of the publisher before
+  you redistribute content from such a package, for example by bundling an index of it with
+  your application.
+- Implementation guides often depend on terminology content with separate licence terms.
+  This extension does not load terminology; that is the subject of
+  [bpmn-extension-medical-terminology](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/licensing/).
+
+### Planned: bundled index of the FHIR R4 core
+
+A compact index of the default FHIR R4 core package is planned to ship with the extension so
+that it works offline. When that happens, the index is third-party content: it will be
+listed in `THIRD_PARTY_NOTICES.md` with its source and licence. Showing the licence a loaded
+package declares in the user interface is a derived requirement that has no issue yet.
+
+## Exported FHIR
+
+A FHIR export (planned) is derived from your model. It references FHIR definitions by
+canonical URL and contains the names and descriptions you modelled. Whether you may publish
+it depends on your model and on the terms of any implementation guide whose profiles it
+references, not on this package.
+
+## Data
+
+The repository, its examples and its tests contain synthetic data only. Do not put patient
+data into a BPMN model, an issue or a pull request.
+
+## Citation and funding
+
+To cite the software, use the metadata in
+[`CITATION.cff`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/CITATION.cff).
+Funding information is in the repository's
+[README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#funding).

@@ -31,7 +31,8 @@ resolves as well.
 | `examples/invalid/` | Negative BPMN fixtures that must fail lint |
 | `examples/export/` | Golden files of the FHIR export, generated from `examples/valid/` |
 | `tools/` | Conformance and publishing checks |
-| `docs/` | Architecture (arc42), ADRs, research, primer |
+| `docs/` | Architecture (arc42), ADRs, requirements, research, primer |
+| `docs-site/` | Documentation site (Astro + Starlight; not a workspace) |
 
 ## Commands
 
@@ -53,6 +54,61 @@ schema does not validate foreign extension content; BPMN linting, the negative
 fixtures, moddle roundtrip stability, the generated-XSD drift guard and
 extension XSD validation are blocking. `npm run lint:invalid` is expected to
 exit non-zero; `npm run check:invalid` is the passing form of the same check.
+
+## Documentation site and GitHub Pages
+
+The documentation site lives in `docs-site/` (Astro + Starlight). It is not an
+npm workspace and has its own lockfile.
+
+```bash
+npm run docs:install        # once: install the site's dependencies
+npm run docs:dev            # live preview
+npm run docs:build          # API reference + generated pages + site build
+npm run docs:types          # type gate for the JSDoc behind the API reference
+npm run docs:gate           # API reference and its coverage gate
+npm run docs:defaults       # regenerate the default-configuration page
+npm run docs:namespace      # regenerate the namespace page
+npm run docs:versions       # regenerate the version matrix
+```
+
+Three pages are generated; do not edit them by hand. `npm run verify` runs
+`docs:defaults:check` and `docs:namespace:check`, so run `npm run docs:defaults`
+after changing `extension/src/config/mapping-config.json` and
+`npm run docs:namespace` after changing the moddle descriptor. The site build
+itself is not part of `verify`. Every exported symbol needs a JSDoc summary and
+a `@category`; `npm run docs:gate` fails when coverage falls below
+`tools/api-docs-baseline.json`.
+
+Two workflows publish to the one GitHub Pages site of the repository:
+
+| Workflow | Trigger | Publishes |
+|---|---|---|
+| `pages.yml` | push to `main` | release site at `/`, with `/api/`, `/demo/` and the namespace documents under `/ns/fhir-mapping/v1/` |
+| `docs-preview.yml` | push to `dev` | preview site at `/preview/dev/`, same layout |
+| `docs-preview.yml` | pull request | nothing is deployed; the built site is the workflow artifact `site-preview` |
+
+A Pages deployment replaces the whole site, so each workflow builds the tree of
+its own branch and adds the tree of the other
+(`tools/assemble-pages-site.sh`). If the other branch has no documentation site
+yet, or its build fails, a placeholder page takes its place.
+
+### What a maintainer has to enable
+
+1. **Settings → Pages → Build and deployment → Source: "GitHub Actions".**
+2. **Settings → Environments → `github-pages` → Deployment branches and tags:**
+   add `dev` beside `main`. The environment is created when Pages is enabled
+   and, by default, accepts deployments from the default branch only; without
+   this step the preview deployment from `dev` is rejected.
+3. **Decide on visibility first.** The repository is currently private. GitHub
+   Pages for a private repository is available only on some plans (check the
+   organisation's plan against the GitHub documentation), and a published Pages
+   site is publicly readable unless the plan offers access control for Pages
+   and it is switched on. Enabling Pages therefore makes the documentation, the
+   demo and the namespace documents public.
+
+Until step 1 is done, both workflows fail in their deploy job; the build job
+still shows whether the site builds. The namespace URI resolves only after the
+documentation site has been promoted to `main` and deployed from there.
 
 ## Extension rules
 

@@ -1,0 +1,167 @@
+---
+title: Contributing
+description: How to get the repository running, what each quality gate proves, how the documentation is built and previewed, and how changes are released.
+---
+
+This page is the working guide for changing the repository. It expands the repository's
+[`CONTRIBUTING.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/CONTRIBUTING.md), which stays the short canonical version.
+
+:::danger[Non-negotiable]
+- **Only obviously synthetic clinical data** may appear anywhere — in the repository, in a
+  test fixture, in an issue, or in a pull request.
+- **Mapping data lives only in `fm:` elements** under `bpmn:extensionElements`. BPMN core
+  and BPMN-DI structures are never changed to carry mapping meaning.
+:::
+
+## Getting the repository running
+
+- **Node.js 22 or later.**
+- **`xmllint`** (from `libxml2-utils` on Debian and Ubuntu) for the XSD validation steps.
+
+```bash title="Clone and install"
+git clone https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git
+cd bpmn-extension-fhir-mapping
+npm install --legacy-peer-deps
+npm run dev          # demo modeler
+```
+
+Installing points git at the committed hooks in `.githooks/` (pre-commit: checks for the
+staged file types; pre-push: `npm run verify`).
+
+## The quality gate
+
+`npm run verify` is the required local gate and is what CI runs.
+
+| Step | Script | Proves |
+| --- | --- | --- |
+| Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
+| Version consistency | `check:versions` | one version across all release artefacts |
+| BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN and `fm:` rules |
+| Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` still fails |
+| Roundtrip | `check:roundtrip` | `fm:` data survives load and save, alongside foreign data |
+| Schema drift | `xsd:gen:check` | the committed XSD matches the descriptor |
+| Schema validation | `xsd:ext` | fixtures are valid against BPMN core plus the extension XSD |
+| BPMN core XSD | `check:xsd` | informational |
+| Generated pages | `docs:defaults:check`, `docs:namespace:check` | the generated documentation pages match the code |
+| Namespace | `check:namespace` | one namespace across descriptor, schema, fixtures and documents |
+| Tests | `npm test` | behaviour (Vitest) |
+
+:::caution
+"XSD passed" is not "extension valid". The schema checks structure; the lint rules check
+semantics.
+:::
+
+## Changing the format
+
+The moddle descriptor `extension/src/moddle/fhir-mapping.json` is the source of truth. After
+changing it:
+
+```bash
+npm run xsd:gen          # regenerate schema/fhir-mapping.xsd
+npm run docs:namespace   # regenerate the namespace page
+```
+
+Commit both results, and keep `extension/src/core/types.js` and `extension/src/types.d.ts`
+in step. Renaming or removing a type or property, or changing the URI or prefix, breaks
+existing diagrams and needs a maintainer decision.
+
+After changing `extension/src/config/mapping-config.json`, run `npm run docs:defaults`.
+
+## Documentation
+
+### Where things live
+
+| Path | Content |
+| --- | --- |
+| `docs/` | Architecture (arc42), ADRs, requirements, research — read on GitHub |
+| `docs-site/` | This site (Astro + Starlight). Not an npm workspace; it has its own lockfile |
+| `docs-site/src/content/docs/` | Hand-written pages, plus three generated ones |
+| `extension/src/index.js` | The JSDoc the API reference is generated from |
+
+Generated pages — do not edit them by hand:
+
+| Page | Generator | Source |
+| --- | --- | --- |
+| [Default configuration](/configuration/defaults/) | `npm run docs:defaults` | `mapping-config.json`, `mapping-config.js` |
+| [Namespace v1](/ns/fhir-mapping/v1/) | `npm run docs:namespace` | moddle descriptor |
+| [Version matrix](/version-matrix/) | `npm run docs:versions` | release tags, lockfile, `docs-site/published-versions.json` |
+| [API reference](/api/) | `npm run docs:api` (TypeDoc) | JSDoc of the public entry point |
+
+### Commands
+
+```bash
+npm run docs:install   # once: install the site's dependencies
+npm run docs:dev       # live preview
+npm run docs:build     # full build into docs-site/dist
+npm run docs:types     # type gate for the JSDoc the reference is built from
+npm run docs:gate      # API reference + coverage gate
+npm run docs:links     # link check of an assembled _site
+```
+
+To build exactly what the workflows publish — site, API reference and demo in one tree,
+link-checked:
+
+```bash
+bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site
+```
+
+### The API documentation gate
+
+Every exported symbol needs a summary, typed parameters and a `@category`. `npm run
+docs:gate` compares the coverage report with `tools/api-docs-baseline.json` and inspects the
+generated pages for missing summaries, untyped `{ }` parameters and bare `any`. After an
+improvement, record the new floor with `node tools/check-api-docs.mjs --update`.
+
+## Site, preview and GitHub Pages
+
+GitHub Pages serves one site per repository. The release site and the preview of `dev`
+share it:
+
+| URL path | Content | Published by |
+| --- | --- | --- |
+| `/bpmn-extension-fhir-mapping/` | Release site, built from `main`, including `/api/`, `/demo/` and the namespace documents | `pages.yml` on every push to `main` |
+| `/bpmn-extension-fhir-mapping/preview/dev/` | Preview, built from `dev`, same layout | `docs-preview.yml` on every push to `dev` |
+
+Because a deployment replaces the whole site, each of the two workflows builds the tree of
+its own branch and adds the tree of the other one. A pull request gets no URL; its site is
+attached to the workflow run as the artifact `site-preview`:
+
+```bash
+gh run download <run-id> --name site-preview --dir preview
+npx serve preview
+```
+
+What a maintainer has to enable once is listed in
+[`CONTRIBUTING.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/CONTRIBUTING.md#documentation-site-and-github-pages).
+
+## Branches and pull requests
+
+- `dev` is the integration branch. Branch from `dev` and open the pull request into `dev`.
+- Stacked pull requests are welcome: branch from the open branch, target it, and say so in
+  the description.
+- `main` holds released states and is updated only by a `dev` to `main` pull request.
+- Use [Conventional Commits](https://www.conventionalcommits.org/): `fix:` → patch,
+  `feat:` → minor, `feat!:` or a `BREAKING CHANGE:` footer → major (minor below 1.0.0).
+
+## Releases
+
+Release Please maintains the release pull request on `main`, tags releases as
+`fhir-mapping-v<version>` and writes the changelog; `publish.yml` publishes the package to
+GitHub Packages when the GitHub Release is published. Never edit a version by hand and never
+publish manually.
+
+After a release, bring `main` back into `dev` with a merge commit, and refresh the
+[version matrix](/version-matrix/):
+
+```bash
+npm run docs:versions -- --refresh   # reads the published versions; needs the gh CLI
+```
+
+Commit `docs-site/published-versions.json` and the regenerated page.
+
+## Decisions and requirements
+
+- Architecture decisions: [`docs/adr/`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/tree/dev/docs/adr)
+- Requirements catalogue: [`docs/requirements.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/requirements.md)
+- Architecture (arc42): [`docs/ARCHITECTURE.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/ARCHITECTURE.md)
+- Research: [`docs/research/`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/research/README.md)

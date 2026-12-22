@@ -1,0 +1,91 @@
+---
+title: Use with bpmn-extension-medical-terminology
+description: How fm mappings and mt terminology annotations coexist on one BPMN element, and how a FHIR target is qualified with a code.
+---
+
+This extension is designed to be used together with
+[bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
+(`mt:` namespace). The two packages are independent: **neither depends on the other**, and a
+diagram that contains both namespaces loads in a tool that knows only one of them.
+
+## Why combine them
+
+A resource type alone is often too coarse. "This task yields an `Observation`" says little;
+"an `Observation` whose code is this concept" or "a `DocumentReference` of this document
+type" says what a consumer needs. The terminology extension supplies the coded concept; this
+extension says which element of the FHIR target the concept binds.
+
+## How the two fit together
+
+Both extensions store their data side by side in the same `bpmn:extensionElements`. An
+element-level mapping points at an `mt:annotation` **on the same BPMN element** by its id:
+
+```xml
+<bpmn:task id="Task_1" name="Measure synthetic vital sign">
+  <bpmn:extensionElements>
+    <mt:annotations>
+      <mt:annotation id="mt-ann-1" text="Synthetic vital sign">
+        <mt:coding system="https://example.invalid/fhir/CodeSystem/synthetic-codes"
+                   code="SYN-001" display="Synthetic vital sign" />
+      </mt:annotation>
+    </mt:annotations>
+    <fm:mappings>
+      <fm:mapping id="fm-map-1" resourceType="Observation" kind="resource"
+                  fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1"
+                  role="output">
+        <fm:elementMapping path="Observation.code" valueType="CodeableConcept"
+                           annotationRef="mt-ann-1" />
+        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
+      </fm:mapping>
+    </fm:mappings>
+  </bpmn:extensionElements>
+</bpmn:task>
+```
+
+The full diagram is
+[`examples/valid/terminology-and-fhir-mapping.bpmn`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/examples/valid/terminology-and-fhir-mapping.bpmn)
+in the repository. All codes in it are synthetic.
+
+## The contract
+
+- `annotationRef` is the **only coupling** between the two formats. It is a plain string,
+  not a moddle reference, so the `fm:` descriptor does not import the `mt:` descriptor.
+- Code that edits `fm:` data never modifies or removes foreign extension elements. The
+  repository's tests and its roundtrip gate check that `mt:` and `fm:` data survive together.
+- A reference can dangle when the `mt:annotation` is deleted later. Detecting that is an
+  open follow-up (a lint rule or a hint in the panel).
+
+## Register both in bpmn-js
+
+```js
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+import { TerminologyModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-medical-terminology';
+
+const modeler = new BpmnModeler({
+  container: '#canvas',
+  moddleExtensions: { fm: fhirMappingModdle, mt: TerminologyModdleDescriptor }
+});
+```
+
+`TerminologyModdleDescriptor` is the export name on the `dev` branch of
+bpmn-extension-medical-terminology at the time of writing; check its
+[documentation](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/)
+for the version you install.
+
+## Planned
+
+| Feature | State |
+| --- | --- |
+| Both namespaces on one element, round trip | available, tested |
+| `annotationRef` in the data model and the programmatic API | available |
+| Panel offers the element's existing `mt:` annotations for binding | planned |
+| "FM" and "MT" badges side by side without overlap | planned |
+| Generated comments of both extensions coexist | planned |
+| Export turns a bound coding into a `CodeableConcept` or a code filter | planned |
+
+## Peer dependency ranges
+
+The [version matrix](/version-matrix/) lists the declared peer ranges of this package. Both
+extensions are bpmn-js modules and are supplied with the same `bpmn-js`,
+`bpmn-js-properties-panel` and `@bpmn-io/properties-panel` by the host application.

@@ -1,0 +1,166 @@
+# Requirements
+
+The requirements catalogue of
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`: every
+requirement given at the start of the project and the requirements derived
+since, with identifier, priority, rationale and the GitHub issue that tracks it
+([#4](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/4)).
+
+## How to read this catalogue
+
+| Column | Meaning |
+|---|---|
+| **ID** | Stable identifier: group prefix and number. Do not renumber; retire an entry instead. |
+| **Origin** | `given` — stated by the requester; `derived` — follows from a given requirement, the [research](research/README.md), a repository rule or the sibling extension. |
+| **Prio** | `P0` — without it the extension does not fulfil its purpose; `P1` — needed for a first release that is useful in practice; `P2` — worthwhile, can follow later. Priorities of given requirements follow the labels of their issues. Priorities of derived requirements are a proposal. |
+| **Issue** | GitHub issue in this repository. `—` means no issue exists; see [Proposed new issues](#proposed-new-issues). |
+| **State** | `available` — implemented and checked by the quality gate; `partial`; `planned`; `proposed` — depends on a decision that is still open. State as of 2026-12-21. |
+
+Sources cited as `R…` are references of the
+[related-work survey](research/related-work-bpmn-fhir.md); "technical notes"
+means [research/fhir-packages-technical-notes.md](research/fhir-packages-technical-notes.md).
+
+Groups: [MOD](#mod--data-model-and-xml-format) data model ·
+[FHIR](#fhir--fhir-versions-packages-and-catalog) versions, packages, catalog ·
+[UI](#ui--properties-panel-and-diagram) panel and diagram ·
+[EXP](#exp--fhir-export) export ·
+[INT](#int--integration-and-compatibility) integration ·
+[NFR](#nfr--cross-cutting-quality-requirements) cross-cutting quality ·
+[PRJ](#prj--project-repository-and-documentation) project.
+
+## MOD — data model and XML format
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| MOD-01 | A BPMN element can be annotated with one or more FHIR resource types or profiles as mapping targets. | given | P0 | Core purpose. The survey found no reusable, schema-backed extension for this (R3–R5). | #5 | available |
+| MOD-02 | Mapping data is stored only in the extension's own namespace (`fm:`) under `bpmn:extensionElements`; BPMN semantics and BPMN-DI carry no mapping meaning. | derived | P0 | Diagrams must stay valid BPMN for tools that do not know the extension (`AGENTS.md`; survey conclusion 2). | #5 | available |
+| MOD-03 | The extension has its own XML Schema. | given | P0 | Validation and documentation of the format outside bpmn-js. | #6 | available |
+| MOD-04 | The XML Schema is generated from the bpmn.io moddle descriptor, and a check fails when the two drift apart. | given | P0 | One source of truth for the format. | #6 | available |
+| MOD-05 | Rules the schema cannot express (mapping has an id and a target, element mapping has a path, extension has a URL) are checked by lint rules with negative fixtures. | derived | P1 | The schema is structure-only; "XSD passed" must not be read as "valid". | #7 | available |
+| MOD-06 | Every mapping records the FHIR version and the package (name and version) it was selected from. | derived | P0 | A diagram must stay interpretable when the configured default changes; no surveyed work handles several versions (survey conclusion 18). | #5 | available |
+| MOD-07 | An element can carry several mappings, each with an optional role (for example input, output). | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). The role vocabulary is open in `/v1`. | #5 | available |
+| MOD-08 | Every edit of a mapping is one command-stack step and can be undone and redone. | derived | P0 | Expected behaviour of a bpmn-js editor; a direct mutation would corrupt undo. | #5, #13 | available (programmatic API) |
+| MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix and names are a data contract (ADR-0002; ADR-0004 of the sibling repository). | #5, #24 | proposed (ADR-0002) |
+| MOD-10 | Editing `fm:` data never modifies or removes extension elements of another namespace. | derived | P0 | Coexistence with other extensions on the same element. | #5, #20 | available |
+
+## FHIR — FHIR versions, packages and catalog
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| FHIR-01 | Several FHIR specifications are supported and one can be selected. | given | P0 | Projects use R4, R4B and R5 side by side. | #8 | partial — configuration available, loading planned |
+| FHIR-02 | The default configuration is FHIR R4 with a predefined list of annotatable BPMN element types. | given | P0 | All surveyed transformation work and the DSF use R4 (survey conclusion 15). | #8 | available |
+| FHIR-03 | The FHIR version, the packages and the annotatable BPMN element types can be configured by the integrator. | given | P0 | Different projects, different implementation guides. | #8 | available |
+| FHIR-04 | FHIR specification packages are loaded from an npm-compatible FHIR package registry. | given | P0 | The registry is the distribution channel for the specification and for implementation guides. | #9 | planned (ADR-0006) |
+| FHIR-05 | From a package, only FHIR resource types are loaded; profiles from implementation guides (`StructureDefinition`) are loaded optionally. | given | P0 | Keeps the selection list relevant. Classification rules: technical notes, section b. | #10 | planned |
+| FHIR-06 | Catalog entries can be searched, grouped and filtered by Level 1–5, meaning the module levels of the FHIR specification's front page. FMM is metadata only. | given | P1 | Maintainer decision of 2026-12-21 (ADR-0005). | #11, #14 | planned |
+| FHIR-07 | Catalog entries can be filtered by workflow pattern: Request, Definition, Event (FHIR Workflow module), or none. | given | P1 | The pattern is machine-readable in each resource definition (technical notes, section d). | #11, #14 | planned |
+| FHIR-08 | FHIR extensions are supported, including cross-version extensions that backport R5 elements to R4. | given | P1 | HL7 publishes them as packages (technical notes, section e). | #12 | partial — data model available |
+| FHIR-09 | Annotating with the default FHIR R4 resource types works without network access. | derived | P1 | Modelling happens in restricted hospital networks; a registry outage must not block editing. | #9 | planned (ADR-0006) |
+| FHIR-10 | The registry URL is configurable; loading can be aborted; failures (network, CORS, unknown package, malformed archive) are reported through a defined error contract and never block editing of existing mappings. | derived | P1 | CORS on the public registries was observed, not guaranteed (technical notes, section a). | #9 | partial — `registry` option available |
+| FHIR-11 | A downloaded package is checked before use: declared size limit, limit on archive entries and uncompressed size, and integrity against the registry's checksum where the registry provides one. | derived | P1 | A package is untrusted input; a decompression bomb or a truncated download must fail cleanly. Checksums must not be pinned across registries (technical notes, section a). | — | planned |
+| FHIR-12 | Differences between R4, R4B and R5 in the resource set and in classification are handled from the loaded package, without a hard-coded table per version where the package carries the information. | derived | P1 | Technical notes, sections c and d. | #11 | planned |
+| FHIR-13 | The policy for dependencies of implementation-guide packages (which are loaded, which are not) is documented. | derived | P2 | IG packages depend on core and terminology packages; loading all of them is expensive. | #9 | planned |
+| FHIR-14 | A mapping whose package or FHIR version is not loaded stays valid and editable and is marked as unresolved instead of being dropped. | derived | P1 | Follows from MOD-06: the diagram is the record, the catalog is a convenience. | — | planned |
+
+## UI — properties panel and diagram
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| UI-01 | A properties-panel group annotates BPMN elements, with search over the resources of the loaded FHIR packages. | given | P0 | Modellers must not edit XML. | #13 | planned |
+| UI-02 | The selection can be searched, structured or filtered by Level 1–5 and by resource pattern (Request, Definition, Event), and by kind (resource, profile, extension). | given | P1 | Long lists need structure. | #14 | planned |
+| UI-03 | A toggle in the properties panel shows and hides generated BPMN comments that make the mappings visible and printable. Hiding removes the comments completely, including associations and BPMN-DI. | given | P1 | Printable diagrams without leaving residue in the model. | #15 | planned |
+| UI-04 | Annotated elements show an "FM" badge, analogous to the "MT" badge of bpmn-extension-medical-terminology; it is not persisted and can be switched off. | given | P1 | Visual feedback in the diagram. | #16 | planned |
+| UI-05 | Text annotations written by the modeller and generated comments of other extensions are never changed or removed. | derived | P0 | Generated comments are identified only by the `fm:GeneratedComment` marker. | #15 | planned |
+| UI-06 | Errors are reported in the panel using the host's conventions and do not block editing. | derived | P1 | See FHIR-10. | #13 | planned |
+
+## EXP — FHIR export
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| EXP-01 | FHIR XML is exported on the basis of the annotations (application of the mapping). | given | P0 | Makes the mapping usable by FHIR tooling. | #17 | planned; target proposed (ADR-0003) |
+| EXP-02 | Exported XML is valid FHIR XML: FHIR namespace, primitives as `value` attributes, element order of the specification, no empty elements; it validates against the FHIR XML Schema of the target version. | derived | P0 | One surveyed implementation knowingly produces invalid FHIR (R2); others only syntax-check (R1, R3). Rules: technical notes, section f. | #17 | planned |
+| EXP-03 | The export is deterministic: the same model and options yield the same bytes. | derived | P0 | Golden-file tests, reviewable diffs, reproducible research. | #17 | planned |
+| EXP-04 | FHIR ids satisfy the FHIR `id` datatype. BPMN ids that do not are rewritten deterministically and without collisions, and the original BPMN id stays traceable in the output. | derived | P0 | FHIR `id` does not allow the underscore that bpmn-js generates (survey conclusion 12, an extrapolation to confirm against a validator). | #17 | planned |
+| EXP-05 | The export is version-aware: R4 by default; the differences of R4B and R5 are isolated in the writer. | derived | P1 | `PlanDefinition.action` differs between R4/R4B and R5 (technical notes, section g). | #17 | planned |
+| EXP-06 | Every BPMN construct the export cannot represent (loops, merges, inclusive and event-based gateways, boundary events, message flows, unannotated or ambiguous elements) is reported as a machine-readable warning; nothing is dropped silently. | derived | P0 | Known limits of every published transformation (R1, R3; survey conclusion 10). | #17 | planned |
+| EXP-07 | The export contains no patient data and creates no Request or Event instances for a patient. | derived | P0 | Definition and instance must stay apart (R12, R34; survey conclusions 3 and 20). | #17 | planned |
+| EXP-08 | FHIR extensions of a mapping are emitted. | derived | P1 | Follows from FHIR-08. | #12, #17 | planned |
+| EXP-09 | A coding bound through `annotationRef` is emitted as a `CodeableConcept` or as a code filter of a data requirement. | derived | P1 | Qualifies the target semantically (R3, R11). | #20, #17 | planned |
+| EXP-10 | Generated comments are not exported as content. | derived | P1 | Survey conclusion 13. | #15, #17 | planned |
+| EXP-11 | The export has no DOM dependency and runs in Node.js and in the browser. | derived | P1 | Testability and use in pipelines. | #17 | planned |
+| EXP-12 | The use of FHIR `StructureMap` / `ConceptMap` and the FHIR Mapping Language for formalising and storing the mappings is researched and assessed; what is technically sensible is implemented. | given | P2 | Assessment: [research/fhir-mapping-language-assessment.md](research/fhir-mapping-language-assessment.md). Outcome: no `StructureMap`/FML; optional experimental `ConceptMap` export (ADR-0004, proposed). | #3, #18 | assessed; export deferred |
+| EXP-13 | Exported FHIR can be validated beyond the XML Schema (profiles, invariants) with the HL7 validator in CI. | derived | P2 | "Schema-valid" is not "conformant" (technical notes, section f; survey conclusion 14). | — | planned |
+
+## INT — integration and compatibility
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| INT-01 | The package has a defined public API for use with the standard bpmn.io packages. | given | P0 | Integrators need a stable, documented surface. | #19 | partial — moddle, helpers, configuration available |
+| INT-02 | The package is compatible with bpmn-extension-medical-terminology, so that a FHIR resource used as a mapping target can be annotated semantically, for example a `DocumentReference` or an `Observation` of a particular type. | given | P1 | A resource type alone is too coarse (R3, R11, R15, R17). | #20 | partial — data model and round trip available |
+| INT-03 | The package coexists with other bpmn-js extensions and moddle packages (for example engine-specific ones): unknown extension elements are preserved, panel groups and overlays do not collide. | derived | P1 | Real modelers register several extensions. | #19, #20 | partial — preservation checked by the roundtrip gate |
+| INT-04 | The package has no runtime dependencies; bpmn-js and the properties panel are peer dependencies; it is ESM-only and published without a build step. | derived | P0 | Mirrors the sibling extension; keeps the host in control of versions (`AGENTS.md`). | #19 | available |
+| INT-05 | TypeScript declarations are shipped and kept in step with the JSDoc contracts. | derived | P1 | Typed integration without a TypeScript source. | #19 | available |
+| INT-06 | A demo application shows the extension in a stock bpmn-js modeler with synthetic data. | derived | P1 | Manual testing and showcase; basis of the Pages preview. | #21 | partial |
+
+## NFR — cross-cutting quality requirements
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| NFR-01 | No patient data in models: the data model and the user interface offer no field for patient-specific values; documentation says so; examples, tests and issues contain only synthetic data. | derived | P0 | One surveyed approach writes patient values into BPMN properties (R3); definition and instance must stay apart. `SECURITY.md`. | #4 | available as a rule; no automated check |
+| NFR-02 | Content from FHIR packages (names, titles, descriptions, URLs) is untrusted: it is rendered as text, never as HTML, in the panel, in badges and in generated comments; URLs are never turned into active links without scheme validation. | derived | P0 | Packages can come from any registry; `StructureDefinition.description` is free markdown. | — | planned |
+| NFR-03 | Loading a large package does not freeze the editor: parsing is incremental or off the main thread, only the needed fields are kept, parsed results are cached, and search answers within an interactive time on the R4 core. | derived | P1 | R4 core is 4.3–12.2 MiB compressed and tens of MB uncompressed; the cross-version package is as large (technical notes, section a). | — | planned |
+| NFR-04 | The panel group, the toggles and the badge are accessible: operable by keyboard, with accessible names and sufficient contrast; the badge is not the only carrier of information. | derived | P1 | Public-sector software is expected to meet accessibility requirements; the issue for the panel names keyboard access only. | #13 (keyboard) | planned |
+| NFR-05 | All user-visible texts go through the bpmn-js `translate` service so that a host can localise them; the repository language and the default texts are English. | derived | P2 | Target users include German-speaking clinical modellers. | — | planned |
+| NFR-06 | The extension contacts only the configured registry, only to load packages, and sends no model content and no telemetry. | derived | P0 | Models may be confidential even without patient data. | — | planned |
+| NFR-07 | Supported environments are stated: the Node.js versions of CI and the browser features the runtime loader needs. | derived | P2 | The dependency-free loader relies on platform streams. | — | planned |
+| NFR-08 | The licence terms of FHIR content are respected and visible: a notice for bundled FHIR core content, and the licence a loaded package declares shown to the user. | derived | P1 | The R4 core package declares `CC0-1.0` in the registry metadata (technical notes, section a); implementation-guide packages declare their own terms or none. | — | planned |
+
+## PRJ — project, repository and documentation
+
+| ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
+|---|---|---|---|---|---|---|
+| PRJ-01 | Repository structure, contribution rules, licence, release management, versioning and templates are the same as in bpmn-extension-medical-terminology; the implementation is analogous. | given | P0 | One extension family, one way of working. | #1, #24 | available |
+| PRJ-02 | The repository language is English. | given | P0 | — | #1 | available |
+| PRJ-03 | Scientific publications on similar or prior work on mapping BPMN to FHIR are researched; relevant contributions are summarised and a conclusion for the implementation is documented. | given | P0 | Research software must position itself against prior work. | #2 | available — [research/](research/README.md) |
+| PRJ-04 | Further requirements are reviewed, researched and derived. | given | P1 | This catalogue. | #4 | available |
+| PRJ-05 | The documentation is analogous to bpmn-extension-medical-terminology, including generated documentation (API reference, configuration defaults, namespace page, version matrix). | given | P1 | — | #22 | available |
+| PRJ-06 | A GitHub Pages preview is published on every push to the `dev` branch. | given | P1 | Review of documentation and demo before a release. | #23 | available as workflow; needs repository settings |
+| PRJ-07 | The namespace URI resolves to the format documentation, with the moddle descriptor and the XML Schema published beside it. | derived | P1 | Namespace authority (ADR-0002). | #22 | available on the release site once deployed |
+| PRJ-08 | The software is citable and findable: `CITATION.cff` and `codemeta.json` are maintained with each release; releases are archived with a persistent identifier. | derived | P2 | FAIR principles for research software; funder expectations. | #24 (metadata) | partial — metadata files exist, no archive DOI |
+| PRJ-09 | Architecture decisions are recorded as ADRs; the architecture is documented with arc42. | derived | P1 | Same practice as the sibling repository. | #22 | available |
+
+## Out of scope
+
+Recorded so that they are not re-proposed without new evidence; see
+[ADR-0003](adr/0003-fhir-export-target-plandefinition-bundle.md) and
+[ADR-0004](adr/0004-structuremap-fml-not-core-conceptmap-optional.md).
+
+- Bidirectional or "lossless" BPMN ↔ `PlanDefinition` transformation.
+- Executing processes, and creating FHIR Request or Event resources for patients.
+- Validating FHIR instances against profiles inside the extension.
+- Terminology search and coding (the job of bpmn-extension-medical-terminology).
+- A `StructureMap` / FHIR Mapping Language based transformation.
+- Encoding clinical semantics that BPMN lacks (temporal constraints, resource state).
+
+## Proposed new issues
+
+Derived requirements without an issue. These are proposals for the maintainers;
+none of them has been created on GitHub.
+
+| # | Proposed title | Requirements | Proposed prio |
+|---|---|---|---|
+| 1 | Safe rendering of untrusted FHIR package content (text only, no HTML, URL scheme check) with tests | NFR-02 | P0 |
+| 2 | Network and privacy contract: only the configured registry is contacted, no telemetry | NFR-06 | P0 |
+| 3 | Integrity check and size limits for downloaded FHIR packages | FHIR-11 | P1 |
+| 4 | Keep mappings to unloaded packages or versions editable and mark them as unresolved | FHIR-14 | P1 |
+| 5 | Performance budget for large FHIR packages (incremental parsing, caching, bounded search) | NFR-03 | P1 |
+| 6 | Accessibility review of panel group, toggles and badge | NFR-04 | P1 |
+| 7 | Licence notices for the bundled FHIR core index and licence display for loaded packages | NFR-08 | P1 |
+| 8 | Browser smoke test for registry access (CORS) and documented mirror configuration | FHIR-10 | P1 |
+| 9 | Detect a dangling `annotationRef` (lint rule or panel hint) | INT-02 | P1 |
+| 10 | Internationalisation through the bpmn-js `translate` service | NFR-05 | P2 |
+| 11 | Validate exported FHIR with the HL7 validator in CI | EXP-13 | P2 |
+| 12 | Statement of supported browsers and Node.js versions | NFR-07 | P2 |
+| 13 | Archive releases with a DOI and keep citation metadata in step | PRJ-08 | P2 |
+| 14 | Decide on a closed vocabulary for the `role` of a mapping | MOD-07 | P2 |
+| 15 | Follow the HL7 BPM Community of Practice and the BPMN section of the CPG implementation guide | — (survey conclusion 25) | P2 |

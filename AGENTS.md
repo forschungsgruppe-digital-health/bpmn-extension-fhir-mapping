@@ -18,13 +18,22 @@ Run `npm run verify` before proposing a commit or pull request
   `examples/invalid/` must each fail lint (`check:invalid`), `fm:` moddle
   roundtrip (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
   validation against BPMN core plus the extension XSD (`xsd:ext`),
-  informational BPMN-core XSD validation (`check:xsd`), and namespace
-  consistency (`check:namespace`)
+  informational BPMN-core XSD validation (`check:xsd`), generated
+  documentation pages are current (`docs:defaults:check`,
+  `docs:namespace:check`), and namespace consistency (`check:namespace`)
 - `npm test` — Vitest suite
 
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
 moddle descriptor.
+
+Regenerate the generated documentation pages with `npm run docs:defaults`
+(after changing `extension/src/config/mapping-config.json`) and
+`npm run docs:namespace` (after changing the moddle descriptor). The
+documentation site build (`npm run docs:build`, after `npm run docs:install`)
+and the API documentation gate (`npm run docs:gate`, `npm run docs:types`) are
+not part of `verify`; they run in the Pages workflows. Every symbol exported
+from `extension/src/index.js` needs a JSDoc summary and a `@category`.
 
 Install dependencies with `npm install --legacy-peer-deps`.
 
@@ -95,7 +104,8 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate)
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures
 - `tools/` — deterministic conformance and package checks; their exit code is the source of truth
-- `docs/` — architecture (arc42), ADRs, research notes and the bpmn.io primer
+- `docs/` — architecture (arc42), ADRs, requirements, research notes and the bpmn.io primer
+- `docs-site/` — documentation site (Astro + Starlight; not an npm workspace); generated pages come from `tools/generate-*.mjs`
 - `.devcontainer/`, `.githooks/`, `.github/workflows/` — dev environment, hooks, CI/release/Pages
 
 ## Agent skills

@@ -1,0 +1,96 @@
+---
+title: Is this package for me?
+description: Decide whether FHIR mapping annotations fit your BPMN workflow, and see what is available today.
+---
+
+import { LinkButton } from '@astrojs/starlight/components';
+
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` is an open-source extension
+for **bpmn-js** process editors (not a standalone application). It lets a modeller state,
+on a BPMN element, which [HL7 FHIR](https://hl7.org/fhir/) resource type or profile that
+element maps to: this task produces an `Observation`, this data object is a
+`DocumentReference` that conforms to a given profile.
+
+:::caution[Early development]
+No version has been published. The XML format is
+[proposed, not yet accepted](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md)
+and may still change. Pages of this site say **planned** wherever a feature is not built yet.
+:::
+
+{/* A component's href is not rewritten by the Markdown link plugin, so the site base is added here. */}
+<LinkButton href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/demo/`} icon="right-arrow">
+  Open the demo modeler
+</LinkButton>
+
+## What problem does it solve?
+
+A task labelled "Analyse specimen" is readable by a person. It does not say that the task
+consumes a FHIR `ServiceRequest` and yields an `Observation`, or which profile that
+`Observation` has to conform to. A FHIR mapping adds that statement next to the element:
+
+```xml
+<bpmn:serviceTask id="Task_Analyse" name="Analyse specimen">
+  <bpmn:extensionElements>
+    <fm:mappings>
+      <fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="resource"
+                  fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1"
+                  role="input" />
+      <fm:mapping id="fm-map-2" resourceType="Observation" kind="profile"
+                  profile="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation"
+                  fhirVersion="4.0.1" packageName="example.synthetic.lab" packageVersion="0.0.1"
+                  label="Synthetic laboratory observation" role="output">
+        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
+      </fm:mapping>
+    </fm:mappings>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+The diagram and the BPMN process semantics stay unchanged. All mapping data lives inside
+standard `bpmn:extensionElements` under the versioned `fm:` namespace, so a BPMN tool that
+does not know the extension keeps the model intact.
+
+## Is it a good fit?
+
+| You need to… | Fit |
+| --- | --- |
+| State which FHIR resource type or profile a BPMN element maps to | **Yes** — this is the core use case |
+| Keep the mapping in the `.bpmn` file instead of a sidecar | **Yes** |
+| Read and edit mappings programmatically, with undo and redo | **Yes** — available today |
+| Pick targets from FHIR packages in a properties panel | **Planned** |
+| Use FHIR R4B or R5, or profiles from an implementation guide | **Yes** by [configuration](/configuration/); package loading is planned |
+| Qualify a target with a clinical code | **Yes**, together with [bpmn-extension-medical-terminology](/compatibility/) |
+| Export FHIR XML derived from the model | **Planned** — a definition-level export, see [FHIR export](/export/) |
+| Convert a `PlanDefinition` back into BPMN | **No** — see the [research summary](/research/) for the reasons |
+| Execute a process or create FHIR resources for real patients | **No** |
+| Validate FHIR instances against profiles | **No** — use a FHIR validator |
+
+## What exists today
+
+| Capability | State |
+| --- | --- |
+| `fm:` moddle descriptor and generated XML Schema | available ([proposed format](/schema/)) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (four rules) |
+| Programmatic read and write helpers with undo and redo | available |
+| Configuration: FHIR version, packages, annotatable BPMN element types | available |
+| FHIR extensions on a mapping, including cross-version backports | data model available |
+| Properties panel with search over loaded FHIR packages | planned |
+| Loading FHIR packages from an npm-compatible FHIR registry | planned |
+| Filtering by specification level and by workflow pattern | planned |
+| "FM" badge and generated BPMN comments | planned |
+| FHIR XML export | planned |
+
+## What you need before adopting
+
+- **A bpmn-js application.** The package is ESM-only, ships its sources without a build
+  step and has no runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
+  `@bpmn-io/properties-panel` are peer dependencies supplied by your application.
+- **Synthetic or process-level data only.** A mapping describes a process definition.
+  Never enter patient data or patient-specific values into a BPMN model.
+
+## Next steps
+
+- [Getting started](/getting-started/) — register the descriptor and edit mappings.
+- [Configuration](/configuration/) — FHIR version, packages and annotatable element types.
+- [XML schema](/schema/) — the serialized format for tools other than bpmn-js.
+- [API reference](/api/) — generated from the source.
