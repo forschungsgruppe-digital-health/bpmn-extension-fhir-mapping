@@ -79,7 +79,8 @@ sequenceDiagram
     Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
 ```
 
-Design points from [ADR-0006](../adr/0006-fhir-package-loading.md): simple
+Design points from [ADR-0006](../adr/0006-fhir-package-loading.md) and
+[ADR-0007](../adr/0007-no-fhir-content-scan-packages.md): simple
 `GET` requests without custom headers; read the files, not the index of the
 package, which can be missing or empty; resolve wildcards and `latest` in the
 loader; packages are untrusted input. A cache that fails is ignored.
@@ -163,6 +164,7 @@ because another catalog may wait for the same download.
 graph LR
     V["npm run verify"] --> P["check:packages"]
     V --> VS["check:versions"]
+    V --> FN["check:fhir-names"]
     V --> CF["check:conformance"]
     V --> T["npm test (Vitest)"]
     CF --> L["lint:bpmn"]
@@ -173,6 +175,7 @@ graph LR
     CF --> XC["check:xsd (informational)"]
     CF --> DD["docs:defaults:check"]
     CF --> DN["docs:namespace:check"]
+    CF --> DF["docs:fhir:check"]
     CF --> NS["check:namespace"]
 ```
 

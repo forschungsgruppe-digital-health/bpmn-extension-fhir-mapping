@@ -1,12 +1,16 @@
 # ADR-0003: FHIR export target: PlanDefinition-centred Bundle
 
-- **Status:** proposed — awaiting maintainer sign-off
-- **Date:** 2026-12-21
-- **Deciders:** maintainers (not yet decided)
+- **Status:** accepted, with the additions in
+  [Answers to the open points](#answers-to-the-open-points)
+- **Date:** 2026-12-21; accepted 2026-12-22
+- **Deciders:** maintainer (decision of 2026-12-22)
 - **Related:** [ADR-0002](0002-namespace-prefix-and-moddle-shape.md),
-  [ADR-0004](0004-structuremap-fml-not-core-conceptmap-optional.md);
+  [ADR-0004](0004-structuremap-fml-not-core-conceptmap-optional.md),
+  [ADR-0007](0007-no-fhir-content-scan-packages.md),
+  [ADR-0008](0008-several-fhir-versions-at-once.md);
   issues [#17](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/17),
-  [#2](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/2);
+  [#2](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/2),
+  [#45](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/45);
   [related-work survey](../research/related-work-bpmn-fhir.md);
   [technical notes](../research/fhir-packages-technical-notes.md)
 
@@ -43,7 +47,7 @@ the related action is identified by `actionId` in R4/R4B and `targetId` in R5.
 
 ## Decision
 
-We propose that the export produces **one FHIR `Bundle` of type `collection`**
+The export produces **one FHIR `Bundle` of type `collection`**
 per BPMN definitions document, centred on `PlanDefinition`.
 
 1. **One `PlanDefinition` per BPMN process**, type `workflow-definition`, with
@@ -70,7 +74,8 @@ per BPMN definitions document, centred on `PlanDefinition`.
    their language; they are not interpreted.
 5. **Ids.** FHIR ids are derived deterministically from BPMN ids so that they
    satisfy the FHIR `id` datatype; the original BPMN id is kept in the output.
-6. **Version differences are isolated in the writer.** R4 is the default. For
+6. **Version differences are isolated in the export.** It reads them from the
+   core package of the release it writes (ADR-0007). R4 is the default. For
    R4 and R4B, concepts that exist only in R5 are represented with HL7
    cross-version extensions, not with custom elements.
 7. **The export is one-way and reports its losses.** Every construct that
@@ -93,20 +98,31 @@ Request or Event *instances* for patients; interpretation of decision logic
   review by FHIR specialists and validation of real output with the HL7
   validator before it is treated as stable.
 - The writer needs the snapshot of every type it writes to get the element
-  order right, so the export depends on loaded `StructureDefinition`s or a
-  bundled subset of them.
+  order right, so the export depends on the core package of the release.
+  ADR-0007 settles how: the scanned package holds the structures, and without it
+  the export fails with an error that names the package.
 - Whether `Event`-pattern targets on a **task** should also yield an
   `ActivityDefinition` (with `kind` `Task` or `ServiceRequest` and the result
   described separately) is left open.
 
-## Open points for the maintainer
+## Answers to the open points
 
-1. Accept `PlanDefinition` in a `Bundle` as the export target?
-2. Is the translation by pattern (item 3) acceptable as a first version?
-3. Should the role vocabulary be closed so that `input` / `output` can be
-   relied on by the export (open point 2 of ADR-0002)?
-4. Which `Bundle.type`: `collection` as proposed, or `transaction` so that the
-   result can be posted to a server?
+Decided by the maintainer on 2026-12-22:
+
+1. **`PlanDefinition` in a `Bundle` is the export target.** The four extensions
+   the export writes of its own (`bpmn-element-id`, `bpmn-element-type`,
+   `mapping-target-extension`, `expression-language`) and the code system
+   `bpmn-element-types` are published on the documentation site as
+   `StructureDefinition` and `CodeSystem`, so that their canonical URLs resolve.
+   `npm run docs:fhir:check` compares them with the URLs the export writes.
+2. **The translation by pattern (item 3) is accepted as a first version.** A
+   mapping without a role is exported as an output, with the warning
+   `role-defaulted`.
+3. **The role vocabulary is closed:** `input`, `reads`, `subject`, `output`,
+   `performs`, `creates`, `updates`. The lint rule `mapping-role-known` reports any
+   other value. The XML format does not change: `role` stays free text there.
+   This also settles open point 1 of ADR-0002.
+4. **`Bundle.type` is `collection`,** as proposed.
 
 ## Alternatives considered
 

@@ -13,7 +13,7 @@ rests on an ADR that is not accepted yet.
 | Extension package | `extension/` | yes (GitHub Packages) | available, not published yet |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | `extension/lint/bpmnlint-plugin-fhir-mapping/` | no (private workspace) | available |
 | XML Schema | `schema/fhir-mapping.xsd` | on the documentation site, under the namespace URI | available (generated) |
-| Demo | `demo/` | as part of the Pages site | available; built on the composition root |
+| Demo | `demo/` | as part of the Pages site | available; built on the composition root; loads FHIR packages at run time |
 | Conformance and documentation tools | `tools/` | no | available |
 | Documentation site | `docs-site/` | GitHub Pages | available |
 | Fixtures | `examples/valid/`, `examples/invalid/` | no | available |
@@ -73,10 +73,10 @@ graph TB
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
 | `services/FhirMappingServices` | The service `fhirMappingServices`: configuration and catalog of one modeler, changes of both at runtime, the catalog's changes as events until the modeler is destroyed | `ready`, `setFhirVersions`, `setConfig`; created by `createFhirMappingModule` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
-| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed) |
+| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0007, ADR-0008; loading rests on ADR-0006 (proposed) |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; FHIR versions; packages with their load state; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`; subpath `./diagram` | available |
-| `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003 (proposed); R5 and ConceptMap experimental |
+| `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003; R5 and ConceptMap (ADR-0004, proposed) experimental |
 | `modeler/` (composition root) | One call that wires panel, diagram and the default catalog with its browser cache | `createDefaultFhirMappingModule(config?, options?)`; subpath `./modeler` | available |
 
 ### Dependency rules
@@ -151,6 +151,9 @@ services of their own, so the diagram module keeps its two services.
 | `moddle-to-xsd.mjs`, `validate-xsd-ext.mjs`, `validate-xsd.sh` | Generate the XSD, guard it against drift, validate fixtures |
 | `check-namespace-consistency.mjs` | One namespace across descriptor, schema, fixtures and documents |
 | `check-package-conventions.mjs`, `check-versions.mjs` | Publishing conventions; one version across release artifacts |
+| `check-fhir-resource-names.mjs` | No FHIR resource type is named in the code or data of `extension/src` and `extension/lint`, except the few of ADR-0007; takes the names from the test fixtures |
+| `generate-fhir-fixtures.mjs` | The indexes of the three core packages for the offline tests; needs the registry. `--check` compares without writing |
+| `fhir-registry-smoke.mjs`, `validate-fhir-xml.mjs` | Maintainer checks that need the network: the loader against the real registry, exported XML against the FHIR XML Schema |
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
 | `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |

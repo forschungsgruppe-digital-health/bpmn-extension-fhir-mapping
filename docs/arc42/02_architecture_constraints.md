@@ -13,6 +13,7 @@ architectural freedom._
 | Generated `bpmn:TextAnnotation` / `bpmn:Association` comments are marked with `fm:GeneratedComment` and removed completely when hidden | `AGENTS.md` | Comments are a derived view; `fm:Mappings` stays the single source of truth |
 | The package integrates with bpmn-js and the bpmn-js properties panel through peer dependencies and has no runtime `dependencies` | `extension/package.json`; `extension/test/index.test.js` | The published artifact is an extension module, not a standalone editor; adding a runtime dependency needs approval |
 | `fm:` data coexists with `mt:` data of bpmn-extension-medical-terminology without a package dependency in either direction | `AGENTS.md`; ADR-0002 | The only coupling is the string attribute `annotationRef` |
+| The published package contains no FHIR content and no list of resource types | [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md); `npm run check:fhir-names` | Everything known about FHIR comes from packages that are scanned at run time or build time; without a package nothing can be searched or exported |
 | Only synthetic clinical data is committed | `AGENTS.md`; `SECURITY.md` | Fixtures, tests and documentation use artificial content |
 
 ### Language, runtime, and topology

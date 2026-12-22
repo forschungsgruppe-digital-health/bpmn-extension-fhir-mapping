@@ -31,10 +31,10 @@ core; applications that register the descriptor read and edit typed objects.
 | Editing | Properties-panel group with search over the loaded packages, filterable by what the packages state (category, workflow pattern, maturity and more); one element can be mapped for several FHIR versions in one step | available |
 | Diagram | "FM" badge on annotated elements | available |
 | Visibility | Toggle that generates BPMN comments from the mappings and removes them completely when switched off | available |
-| Export | FHIR XML derived from the mappings | available (R5 experimental); target proposed (ADR-0003) |
+| Export | FHIR XML derived from the mappings | available (R5 experimental); target accepted (ADR-0003) |
 | Extensions | FHIR extensions on a mapping, including cross-version backports (R5 in R4) | available |
 | Coexistence | Usable together with bpmn-extension-medical-terminology on the same BPMN element | available for the data format, panel and export; tested against a copy of the `mt:` descriptor, not against the installed package |
-| Integration | Defined public package API for use with stock bpmn-js | in progress |
+| Integration | Defined public package API for use with stock bpmn-js | available |
 
 The complete catalogue, with priorities and issues, is [`docs/requirements.md`](../requirements.md).
 

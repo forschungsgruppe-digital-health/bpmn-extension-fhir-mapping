@@ -20,7 +20,7 @@ graph LR
     REPO -->|"main → pages.yml"| PAGES
     REPO -->|"dev → docs-preview.yml"| PAGES
     PKG -->|npm install| HOST
-    HOST -.->|"load packages (optional)"| REG
+    HOST -.->|"load packages, unless scanned at build time"| REG
 ```
 
 | Artefact | Built from | Published to | Trigger |
@@ -50,7 +50,8 @@ the tree of the other branch, so that neither deployment removes the other.
 
 Until `main` contains the documentation site, the root holds a placeholder page
 that links to the preview. A tree whose build fails is never replaced by a
-placeholder: the run fails and the deployed site stays as it is. What a maintainer has to enable is described in
+placeholder: the run fails and the deployed site stays as it is. What a maintainer
+has to enable is described in
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md#documentation-site-and-github-pages).
 
 ## Runtime environment of the package
@@ -60,8 +61,10 @@ bpmn-js. It needs no server. The package loader contacts the configured FHIR
 package registry directly from the browser, once per package and version: the
 compact index is kept in IndexedDB. The default registry redirects downloads to
 another host (`packages2.fhir.org` to `packages-cdn.fhir.org`); a content security
-policy has to allow both. An application that scans its packages at
-build time needs no registry at runtime. The loader relies on
+policy has to allow both. Both servers see the IP address of the user. An
+application that scans its packages at build time needs no registry at runtime;
+one that sets `registry` to a server of its own contacts only that. The demo
+loads its packages at run time and says so on the page. The loader relies on
 `fetch`, `DecompressionStream` and `AbortSignal`, which current browsers and
 Node.js 22 provide. The entry points `…/modeler` and `…/properties-panel` need a
 bundler in the host's build.

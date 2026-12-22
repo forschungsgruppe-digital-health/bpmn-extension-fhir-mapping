@@ -28,7 +28,7 @@ decided in [ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md).
 | 2 | Architecture Constraints | [arc42/02_architecture_constraints.md](arc42/02_architecture_constraints.md) | current |
 | 3 | Context and Scope | [arc42/03_context_and_scope.md](arc42/03_context_and_scope.md) | current |
 | 4 | Solution Strategy | [arc42/04_solution_strategy.md](arc42/04_solution_strategy.md) | current |
-| 5 | Building Block View | [arc42/05_building_block_view.md](arc42/05_building_block_view.md) | current; proposed blocks marked |
+| 5 | Building Block View | [arc42/05_building_block_view.md](arc42/05_building_block_view.md) | current; parts that rest on a proposed ADR are marked |
 | 6 | Runtime View | [arc42/06_runtime_view.md](arc42/06_runtime_view.md) | current |
 | 7 | Deployment View | [arc42/07_deployment_view.md](arc42/07_deployment_view.md) | current |
 | 8 | Crosscutting Concepts | [arc42/08_crosscutting_concepts.md](arc42/08_crosscutting_concepts.md) | current |
@@ -38,5 +38,6 @@ decided in [ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md).
 | 12 | Glossary | [arc42/12_glossary.md](arc42/12_glossary.md) | current |
 
 The deterministic quality gate is `npm run verify`. It combines package
-convention and release-version checks, BPMN and FHIR mapping conformance,
-generated-XSD and namespace drift checks, and the Vitest suite.
+convention and release-version checks, the check that the extension names no FHIR
+resource types, BPMN and FHIR mapping conformance, generated-XSD and namespace
+drift checks, and the Vitest suite.

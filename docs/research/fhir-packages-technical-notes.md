@@ -8,12 +8,11 @@ Machine-readable companion (R4, R4B and R5, generated from the packages and spec
 [`fhir-resource-classification.json`](fhir-resource-classification.json)
 
 > **Editorial note.** This document is a research note imported unchanged in substance; see the
-> [research index](README.md) for the conclusions drawn from it. Two points have been settled since it was written:
-> the meaning of "Level 1–5" was decided by the maintainer on 2026-12-21 —
-> the **front-page module levels**, with FMM as metadata only
-> ([ADR-0005](../adr/0005-level-1-5-module-levels.md)) — and the package-loading approach is proposed in
-> [ADR-0006](../adr/0006-fhir-package-loading.md). Where the note recommends otherwise (section c), the ADR takes
-> precedence. Since issue #59 the extension has no levels: it groups and filters by the category itself. First-person statements ("my heuristic") are the note author's.
+> [research index](README.md) for the conclusions drawn from it. Decided since it was written, and taking precedence
+> over its recommendations: the extension has **no levels** and contains no FHIR content; it groups and filters by what
+> the packages state ([ADR-0007](../adr/0007-no-fhir-content-scan-packages.md), which supersedes
+> [ADR-0005](../adr/0005-level-1-5-module-levels.md)). The way packages are loaded is described in
+> [ADR-0006](../adr/0006-fhir-package-loading.md). First-person statements ("my heuristic") are the note author's.
 
 Three findings that change the design:
 
@@ -280,11 +279,9 @@ Present on every resource StructureDefinition in R4, R4B and R5, next to
 https://hl7.org/fhir/R4/versions.html#maturity . **Clarify with the requester which "level" is meant**; both are cheap
 to support because both come from the StructureDefinition.
 
-> **Editorial note.** Clarified on 2026-12-21: "Level 1–5" means the front-page module levels (the column
-> `Level(s) of those modules` below, `moduleLevels` in the companion JSON). FMM is shown as metadata only. The
-> `Suggested level` heuristic of this section is therefore **not** the level filter; it remains documented as a
-> possible fallback for resource types that no module index lists. See
-> [ADR-0005](../adr/0005-level-1-5-module-levels.md).
+> **Editorial note.** The extension uses neither the front-page module levels (the column `Level(s) of those modules`
+> below, `moduleLevels` in the companion JSON) nor the `Suggested level` heuristic of this section. It offers the
+> category itself as a filter. See [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md).
 
 ### Complete R4 table (146 resource types)
 

@@ -84,15 +84,16 @@ The properties panel and the export depend on the `FhirCatalog` contract in
 | Field | Source | Decision |
 |---|---|---|
 | `kind` (`resource`, `profile`, `extension`) | `kind`, `derivation`, `type` of the `StructureDefinition` | technical notes, section b |
-| `category` | Resource-list category of the `StructureDefinition`, for example `Clinical.Diagnostics`; none when it states none | issue #59, replaces the levels of [ADR-0005](../adr/0005-level-1-5-module-levels.md) |
+| `category` | Resource-list category of the `StructureDefinition`, for example `Clinical.Diagnostics`; none when it states none | [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md) |
 | `workflowPatterns` (`definition`, `request`, `event`, others as stated, none) | The resource's mapping to the FHIR workflow patterns | technical notes, section d |
-| `maturity`, `standardsStatus` | FMM level and standards status of the definition | issue #59 |
+| `maturity`, `standardsStatus` | FMM level and standards status of the definition | ADR-0007 |
 | `fhirVersion`, `package` | The package the entry was loaded from | [ADR-0006](../adr/0006-fhir-package-loading.md) |
 
 A profile inherits category and pattern from the resource type it constrains, as
 its own FHIR release defines it. The values a user can filter by are counted from
-the loaded packages (`facets()`); the code has no list of them. A mapping whose package is not loaded stays valid: the diagram is
-the record, the catalog only helps to pick.
+the loaded packages (`facets()`); the code has no list of them. A mapping whose
+package is not loaded stays valid: the diagram is the record, the catalog only
+helps to pick.
 
 ## FHIR versions
 
@@ -107,12 +108,13 @@ Three independent version axes exist and must not be confused:
 Several FHIR versions can be active at the same time; R4 alone is the default. One
 function (`normalizeFhirVersion`) accepts `R4`, `4.0` and `4.0.1` alike. What is
 derived from packages is kept apart per release. A type that several active
-versions define is one search result with one definition per version.
+versions define is one search result with one definition per version. An element
+that is mapped for several versions has one `fm:mapping` per version
+([ADR-0008](../adr/0008-several-fhir-versions-at-once.md)).
 
-R4B and R5 differ in the resource set, in classification and
-in the structure of `PlanDefinition`; those differences are handled from the
-loaded package where the package carries the information and isolated in the
-export writer otherwise.
+The releases differ in the resource types, in their classification and in the
+structure of `PlanDefinition`. The code has no table of these differences: they
+are read from the core package of the release.
 
 ## Security and privacy
 
@@ -123,8 +125,10 @@ export writer otherwise.
   FHIR package are rendered as text, never as HTML (requirement NFR-02).
   Archives are size-limited before and during extraction (FHIR-11).
 - **Network.** The only outbound requests are package downloads from the
-  configured registry. No model content is sent anywhere; there is no
-  telemetry (NFR-06).
+  configured registry and the host it redirects to. They happen automatically on
+  first use, name the package and disclose the IP address of the user. An
+  application avoids them with packages scanned at build time or a registry of
+  its own. No model content is sent anywhere; there is no telemetry (NFR-06).
 - **Supply chain.** The package has no runtime dependencies; GitHub Actions are
   pinned by commit SHA.
 
@@ -158,6 +162,8 @@ run fails on drift:
 | `schema/fhir-mapping.xsd` | moddle descriptor | `npm run xsd:gen:check` |
 | Namespace page `/ns/fhir-mapping/v1` | moddle descriptor | `npm run docs:namespace:check` |
 | Default-configuration page | `mapping-config.json`, `mapping-config.js` | `npm run docs:defaults:check` |
+| Published FHIR conformance resources, `docs-site/public/{StructureDefinition,CodeSystem}/` | URLs the export writes, element types of the configuration | `npm run docs:fhir:check` |
+| Indexes of the core packages in `extension/test/fixtures/fhir/` | the packages in the registry and the scanner | `npm run fhir:fixtures:check` (not part of `verify`, needs the network) |
 | Version matrix | release tags, lockfile, `published-versions.json` | `npm run docs:versions:check` (not part of `verify`) |
 | API reference | JSDoc of `extension/src/index.js` | `npm run docs:gate` (coverage baseline), `npm run docs:types` |
 

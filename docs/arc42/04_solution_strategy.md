@@ -2,9 +2,6 @@
 
 _Summarizes the fundamental design decisions and strategies that shape the extension and its evolution._
 
-Parts of the extension are not built yet. This chapter states the strategy for
-the whole; chapter 5 says per building block what exists.
-
 ## Strategy in one paragraph
 
 A BPMN element is annotated with typed `fm:Mapping` elements in standard
@@ -24,9 +21,10 @@ a prerequisite for reading a diagram.
 | A diagram stays interpretable over time | Each mapping pins FHIR version, package name and package version | ADR-0002 |
 | Coexistence with the terminology extension | No package dependency in either direction; the only coupling is the string `annotationRef` | ADR-0002 |
 | Loose coupling between loading, editing and export | Consumers depend on the `FhirCatalog` contract (`search`, `facets`, `get`, `listPackages`), not on how packages are loaded | `extension/src/core/types.js` |
-| Works without a server, contains no FHIR content | Packages are fetched from the registry in the browser, scanned and cached as compact indexes; for offline use the application scans them at build time | [ADR-0006](../adr/0006-fhir-package-loading.md) (proposed; its bundled index was dropped, issue #59) |
-| Long resource lists are navigable | Grouping and filtering by what the packages state: category, workflow pattern, maturity, standards status, constrained type | Issue #59; replaces the levels of [ADR-0005](../adr/0005-level-1-5-module-levels.md) |
-| The FHIR export is comparable with published work | Definition-level export: a `Bundle` centred on `PlanDefinition`; one-way; losses are reported | [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) (proposed) |
+| Works without a server, contains no FHIR content | Packages are fetched from the registry in the browser, scanned and cached as compact indexes; for offline use the application scans them at build time | [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md); loading: [ADR-0006](../adr/0006-fhir-package-loading.md) (proposed) |
+| Long resource lists are navigable | Grouping and filtering by what the packages state: category, workflow pattern, maturity, standards status, constrained type | ADR-0007 |
+| One model serves systems with different FHIR releases | Several FHIR versions active at once; one `fm:mapping` per version; one export per version | [ADR-0008](../adr/0008-several-fhir-versions-at-once.md) |
+| The FHIR export is comparable with published work | Definition-level export: a `Bundle` centred on `PlanDefinition`; one-way; losses are reported | [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
 | No second source of truth | No `StructureMap` / FML; an optional, experimental `ConceptMap` export | [ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) (proposed) |
 | Undo and redo always work | Every edit is exactly one command-stack step through `MappingModeling` | chapter 8 |
 | Reproducible quality and releases | Deterministic checkers decide; `npm run verify` is the single gate for hooks and CI; Release Please owns versions | [ADR-0001](../adr/0001-versioning-and-release-please.md) |

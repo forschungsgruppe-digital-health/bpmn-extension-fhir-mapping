@@ -1,6 +1,9 @@
 # ADR-0005: Level 1–5 = FHIR front-page module levels; FMM as metadata only
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0007](0007-no-fhir-content-scan-packages.md).
+  The maintainer decided on 2026-12-22 that the extension classifies FHIR
+  resources only by what the packages state. There are no levels any more, and the
+  code this record describes was removed
 - **Date:** 2026-12-21
 - **Deciders:** maintainer (decision of 2026-12-21)
 - **Related:** issues [#11](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/11),
@@ -80,8 +83,7 @@ Following from the decision:
 ### Implementation note
 
 The catalog settles both cases as data in
-`extension/src/fhir/data/fhir-modules.json`; the rules are described in
-[`extension/src/fhir/README.md`](../../extension/src/fhir/README.md).
+`extension/src/fhir/data/fhir-modules.json` (removed with ADR-0007).
 
 - **Several modules.** `level` stays a single value. A `primary` map names one
   module per resource type: the first module, in front-page order, under which
