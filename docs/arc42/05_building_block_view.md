@@ -72,7 +72,7 @@ graph TB
 | `services/MappingHelper` | Read access: find the container, list mappings, convert to plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `toMappingData`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
-| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed), ADR-0005 |
+| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006 (proposed) |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; package list and loading; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003 (proposed); R5 and ConceptMap experimental |
@@ -101,11 +101,12 @@ graph TB
 |---|---|
 | Registry client (`registry.js`) | Resolve `name@version` against the configured registry, fetch the tarball with retries, honour abort; share one download between catalogs |
 | Scanner (`package.js`, `definitions.js`, `structures.js`) | Gunzip and untar in the browser without a dependency; reduce `StructureDefinition`, `ValueSet` and `CodeSystem` files to the compact index: definitions, elements of every type, codes of bound value sets; enforce size limits |
-| Classification (`classification.js`) | Level from the resource-list category; workflow patterns from the mapping of the root element |
-| Catalog (`catalog.js`) | The loading policy: which packages are loaded at the start, their time limit, the load state, retries. Delegates everything else to the parts below |
+| FHIR versions (`versions.js`) | The one release table and the one function that normalises the spelling of a FHIR version |
+| Classification (`classification.js`) | Read category and workflow patterns from a `StructureDefinition`; no table of values |
+| Catalog (`catalog.js`) | The active FHIR versions and the loading policy: which packages they need, their time limit, the load state, retries. Delegates everything else to the parts below |
 | Package sources (`package-sources.js`) | Decide where a package comes from: an index the application supplies, or the registry. One ordered list of sources, asked for the configured packages and for `loadPackage()` alike |
-| Package store (`catalog-store.js`) | Hold the packages in precedence order and answer `search`, `get`, `listPackages`. Everything it answers is derived from the packages held at that moment |
-| Entries and search (`catalog-entries.js`, `catalog-search.js`) | Pure functions: from a definition to a classified entry, including what profiles and extensions inherit from their resource type; filtering and ranking |
+| Package store (`catalog-store.js`) | Hold the packages in precedence order and answer `search`, `facets`, `get`, `listPackages`. Everything it answers is derived, per FHIR release, from the packages held at that moment |
+| Entries and search (`catalog-entries.js`, `catalog-search.js`) | Pure functions: from a definition to a classified entry, including what profiles and extensions inherit from their resource type; filtering, ranking and counting |
 | Caches (`package-cache.js`) | Contract of the persistent cache, checks on what it returns, the IndexedDB implementation; content loaded with the application's own `fetch` is only kept when the application says so |
 | Release facts (`release-facts.js`) | Answer questions about the types of a FHIR release from the index of its core package, for the export |
 | Extensions | Known extension and cross-version packages per release; cross-version extension URLs |

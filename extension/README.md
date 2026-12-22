@@ -49,7 +49,7 @@ await modeler.get('fhirMappingServices').setFhirVersion('5.0.0');
 ```
 
 `createDefaultFhirMappingModule(config?, options?)`: `config` takes the
-overrides of `createMappingConfig()` (`fhirVersion`, `packages`, `registry`,
+overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`, `packages`, `registry`,
 `kinds`, `targetTypes`, `includeTypes`, `excludeTypes`); `options` takes
 `showBadges`, `showComments`, `showMappings`, `showPackages`,
 `searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
@@ -59,8 +59,9 @@ overrides of `createMappingConfig()` (`fhirVersion`, `packages`, `registry`,
 ### Offline use
 
 The package contains no FHIR content. By default the browser downloads the core
-package of the configured FHIR release (13–17 MB) from `packages.fhir.org` once,
-scans it and keeps the compact index (about 0.6 MB) in IndexedDB. An application
+package of every configured FHIR version (R4 5 MB, R4B 14 MB, R5 17 MB) from
+`packages2.fhir.org` once, scans it and keeps the compact index (about 0.6 MB) in
+IndexedDB. An application
 that must not depend on the registry scans the packages when it is built:
 
 ```js
@@ -120,7 +121,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, ConceptMap (experimental). Loads in plain Node.js |
-| `./fhir` | FHIR catalog, package loading, module levels, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
+| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
 | `./fhir/node` | Node-only build-time helpers for installed FHIR packages |
 | `./vite` | Vite plugin exposing installed FHIR packages as `virtual:fdh-fhir-packages` |
 | `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |

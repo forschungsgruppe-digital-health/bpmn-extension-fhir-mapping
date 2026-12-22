@@ -13,7 +13,7 @@ Machine-readable companion (R4, R4B and R5, generated from the packages and spec
 > the **front-page module levels**, with FMM as metadata only
 > ([ADR-0005](../adr/0005-level-1-5-module-levels.md)) — and the package-loading approach is proposed in
 > [ADR-0006](../adr/0006-fhir-package-loading.md). Where the note recommends otherwise (section c), the ADR takes
-> precedence. First-person statements ("my heuristic") are the note author's.
+> precedence. Since issue #59 the extension has no levels: it groups and filters by the category itself. First-person statements ("my heuristic") are the note author's.
 
 Three findings that change the design:
 
@@ -42,7 +42,7 @@ Specification" could not be fetched (HTTP 405).
 | Version listing | `GET https://packages.fhir.org/{name}` | `GET https://packages2.fhir.org/packages/{name}` |
 | Tarball | `GET https://packages.fhir.org/{name}/{version}` → 200, `Content-Type: application/tar+gzip` (also `/{name}/-/{name}-{version}.tgz`) | `GET https://packages2.fhir.org/packages/{name}/{version}` → **302** to `https://packages-cdn.fhir.org/web/{name}-{version}.tgz` (`application/octet-stream`) |
 | `latest` as version | 404 | 302 to the latest tarball |
-| Version wildcard (`5.4.x`) | not tested | 404 ("not known by this server") — resolve wildcards client-side |
+| Version wildcard (`5.4.x`) | 404 (tested on 2026-12-22) | 404 ("not known by this server") — resolve wildcards client-side |
 | Catalog search | `GET /catalog?name=…` (also `canonical=`, `fhirversion=`) | `GET /packages/catalog?name=…` (also `canonical=`, `fhirversion=`; `op=` is rejected) |
 | Unknown package | 404, empty body | 404, `{"error":"Package \"x\" not found"}` |
 | `HEAD` | **405** (use `GET`) | 200 |
@@ -99,6 +99,18 @@ Browser `fetch(url)` works against all of them as long as the request stays "sim
 packages2 → CDN redirect is cross-origin; after it the browser sends `Origin: null`, which the CDN's `*` accepts
 (tested with `Origin: null`). Simplifier tarball responses carry `Content-Length` but do not expose it via
 `Access-Control-Expose-Headers`; only the CDN does, so progress bars are reliable only there.
+
+#### Browser check (2026-12-22)
+
+A page on `http://localhost` in Chromium 156 loaded packages with the loader of the extension and with plain `fetch`:
+
+- `packages2.fhir.org`: version listing 200; tarball 200 after the redirect to `packages-cdn.fhir.org`, readable
+  (`response.type` is `cors`, `response.redirected` is `true`); unknown package 404 with a readable body.
+- `packages.fhir.org`: tarball 200 without a redirect; unknown package 404 with an empty body.
+- R4, R4B, R5 and `de.basisprofil.r4` 1.5.0 were loaded side by side from `packages2.fhir.org` and scanned in 10.5 s. A
+  second visit took them from IndexedDB in milliseconds and sent no request.
+- With the content security policy `connect-src 'self' https://packages2.fhir.org` the listing works and the tarball is
+  blocked at the redirect. A policy has to name `https://packages-cdn.fhir.org` as well.
 
 ### Tarball sizes (observed)
 
@@ -926,8 +938,8 @@ is lossy and should say so.
   from memory and should be checked against `java -jar validator_cli.jar -help` before use in CI.
 - The Simplifier package API (SwaggerHub) was not read; endpoint behaviour is from direct requests. On
   `packages.fhir.org/catalog`, `canonical=` returned loosely related results; treat its semantics as unknown.
-- CORS was measured with `curl`, not in a browser. The headers are sufficient per the Fetch standard, but a browser
-  smoke test should be the first implementation step. CORS behaviour is not contractual and may change.
+- CORS was first measured with `curl` and verified in a browser on 2026-12-22; see
+  [Browser check](#browser-check-2026-12-22). CORS behaviour is not contractual and may change.
 - `Content-Length` values are point-in-time; the registries may re-pack tarballs (the R4 core already differs between
   them).
 - Module index membership was extracted with a script from each module page's "Index" section (Workflow module

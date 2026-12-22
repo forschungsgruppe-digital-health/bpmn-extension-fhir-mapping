@@ -21,7 +21,8 @@ this implementation. All three documents were written on 2026-12-21.
 - **Extrapolation.** A recommendation marked *extrapolation* is a design
   proposal derived from the literature, not a finding reported by it.
 - **Observed.** Registry behaviour (endpoints, CORS, sizes) was measured on
-  2026-12-21 with `curl`, not in a browser, and is not contractual.
+  2026-12-21 with `curl`. Cross-origin access was confirmed in a browser on
+  2026-12-22. Neither is contractual.
 - The reference numbers `R1`–`R38` below are those of the related-work survey.
 
 ## Executive summary
@@ -139,7 +140,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | Recommendation | Issue | Status |
 |---|---|---|
-| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted (proposed) — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS to be confirmed in a browser |
+| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted (proposed) — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS confirmed in a browser on 2026-12-22 |
 | Decompress and untar in the browser without a dependency; read only `package.json`, `.index.json` and `StructureDefinition` files | #9 | adopted (proposed) — ADR-0006 |
 | Fall back to scanning files when `.index.json` is missing or empty | #9, #10 | adopted |
 | Do not pin a checksum across registries; resolve version wildcards and `latest` client-side | #9 | adopted |

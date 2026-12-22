@@ -84,13 +84,14 @@ The properties panel and the export depend on the `FhirCatalog` contract in
 | Field | Source | Decision |
 |---|---|---|
 | `kind` (`resource`, `profile`, `extension`) | `kind`, `derivation`, `type` of the `StructureDefinition` | technical notes, section b |
-| `level` 1–5 | Level of the FHIR front page, derived from the resource-list category of the `StructureDefinition`; none without a category | [ADR-0005](../adr/0005-level-1-5-module-levels.md), changed by issue #59 |
-| `workflowPattern` (`definition`, `request`, `event`, none) | The resource's mapping to the FHIR workflow patterns | technical notes, section d |
-| `maturity` | FMM level and standards status of the definition; metadata only | ADR-0005 |
+| `category` | Resource-list category of the `StructureDefinition`, for example `Clinical.Diagnostics`; none when it states none | issue #59, replaces the levels of [ADR-0005](../adr/0005-level-1-5-module-levels.md) |
+| `workflowPatterns` (`definition`, `request`, `event`, others as stated, none) | The resource's mapping to the FHIR workflow patterns | technical notes, section d |
+| `maturity`, `standardsStatus` | FMM level and standards status of the definition | issue #59 |
 | `fhirVersion`, `package` | The package the entry was loaded from | [ADR-0006](../adr/0006-fhir-package-loading.md) |
 
-A profile inherits level and pattern from the resource type it
-constrains. A mapping whose package is not loaded stays valid: the diagram is
+A profile inherits category and pattern from the resource type it constrains, as
+its own FHIR release defines it. The values a user can filter by are counted from
+the loaded packages (`facets()`); the code has no list of them. A mapping whose package is not loaded stays valid: the diagram is
 the record, the catalog only helps to pick.
 
 ## FHIR versions
@@ -103,7 +104,12 @@ Three independent version axes exist and must not be confused:
 | Namespace / format version | `/v1` | Maintainer decision (ADR-0002) |
 | FHIR version and FHIR package version | `4.0.1`, `hl7.fhir.r4.core@4.0.1` | Configuration; pinned per mapping |
 
-R4 is the default. R4B and R5 differ in the resource set, in classification and
+Several FHIR versions can be active at the same time; R4 alone is the default. One
+function (`normalizeFhirVersion`) accepts `R4`, `4.0` and `4.0.1` alike. What is
+derived from packages is kept apart per release. A type that several active
+versions define is one search result with one definition per version.
+
+R4B and R5 differ in the resource set, in classification and
 in the structure of `PlanDefinition`; those differences are handled from the
 loaded package where the package carries the information and isolated in the
 export writer otherwise.

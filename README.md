@@ -37,7 +37,7 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | `fm:` moddle descriptor and generated XML Schema | available ([format decision](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (five rules) |
 | Programmatic read/write helpers with undo/redo | available |
-| Configuration: FHIR version, packages, annotatable BPMN element types | available |
+| Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
 | FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
 | Loading from an npm-compatible FHIR registry in the browser, with a persistent cache, or scanning at build time for offline use | available |
@@ -156,15 +156,16 @@ removeMapping(element, mapping.id, ctx);
 ### Configuration
 
 The defaults are FHIR R4 (`4.0.1`, package `hl7.fhir.r4.core`), resource types
-only, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
+and profiles, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
 `createMappingConfig()` merges your settings into them:
 
 ```js
 import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const config = createMappingConfig({
-  fhirVersion: '5.0.0',                 // selects hl7.fhir.r5.core
-  kinds: ['resource', 'profile'],       // also offer profiles from the packages
+  fhirVersions: ['R4', 'R5'],           // both core packages; the first is the default
+  packages: ['de.basisprofil.r4@1.5.0'],
+  kinds: ['resource', 'profile', 'extension'],
   includeTypes: ['bpmn:MessageFlow'],
   excludeTypes: ['bpmn:SequenceFlow']
 });

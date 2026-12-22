@@ -23,9 +23,9 @@ a prerequisite for reading a diagram.
 | Integrability | One publishable raw-ESM package with peer dependencies only; a one-call composition root for the default setup, `createDefaultFhirMappingModule()`, on its own entry point `…/modeler` so that the main entry point stays loadable in plain Node.js | `extension/package.json`; `extension/src/modeler/`; issue #19 |
 | A diagram stays interpretable over time | Each mapping pins FHIR version, package name and package version | ADR-0002 |
 | Coexistence with the terminology extension | No package dependency in either direction; the only coupling is the string `annotationRef` | ADR-0002 |
-| Loose coupling between loading, editing and export | Consumers depend on the `FhirCatalog` contract (`search`, `get`, `listPackages`), not on how packages are loaded | `extension/src/core/types.js` |
+| Loose coupling between loading, editing and export | Consumers depend on the `FhirCatalog` contract (`search`, `facets`, `get`, `listPackages`), not on how packages are loaded | `extension/src/core/types.js` |
 | Works without a server, contains no FHIR content | Packages are fetched from the registry in the browser, scanned and cached as compact indexes; for offline use the application scans them at build time | [ADR-0006](../adr/0006-fhir-package-loading.md) (proposed; its bundled index was dropped, issue #59) |
-| Long resource lists are navigable | Classification by front-page module level 1–5 and by workflow pattern; FMM as metadata | [ADR-0005](../adr/0005-level-1-5-module-levels.md) (accepted) |
+| Long resource lists are navigable | Grouping and filtering by what the packages state: category, workflow pattern, maturity, standards status, constrained type | Issue #59; replaces the levels of [ADR-0005](../adr/0005-level-1-5-module-levels.md) |
 | The FHIR export is comparable with published work | Definition-level export: a `Bundle` centred on `PlanDefinition`; one-way; losses are reported | [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) (proposed) |
 | No second source of truth | No `StructureMap` / FML; an optional, experimental `ConceptMap` export | [ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) (proposed) |
 | Undo and redo always work | Every edit is exactly one command-stack step through `MappingModeling` | chapter 8 |

@@ -58,7 +58,9 @@ placeholder: the run fails and the deployed site stays as it is. What a maintain
 The package runs in the browser of the integrator's application, inside
 bpmn-js. It needs no server. The package loader contacts the configured FHIR
 package registry directly from the browser, once per package and version: the
-compact index is kept in IndexedDB. An application that scans its packages at
+compact index is kept in IndexedDB. The default registry redirects downloads to
+another host (`packages2.fhir.org` to `packages-cdn.fhir.org`); a content security
+policy has to allow both. An application that scans its packages at
 build time needs no registry at runtime. The loader relies on
 `fetch`, `DecompressionStream` and `AbortSignal`, which current browsers and
 Node.js 22 provide. The entry points `…/modeler` and `…/properties-panel` need a

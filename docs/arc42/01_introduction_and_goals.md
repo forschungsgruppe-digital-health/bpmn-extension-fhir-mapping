@@ -26,7 +26,7 @@ core; applications that register the descriptor read and edit typed objects.
 | Area | Requirement | State |
 |---|---|---|
 | Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; own namespace, moddle descriptor and XML Schema generated from it | available; format accepted (ADR-0002) |
-| FHIR versions | FHIR R4 by default; other versions, packages and annotatable BPMN element types by configuration | available: R4, R4B and R5; switchable at runtime |
+| FHIR versions | FHIR R4 by default; other versions, packages and annotatable BPMN element types by configuration | available: R4, R4B and R5, also side by side in one catalog; switchable at runtime |
 | FHIR packages | Load specification and implementation-guide packages from an npm-compatible FHIR registry; scanned automatically; resources and profiles by default, extensions optionally | available |
 | Editing | Properties-panel group with search over the loaded packages, filterable by specification level 1–5 (front-page module levels, ADR-0005) and by workflow pattern (definition, request, event) | available |
 | Diagram | "FM" badge on annotated elements | available |

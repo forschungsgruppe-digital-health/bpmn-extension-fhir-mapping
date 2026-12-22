@@ -22,7 +22,7 @@ sequenceDiagram
     participant BO as Business object
 
     M->>P: select element, type "obs"
-    P->>C: search({ text, kinds, levels, workflowPatterns }, { signal })
+    P->>C: search({ text, kinds, categories, workflowPatterns, … }, { signal })
     C-->>P: entries, total
     M->>P: choose "Observation"
     P->>P: toFhirMappingData(entry)

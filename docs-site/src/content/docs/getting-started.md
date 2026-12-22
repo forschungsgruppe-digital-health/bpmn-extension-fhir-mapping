@@ -47,8 +47,8 @@ const modeler = new BpmnModeler({
 });
 ```
 
-With the defaults the browser loads the FHIR R4 core package from `packages.fhir.org` once
-(about 13 MB), scans it for resource types and profiles, and keeps a compact index for the next
+With the defaults the browser loads the FHIR R4 core package from `packages2.fhir.org` once
+(about 5 MB), scans it for resource types and profiles, and keeps a compact index for the next
 visit. To avoid that request, for example in a restricted network, scan the package when you
 build your application: see [Without a registry in the browser](/fhir-packages/#without-a-registry-in-the-browser).
 
@@ -59,9 +59,9 @@ display and catalog options:
 ```js
 createDefaultFhirMappingModule(
   {
-    fhirVersion: '4.0.1',
+    fhirVersions: ['R4', 'R5'],                    // the first one is the default
     kinds: ['resource', 'profile', 'extension'],   // also offer extensions
-    registry: 'https://packages.fhir.org',
+    registry: 'https://packages2.fhir.org/packages',
     excludeTypes: ['bpmn:SequenceFlow']
   },
   { showComments: true, searchLimit: 25 }

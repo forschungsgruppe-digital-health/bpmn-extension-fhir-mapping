@@ -1,9 +1,9 @@
 ---
 title: Configuration options
-description: Select the FHIR version and packages, the kinds of mapping targets, and the BPMN element types that can be annotated.
+description: Select the FHIR versions and packages, the kinds of mapping targets, and the BPMN element types that can be annotated.
 ---
 
-The configuration answers three questions: **which FHIR version and packages** mapping
+The configuration answers three questions: **which FHIR versions and packages** mapping
 targets come from, **which kinds of targets** are offered, and **which BPMN element types**
 can carry a mapping. The values in effect without any configuration are listed on the
 generated [Default configuration](/configuration/defaults/) page.
@@ -18,7 +18,7 @@ defaults, validates them and returns a frozen
 import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const config = createMappingConfig({
-  fhirVersion: '5.0.0',                 // selects hl7.fhir.r5.core
+  fhirVersions: ['R4', 'R5'],           // loads hl7.fhir.r4.core and hl7.fhir.r5.core
   kinds: ['resource'],                  // offer resource types only
   includeTypes: ['bpmn:MessageFlow'],
   excludeTypes: ['bpmn:SequenceFlow']
@@ -30,38 +30,44 @@ configuration object is reported instead of being ignored.
 
 | Option | Type | Effect |
 | --- | --- | --- |
-| `fhirVersion` | string, for example `4.0.1` | FHIR version new mappings are created for |
-| `packages` | array of `{ name, version }` or `"name@version"` | FHIR packages to load; **replaces** the default list |
+| `fhirVersions` | array of versions, for example `['R4', '5.0.0']` | The active FHIR versions. The first one is the default for new mappings and for the export |
+| `fhirVersion` | version, for example `4.0.1` | Short form of `fhirVersions` for a single version |
+| `packages` | array of `{ name, version }` or `"name@version"` | FHIR packages to load besides the core packages of the active versions |
 | `registry` | http(s) URL | Base URL of the npm-compatible FHIR package registry |
 | `kinds` | array of `resource`, `profile`, `extension` | Catalog entry kinds to load from the packages |
 | `targetTypes` | array of moddle type names | **Replaces** the annotatable BPMN element types |
 | `includeTypes` | array of moddle type names | **Adds** types to the defaults or to `targetTypes` |
 | `excludeTypes` | array of moddle type names | **Removes** types after `targetTypes` and `includeTypes` |
 
-## FHIR version and packages
+## FHIR versions and packages
 
-FHIR R4 (`4.0.1`) with `hl7.fhir.r4.core` is the default. When you set only `fhirVersion`,
-the matching core package is selected from
-[`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/):
+FHIR R4 (`4.0.1`) is the default. Several FHIR versions can be active at the same time. Each
+of them loads its core package from [`FHIR_CORE_PACKAGES`](/api/variables/fhir_core_packages/):
 
 ```js
-createMappingConfig({ fhirVersion: '4.3.0' });   // hl7.fhir.r4b.core@4.3.0
+createMappingConfig({ fhirVersion: 'R4B' });            // hl7.fhir.r4b.core@4.3.0
+createMappingConfig({ fhirVersions: ['R4', 'R5'] });    // both core packages; R4 is the default
 ```
 
-For a version without a known core package, or to add implementation guides, list the
-packages yourself. A core package should always be part of the list:
+Wherever a FHIR version is accepted, the release label (`R4`), the short number (`4.0`) and
+the full version (`4.0.1`) mean the same. The resolved configuration has the full versions in
+`fhirVersions`, and the first of them in `fhirVersion`.
+
+`packages` adds implementation guides. The core packages do not have to be listed:
 
 ```js
 createMappingConfig({
-  fhirVersion: '4.0.1',
+  fhirVersions: ['R4'],
   kinds: ['resource', 'profile', 'extension'],
   packages: [
-    'hl7.fhir.r4.core@4.0.1',
     'hl7.fhir.uv.extensions.r4@5.4.1',
     { name: 'example.synthetic.lab', version: '0.0.1' }
   ]
 });
 ```
+
+For a version without a known core package, list the packages yourself. When you give no FHIR
+version, the core packages in `packages` decide which versions are active.
 
 The configuration lists the packages a catalog loads and scans when it is created: from the
 indexes your application supplies, from the cache, or from the `registry`. Further packages can be added later, in
@@ -110,8 +116,9 @@ When you compose the parts yourself, pass the same configuration to both:
 
 ## Switch the FHIR version at runtime
 
-A catalog serves one configuration. To offer another FHIR release, the catalog is replaced.
-The default module provides this as a method of its service:
+The default module provides this as a method of its service, which replaces the catalog. A
+catalog you use on its own changes its versions with
+[`setFhirVersions()`](/fhir-packages/#fhir-versions).
 
 ```js
 const fhirMapping = modeler.get('fhirMappingServices');

@@ -19,9 +19,11 @@ _Defines technical and domain terms as they are used in this repository._
 | **`mt:`** | Namespace prefix of bpmn-extension-medical-terminology. |
 | **`StructureDefinition`** | The FHIR resource that defines a resource type, a profile, an extension or a data type. The catalog is built from these. |
 | **Implementation guide (IG)** | A published set of FHIR profiles, extensions and terminology for a use case, distributed as a FHIR package. |
-| **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages.fhir.org`. |
+| **FHIR package registry** | An npm-compatible service that serves FHIR packages, for example `packages2.fhir.org`, the default. |
 | **Catalog** | The searchable collection of resource types, profiles and extensions from the loaded packages (`FhirCatalog`). |
-| **Level 1–5** | The five levels of the front page of the FHIR specification; a resource type gets its level from its resource-list category (ADR-0005). Not the maturity level. |
+| **Category** | Row of the specification's resource list a resource type belongs to, as group and subgroup, for example `Clinical.Diagnostics`; stated in its `StructureDefinition`. |
+| **Active FHIR version** | A FHIR version whose content the catalog offers. Several can be active; the first is the default for new mappings and the export. |
+| **Facet** | The values a search can be filtered by in one respect, with the number of results for each, as they occur in the loaded packages. |
 | **FMM** | FHIR Maturity Model: a rating from 0 to 5, or normative, of how mature a resource is. Shown as metadata. |
 | **Workflow pattern** | Definition, Request or Event: the pattern of the FHIR Workflow module a resource follows. |
 | **`PlanDefinition`** | FHIR resource that describes a plan as a tree of actions; the proposed centre of the FHIR export (ADR-0003). |
