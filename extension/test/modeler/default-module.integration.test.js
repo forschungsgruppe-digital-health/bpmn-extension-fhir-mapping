@@ -99,6 +99,23 @@ describe('createDefaultFhirMappingModule', () => {
     expect(fhirMappingModdle.prefix).toBe('fm');
   });
 
+  it('hands every catalog option to the default catalog', async () => {
+    const onError = vi.fn();
+    const stalled = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+    }));
+    await createModeler(createDefaultFhirMappingModule(
+      { packages: [ { name: 'hl7.fhir.r4.core', version: '4.0.1' }, { name: 'example.stalled', version: '1.0.0' } ] },
+      { fetch: stalled, autoLoad: true, indexes: [], onError, loadTimeout: 5 }
+    ));
+    await modeler.get('fhirMappingServices').catalog.ready();
+    expect(stalled).toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'timeout' }),
+      expect.objectContaining({ name: 'example.stalled' })
+    );
+  });
+
   it('wires the bundled R4 catalog, the panel, the badge and the comments without any request', async () => {
     await createModeler(createDefaultFhirMappingModule({}, { fetch: noNetwork, searchDebounceMs: 0 }));
 
@@ -258,6 +275,24 @@ describe('createDefaultFhirMappingModule', () => {
       packageName: 'example.synthetic.ig',
       packageVersion: '1.2.3'
     });
+  });
+
+  it('loads a bundled core package through the panel without a version and without a request', async () => {
+    await createModeler(createDefaultFhirMappingModule({}, { fetch: noNetwork, searchDebounceMs: 0 }));
+    await select('A');
+
+    const name = [ ...entry('fhir-mapping-packages').querySelectorAll('label') ]
+      .find(candidate => candidate.textContent === 'Package name').control;
+    name.value = 'hl7.fhir.r5.core';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(name.value).toBe('hl7.fhir.r5.core'));
+    button('Load package').click();
+
+    // The form asks for "latest"; of a core package that is the bundled version.
+    await vi.waitFor(() => expect(packageItems()).toEqual([ 'hl7.fhir.r4.core@4.0.1', 'hl7.fhir.r5.core@5.0.0' ]));
+    expect(entry('fhir-mapping-packages').querySelector('[role="status"]').textContent)
+      .toMatch(/^Loaded hl7\.fhir\.r5\.core@5\.0\.0: \d+ definition\(s\)\.$/);
+    expect(modeler.get('fhirMappingServices').catalog.listPackages()[1]).toMatchObject({ source: 'bundled' });
   });
 
   it('switches the FHIR version at runtime', async () => {

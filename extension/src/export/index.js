@@ -168,17 +168,16 @@ async function prepare(definitions, options) {
     });
   }
 
-  // workflow patterns, resolved up front so that the builders stay synchronous
+  // Workflow patterns, resolved up front so that the builders stay synchronous,
+  // and per mapping: `getWorkflowPattern` may decide on any of its fields.
   const resolvePattern = createPatternResolver(options, warn);
   const patterns = new Map();
-  const patternKey = mapping => `${mapping.resourceType || ''}|${mapping.profile || ''}`;
   for (const { element, mappings } of mapped) {
     for (const mapping of mappings) {
-      if (!patterns.has(patternKey(mapping))) {
-        patterns.set(patternKey(mapping), await resolvePattern(mapping, element.id));
-      }
+      patterns.set(mapping, await resolvePattern(mapping, element.id));
     }
   }
+  const mappingsByElement = new Map(mapped.map(({ element, mappings }) => [ element, mappings ]));
 
   const namespace = clean(definitions.targetNamespace);
   let canonicalBase = clean(options.canonicalBase);
@@ -225,7 +224,11 @@ async function prepare(definitions, options) {
     consumed: new Set(),
     processUrls: new Map(),
     participantNames: new Map(),
-    patternOf: mapping => patterns.get(patternKey(mapping)) || { type: mapping.resourceType, pattern: null },
+    // The one source of an element's mappings during a run, so that a mapping
+    // keeps its identity. `walkBpmn` does not reach every element a data
+    // association can point to (a bpmn:Property, for example).
+    mappingsOf: element => mappingsByElement.get(element) || readMappings(element),
+    patternOf: mapping => patterns.get(mapping) || { type: mapping.resourceType, pattern: null },
     sourceId(element) {
       const id = clean(element.id);
       if (id) return id;

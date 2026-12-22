@@ -40,7 +40,11 @@ const { entries, total } = await catalog.search({
   `resource` (default), optionally `profile` and `extension`.
 - **Offline first.** Core packages of R4, R4B and R5 come from bundled
   indexes. With the default configuration the catalog is filled synchronously
-  and never touches the network.
+  and never touches the network. A core package comes from the bundle whether
+  the bundled version, `latest` or no version is asked for, and wherever it is
+  asked for: in the configured `packages` (`'hl7.fhir.r5.core@latest'` needs no
+  request and is not held back by `autoLoad: false`) and in `loadPackage()`.
+  Any other version of a core package is requested from the registry.
 - **Configured packages.** Other packages listed in the configuration are
   fetched from the configured registry in the background. `search()` and
   `get()` wait for them, at most until the `signal` passed to them aborts
@@ -48,6 +52,11 @@ const { entries, total } = await catalog.search({
   `loadTimeout` (60 s by default, `0` for no limit; kind `timeout`), is
   reported by `getLoadErrors()` and `onError`; it does not break the catalog.
   `autoLoad: false` forbids these requests.
+- **Pre-built indexes.** A configured package whose index is passed in
+  `indexes` is not requested, provided the index has the configured version.
+  An index of another version does not stand in for it: the configured version
+  is loaded like any other configured package, within `loadTimeout`. Indexes
+  of packages that are not configured are added as they are.
 - **Identity of a download.** A package loaded from a registry must be the
   package that was asked for: an archive whose `package.json` states another
   name or version is rejected (kind `format`).
@@ -73,6 +82,19 @@ const { entries, total } = await catalog.search({
 
 `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to
 the plain-data form of `fm:Mapping` and `fm:FhirExtension`.
+
+### How the catalog is put together
+
+`createFhirCatalog()` in `catalog.js` owns the loading policy only: the
+initial packages, their time limit, their order and the load errors. It
+delegates the rest to internal modules that are not part of the public API:
+
+| Module | Responsibility |
+|---|---|
+| `package-sources.js` | Decides where a package comes from: a pre-built index, a bundled index or the registry. One ordered list of sources, asked for the initial packages and for `loadPackage()` alike |
+| `catalog-store.js` | Synchronous store of the packages held: precedence, visible entries, `search` and `get`. Everything it answers is derived from the packages it holds at that moment |
+| `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
+| `catalog-search.js` | Pure filtering and ranking of entries |
 
 ### Entries
 
@@ -145,6 +167,23 @@ Profiles inherit level, module and workflow pattern from their resource type
 that is exactly one. Cross-version content that stands in for a resource type
 the release lacks (a profile on `Basic`) is classified as that type in its own
 release.
+
+What a resource type passes on is taken from the packages the catalog holds at
+that moment. When several of them define the type, the first one in the order
+of `listPackages()` speaks for it, and it does so for the profiles and
+extensions of every package, **whatever FHIR release they are written for**:
+the definitions of a type are not kept apart by release here, although the
+entries are. Two consequences:
+
+- Removing or replacing a package can change the classification of the
+  entries of other packages.
+- `addPackage()` and `loadPackage()` put a package at the end of the order,
+  also one that is already held. In a catalog that holds the core packages of
+  two releases, loading the first one again lets the other one speak for the
+  resource types they share. Loading an unchanged package is therefore not
+  always without effect: with R4 and R5 held, reloading R4 changes the
+  workflow pattern of the R4 extension `messageheader-response-request` from
+  none to `event`, because `MessageHeader` follows that pattern in R5 only.
 
 `maturity` (FHIR Maturity Model, `0`–`5`) and `standardsStatus` are extra
 metadata read from the package; they are not the "level".

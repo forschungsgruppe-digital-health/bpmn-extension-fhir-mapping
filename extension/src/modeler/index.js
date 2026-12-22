@@ -49,6 +49,8 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
  * @property {FhirPackageIndex[]} [indexes] - Pre-built package indexes for the default catalog.
  * @property {(error: Error, reference: { name: string, version: string }) => void} [onError]
  *   Called when a configured package fails to load.
+ * @property {number} [loadTimeout=60000] - Time limit in milliseconds for one
+ *   initial package load of the default catalog; `0` switches it off.
  * @property {boolean} [showBadges=true] - Draw `FM` badges initially.
  * @property {boolean} [showComments=false] - Generate BPMN comments after import when the diagram has none.
  * @property {boolean} [showMappings=true] - Show the mapping list in the properties panel.
@@ -74,7 +76,11 @@ import { createFhirMappingPropertiesPanelModule } from '../properties-panel/modu
  *   Replaces the whole configuration (and optionally supplies the catalog for it).
  */
 
-const CATALOG_OPTION_KEYS = [ 'fetch', 'autoLoad', 'indexes', 'onError' ];
+/**
+ * The options that go to `createFhirCatalog()`; every other key is a display
+ * option. `config` is missing because the module supplies it.
+ */
+const CATALOG_OPTION_KEYS = [ 'fetch', 'autoLoad', 'indexes', 'onError', 'loadTimeout' ];
 
 function assertPlainObject(value, name) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {

@@ -25,6 +25,8 @@ export interface DefaultFhirMappingModuleOptions extends Partial<FhirMappingProp
   indexes?: FhirPackageIndex[];
   /** Called when a configured package fails to load. */
   onError?: (error: Error, reference: FhirPackageRef) => void;
+  /** Time limit in milliseconds for one initial package load (default 60000); `0` switches it off. */
+  loadTimeout?: number;
 }
 
 /** Value of the bpmn-js service `fhirMappingServices` provided by the default module. */

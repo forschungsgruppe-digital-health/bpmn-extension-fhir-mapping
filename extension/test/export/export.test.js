@@ -746,6 +746,22 @@ describe('exportFhir – workflow pattern lookup', () => {
     expect(plan.action[0].output.map(output => output.type)).toEqual(['Observation', 'ServiceRequest']);
   });
 
+  it('asks getWorkflowPattern for every mapping, also when type and profile are the same', async () => {
+    const asked = [];
+    const { plan, resources } = await run(processXml(`
+      <bpmn:task id="A" name="A">${mappings(
+        '<fm:mapping id="m1" resourceType="Task" /><fm:mapping id="m2" resourceType="Task" role="output" />'
+      )}</bpmn:task>`), {
+      getWorkflowPattern: (type, mapping) => {
+        asked.push(mapping.id);
+        return mapping.id === 'm1' ? 'request' : 'event';
+      }
+    });
+    expect(asked).toEqual(['m1', 'm2']);
+    expect(resources.filter(resource => resource.resourceType === 'ActivityDefinition')).toHaveLength(1);
+    expect(plan.action[0].output).toEqual([{ type: 'Task' }]);
+  });
+
   it('falls back to the built-in table when the catalog fails', async () => {
     const { plan, warnings } = await run(body, { catalog: { get: async () => { throw new Error('offline'); } } });
     expect(plan.action[0].output).toEqual([{ type: 'Observation' }]);

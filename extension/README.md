@@ -52,7 +52,7 @@ overrides of `createMappingConfig()` (`fhirVersion`, `packages`, `registry`,
 `kinds`, `targetTypes`, `includeTypes`, `excludeTypes`); `options` takes
 `showBadges`, `showComments`, `showMappings`, `showPackages`,
 `searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
-`autoLoad`, `indexes`, `onError`. The service `fhirMappingServices` has
+`autoLoad`, `indexes`, `onError`, `loadTimeout`. The service `fhirMappingServices` has
 `config`, `catalog`, `setFhirVersion(version)` and `setConfig(config, { catalog }?)`.
 
 Read and edit mappings; edits are undoable:

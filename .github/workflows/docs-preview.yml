@@ -42,6 +42,7 @@ on:
       - 'tools/check-api-docs.mjs'
       - 'tools/check-doc-types.mjs'
       - 'tools/check-site-links.mjs'
+      - 'tools/lib/**'
       - 'tools/build-site-tree.sh'
       - 'tools/assemble-pages-site.sh'
       - 'tools/api-docs-baseline.json'

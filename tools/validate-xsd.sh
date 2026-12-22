@@ -13,6 +13,12 @@
 # limitations w.r.t. extensions). Pass --strict to make a schema-invalid core
 # fail the run (exit 1).
 #
+# A named file that does not exist is an error in BOTH modes (exit 1): a run
+# that skipped it would report on a file it never opened. A named path is
+# resolved against the directory the script is called from, as in the other
+# conformance checks (tools/bpmn-files.mjs); the script does not change the
+# working directory.
+#
 # Requires: node (to locate the XSD + file list) and xmllint (libxml2).
 # Usage: tools/validate-xsd.sh [--strict] [file.bpmn ...]
 
@@ -33,18 +39,34 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# Resolve the file list (explicit args, else discovery) via the shared helper,
+# before the informational skips below, so that a named file that is missing
+# fails the run whether or not xmllint is installed. The helper's exit status
+# is checked: read through a process substitution it would be lost. The helper
+# prints the missing names itself.
+if ! FILE_LIST="$(node "$SCRIPT_DIR/bpmn-files.mjs" "${FILE_ARGS[@]+"${FILE_ARGS[@]}"}")"; then
+  echo "validate-xsd: could not resolve the file list — nothing was validated." >&2
+  exit 1
+fi
+# (Plain `while read` loop — portable to bash 3.2 on macOS, which lacks `mapfile`.)
+FILES=()
+while IFS= read -r line; do
+  [ -n "$line" ] && FILES+=("$line")
+done <<< "$FILE_LIST"
+
 if ! command -v xmllint >/dev/null 2>&1; then
   echo "validate-xsd: xmllint (libxml2) not found — skipping XSD validation (informational)."
   echo "             install it via: apt-get install libxml2-utils  /  brew install libxml2"
   exit 0
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-cd "$REPO_ROOT" || exit 1
-
-# Locate the BPMN20.xsd shipped with bpmn-moddle.
-MODDLE_PKG="$(node -e "process.stdout.write(require.resolve('bpmn-moddle/package.json'))" 2>/dev/null)"
+# Locate the BPMN20.xsd shipped with bpmn-moddle. The package is a dependency
+# of this repository, so it is looked up from the repository root, whatever
+# the working directory is.
+MODDLE_PKG="$(cd "$REPO_ROOT" && node -e "process.stdout.write(require.resolve('bpmn-moddle/package.json'))" 2>/dev/null)"
 if [ -z "$MODDLE_PKG" ]; then
   echo "validate-xsd: bpmn-moddle not installed — skipping (run npm install --legacy-peer-deps)."
   exit 0
@@ -54,13 +76,6 @@ if [ ! -f "$XSD" ]; then
   echo "validate-xsd: BPMN20.xsd not found at $XSD — skipping."
   exit 0
 fi
-
-# Resolve the file list (explicit args, else discovery) via the shared helper.
-# (Plain `while read` loop — portable to bash 3.2 on macOS, which lacks `mapfile`.)
-FILES=()
-while IFS= read -r line; do
-  [ -n "$line" ] && FILES+=("$line")
-done < <(node "$SCRIPT_DIR/bpmn-files.mjs" "${FILE_ARGS[@]+"${FILE_ARGS[@]}"}")
 
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "validate-xsd: no .bpmn files found — nothing to validate."

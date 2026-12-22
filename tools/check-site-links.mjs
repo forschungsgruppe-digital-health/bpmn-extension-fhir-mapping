@@ -15,7 +15,8 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const defaultRepoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_SITE_ORIGIN = 'https://forschungsgruppe-digital-health.github.io';
@@ -361,6 +362,6 @@ function cli() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   cli();
 }

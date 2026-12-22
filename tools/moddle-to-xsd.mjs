@@ -23,7 +23,8 @@
 //   - several child properties -> repeatable xsd:choice, so children are accepted
 //                                 in any order, as bpmn-moddle reads them
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const XSD_NS = 'http://www.w3.org/2001/XMLSchema';
 
@@ -193,8 +194,7 @@ export function generateXsd(descriptor) {
 }
 
 // ---- CLI ---------------------------------------------------------------
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const check = args.includes('--check');
   const dIdx = args.indexOf('--descriptor');

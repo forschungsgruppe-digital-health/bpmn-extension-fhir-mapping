@@ -34,6 +34,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import {
   DEFAULT_FHIR_REGISTRY,
   FHIR_RELEASES,
@@ -142,7 +143,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch(error => {
     console.error(`generate-fhir-index: ${error.message}`);
     process.exit(1);

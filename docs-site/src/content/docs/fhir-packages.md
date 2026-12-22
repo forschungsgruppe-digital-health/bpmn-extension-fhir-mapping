@@ -72,7 +72,9 @@ object with the same contract can take its place.
   `hl7.fhir.r4b.core` 4.3.0 and `hl7.fhir.r5.core` 5.0.0 ship with the extension. With the
   default configuration the catalog is filled synchronously and never touches the network.
   The indexes of R4B and R5 and the extension definitions are separate chunks that a bundler
-  loads only when a catalog needs them.
+  loads only when a catalog needs them. These packages come from the bundle whether the
+  bundled version, `latest` or no version is asked for, in the configured `packages` and in
+  `loadPackage()` alike.
 - **At runtime from a registry.** Any other package is fetched as a tarball from the
   configured registry (default `https://packages.fhir.org`), decompressed with the
   platform's `DecompressionStream` and read in memory. Only `StructureDefinition` files are
