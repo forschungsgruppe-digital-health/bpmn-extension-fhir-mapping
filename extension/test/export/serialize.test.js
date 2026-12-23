@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { escapeXmlAttribute } from '../../src/core/xml.js';
 import { toFhirXml as serialize } from '../../src/export/index.js';
-import { escapeXmlAttribute } from '../../src/export/xml/serialize.js';
 import { readReleaseFacts } from '../helpers/fhir-fixtures.js';
 
 /** The serialiser with the facts of a release, R4 by default. */

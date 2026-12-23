@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 /**
  * Check that serialized examples, the demo, the generated schema and current
- * documentation all use the namespace declared by the moddle descriptor.
+ * documentation all use the identifiers of the file format: the namespace
+ * declared by the moddle descriptor and, for the mappings, the FHIR namespace
+ * and the code system of the BPMN element types.
+ *
+ * A typo in one of the last two makes a mapping foreign data. The extension and
+ * the lint plugin ignore it then, so no other check reports it.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BPMN_ELEMENT_TYPE_SYSTEM, FHIR_NAMESPACE } from '../extension/src/concept-map/vocabulary.js';
 import { isMain } from './lib/is-main.mjs';
+import { readElements } from './lib/xml-elements.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -45,15 +52,27 @@ export function checkNamespaceConsistency(root = repoRoot) {
     ...walkBpmn(root, 'docs'),
     ...walkBpmn(root, 'demo/src')
   ];
+  let conceptMaps = 0;
   for (const file of bpmnFiles) {
-    const xml = read(file);
-    const declaration = xml.match(/\bxmlns:fm="([^"]+)"/);
-    if (xml.includes('<fm:') && !declaration) {
-      errors.push(`${file}: uses FHIR mapping elements without an xmlns:fm declaration`);
-    } else if (declaration && declaration[1] !== uri) {
+    const elements = readElements(read(file));
+    if (elements.some(({ tag, namespace }) => tag.startsWith('fm:') && !namespace)) {
+      errors.push(`${file}: uses fm: elements without an xmlns:fm declaration`);
+    } else if (elements.some(({ attributes }) => (attributes['xmlns:fm'] ?? uri) !== uri)) {
       errors.push(`${file}: xmlns:fm must equal ${uri}`);
     }
+
+    for (const { namespace, start, end } of elements.filter(({ name }) => name === 'ConceptMap')) {
+      conceptMaps += 1;
+      const isMapping = elements.some(({ name, attributes, start: position }) => position > start && position < end
+        && name === 'source' && attributes.value === BPMN_ELEMENT_TYPE_SYSTEM);
+      if (namespace !== FHIR_NAMESPACE) {
+        errors.push(`${file}: the namespace of a ConceptMap must equal ${FHIR_NAMESPACE}`);
+      } else if (!isMapping) {
+        errors.push(`${file}: a ConceptMap has no group with the source ${BPMN_ELEMENT_TYPE_SYSTEM}`);
+      }
+    }
   }
+  if (!conceptMaps) errors.push('examples: no BPMN file has a mapping, so nothing was checked');
 
   const currentDocs = [
     'README.md',
@@ -68,14 +87,16 @@ export function checkNamespaceConsistency(root = repoRoot) {
     }
   }
 
-  return { uri, errors };
+  return { uri, errors, conceptMaps };
 }
 
 if (isMain(import.meta.url)) {
   try {
-    const { uri, errors } = checkNamespaceConsistency(repoRoot);
+    const { uri, errors, conceptMaps } = checkNamespaceConsistency(repoRoot);
     for (const error of errors) console.error(`check-namespace: ${error}`);
-    if (!errors.length) console.log(`check-namespace: artifacts agree on ${uri}.`);
+    if (!errors.length) {
+      console.log(`check-namespace: artifacts agree on ${uri}; ${conceptMaps} ConceptMap(s) in the examples are mappings.`);
+    }
     process.exitCode = errors.length ? 1 : 0;
   } catch (error) {
     console.error(`check-namespace: ${error.message}`);

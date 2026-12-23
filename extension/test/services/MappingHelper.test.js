@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FM_TYPES,
   collectModelMappingIds,
   createMappingId,
+  getConceptMaps,
   getMapping,
   getMappings,
-  getMappingsContainer,
   getUsedMappingIds,
   hasMappings,
-  isValidMappingId,
-  toMappingData
+  isValidMappingId
 } from '../../src/services/MappingHelper.js';
 import { createModdle, findById, readExample } from '../helpers/moddle.js';
 
@@ -22,7 +20,7 @@ async function load(name, options) {
 describe('MappingHelper', () => {
   it('returns nothing for elements without mappings', () => {
     const bo = createModdle().create('bpmn:Task', { id: 'Task_1' });
-    expect(getMappingsContainer(bo)).toBeUndefined();
+    expect(getConceptMaps(bo)).toEqual([]);
     expect(getMappings(bo)).toEqual([]);
     expect(getMappings({ businessObject: bo })).toEqual([]);
     expect(getMapping(bo, 'fm-map-1')).toBeUndefined();
@@ -36,29 +34,38 @@ describe('MappingHelper', () => {
     const bo = findById(definitions, 'Task_Analyse');
     const mappings = getMappings(bo);
 
-    expect(mappings.map(mapping => mapping.$type)).toEqual([FM_TYPES.MAPPING, FM_TYPES.MAPPING]);
+    expect(mappings.map(({ resourceType, role }) => [resourceType, role])).toEqual([
+      ['ServiceRequest', 'input'], ['Observation', 'output']
+    ]);
     expect(getMappings({ id: bo.id, businessObject: bo })).toEqual(mappings);
     expect(getUsedMappingIds(bo)).toEqual(['fm-map-2', 'fm-map-3']);
-    expect(getMapping(bo, 'fm-map-3')).toBe(mappings[1]);
+    expect(getMapping(bo, 'fm-map-3')).toEqual(mappings[1]);
     expect(getMapping(bo, 'missing')).toBeUndefined();
+    expect(getMapping(bo, '')).toBeUndefined();
+    expect(getMapping(bo, undefined)).toBeUndefined();
     expect(hasMappings(bo)).toBe(true);
+    expect(getConceptMaps(bo).map(({ $type }) => $type)).toEqual(['ns0:ConceptMap']);
   });
 
-  it('returns a copy so that callers cannot mutate the model array', async () => {
-    const { definitions } = await load('minimal-valid.bpmn');
-    const bo = findById(definitions, 'Task_1');
-    getMappings(bo).pop();
+  it('returns data that shares nothing with the model', async () => {
+    const { moddle, definitions } = await load('lab-order.bpmn');
+    const bo = findById(definitions, 'DataObjectReference_Report');
+    const before = (await moddle.toXML(definitions)).xml;
+
+    const mappings = getMappings(bo);
+    mappings[0].label = 'changed';
+    mappings[0].elements.pop();
+    mappings.pop();
+
     expect(getMappings(bo)).toHaveLength(1);
+    expect((await moddle.toXML(definitions)).xml).toBe(before);
   });
 
-  it('converts a mapping with extensions and elements to plain data', async () => {
+  it('reads a mapping with a FHIR extension and an element statement', async () => {
     const { definitions } = await load('lab-order.bpmn');
-    const report = findById(definitions, 'DataObjectReference_Report');
-
-    expect(toMappingData(getMapping(report, 'fm-map-4'))).toEqual({
+    expect(getMapping(findById(definitions, 'DataObjectReference_Report'), 'fm-map-4')).toEqual({
       id: 'fm-map-4',
       resourceType: 'DocumentReference',
-      kind: 'resource',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',
@@ -67,19 +74,15 @@ describe('MappingHelper', () => {
         url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version',
         label: 'DocumentReference.version (R5 element used in R4)'
       }],
-      elements: [{ path: 'DocumentReference.status', value: 'current', valueType: 'code' }]
+      elements: [{ path: 'DocumentReference.status', value: 'current' }]
     });
   });
 
-  it('omits unset attributes and always returns arrays', async () => {
+  it('leaves out what is not set and always returns the lists', async () => {
     const { definitions } = await load('minimal-valid.bpmn');
-    const data = toMappingData(getMappings(findById(definitions, 'Task_1'))[0]);
+    const [ data ] = getMappings(findById(definitions, 'Task_1'));
+    expect(Object.keys(data)).toEqual([ 'id', 'resourceType', 'extensions', 'elements' ]);
     expect(data).toEqual({ id: 'fm-map-1', resourceType: 'Observation', extensions: [], elements: [] });
-  });
-
-  it('rejects anything that is not an fm:Mapping', () => {
-    expect(() => toMappingData(undefined)).toThrow(TypeError);
-    expect(() => toMappingData({ $type: 'fm:Mappings' })).toThrow(TypeError);
   });
 
   it('validates and mints ids', () => {

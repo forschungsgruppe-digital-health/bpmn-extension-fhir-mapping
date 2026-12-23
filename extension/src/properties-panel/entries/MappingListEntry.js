@@ -32,21 +32,19 @@ import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
  * Test whether a mapping refers to a terminology annotation that the BPMN
  * element does not carry.
  *
- * @param {object} mapping - An `fm:Mapping` moddle element.
+ * @param {import('../../core/types.js').FhirMappingData} mapping - Mapping of the element.
  * @param {string[]} annotationIds - Ids of the element's terminology annotations.
  * @returns {boolean} `true` when at least one `annotationRef` dangles.
  */
 export function hasDanglingAnnotationRef(mapping, annotationIds) {
-  return (mapping?.elements || []).some(statement =>
-    Boolean(statement.annotationRef) && !annotationIds.includes(statement.annotationRef)
-  );
+  return mapping.elements.some(({ annotationRef }) => annotationRef && !annotationIds.includes(annotationRef));
 }
 
 /**
- * The mapping list of the selected BPMN element: shows its `fm:Mapping`
- * elements, adds mappings through a type-ahead search over the FHIR catalog,
- * and edits or removes them. All edits go through `addMapping`,
- * `updateMapping` and `removeMapping`, one command-stack step each.
+ * The mapping list of the selected BPMN element: shows its mappings, adds
+ * mappings through a type-ahead search over the FHIR catalog, and edits or
+ * removes them. All edits go through `addMapping`, `updateMapping` and
+ * `removeMapping`, one command-stack step each.
  *
  * When several FHIR versions are active, the user chooses for which of them a
  * result is mapped; that adds one mapping per version in one step. Existing
@@ -104,6 +102,7 @@ export function MappingListEntry(props) {
   const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
   const annotations = getTerminologyAnnotations(bo);
   const annotationIds = annotations.map(annotation => annotation.id);
+  // A mapping is another object after every read; its id tells which one it is.
   const keyOf = (mapping, index) => mapping.id || `#${index}`;
   const expanded = mappings.find((mapping, index) => keyOf(mapping, index) === expandedId);
 
@@ -167,20 +166,14 @@ export function MappingListEntry(props) {
         ));
         return;
       }
-      const extensions = (target.extensions || []).map(extension => ({
-        url: extension.url,
-        label: extension.label,
-        packageName: extension.packageName,
-        packageVersion: extension.packageVersion
-      }));
-      if (extensions.some(extension => extension.url === match.url)) {
+      if (target.extensions.some(extension => extension.url === match.url)) {
         setActionError(translate('This extension is already part of the mapping.'));
         return;
       }
       // The definition written for the FHIR version of the mapping, if there is one.
       const [ definition ] = getTargetReleases(match, [ target.fhirVersion ]);
       if (run('update', () => updateMapping(element, target, {
-        extensions: [ ...extensions, toFhirExtensionData(definition) ]
+        extensions: [ ...target.extensions, toFhirExtensionData(definition) ]
       }, ctx)) !== false) {
         setExpandedId(keyOf(target, mappings.indexOf(target)));
         closeSearch();
@@ -214,15 +207,15 @@ export function MappingListEntry(props) {
     // Mappings of one type for several versions need the version to be told apart.
     const fullName = hasSeveralVersions && version ? `${name} (${version})` : name;
     const dangling = hasDanglingAnnotationRef(mapping, annotationIds);
-    const extensionCount = (mapping.extensions || []).length;
-    const elementCount = (mapping.elements || []).length;
+    const extensionCount = mapping.extensions.length;
+    const elementCount = mapping.elements.length;
     const detailsId = `${id}-${index}-details`;
 
     return h('li', { class: `fm-mapping ${isExpanded ? 'fm-mapping--expanded' : ''}` },
       h('div', { class: 'fm-mapping__header' },
         h('code', { class: 'fm-code fm-mapping__type' }, name),
         version && h('span', { class: 'fm-tag' }, version),
-        mapping.kind === 'profile' && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
+        mapping.profile && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
         mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
         dangling && h('span', {
           class: 'fm-warning',

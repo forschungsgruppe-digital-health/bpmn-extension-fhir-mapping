@@ -8,7 +8,6 @@
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   xmlns:mt="https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/ns/terminology/v1"
-                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
                   id="Definitions_referral_pathway"
                   targetNamespace="https://example.invalid/bpmn/referral-pathway">
   <bpmn:collaboration id="Collaboration_Referral">
@@ -19,9 +18,53 @@
     <bpmn:laneSet id="LaneSet_1">
       <bpmn:lane id="Lane_Physician" name="Physician">
         <bpmn:extensionElements>
-          <fm:mappings>
-            <fm:mapping id="fm-map-1" resourceType="Practitioner" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Practitioner" />
-          </fm:mappings>
+          <ConceptMap xmlns="http://hl7.org/fhir">
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+              <extension url="code">
+                <valueCode value="label" />
+              </extension>
+              <extension url="type">
+                <valueCode value="string" />
+              </extension>
+            </extension>
+            <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+              <extension url="code">
+                <valueCode value="package" />
+              </extension>
+              <extension url="type">
+                <valueCode value="string" />
+              </extension>
+            </extension>
+            <status value="draft" />
+            <group>
+              <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+              <target value="http://hl7.org/fhir/resource-types" />
+              <targetVersion value="4.0.1" />
+              <element>
+                <code value="bpmn:Lane" />
+                <target id="fm-map-1">
+                  <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                    <extension url="code">
+                      <valueCode value="label" />
+                    </extension>
+                    <extension url="value">
+                      <valueString value="Practitioner" />
+                    </extension>
+                  </extension>
+                  <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                    <extension url="code">
+                      <valueCode value="package" />
+                    </extension>
+                    <extension url="value">
+                      <valueString value="hl7.fhir.r4.core#4.0.1" />
+                    </extension>
+                  </extension>
+                  <code value="Practitioner" />
+                  <equivalence value="relatedto" />
+                </target>
+              </element>
+            </group>
+          </ConceptMap>
         </bpmn:extensionElements>
         <bpmn:flowNodeRef>Start_DailyReview</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Task_Assess</bpmn:flowNodeRef>
@@ -48,14 +91,114 @@
     <bpmn:userTask id="Task_Assess" name="Assess patient">
       <bpmn:documentation>The physician fills in a synthetic assessment questionnaire.</bpmn:documentation>
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-2" resourceType="Questionnaire" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Synthetic assessment questionnaire" role="performs">
-            <fm:elementMapping path="Questionnaire.url" value="https://example.invalid/fhir/Questionnaire/synthetic-assessment" valueType="uri" />
-          </fm:mapping>
-          <fm:mapping id="fm-map-3" resourceType="QuestionnaireResponse" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Assessment answers" role="output">
-            <fm:elementMapping path="QuestionnaireResponse.status" value="completed" valueType="code" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:UserTask" />
+              <target id="fm-map-2">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Synthetic assessment questionnaire" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="Questionnaire" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="Questionnaire.url" />
+                  <value value="https://example.invalid/fhir/Questionnaire/synthetic-assessment" />
+                </product>
+              </target>
+              <target id="fm-map-3">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Assessment answers" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="QuestionnaireResponse" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="QuestionnaireResponse.status" />
+                  <value value="completed" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_Start</bpmn:incoming>
       <bpmn:outgoing>Flow_Assessed</bpmn:outgoing>
@@ -72,12 +215,65 @@
             <mt:coding system="https://example.invalid/fhir/CodeSystem/synthetic-codes" version="1.0" code="SYN-100" display="Synthetic diagnosis" />
           </mt:annotation>
         </mt:annotations>
-        <fm:mappings>
-          <fm:mapping id="fm-map-4" resourceType="Condition" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Known diagnoses">
-            <fm:elementMapping path="Condition.code" valueType="CodeableConcept" annotationRef="mt-ann-1" />
-            <fm:elementMapping path="Condition.recordedDate" value="2020-01-01" valueType="dateTime" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:DataStoreReference" />
+              <target id="fm-map-4">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Known diagnoses" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="Condition" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="Condition.code" />
+                  <value>
+                    <extension url="http://hl7.org/fhir/StructureDefinition/elementSource">
+                      <valueUri value="#mt-ann-1" />
+                    </extension>
+                  </value>
+                </product>
+                <product>
+                  <property value="Condition.recordedDate" />
+                  <value value="2020-01-01" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
     </bpmn:dataStoreReference>
     <bpmn:exclusiveGateway id="Gateway_ReferralNeeded" name="Referral needed?" default="Flow_No">
@@ -87,33 +283,246 @@
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Task_Refer" name="Refer to specialist">
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-5" resourceType="ServiceRequest" profile="https://example.invalid/fhir/StructureDefinition/synthetic-referral" kind="profile" fhirVersion="4.0.1" packageName="example.synthetic.referral" packageVersion="0.0.1" label="Synthetic referral" role="output">
-            <fm:fhirExtension url="https://example.invalid/fhir/StructureDefinition/synthetic-urgency" label="Synthetic urgency" />
-            <fm:elementMapping path="ServiceRequest.intent" value="order" valueType="code" />
-            <fm:elementMapping path="ServiceRequest.doNotPerform" value="false" valueType="boolean" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:UserTask" />
+              <target id="fm-map-5">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Synthetic referral" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="example.synthetic.referral#0.0.1" />
+                  </extension>
+                </extension>
+                <code value="ServiceRequest" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="ServiceRequest.meta.profile" />
+                  <value value="https://example.invalid/fhir/StructureDefinition/synthetic-referral" />
+                </product>
+                <product>
+                  <property value="ServiceRequest.extension.url" />
+                  <value value="https://example.invalid/fhir/StructureDefinition/synthetic-urgency" />
+                  <display value="Synthetic urgency" />
+                </product>
+                <product>
+                  <property value="ServiceRequest.intent" />
+                  <value value="order" />
+                </product>
+                <product>
+                  <property value="ServiceRequest.doNotPerform" />
+                  <value value="false" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_Yes</bpmn:incoming>
       <bpmn:outgoing>Flow_Referred</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Task_Schedule" name="Schedule appointment">
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-6" resourceType="Appointment" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Appointment" role="output" />
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:UserTask" />
+              <target id="fm-map-6">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Appointment" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="Appointment" />
+                <equivalence value="relatedto" />
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_Referred</bpmn:incoming>
       <bpmn:outgoing>Flow_Scheduled</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Task_Document" name="Document decision">
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-7" resourceType="Observation" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Decision note" role="output">
-            <fm:elementMapping path="Observation.status" value="final" valueType="code" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:UserTask" />
+              <target id="fm-map-7">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Decision note" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="Observation" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="Observation.status" />
+                  <value value="final" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_No</bpmn:incoming>
       <bpmn:outgoing>Flow_Documented</bpmn:outgoing>
@@ -130,21 +539,159 @@
     </bpmn:parallelGateway>
     <bpmn:serviceTask id="Task_Archive" name="Archive documentation">
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-8" resourceType="DocumentReference" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Archived document" role="output">
-            <fm:fhirExtension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version" label="DocumentReference.version (R5 element used in R4)" />
-            <fm:elementMapping path="DocumentReference.status" value="current" valueType="code" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:ServiceTask" />
+              <target id="fm-map-8">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Archived document" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="DocumentReference" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="DocumentReference.extension.url" />
+                  <value value="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version" />
+                  <display value="DocumentReference.version (R5 element used in R4)" />
+                </product>
+                <product>
+                  <property value="DocumentReference.status" />
+                  <value value="current" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_ToArchive</bpmn:incoming>
       <bpmn:outgoing>Flow_Archived</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sendTask id="Task_Notify" name="Notify patient">
       <bpmn:extensionElements>
-        <fm:mappings>
-          <fm:mapping id="fm-map-9" resourceType="CommunicationRequest" kind="resource" fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1" label="Patient notification" role="output" />
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="role" />
+            </extension>
+            <extension url="uri">
+              <valueUri value="http://hl7.org/fhir/conceptmap-properties#relationshipRefinement" />
+            </extension>
+            <extension url="type">
+              <valueCode value="Coding" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="label" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.property">
+            <extension url="code">
+              <valueCode value="package" />
+            </extension>
+            <extension url="type">
+              <valueCode value="string" />
+            </extension>
+          </extension>
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <targetVersion value="4.0.1" />
+            <element>
+              <code value="bpmn:SendTask" />
+              <target id="fm-map-9">
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="role" />
+                  </extension>
+                  <extension url="value">
+                    <valueCoding>
+                      <system value="http://hl7.org/fhir/operation-parameter-use" />
+                      <code value="out" />
+                    </valueCoding>
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="label" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="Patient notification" />
+                  </extension>
+                </extension>
+                <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+                  <extension url="code">
+                    <valueCode value="package" />
+                  </extension>
+                  <extension url="value">
+                    <valueString value="hl7.fhir.r4.core#4.0.1" />
+                  </extension>
+                </extension>
+                <code value="CommunicationRequest" />
+                <equivalence value="relatedto" />
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_ToNotify</bpmn:incoming>
       <bpmn:outgoing>Flow_Notified</bpmn:outgoing>

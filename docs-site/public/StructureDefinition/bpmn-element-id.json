@@ -16,7 +16,7 @@
       ]
     }
   ],
-  "description": "Id of the BPMN element, a data object or data store, that this data requirement was generated from.",
+  "description": "Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap.",
   "fhirVersion": "4.0.1",
   "kind": "complex-type",
   "abstract": false,
@@ -24,6 +24,10 @@
     {
       "type": "element",
       "expression": "DataRequirement"
+    },
+    {
+      "type": "element",
+      "expression": "ConceptMap.group.element"
     }
   ],
   "type": "Extension",
@@ -35,7 +39,7 @@
         "id": "Extension",
         "path": "Extension",
         "short": "BPMN element id",
-        "definition": "Id of the BPMN element, a data object or data store, that this data requirement was generated from.",
+        "definition": "Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap.",
         "min": 0,
         "max": "1"
       },

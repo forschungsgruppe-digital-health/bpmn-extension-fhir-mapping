@@ -1,10 +1,10 @@
 /**
- * Text and size of the BPMN comments generated from `fm:` data.
+ * Text and size of the BPMN comments generated from FHIR mappings.
  *
  * A generated comment is a `bpmn:TextAnnotation` that carries an
  * `fm:GeneratedComment` marker in its extension elements. Its text is derived
- * from the `fm:Mapping` elements of the BPMN element it is associated with;
- * the `fm:` data stays the single source of truth.
+ * from the mappings of the BPMN element it is associated with; they stay the
+ * single source of truth.
  *
  * @module generated-comment
  */
@@ -13,6 +13,8 @@ import { getFhirReleaseLabel } from '../fhir/versions.js';
 import { FM_TYPES } from '../services/MappingHelper.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
+/** @typedef {import('../core/types.js').ElementMappingData} ElementMappingData */
 
 /** Moddle type of the marker that identifies a generated comment. */
 export const GENERATED_COMMENT_TYPE = FM_TYPES.GENERATED_COMMENT;
@@ -39,7 +41,7 @@ export function getFhirVersionName(fhirVersion) {
  * The FHIR versions a list of mappings is made for. More than one means that
  * a mapping can only be told apart from the others together with its version.
  *
- * @param {ModdleElement[]} mappings - `fm:Mapping` elements.
+ * @param {ReadonlyArray<FhirMappingData>} mappings - Mappings.
  * @returns {string[]} Names of the versions, each once, in the order of the mappings.
  */
 export function getMappedVersionNames(mappings) {
@@ -76,11 +78,22 @@ export function isGeneratedComment(businessObject) {
 }
 
 /**
- * Summarise `fm:Mapping` elements as text lines: one line per mapping
+ * The value of an element statement as text. A value of a code system is
+ * written `system|code`, as in a FHIR search.
+ *
+ * @param {ElementMappingData} statement - Element statement of a mapping.
+ * @returns {string} The text; empty when the statement names neither a value nor a system.
+ */
+export function getStatementValueText({ system, value = '' }) {
+  return system ? `${system}|${value}` : value;
+}
+
+/**
+ * Summarise mappings as text lines: one line per mapping
  * (`FHIR: Observation (R4) · role output · profile … · ext …`) followed by
  * one line per element-level statement.
  *
- * @param {ModdleElement[]} mappings - `fm:Mapping` elements.
+ * @param {ReadonlyArray<FhirMappingData>} mappings - Mappings.
  * @returns {string[]} Unwrapped lines.
  * @category Diagram
  */
@@ -105,8 +118,8 @@ export function getGeneratedCommentLines(mappings) {
       if (element.annotationRef) {
         return `- ${element.path} \u2190 ${element.annotationRef}`;
       }
-      const value = element.value !== undefined && element.value !== null ? ` = ${element.value}` : '';
-      return `- ${element.path}${value}${element.valueType ? ` (${element.valueType})` : ''}`;
+      const value = getStatementValueText(element);
+      return `- ${element.path}${value && ` = ${value}`}${element.valueType ? ` (${element.valueType})` : ''}`;
     });
 
     return [ parts.join(' \u00b7 '), ...elementLines ];
@@ -117,7 +130,7 @@ export function getGeneratedCommentLines(mappings) {
  * Text of the generated comment for a list of mappings, wrapped to the
  * maximum comment width and indented like bpmn-js text annotations.
  *
- * @param {ModdleElement[]} mappings - `fm:Mapping` elements.
+ * @param {ReadonlyArray<FhirMappingData>} mappings - Mappings.
  * @param {object} textRenderer - The bpmn-js `textRenderer` service.
  * @returns {string} Comment text; empty without mappings.
  * @category Diagram

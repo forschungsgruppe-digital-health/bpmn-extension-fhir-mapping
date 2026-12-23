@@ -10,11 +10,12 @@ import {
   groupCatalogEntries,
   keepOfferedValues
 } from '../../src/properties-panel/catalog-utils.js';
+import { describeElement, splitCodedValue, toStatement } from '../../src/properties-panel/element-statement.js';
 import { toFhirExtensionData } from '../../src/fhir/extensions.js';
 import { toFhirMappingData } from '../../src/fhir/mapping-data.js';
 import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
 import { readTerminologyAnnotations } from '../../src/export/bpmn-reader.js';
-import { createModdle, FM_NS, MT_NS } from '../helpers/moddle.js';
+import { createModdle, MT_NS } from '../helpers/moddle.js';
 import { STUB_ENTRIES } from '../helpers/stub-catalog.js';
 
 const byName = (name) => STUB_ENTRIES.find(entry => entry.name === name);
@@ -134,7 +135,6 @@ describe('catalog query and grouping', () => {
   it('records the origin of a chosen entry', () => {
     expect(toFhirMappingData(byName('Observation'))).toEqual({
       resourceType: 'Observation',
-      kind: 'resource',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',
@@ -143,7 +143,6 @@ describe('catalog query and grouping', () => {
     expect(toFhirMappingData(byName('SyntheticVitalSign'))).toEqual({
       resourceType: 'Observation',
       profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign',
-      kind: 'profile',
       fhirVersion: '4.0.1',
       packageName: 'synthetic.example.ig',
       packageVersion: '0.1.0',
@@ -167,9 +166,75 @@ describe('catalog query and grouping', () => {
   });
 });
 
+describe('element statement of the form', () => {
+  const types = {
+    Observation: { status: [ 'code' ], code: [ 'CodeableConcept' ], 'value[x]': [ 'Quantity', 'CodeableConcept', 'string' ], 'effective[x]': [ 'dateTime', 'Period' ] },
+    CodeableConcept: { coding: [ 'Coding' ], text: [ 'string' ] },
+    Coding: { code: [ 'code' ] }
+  };
+  const getType = (name) => types[name] && {
+    elements: Object.entries(types[name]).map(([ path, codes ]) => ({ path: `${name}.${path}`, types: codes.map(code => ({ code })) }))
+  };
+  const unknown = () => undefined;
+  const value = (path, text, valueType = '') => ({ mode: 'value', path, value: text, valueType, annotationRef: 'mt-ann-1' });
+
+  it.each([
+    [ 'SYN-001', '', 'SYN-001' ],
+    [ 'https://example.invalid/cs|SYN-001', 'https://example.invalid/cs', 'SYN-001' ],
+    [ 'https://example.invalid/cs|2.0|SYN-001', 'https://example.invalid/cs|2.0', 'SYN-001' ],
+    [ '|SYN-001', '', 'SYN-001' ],
+    [ 'https://example.invalid/cs|', 'https://example.invalid/cs', '' ],
+    [ '', '', '' ]
+  ])('splits the coded value "%s" at the last bar', (text, system, code) => {
+    expect(splitCodedValue(text)).toEqual({ system, value: code });
+  });
+
+  it('knows the types of an element, and which of them the statement has to name', () => {
+    const describe = (path, valueType, lookup = getType) => describeElement({ path, valueType }, lookup);
+    // one type: nothing to choose, whatever was chosen before
+    expect(describe('Observation.status', 'Quantity')).toEqual({ path: 'Observation.status', types: [ 'code' ], valueType: '', isCoded: false });
+    expect(describe('Observation.code')).toMatchObject({ types: [ 'CodeableConcept' ], valueType: '', isCoded: true });
+    expect(describe('Observation.code.coding')).toMatchObject({ types: [ 'Coding' ], isCoded: true });
+    expect(describe('Observation.code.coding.code')).toMatchObject({ types: [ 'code' ], isCoded: false });
+    // several types
+    expect(describe(' Observation.value[x] ')).toEqual({
+      path: 'Observation.value', types: [ 'Quantity', 'CodeableConcept', 'string' ], valueType: '', isCoded: false
+    });
+    expect(describe('Observation.value', 'CodeableConcept')).toMatchObject({ valueType: 'CodeableConcept', isCoded: true });
+    expect(describe('Observation.value.ofType(CodeableConcept)')).toMatchObject({ path: 'Observation.value', valueType: 'CodeableConcept', isCoded: true });
+    expect(describe('Observation.value.ofType(CodeableConcept)', 'string')).toMatchObject({ valueType: 'string', isCoded: false });
+    expect(describe('Observation.effective', 'Quantity')).toMatchObject({ types: [ 'dateTime', 'Period' ], valueType: '' });
+    // nothing known: the type is what the user says
+    expect(describe('Observation.value', 'CodeableConcept', unknown)).toMatchObject({ types: [], valueType: 'CodeableConcept', isCoded: true });
+    expect(describe('Observation.unheardOf')).toEqual({ path: 'Observation.unheardOf', types: [], valueType: '', isCoded: false });
+    expect(describe('')).toMatchObject({ types: [], valueType: '' });
+  });
+
+  it('makes the statement that is stored', () => {
+    const coded = 'https://example.invalid/cs|SYN-001';
+    expect(toStatement(value('Observation.code', coded), getType))
+      .toEqual({ path: 'Observation.code', system: 'https://example.invalid/cs', value: 'SYN-001' });
+    expect(toStatement(value('Observation.value[x]', coded, 'CodeableConcept'), getType))
+      .toEqual({ path: 'Observation.value', valueType: 'CodeableConcept', system: 'https://example.invalid/cs', value: 'SYN-001' });
+    // Only a coded value has a code system.
+    expect(toStatement(value('Observation.value', coded, 'string'), getType))
+      .toEqual({ path: 'Observation.value', valueType: 'string', value: coded });
+    expect(toStatement(value('Observation.code', coded), unknown)).toEqual({ path: 'Observation.code', value: coded });
+    expect(toStatement(value('Observation.status', 'final', 'Quantity'), getType)).toEqual({ path: 'Observation.status', value: 'final' });
+    expect(toStatement({ ...value('Observation.code', coded, 'Quantity'), mode: 'annotation' }, getType))
+      .toEqual({ path: 'Observation.code', annotationRef: 'mt-ann-1' });
+  });
+
+  it('leaves it to the data layer to refuse a path or a type', () => {
+    expect(() => toStatement(value('Observation. code', 'a'), getType)).toThrow('must not contain spaces');
+    expect(() => toStatement(value('[x]', 'a'), getType)).toThrow('needs a "path"');
+    expect(() => toStatement(value('Observation.unheardOf', 'a', 'no type'), getType)).toThrow('is not the name of a FHIR data type');
+  });
+});
+
 describe('terminology annotations of bpmn-extension-medical-terminology', () => {
   const XML = `
-    <bpmn:task xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mt="${MT_NS}" xmlns:fm="${FM_NS}" id="Task_Synthetic">
+    <bpmn:task xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mt="${MT_NS}" id="Task_Synthetic">
       <bpmn:extensionElements>
         <mt:annotations>
           <mt:annotation id="mt-ann-1" text="Synthetic vital sign">
@@ -180,7 +245,7 @@ describe('terminology annotations of bpmn-extension-medical-terminology', () => 
           </mt:annotation>
           <mt:annotation text="Synthetic annotation without id" />
         </mt:annotations>
-        <fm:mappings><fm:mapping id="fm-map-1" resourceType="Observation" /></fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir"><status value="draft" /></ConceptMap>
       </bpmn:extensionElements>
     </bpmn:task>`;
   const expected = [

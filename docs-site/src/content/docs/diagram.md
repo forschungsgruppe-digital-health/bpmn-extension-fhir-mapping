@@ -3,12 +3,14 @@ title: "Diagram: badge and comments"
 description: How FHIR mappings become visible in the diagram — the FM badge and the generated BPMN comments.
 ---
 
-Mapping data lives in `fm:mappings` and is invisible in a plain diagram. Two derived views
-make it visible. Neither stores meaning: `fm:mappings` stays the single source of truth.
+Mappings are stored in the [extension elements](/schema/) of a BPMN element and are invisible
+in a plain diagram. Two derived views make them visible. Neither stores meaning: the stored
+mappings stay the single source of truth.
 
 Both are part of the [one-call setup](/getting-started/#one-call-setup-in-a-modeler) and of
 `createFhirMappingModule()`. The `…/diagram` entry point exports the module alone, for a
-modeler without a properties panel:
+modeler without a properties panel. It also keeps the mappings when an element is copied or
+changes its type:
 
 ```js
 import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
@@ -25,7 +27,7 @@ bus; the switches in the [properties panel](/properties-panel/) use the same ser
 
 ## "FM" badge
 
-An element that carries at least one `fm:mapping` shows a small round **FM** badge, in the
+An element with at least one mapping shows a small round **FM** badge, in the
 same way bpmn-extension-medical-terminology marks annotated elements with **MT**.
 
 - The badge is drawn into the element's graphics, so it is part of an SVG export of the
@@ -48,13 +50,13 @@ rendered as a BPMN text annotation connected to the element by an association.
     <fm:generatedComment />
   </bpmn:extensionElements>
   <bpmn:text>FHIR: Observation "Decision note" (R4) · role output
-- Observation.status = final (code)</bpmn:text>
+- Observation.status = final</bpmn:text>
 </bpmn:textAnnotation>
 ```
 
 - Every generated `bpmn:TextAnnotation` carries an empty `<fm:generatedComment/>` marker in
   its own `bpmn:extensionElements`. That marker alone identifies it.
-- The text is derived from the `fm:` data: one line per mapping with resource type or
+- The text is derived from the mappings: one line per mapping with resource type or
   profile, label, FHIR release and role, followed by its extensions and element mappings.
   It is regenerated when the mappings change and is never read back.
 - **Hiding comments removes them completely**: the annotation, its association and their

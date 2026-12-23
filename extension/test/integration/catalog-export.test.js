@@ -8,14 +8,13 @@ import { createFhirPackageIndex } from '../../src/fhir/index.js';
 import { structureDefinition, typeDefinition } from '../fhir/helpers/packages.js';
 import { createFixtureCatalog, readCoreIndex } from '../helpers/fhir-fixtures.js';
 import { createModdle } from '../helpers/moddle.js';
-import { bpmn } from '../export/helpers.js';
+import { bpmn, mappings } from '../export/helpers.js';
 
 const catalog = createFixtureCatalog({ config: { fhirVersions: [ 'R4', 'R4B', 'R5' ] } });
 
 /** A process with one task per mapping. */
-async function parse(mappings) {
-  const tasks = mappings.map((mapping, index) => `
-    <bpmn:task id="T${index}"><bpmn:extensionElements><fm:mappings>${mapping}</fm:mappings></bpmn:extensionElements></bpmn:task>`);
+async function parse(list) {
+  const tasks = list.map((mapping, index) => `<bpmn:task id="T${index}">${mappings(mapping)}</bpmn:task>`);
   const { rootElement } = await createModdle({ withTerminology: true })
     .fromXML(bpmn(`<bpmn:process id="P">${tasks.join('')}</bpmn:process>`));
   return rootElement;
@@ -24,7 +23,7 @@ async function parse(mappings) {
 describe('FHIR export with the real catalog', () => {
   it.each([ 'R4', 'R4B', 'R5' ])('translates every resource type of %s by the pattern its package states', async (fhirVersion) => {
     const facts = await catalog.getReleaseFacts(fhirVersion);
-    const definitions = await parse(facts.resourceTypes.map(type => `<fm:mapping id="m" resourceType="${type}" role="output" />`));
+    const definitions = await parse(facts.resourceTypes.map(resourceType => ({ id: 'm', resourceType, role: 'output' })));
     const { resources: [ plan, ...activityDefinitions ], warnings } = await exportFhir(definitions, { catalog, fhirVersion });
 
     const patterns = new Map(facts.resourceTypes.map(type => [ type, facts.getType(type).workflowPattern ]));
@@ -49,17 +48,17 @@ describe('FHIR export with the real catalog', () => {
 
   it('writes a definition an action cannot reference as output, with a warning', async () => {
     // docs/export.md, "Mappings"
-    const { resources, warnings } = await exportFhir(await parse([
-      '<fm:mapping id="m" resourceType="EventDefinition" role="output"><fm:elementMapping path="EventDefinition.url" value="https://example.invalid/e" /></fm:mapping>'
-    ]), { catalog });
+    const { resources, warnings } = await exportFhir(await parse([ {
+      id: 'm', resourceType: 'EventDefinition', role: 'output', elements: [ { path: 'EventDefinition.url', value: 'https://example.invalid/e' } ]
+    } ]), { catalog });
     expect(resources[0].action[0].definitionCanonical).toBeUndefined();
     expect(resources[0].action[0].output[0].type).toBe('EventDefinition');
-    expect(warnings.map(warning => warning.code)).toEqual([ 'definition-not-referenceable' ]);
+    expect(warnings.map(warning => warning.code)).toEqual([ 'definition-not-referenceable', 'element-value-not-exported' ]);
   });
 
   it('resolves the type of a profile-only mapping through the catalog', async () => {
     const profile = 'http://hl7.org/fhir/StructureDefinition/vitalsigns';
-    const definitions = await parse([ `<fm:mapping id="fm-map-1" kind="profile" profile="${profile}" role="output" />` ]);
+    const definitions = await parse([ { id: 'fm-map-1', profile, role: 'output' } ]);
     const { resources, warnings } = await exportFhir(definitions, { catalog });
     expect(warnings).toEqual([]);
     expect(resources[0].action[0].output).toEqual([ { type: 'Observation', profile: [ profile ] } ]);
@@ -67,7 +66,7 @@ describe('FHIR export with the real catalog', () => {
 
   it('uses the pattern of the resource type for a profile the catalog does not hold', async () => {
     const profile = 'https://example.invalid/fhir/StructureDefinition/synthetic-referral';
-    const definitions = await parse([ `<fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="profile" profile="${profile}" role="output" />` ]);
+    const definitions = await parse([ { id: 'fm-map-1', resourceType: 'ServiceRequest', profile, role: 'output' } ]);
     const { resources, warnings } = await exportFhir(definitions, { catalog });
     expect(warnings).toEqual([]);
     expect(resources[1]).toMatchObject({ resourceType: 'ActivityDefinition', kind: 'ServiceRequest', profile });
@@ -88,14 +87,13 @@ describe('FHIR export of types from other packages', () => {
     structureDefinition({ id: 'horse-visit', name: 'HorseVisit', type: 'VetVisit' })
   ]);
   const withVet = createFixtureCatalog({ config: { fhirVersions: [ 'R4', 'R5' ] }, indexes: [ vet ] });
-  const mapping = (id, attributes, version = '4.0.1') => `<fm:mapping id="${id}" ${attributes} fhirVersion="${version}" />`;
   const all = [
-    mapping('visit', 'resourceType="VetVisit" role="output"'),
-    mapping('read', 'resourceType="VetVisit" role="input"'),
-    mapping('order', 'resourceType="VetOrder" role="output"'),
-    mapping('ritual', 'resourceType="VetRitual" role="output"'),
-    mapping('horse', 'profile="http://example.org/fhir/StructureDefinition/horse-visit" kind="profile" role="output"')
-  ];
+    { id: 'visit', resourceType: 'VetVisit', role: 'output' },
+    { id: 'read', resourceType: 'VetVisit', role: 'input' },
+    { id: 'order', resourceType: 'VetOrder', role: 'output' },
+    { id: 'ritual', resourceType: 'VetRitual', role: 'output' },
+    { id: 'horse', profile: 'http://example.org/fhir/StructureDefinition/horse-visit', role: 'output' }
+  ].map(mapping => ({ ...mapping, fhirVersion: '4.0.1' }));
 
   it('exports them by the pattern their package states, with a warning', async () => {
     const { resources: [ plan, order ], warnings } = await exportFhir(await parse(all), { catalog: withVet });
@@ -116,11 +114,34 @@ describe('FHIR export of types from other packages', () => {
     expect((await exportFhirXml(await parse(all), { catalog: withVet })).xml).toContain('<type value="VetVisit"/>');
   });
 
-  it('lists them in the ConceptMap', async () => {
-    const { conceptMap } = await exportConceptMap(await parse([ ...all, mapping('o', 'resourceType="Observation"') ]), { catalog: withVet });
-    const targets = conceptMap.group.map(({ target, element }) => [ target, element[0].target.map(({ code }) => code) ]);
-    expect(targets).toContainEqual([ undefined, [ 'VetOrder', 'VetRitual', 'VetVisit' ] ]);
-    expect(targets).toContainEqual([ 'http://hl7.org/fhir/resource-types', [ 'Observation' ] ]);
+  it('takes the data types of their elements from the package that defines them', async () => {
+    const clinic = createFhirPackageIndex({ name: 'example.clinic', version: '1.0.0', fhirVersions: [ '4.0.1' ] }, [
+      typeDefinition('ClinicVisit', [ [ 'weight', 'decimal' ], [ 'date', 'dateTime' ], [ 'reason', 'CodeableConcept' ] ]
+        .map(([ path, code ]) => ({ path, type: [ { code } ] })), { workflow: 'Event' })
+    ]);
+    const catalog = createFixtureCatalog({ config: { packages: [ 'example.clinic@1.0.0' ] }, indexes: [ clinic ] });
+    const definitions = await parse([ {
+      id: 'm', resourceType: 'ClinicVisit', role: 'output', fhirVersion: '4.0.1', elements: [
+        { path: 'ClinicVisit.weight', value: '12.5' },
+        { path: 'ClinicVisit.date', value: '2024-01-01' },
+        { path: 'ClinicVisit.reason', value: 'https://example.invalid/cs|SYN-001' }
+      ]
+    } ]);
+    const { resources: [ plan ], warnings } = await exportFhir(definitions, { catalog });
+    expect(plan.action[0].output).toEqual([ {
+      type: 'ClinicVisit',
+      mustSupport: [ 'weight' ],
+      codeFilter: [ { path: 'reason', code: [ { system: 'https://example.invalid/cs', code: 'SYN-001' } ] } ],
+      dateFilter: [ { path: 'date', valueDateTime: '2024-01-01' } ]
+    } ]);
+    expect(warnings.map(({ code }) => code)).toEqual([ 'type-not-in-core-package', 'element-value-not-exported' ]);
+  });
+
+  it('lists them in the ConceptMap, which needs no catalog', async () => {
+    const { conceptMap, warnings } = await exportConceptMap(await parse(all));
+    expect(conceptMap.group.flatMap(({ element }) => element.map(({ target }) => target[0].code)))
+      .toEqual([ 'VetVisit', 'VetVisit', 'VetOrder', 'VetRitual', undefined ]);
+    expect(warnings).toEqual([]);
   });
 
   it('leaves them out where they stand in for another release', async () => {
@@ -141,12 +162,13 @@ describe('FHIR export of a release that is not in the release table', () => {
   it('writes it from its core package, as experimental', async () => {
     const future = { ...readCoreIndex('R5'), name: 'hl7.fhir.r7.core', version: '7.0.0', fhirVersion: '7.0.0' };
     const catalog = createFixtureCatalog({ config: { fhirVersions: [ '7.0.0' ], packages: [ 'hl7.fhir.r7.core@7.0.0' ] }, indexes: [ future ] });
-    const definitions = await parse([ '<fm:mapping id="m" resourceType="Transport" role="output" fhirVersion="7.0.0" />' ]);
+    const definitions = await parse([ { id: 'm', resourceType: 'Transport', role: 'output', fhirVersion: '7.0.0' } ]);
     const { fhirVersion, xml, warnings } = await exportFhirXml(definitions, { catalog });
     expect(fhirVersion).toBe('7.0.0');
     expect(xml).toContain('<kind value="Transport"/>');
     expect(warnings).toEqual([ { code: 'experimental-fhir-release', message: 'Export to FHIR 7.0.0 is experimental.' } ]);
-    expect((await exportConceptMap(definitions, { catalog })).conceptMap.group).toHaveLength(1);
+    expect((await exportConceptMap(definitions)).conceptMap.group)
+      .toMatchObject([ { target: 'http://hl7.org/fhir/fhir-types', targetVersion: '7.0.0' } ]);
   });
 
   it('says that the core package is missing', async () => {

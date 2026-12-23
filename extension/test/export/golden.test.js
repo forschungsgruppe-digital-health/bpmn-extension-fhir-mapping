@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { exportConceptMap, exportFhirXml, toFhirXml } from '../../src/export/index.js';
+import { exportConceptMap, exportFhirXml } from '../../src/export/index.js';
 import { createModdle } from '../helpers/moddle.js';
 import { catalog } from './helpers.js';
 
@@ -23,6 +23,9 @@ const examples = readdirSync(validDir).filter(name => name.endsWith('.bpmn')).so
 
 /** [file below examples/export/, FHIR version] */
 const RELEASES = [['', '4.0.1'], ['r5/', '5.0.0']];
+
+/** A ConceptMap has the form of R4, whatever versions it maps to: there is one. */
+const CONCEPT_MAP = 'referral-pathway.conceptmap.xml';
 
 function compare(target, actual) {
   if (update) {
@@ -51,22 +54,18 @@ describe('FHIR export golden files (examples/export)', () => {
     });
   });
 
-  it.each(RELEASES)('ConceptMap of referral-pathway.bpmn, directory "%s" (FHIR %s)', async (directory, fhirVersion) => {
-    const { conceptMap } = await exportConceptMap(await load('referral-pathway.bpmn'), { catalog, fhirVersion });
-    compare(
-      new URL(`${directory}referral-pathway.conceptmap.xml`, exportDir),
-      toFhirXml(conceptMap, { facts: await catalog.getReleaseFacts(fhirVersion) })
-    );
+  it('ConceptMap of referral-pathway.bpmn', async () => {
+    const { xml } = await exportConceptMap(await load('referral-pathway.bpmn'));
+    compare(new URL(CONCEPT_MAP, exportDir), xml);
   });
 
   it('has no stale golden files', () => {
     const expected = new Set([
-      ...examples.map(name => name.replace(/\.bpmn$/, '.xml')),
-      'referral-pathway.conceptmap.xml'
+      ...RELEASES.flatMap(([directory]) => examples.map(name => `${directory}${name.replace(/\.bpmn$/, '.xml')}`)),
+      CONCEPT_MAP
     ]);
-    for (const [directory] of RELEASES) {
-      const present = readdirSync(new URL(directory, exportDir)).filter(name => name.endsWith('.xml'));
-      expect(present.filter(name => !expected.has(name)), `stale files in examples/export/${directory}`).toEqual([]);
-    }
+    const present = RELEASES.flatMap(([directory]) => readdirSync(new URL(directory, exportDir))
+      .filter(name => name.endsWith('.xml')).map(name => `${directory}${name}`));
+    expect(present.filter(name => !expected.has(name)), 'stale files in examples/export/').toEqual([]);
   });
 });

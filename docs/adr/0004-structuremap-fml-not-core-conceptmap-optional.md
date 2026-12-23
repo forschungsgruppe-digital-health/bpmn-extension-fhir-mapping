@@ -1,13 +1,19 @@
 # ADR-0004: StructureMap/FML: not the core; optional experimental ConceptMap export
 
-- **Status:** proposed — awaiting maintainer sign-off
+- **Status:** proposed — awaiting maintainer sign-off; the part on the `ConceptMap`
+  (items 1 and 3) is replaced by [ADR-0009](0009-store-mappings-as-conceptmap.md)
 - **Date:** 2026-12-21
-- **Deciders:** maintainers (not yet decided)
+- **Deciders:** maintainers (not yet decided, except for the `ConceptMap`)
 - **Related:** [ADR-0002](0002-namespace-prefix-and-moddle-shape.md),
   [ADR-0003](0003-fhir-export-target-plandefinition-bundle.md);
   issues [#3](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/3),
   [#18](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/18);
   [assessment](../research/fhir-mapping-language-assessment.md)
+
+> **Note (2026-12-23).** The maintainer decided to store the mappings as a
+> `ConceptMap` in the BPMN file (ADR-0009). It is the storage format now, not only
+> an export, and it carries profiles and element statements as well. Item 2, no
+> `StructureMap` and no FML, is still a proposal and describes what is implemented.
 
 ## Context
 

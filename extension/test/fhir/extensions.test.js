@@ -113,7 +113,7 @@ describe('extension entries', () => {
     expect(extensionAppliesTo({ ...entry, kind: 'profile' }, 'ServiceRequest')).toBe(false);
   });
 
-  it('converts to fm:FhirExtension data', () => {
+  it('converts to the extension data of a mapping', () => {
     expect(toFhirExtensionData(entry)).toEqual({
       url: entry.url,
       label: 'Synthetic Priority',

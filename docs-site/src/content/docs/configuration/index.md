@@ -172,7 +172,7 @@ isMappingTarget(element, config);
 
 The default list starts from the default annotation targets of
 bpmn-extension-medical-terminology, so that an element that can carry `mt:` annotations can
-also carry `fm:` mappings, and adds `bpmn:Process`, `bpmn:Participant`, `bpmn:Lane`,
+also carry FHIR mappings, and adds `bpmn:Process`, `bpmn:Participant`, `bpmn:Lane`,
 `bpmn:CallActivity`, `bpmn:BoundaryEvent`, `bpmn:DataInput` and `bpmn:DataOutput`.
 `bpmn:Message` is deliberately not a default, because a message has no shape of its own in
 bpmn-js; add it with `includeTypes` if your application edits messages elsewhere.

@@ -14,11 +14,13 @@ collected in [`docs/research/`](research/README.md); the requirements
 catalogue is [requirements.md](requirements.md). For a primer on BPMN
 extensions and the bpmn.io libraries, see [concepts.md](concepts.md).
 
-FHIR mappings use the `fm:` namespace
-`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` and are stored
-exclusively in standard BPMN `extensionElements`, without altering BPMN
-process semantics or storing mapping meaning in BPMN-DI. The format is
-decided in [ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md).
+The FHIR mappings of a BPMN element are stored as one FHIR `ConceptMap` in its
+standard BPMN `extensionElements`
+([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)), without altering BPMN
+process semantics or storing mapping meaning in BPMN-DI. The `fm:` namespace
+`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
+holds the marker of generated comments
+([ADR-0002](adr/0002-namespace-prefix-and-moddle-shape.md)).
 
 ## Chapters
 

@@ -64,11 +64,11 @@ on task typing, and on whether a transformation can be lossless.
 
 | Conclusion | Where it shows |
 | --- | --- |
-| A dedicated, schema-backed annotation in its own namespace, with typed fields | [XML schema](/schema/) |
-| The annotation is declarative and independent of any export | [XML schema](/schema/), [FHIR export](/export/) |
+| A dedicated annotation with a defined structure instead of generic name/value properties; it is a FHIR `ConceptMap` | [XML format](/schema/) |
+| The annotation is declarative and independent of any export | [XML format](/schema/), [FHIR export](/export/) |
 | No patient data in a model | [Is this package for me?](/) |
 | Each mapping pins FHIR version and package | [Configuration](/configuration/#fhir-versions-and-packages) |
-| Several mappings per element, each with a role | [XML schema](/schema/#content-model) |
+| Several mappings per element, each with a role | [XML format](/schema/#content-model) |
 | Composable with terminology annotations, because a resource type alone is too coarse | [With medical terminology](/compatibility/) |
 | Export at Definition level, centred on `PlanDefinition`; one-way; losses are reported | [FHIR export](/export/) |
 | Default to FHIR R4 | [Default configuration](/configuration/defaults/) |
@@ -82,20 +82,21 @@ these for BPMN, no published logical model of BPMN in the FHIR package registrie
 spec-complete mapping engine only on the JVM. A mapping here is annotation data, not
 transformation logic, so a `StructureMap` would add no knowledge.
 
-The proposed outcome: the BPMN extension elements stay the only persisted form; no
-`StructureMap` or mapping-language script; a [`ConceptMap`](/export/#conceptmap-experimental)
-of "BPMN element type → FHIR resource type" as an optional, experimental export.
+The outcome: no `StructureMap` or mapping-language script. A `ConceptMap` fits the statement a
+mapping makes, so it became the [form in which mappings are stored](/schema/) in the BPMN
+file. The [export](/export/#conceptmap-experimental) can collect those of a diagram in one.
 
 ## Decisions
 
 | Decision | Status |
 | --- | --- |
 | [ADR-0003](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0003-fhir-export-target-plandefinition-bundle.md) — export target: a `Bundle` centred on `PlanDefinition` | accepted |
-| [ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md) — no `StructureMap` / FML; optional `ConceptMap` export | proposed |
+| [ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md) — no `StructureMap` / FML; optional `ConceptMap` export | proposed; the part on the `ConceptMap` is replaced by ADR-0009 |
 | [ADR-0005](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0005-level-1-5-module-levels.md) — Level 1–5 means the front-page module levels | superseded by ADR-0007 |
 | [ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md) — package loading from the registry without a dependency | proposed; its bundled index is superseded by ADR-0007 |
 | [ADR-0007](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0007-no-fhir-content-scan-packages.md) — no FHIR content in the extension; packages are scanned at run time or build time | accepted |
 | [ADR-0008](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0008-several-fhir-versions-at-once.md) — several FHIR versions at once, one mapping per version | accepted |
+| [ADR-0009](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0009-store-mappings-as-conceptmap.md) — mappings are stored as a FHIR `ConceptMap` | accepted |
 
 The [requirements catalogue](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/requirements.md) lists every requirement, including
 those derived from this research.

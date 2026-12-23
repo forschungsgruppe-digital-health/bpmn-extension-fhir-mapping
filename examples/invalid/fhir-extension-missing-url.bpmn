@@ -3,7 +3,6 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
                   id="Definitions_fhir_extension_missing_url"
                   targetNamespace="https://example.invalid/bpmn/Definitions_fhir_extension_missing_url">
   <bpmn:process id="Process_1" isExecutable="false">
@@ -14,11 +13,24 @@
       <bpmn:extensionElements>
         <!-- NEGATIVE TEST: a FHIR extension needs its canonical URL.
              expect-lint: fhir-mapping/fhir-extension-requires-url -->
-        <fm:mappings>
-          <fm:mapping id="fm-map-1" resourceType="DocumentReference">
-            <fm:fhirExtension label="No canonical URL on purpose" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <element>
+              <code value="bpmn:Task" />
+              <target id="fm-map-1">
+                <code value="DocumentReference" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="DocumentReference.extension.url" />
+                  <display value="No canonical URL on purpose" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

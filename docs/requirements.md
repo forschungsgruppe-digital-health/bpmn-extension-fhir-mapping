@@ -14,7 +14,7 @@ since, with identifier, priority, rationale and the GitHub issue that tracks it
 | **Origin** | `given` — stated by the requester; `derived` — follows from a given requirement, the [research](research/README.md), a repository rule or the sibling extension. |
 | **Prio** | `P0` — without it the extension does not fulfil its purpose; `P1` — needed for a first release that is useful in practice; `P2` — worthwhile, can follow later. Priorities of given requirements follow the labels of their issues. Priorities of derived requirements are a proposal. |
 | **Issue** | GitHub issue in this repository. `—` means no issue exists; see [Proposed new issues](#proposed-new-issues). |
-| **State** | `available` — implemented and checked by the quality gate; `partial`; `planned`; `proposed` — depends on a decision that is still open. State as of 2026-12-22. |
+| **State** | `available` — implemented and checked by the quality gate; `partial`; `planned`; `proposed` — depends on a decision that is still open. State as of 2026-12-23. |
 
 Sources cited as `R…` are references of the
 [related-work survey](research/related-work-bpmn-fhir.md); "technical notes"
@@ -33,15 +33,17 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | ID | Requirement | Origin | Prio | Rationale / source | Issue | State |
 |---|---|---|---|---|---|---|
 | MOD-01 | A BPMN element can be annotated with one or more FHIR resource types or profiles as mapping targets. | given | P0 | Core purpose. The survey found no reusable, schema-backed extension for this (R3–R5). | #5 | available |
-| MOD-02 | Mapping data is stored only in the extension's own namespace (`fm:`) under `bpmn:extensionElements`; BPMN semantics and BPMN-DI carry no mapping meaning. | derived | P0 | Diagrams must stay valid BPMN for tools that do not know the extension (`AGENTS.md`; survey conclusion 2). | #5 | available |
-| MOD-03 | The extension has its own XML Schema. | given | P0 | Validation and documentation of the format outside bpmn-js. | #6 | available |
+| MOD-02 | Mapping data is stored only under `bpmn:extensionElements`, as a FHIR `ConceptMap` (MOD-11); BPMN semantics and BPMN-DI carry no mapping meaning. | derived | P0 | Diagrams must stay valid BPMN for tools that do not know the extension (`AGENTS.md`; survey conclusion 2). | #5 | available |
+| MOD-03 | The extension has its own XML Schema. | given | P0 | Validation and documentation of the format outside bpmn-js. | #6 | available for the `fm:` namespace, which holds only the comment marker; the structure of a mapping is that of the FHIR `ConceptMap` (ADR-0009) |
 | MOD-04 | The XML Schema is generated from the bpmn.io moddle descriptor, and a check fails when the two drift apart. | given | P0 | One source of truth for the format. | #6 | available |
-| MOD-05 | Rules the schema cannot express (mapping has an id and a target, element mapping has a path, extension has a URL) are checked by lint rules with negative fixtures. | derived | P1 | The schema is structure-only; "XSD passed" must not be read as "valid". | #7 | available |
+| MOD-05 | Rules a schema cannot express or bpmnlint does not see otherwise (form of the `ConceptMap`, mapping has an id and a target, element statement has a path, extension has a URL) are checked by lint rules with negative fixtures. | derived | P1 | The schema is structure-only; "XSD passed" must not be read as "valid". | #7 | available |
 | MOD-06 | Every mapping records the FHIR version and the package (name and version) it was selected from. | derived | P0 | A diagram must stay interpretable when the configured default changes; no surveyed work handles several versions (survey conclusion 18). | #5 | available |
-| MOD-07 | An element can carry several mappings, each with an optional role (for example input, output). | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). The role vocabulary is closed by a lint rule; the XML format takes any text (issue #45). | #5, #45 | available |
+| MOD-07 | An element can carry several mappings, each with an optional role: `input` or `output`, only at activities and events. | derived | P1 | Tasks both read and write FHIR data in the surveyed models (R3, R11; survey conclusion 5). At a data object the arrow gives the direction, a gateway only reads (ADR-0009, issue #45). | #5, #45 | available |
 | MOD-08 | Every edit of a mapping is one command-stack step and can be undone and redone. | derived | P0 | Expected behaviour of a bpmn-js editor; a direct mutation would corrupt undo. | #5, #13 | available (programmatic API and properties panel) |
-| MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix and names are a data contract (ADR-0002; ADR-0004 of the sibling repository). | #5, #24 | available (ADR-0002) |
-| MOD-10 | Editing `fm:` data never modifies or removes extension elements of another namespace. | derived | P0 | Coexistence with other extensions on the same element. | #5, #20 | available |
+| MOD-09 | The namespace URI is versioned independently of the package; a breaking format change requires a maintainer decision, a new namespace version and a migration path. | derived | P0 | Namespace, prefix, names and the form of the `ConceptMap` are a data contract (ADR-0002, ADR-0009; ADR-0004 of the sibling repository). | #5, #24 | available. The change to the `ConceptMap` has no migration path, because no release had the earlier types (ADR-0009) |
+| MOD-10 | Editing a mapping never modifies or removes other extension elements. This includes a `ConceptMap` of another tool and content of the extension's own `ConceptMap` that it does not write. | derived | P0 | Coexistence with other extensions on the same element. | #5, #20 | available |
+| MOD-11 | The mappings of a BPMN element are stored as one FHIR `ConceptMap` in the form of FHIR R4, whatever FHIR versions they point to. Only extensions published by HL7 are used. | given | P0 | One form for the file and the export; readable for FHIR tools (ADR-0009). | — | available |
+| MOD-12 | Mappings stay on an element when it is copied, pasted or changed into another type. | derived | P0 | bpmn-js does not copy generic elements. | — | available — `FhirMappingCopyModule`, included in the modules for panel and diagram; also with a clipboard passed on as JSON |
 
 ## FHIR — FHIR versions, packages and catalog
 
@@ -73,7 +75,7 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | UI-04 | Annotated elements show an "FM" badge, analogous to the "MT" badge of bpmn-extension-medical-terminology; it is not persisted and can be switched off. | given | P1 | Visual feedback in the diagram. | #16 | available |
 | UI-05 | Text annotations written by the modeller and generated comments of other extensions are never changed or removed. | derived | P0 | Generated comments are identified only by the `fm:GeneratedComment` marker. | #15 | available |
 | UI-06 | Errors are reported in the panel using the host's conventions and do not block editing. | derived | P1 | See FHIR-10. | #13 | available |
-| UI-07 | The user chooses the active FHIR versions. A target that exists in several of them is one search result and is mapped for the chosen versions with one action and one undo step; each version gets its own `fm:mapping`. | given | P1 | Projects use R4, R4B and R5 side by side (ADR-0008). | #59 | available |
+| UI-07 | The user chooses the active FHIR versions. A target that exists in several of them is one search result and is mapped for the chosen versions with one action and one undo step; each version gets its own mapping. | given | P1 | Projects use R4, R4B and R5 side by side (ADR-0008). | #59 | available |
 | UI-08 | The panel shows that packages are loading, what was found, and why a package failed, with a way to try again. Existing mappings stay visible and editable in every state. | given | P0 | The packages load at run time (ADR-0007). | #59 | available |
 
 ## EXP — FHIR export
@@ -88,10 +90,10 @@ Groups: [MOD](#mod--data-model-and-xml-format) data model ·
 | EXP-06 | Every BPMN construct the export cannot represent (loops, merges, inclusive and event-based gateways, boundary events, message flows, unannotated or ambiguous elements) is reported as a machine-readable warning; nothing is dropped silently. | derived | P0 | Known limits of every published transformation (R1, R3; survey conclusion 10). | #17 | available |
 | EXP-07 | The export contains no patient data and creates no Request or Event instances for a patient. | derived | P0 | Definition and instance must stay apart (R12, R34; survey conclusions 3 and 20). | #17 | available |
 | EXP-08 | FHIR extensions of a mapping are emitted. | derived | P1 | Follows from FHIR-08. | #12, #17 | available — as references to the extension definition (an extension without value is invalid FHIR) |
-| EXP-09 | A coding bound through `annotationRef` is emitted as a `CodeableConcept` or as a code filter of a data requirement. | derived | P1 | Qualifies the target semantically (R3, R11). | #20, #17 | available |
+| EXP-09 | A coding bound through `annotationRef`, or stated with its code system, is emitted as a `CodeableConcept` or as a code filter of a data requirement. | derived | P1 | Qualifies the target semantically (R3, R11). | #20, #17 | available |
 | EXP-10 | Generated comments are not exported as content. | derived | P1 | Survey conclusion 13. | #15, #17 | available |
 | EXP-11 | The export has no DOM dependency and runs in Node.js and in the browser. | derived | P1 | Testability and use in pipelines. | #17 | available |
-| EXP-12 | The use of FHIR `StructureMap` / `ConceptMap` and the FHIR Mapping Language for formalising and storing the mappings is researched and assessed; what is technically sensible is implemented. | given | P2 | Assessment: [research/fhir-mapping-language-assessment.md](research/fhir-mapping-language-assessment.md). Outcome: no `StructureMap`/FML; optional experimental `ConceptMap` export (ADR-0004, proposed). | #3, #18 | assessed; `exportConceptMap` available as experimental; no StructureMap / FML (ADR-0004) |
+| EXP-12 | The use of FHIR `StructureMap` / `ConceptMap` and the FHIR Mapping Language for formalising and storing the mappings is researched and assessed; what is technically sensible is implemented. | given | P2 | Assessment: [research/fhir-mapping-language-assessment.md](research/fhir-mapping-language-assessment.md). Outcome: no `StructureMap`/FML (ADR-0004, proposed); the mappings are stored as a `ConceptMap` (ADR-0009, accepted). | #3, #18 | available — storage as `ConceptMap`; `exportConceptMap` collects the mappings of a diagram (experimental); no StructureMap / FML |
 | EXP-13 | Exported FHIR can be validated beyond the XML Schema (profiles, invariants) with the HL7 validator in CI. | derived | P2 | "Schema-valid" is not "conformant" (technical notes, section f; survey conclusion 14). | — | planned |
 | EXP-14 | One export writes one FHIR version. It uses the mappings for this version and those without a version; what it leaves out is reported. | given | P1 | An element can be mapped for several versions (ADR-0008). | #59 | available |
 
@@ -161,7 +163,7 @@ none of them has been created on GitHub.
 | 6 | Accessibility review of panel group, toggles and badge | NFR-04 | P1 |
 | 7 | Licence display for loaded packages | NFR-08 | P1 |
 | 8 | Automated browser smoke test for registry access (checked by hand on 2026-12-22) and documented mirror configuration | FHIR-10 | P1 |
-| 9 | Detect a dangling `annotationRef` (lint rule or panel hint) | INT-02 | P1 |
+| 9 | Detect a dangling `annotationRef` with a lint rule (the panel marks it) | INT-02 | P1 |
 | 10 | Internationalisation through the bpmn-js `translate` service | NFR-05 | P2 |
 | 11 | Validate exported FHIR with the HL7 validator in CI | EXP-13 | P2 |
 | 12 | Statement of supported browsers and Node.js versions | NFR-07 | P2 |

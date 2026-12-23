@@ -2,7 +2,7 @@ module.exports = {
   configs: {
     recommended: {
       rules: {
-        'mapping-in-container': 'error',
+        'mapping-structure': 'error',
         'mapping-requires-id': 'error',
         'mapping-requires-target': 'error',
         'mapping-role-known': 'error',

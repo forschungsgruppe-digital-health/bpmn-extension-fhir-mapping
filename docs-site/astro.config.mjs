@@ -133,7 +133,7 @@ export default defineConfig({
           { label: 'FHIR export', link: '/export/' }
         ] },
         { label: 'Format & reference', items: [
-          { label: 'XML schema', link: '/schema/' },
+          { label: 'XML format', link: '/schema/' },
           { label: 'Namespace v1', link: '/ns/fhir-mapping/v1/' },
           { label: 'FHIR extensions of the export', collapsed: true, items: [
             { autogenerate: { directory: 'StructureDefinition' } },

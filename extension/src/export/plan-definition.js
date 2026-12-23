@@ -12,7 +12,7 @@
  *   `selectionBehavior` `exactly-one` / `all`, its branches nested;
  * - converging gateway → implicit;
  * - sub-process → nested actions;
- * - `fm:` mappings → `definitionCanonical`, `ActivityDefinition`, `input` or
+ * - mappings → `definitionCanonical`, `ActivityDefinition`, `input` or
  *   `output`, by workflow pattern and role.
  *
  * Everything the rules do not cover is reported as a warning.
@@ -39,7 +39,7 @@ import {
 } from './mapping-translation.js';
 import { createIdRegistry } from './ids.js';
 import { UNSUPPORTED_GATEWAYS, analyseScope } from './scope-analysis.js';
-import { getRoleDirection } from '../core/roles.js';
+import { MAPPING_ROLES, isMappingRole } from '../core/roles.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('./scope-analysis.js').ScopeStructure} ScopeStructure */
@@ -283,6 +283,27 @@ function warnThrowDefinitions(event, warn) {
 
 // ── mappings ─────────────────────────────────────────────
 
+/** Whether a flow node uses the resource of a mapping, rather than creating or changing it. */
+function readsResource(node, mapping, label, warn) {
+  // A gateway decides on data; it has no output, and a mapping of it no role.
+  if (is(node, 'bpmn:Gateway')) return true;
+  const role = clean(mapping.role);
+  if (!role) {
+    warn({
+      code: 'role-defaulted',
+      elementId: node.id,
+      message: `Mapping ${label} has no role and is exported as "output". Set the role, for example "input" when the activity only reads the resource.`
+    });
+  } else if (!isMappingRole(role)) {
+    warn({
+      code: 'unknown-role',
+      elementId: node.id,
+      message: `Mapping ${label}: the role "${role}" is not one of ${MAPPING_ROLES.join(', ')} and is treated like "output".`
+    });
+  }
+  return role === 'input';
+}
+
 function applyMappings(node, action, { env, process, activityDefinitions }) {
   const { release, warn } = env;
   const mappings = env.mappingsOf(node);
@@ -292,7 +313,7 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
 
   for (const mapping of mappings) {
     const label = mapping.id || '(no id)';
-    const { type, pattern } = env.targetOf(mapping);
+    const { type, typeFacts, pattern } = env.targetOf(mapping);
     if (!type) {
       warn({
         code: 'mapping-without-type',
@@ -303,22 +324,7 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
     }
     env.checkVersion(mapping, node);
 
-    const role = clean(mapping.role);
-    const direction = getRoleDirection(role);
-    if (role && !direction) {
-      warn({
-        code: 'unknown-role',
-        elementId: node.id,
-        message: `Mapping ${label}: role "${role}" is not known to the export and is treated like "output".`
-      });
-    } else if (!role) {
-      warn({
-        code: 'role-defaulted',
-        elementId: node.id,
-        message: `Mapping ${label} (${type}) has no role and is exported as "output". Set the role, for example "input" when the activity only reads the resource.`
-      });
-    }
-    const isInput = direction === 'input';
+    const isInput = readsResource(node, mapping, `${label} (${type})`, warn);
 
     if (!isInput && pattern === 'definition') {
       const canonical = (mapping.elements || [])
@@ -365,6 +371,7 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
         activityDefinitions.push(buildActivityDefinition({
           mapping,
           type,
+          typeFacts,
           annotations,
           elementId: node.id,
           id: resourceId,
@@ -383,7 +390,9 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
       }
     }
 
-    const requirement = buildDataRequirement({ mapping, type, annotations, elementId: node.id, warn });
+    const requirement = buildDataRequirement({
+      mapping, type, typeFacts, annotations, elementId: node.id, release, warn
+    });
     const slot = isInput ? 'input' : 'output';
     action[slot].push(wrapRequirement(requirement, slot, clean(mapping.label), release));
   }
@@ -398,7 +407,7 @@ function applyDataAssociations(node, action, env) {
     env.consumed.add(reference);
     const annotations = readTerminologyAnnotations(reference);
     for (const mapping of mappings) {
-      const { type } = env.targetOf(mapping);
+      const { type, typeFacts } = env.targetOf(mapping);
       if (!type) {
         warn({
           code: 'mapping-without-type',
@@ -409,7 +418,7 @@ function applyDataAssociations(node, action, env) {
       }
       env.checkVersion(mapping, reference);
       const requirement = buildDataRequirement({
-        mapping, type, annotations, elementId: reference.id, sourceElementId: reference.id, warn
+        mapping, type, typeFacts, annotations, elementId: reference.id, sourceElementId: reference.id, release, warn
       });
       const label = clean(mapping.label) || clean(reference.name);
       action[direction].push(wrapRequirement(requirement, direction, label, release));

@@ -22,20 +22,20 @@ npm run build                    # production build to demo/dist
 
 | Control | What it does |
 |---|---|
-| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own example for two FHIR versions, or an empty diagram. The referral pathway has mappings of all three workflow patterns, FHIR extensions, element mappings and an `annotationRef` |
+| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own example for two FHIR versions, or an empty diagram. The referral pathway has mappings of all three workflow patterns, FHIR extensions, statements about FHIR elements and an `annotationRef` |
 | **FHIR versions** | Switches R4, R4B and R5 on and off; several can be on at once. Calls `modeler.get('fhirMappingServices').setFhirVersions([…])`. The first active version (underlined) is the default for new mappings, and the last one cannot be switched off. The properties panel has the same buttons; both follow each other. Mappings in the diagram keep the version they were created with |
 | **Badges**, **Comments** | Show or hide the `FM` badges and the generated BPMN comments. The same switches are in the properties panel; both follow each other |
 | **Open BPMN…**, **Save BPMN** | Open a `.bpmn` file from disk; download the current diagram |
 | **Export for** | The FHIR version the export writes: one of the active versions. One export writes one version |
 | **Export FHIR XML** | Runs `exportFhirXml()` with the current catalog and shows the warnings and the XML before you download it. A warning names its BPMN element; click the id to select it |
-| **Export ConceptMap (experimental)** | Runs `exportConceptMap()`: BPMN element types to FHIR resource types, as documentation |
+| **Export ConceptMap (experimental)** | Runs `exportConceptMap()`: all mappings of the diagram, for every FHIR version, in one `ConceptMap`. The selection under **Export for** has no influence |
 | Properties panel → **FHIR mapping** | The mapping list with search and filters, the mapping editor, the FHIR versions and the FHIR package list |
 
 ### One element mapped for R4 and R5
 
 Choose the example **Two FHIR versions**
 ([`src/examples/two-fhir-versions.bpmn`](src/examples/two-fhir-versions.bpmn)).
-It switches R4 and R5 on. Each task has one `fm:mapping` per version:
+It switches R4 and R5 on. Each task has one mapping per version:
 
 - "Order synthetic test" and "Analyse synthetic specimen" have the same resource
   type in both versions.
@@ -92,7 +92,7 @@ in the documentation.
 authenticated registry. **It is therefore not a dependency of this demo, and
 its terminology editor is not part of it.**
 
-What the demo does show is that the two formats coexist:
+What the demo does show is that the data of both coexists:
 
 - It registers the `mt:` moddle descriptor next to the `fm:` descriptor. The
   descriptor is the copy the extension's tests use,

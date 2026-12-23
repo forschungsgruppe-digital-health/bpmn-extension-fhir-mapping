@@ -10,8 +10,9 @@
 targets*: this task produces an `Observation`, this data object is a
 `DocumentReference` conforming to a given profile.
 
-All mappings are stored as standard BPMN 2.0 `extensionElements` in the `fm:`
-namespace, so BPMN tools that do not know the extension keep the model intact.
+The mappings are stored in the BPMN file as a FHIR `ConceptMap`, in standard BPMN 2.0
+`extensionElements`. BPMN tools that do not know the extension keep the model
+intact, and FHIR tools can read the mappings.
 
 > **Not for production use — AI-generated working basis.** This extension was
 > created by *vibe coding* with an AI coding agent, not by *augmented coding*:
@@ -20,9 +21,8 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 > a working basis and an internal test of the research group. Do not use it in
 > production or in any clinical setting.
 
-> **Status: early development.** No version has been published. The namespace
-> and the XML format are
-> [decided](docs/adr/0002-namespace-prefix-and-moddle-shape.md); the API and the
+> **Status: early development.** No version has been published. The XML format is
+> [decided](docs/adr/0009-store-mappings-as-conceptmap.md); the API and the
 > FHIR export may still change. See [Status](#status) for what exists today.
 
 > **Research software — synthetic data only.** Do not commit or submit real
@@ -34,9 +34,10 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | Capability | State |
 |---|---|
 | Repository scaffold, conformance tools, CI, release automation | available |
-| `fm:` moddle descriptor and generated XML Schema | available ([format decision](docs/adr/0002-namespace-prefix-and-moddle-shape.md)) |
+| Mappings stored as a FHIR `ConceptMap` in the BPMN file | available ([format decision](docs/adr/0009-store-mappings-as-conceptmap.md)) |
+| `fm:` moddle descriptor for the marker of generated comments, and generated XML Schema | available |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
-| Programmatic read/write helpers with undo/redo | available |
+| Programmatic read/write helpers with undo/redo; mappings survive copy, paste and change of the element type | available |
 | Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
 | FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
@@ -47,6 +48,7 @@ namespace, so BPMN tools that do not know the extension keep the model intact.
 | "FM" badge and generated BPMN comments that make mappings visible and printable | available |
 | One-call setup `createDefaultFhirMappingModule()` with runtime FHIR version switching | available |
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
+| Export of all mappings of a diagram as one `ConceptMap` | experimental |
 | Demo modeler with all of the above | available ([`demo/`](demo/README.md)) |
 | Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
 
@@ -175,7 +177,7 @@ Edits go through the bpmn-js command stack, so they can be undone:
 
 ```js
 import {
-  addMapping, updateMapping, removeMapping, getMappings, toMappingData
+  addMapping, updateMapping, removeMapping, getMappings
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
@@ -187,16 +189,25 @@ const mapping = addMapping(element, {
   packageName: 'hl7.fhir.r4.core',
   packageVersion: '4.0.1',
   role: 'output',
-  elements: [{ path: 'Observation.status', value: 'final', valueType: 'code' }]
+  elements: [
+    { path: 'Observation.status', value: 'final' },
+    { path: 'Observation.code', system: 'https://example.invalid/fhir/CodeSystem/synthetic-codes', value: 'SYN-001' }
+  ]
 }, ctx);
 
 // One element for several FHIR versions: a list is added in one undo step.
 addMapping(element, ['4.0.1', '5.0.0'].map(fhirVersion => ({ resourceType: 'Task', fhirVersion })), ctx);
 
-updateMapping(element, mapping, { label: 'Blood pressure' }, ctx);
-getMappings(element).map(toMappingData);
+updateMapping(element, mapping.id, { label: 'Blood pressure' }, ctx);
+getMappings(element); // plain objects, new on every call: compare them by id
 removeMapping(element, mapping.id, ctx);
 ```
+
+`role` is `'input'` or `'output'`. Only mappings of activities and events have one.
+
+An application that uses neither the properties panel nor the diagram module adds
+`FhirMappingCopyModule` from the main entry point to `additionalModules`. Without it,
+bpmn-js drops the mappings when a user copies an element or changes its type.
 
 ### Configuration
 
@@ -225,64 +236,78 @@ const config = createMappingConfig({
 | `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
 | `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |
-| main entry point | `fhirMappingModdle`, the mapping helpers above, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
+| main entry point | `fhirMappingModdle`, the mapping helpers above, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
 
 The parts can be composed without the default module:
 `createFhirMappingModule({ catalog: createFhirCatalog({ config }), config })`.
 
 ## XML format
 
+The mappings of a BPMN element are one FHIR `ConceptMap` in its
+`extensionElements`, in the form of FHIR R4
+([ADR-0009](docs/adr/0009-store-mappings-as-conceptmap.md)). From
+[`examples/valid/lab-order.bpmn`](examples/valid/lab-order.bpmn), shortened:
+
 ```xml
 <bpmn:serviceTask id="Task_Analyse" name="Analyse specimen">
   <bpmn:extensionElements>
-    <fm:mappings>
-      <fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="resource"
-                  fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1"
-                  role="input" />
-      <fm:mapping id="fm-map-2" resourceType="Observation" kind="profile"
-                  profile="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation"
-                  fhirVersion="4.0.1" packageName="example.synthetic.lab" packageVersion="0.0.1"
-                  label="Synthetic laboratory observation" role="output">
-        <fm:fhirExtension url="https://example.invalid/fhir/StructureDefinition/synthetic-extension" />
-        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
-        <fm:elementMapping path="Observation.code" annotationRef="mt-ann-1" />
-      </fm:mapping>
-    </fm:mappings>
+    <ConceptMap xmlns="http://hl7.org/fhir">
+      <!-- left out: declaration of the properties role, label and package -->
+      <status value="draft" />
+      <group>
+        <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+        <target value="http://hl7.org/fhir/resource-types" />
+        <targetVersion value="4.0.1" />
+        <element>
+          <code value="bpmn:ServiceTask" />
+          <target id="fm-map-3">
+            <!-- left out: role, label and package, each as an extension -->
+            <code value="Observation" />
+            <equivalence value="relatedto" />
+            <product>
+              <property value="Observation.meta.profile" />
+              <value value="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation" />
+            </product>
+            <product>
+              <property value="Observation.status" />
+              <value value="final" />
+            </product>
+          </target>
+        </element>
+      </group>
+    </ConceptMap>
   </bpmn:extensionElements>
 </bpmn:serviceTask>
 ```
 
-| Element | Meaning |
-|---|---|
-| `fm:mappings` | Container, at most one per BPMN element |
-| `fm:mapping` | One mapping target: a FHIR `resourceType`, a `profile` (canonical URL), or both |
-| `fm:fhirExtension` | A FHIR extension that applies to the target, including cross-version extensions (R5 elements in R4) |
-| `fm:elementMapping` | A statement about one element of the target: a fixed `value`, or an `annotationRef` |
-| `fm:generatedComment` | Marker on a generated `bpmn:TextAnnotation` |
+- One `target` is one mapping. Mappings for another FHIR version are in another `group`.
+- FHIR tools can read the `ConceptMap`. Do not register a moddle descriptor for the
+  FHIR namespace: bpmn-moddle would drop what the descriptor does not declare.
+- A `ConceptMap` of another tool, with another `source`, is left alone.
+- Files with elements `fm:mappings`, from before this form, are not read.
 
-The lint plugin checks what the XML Schema cannot: every mapping has a valid,
-per-element unique `id` and a target; every element mapping has a `path`;
-every FHIR extension has a `url`; and none of them is placed outside its
-container.
+The lint plugin checks the stored mappings: the `ConceptMap` has the form of FHIR R4
+and fits its BPMN element; every mapping has a target and a valid `id`, unique in the
+element; roles and element paths are valid; a FHIR extension has a URL and is listed once.
 
-Namespace: `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
-(prefix `fm`). The moddle descriptor
+The namespace `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
+(prefix `fm`) has one element, `fm:generatedComment`. It marks a
+`bpmn:TextAnnotation` as generated from mappings. The moddle descriptor
 [`extension/src/moddle/fhir-mapping.json`](extension/src/moddle/fhir-mapping.json)
-is the source of truth; the XML Schema [`schema/fhir-mapping.xsd`](schema/README.md)
-is generated from it. The complete format is described in
-[ADR-0002](docs/adr/0002-namespace-prefix-and-moddle-shape.md).
+is its source of truth; the XML Schema [`schema/fhir-mapping.xsd`](schema/README.md)
+is generated from it.
 
 ## Compatibility with bpmn-extension-medical-terminology
 
 This extension is designed to be used together with
 [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
 (`mt:` namespace). Both store their data side by side in the same
-`bpmn:extensionElements`, and neither depends on the other. An element-level
-mapping can point at an `mt:Annotation` on the same BPMN element
+`bpmn:extensionElements`, and neither depends on the other. A statement about an
+element of the target can point at an `mt:Annotation` on the same BPMN element
 (`annotationRef`), so that a FHIR resource used as a mapping target can be
 typed semantically, for example an `Observation` with a particular code. See
 [`examples/valid/terminology-and-fhir-mapping.bpmn`](examples/valid/terminology-and-fhir-mapping.bpmn).
-Editing `fm:` data never changes `mt:` data; the tests and the roundtrip gate
+Editing mappings never changes `mt:` data; the tests and the roundtrip gate
 check that both survive together. The properties panel offers the `mt:`
 annotations of an element for binding, and the export writes the bound coding.
 
@@ -296,7 +321,7 @@ descriptor and pre-annotated diagrams. See
 | Path | Purpose |
 |---|---|
 | `extension/` | Published package: `src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/` |
-| `schema/` | XML Schema generated from the moddle descriptor |
+| `schema/` | XML Schema of the `fm:` namespace, generated from the moddle descriptor |
 | `demo/` | Private bpmn-js demo (npm workspace, not published); loads FHIR packages at run time |
 | `examples/valid/`, `examples/invalid/` | Positive and negative BPMN fixtures |
 | `tools/` | Deterministic conformance and packaging checks |

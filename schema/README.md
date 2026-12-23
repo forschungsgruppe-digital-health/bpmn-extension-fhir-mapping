@@ -18,15 +18,22 @@ npm run xsd:ext         # validate examples/valid against BPMN20.xsd + this sche
 
 ## Scope
 
-The schema describes **structure only**: which elements and attributes exist
-and how they nest. Every attribute is optional in the schema. Rules such as
-"a mapping needs an id and a target" are enforced by the
-[`bpmnlint-plugin-fhir-mapping`](../extension/lint/bpmnlint-plugin-fhir-mapping/)
-rules, not here.
+The namespace has one element, `fm:generatedComment`. It marks a text annotation
+that the extension generated, and it has no attributes and no content.
 
-Child elements of `fm:mapping` (`fm:fhirExtension`, `fm:elementMapping`) are
-accepted in any order, because bpmn-moddle reads them in any order. bpmn-moddle
-writes them in descriptor order (`fm:fhirExtension` first).
+**The FHIR mappings are not covered.** They are stored as a FHIR `ConceptMap` in
+the namespace `http://hl7.org/fhir`
+([ADR-0009](../docs/adr/0009-store-mappings-as-conceptmap.md)). Two other checks
+are about them:
+
+- the rules of
+  [`bpmnlint-plugin-fhir-mapping`](../extension/lint/bpmnlint-plugin-fhir-mapping/)
+  (`npm run lint:bpmn`), for example "a mapping needs an id and a target";
+- the XML Schema of FHIR R4 (`npm run check:fhir-xml`, downloads the schema on
+  first use).
+
+A schema describes **structure only**. "XSD passed" does not mean "extension
+valid".
 
 `BPMN20.xsd` declares `bpmn:extensionElements` with `processContents="lax"`, so
 a validator checks `fm:` content only when it has been given this schema. To

@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FHIR_NAMESPACE } from '../../src/concept-map/vocabulary.js';
 import { checkNamespaceConsistency } from '../../../tools/check-namespace-consistency.mjs';
+import { withGeneratedComment } from './helpers/generated-comment.js';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const files = [
@@ -43,7 +45,20 @@ describe('namespace consistency check', () => {
     writeFileSync(path, readFileSync(path, 'utf8').replaceAll(from, to));
   };
 
+  /** Give an example a generated comment. */
+  const comment = (file, options) => {
+    const path = join(root, file);
+    writeFileSync(path, withGeneratedComment(readFileSync(path, 'utf8'), options));
+  };
+
   it('accepts the repository artifacts', () => {
+    const { errors, conceptMaps } = checkNamespaceConsistency(root);
+    expect(errors).toEqual([]);
+    expect(conceptMaps).toBeGreaterThan(0);
+  });
+
+  it('accepts a generated comment', () => {
+    comment('examples/valid/minimal-valid.bpmn');
     expect(checkNamespaceConsistency(root).errors).toEqual([]);
   });
 
@@ -52,14 +67,34 @@ describe('namespace consistency check', () => {
     expect(checkNamespaceConsistency(root).errors[0]).toContain('targetNamespace');
   });
 
-  it('rejects a BPMN file bound to a different FHIR mapping namespace', () => {
-    rewrite('examples/valid/minimal-valid.bpmn', '/ns/fhir-mapping/v1', '/ns/fhir-mapping/v2');
-    expect(checkNamespaceConsistency(root).errors[0]).toContain('minimal-valid.bpmn');
+  it('rejects a BPMN file whose fm: prefix has a different namespace, or none', () => {
+    comment('examples/valid/minimal-valid.bpmn', { uri: 'https://example.invalid/ns/fhir-mapping/v2' });
+    comment('examples/valid/lab-order.bpmn', { uri: '' });
+    expect(checkNamespaceConsistency(root).errors).toEqual([
+      'examples/valid/lab-order.bpmn: uses fm: elements without an xmlns:fm declaration',
+      expect.stringContaining('examples/valid/minimal-valid.bpmn: xmlns:fm must equal')
+    ]);
+  });
+
+  it.each([
+    ['namespace', FHIR_NAMESPACE, 'http://hl7.org/fhir/', 'the namespace of a ConceptMap must equal'],
+    ['source', '/CodeSystem/bpmn-element-types', '/CodeSystem/bpmn-elements', 'a ConceptMap has no group with the source']
+  ])('rejects a mapping nobody would read because its %s has a typo', (_, from, to, message) => {
+    rewrite('examples/valid/minimal-valid.bpmn', `${from}"`, `${to}"`);
+    expect(checkNamespaceConsistency(root).errors).toEqual([
+      expect.stringContaining(`examples/valid/minimal-valid.bpmn: ${message}`)
+    ]);
+  });
+
+  it('fails when no example has a mapping', () => {
+    for (const directory of ['examples', 'demo/src']) rmSync(join(root, directory), { recursive: true });
+    expect(checkNamespaceConsistency(root).errors).toEqual([expect.stringContaining('nothing was checked')]);
   });
 
   it('checks diagrams under docs/, which lint and roundtrip cover too', () => {
     mkdirSync(join(root, 'docs/diagrams'), { recursive: true });
     cpSync(join(root, 'examples/valid/minimal-valid.bpmn'), join(root, 'docs/diagrams/synthetic.bpmn'));
+    comment('docs/diagrams/synthetic.bpmn');
     expect(checkNamespaceConsistency(root).errors).toEqual([]);
     rewrite('docs/diagrams/synthetic.bpmn', '/ns/fhir-mapping/v1', '/ns/fhir-mapping/typo');
     expect(checkNamespaceConsistency(root).errors).toEqual([

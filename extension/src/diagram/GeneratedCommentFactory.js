@@ -87,7 +87,7 @@ GeneratedCommentFactory.prototype.isAvailable = function() {
 };
 
 /**
- * @param {object[]} mappings - `fm:Mapping` elements of one target.
+ * @param {ReadonlyArray<import('../core/types.js').FhirMappingData>} mappings - Mappings of one target.
  * @returns {string} The wrapped text of their generated comment.
  */
 GeneratedCommentFactory.prototype.getText = function(mappings) {

@@ -1,13 +1,15 @@
 /**
- * Translation of one `fm:Mapping` into FHIR definition-level content: a
+ * Translation of one mapping into FHIR definition-level content: a
  * `DataRequirement` (input or output of an action) or an `ActivityDefinition`.
  *
  * @module export/mapping-translation
  */
 
 import { clean } from './bpmn-reader.js';
+import { CODING_TYPES, getElementTypes } from '../fhir/element-types.js';
 
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
+/** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 /** @typedef {import('./bpmn-reader.js').TerminologyAnnotation} TerminologyAnnotation */
 /** @typedef {import('./release-profile.js').ReleaseProfile} ReleaseProfile */
 
@@ -20,8 +22,8 @@ const EXTENSION_BASE =
  *
  * - `elementId` (`valueString`): id of the BPMN element a FHIR element was generated from.
  * - `elementType` (`valueCode`): BPMN type of that element, for example `bpmn:UserTask`.
- * - `targetExtension` (`valueCanonical`): canonical URL of a FHIR extension
- *   (`fm:FhirExtension`) that applies to the mapping target.
+ * - `targetExtension` (`valueCanonical`): canonical URL of a FHIR extension that
+ *   applies to the mapping target.
  * - `expressionLanguage` (`valueCode`): media type of a condition expression,
  *   written on `Expression.language` in R4 and R4B when the media type is not
  *   one of the codes these releases list.
@@ -39,8 +41,8 @@ export const EXPORT_EXTENSION_URLS = Object.freeze({
   expressionLanguage: `${EXTENSION_BASE}expression-language`
 });
 
-const CODED_TYPES = new Set(['code', 'Coding', 'CodeableConcept']);
-const TOKEN_TYPES = new Set(['Coding', 'CodeableConcept']);
+const TOKEN_TYPES = new Set(CODING_TYPES);
+const CODED_TYPES = new Set(['code', ...TOKEN_TYPES]);
 const DATE_TYPES = new Set(['date', 'dateTime', 'instant']);
 const INTEGER_TYPES = new Set(['integer', 'integer64', 'positiveInt', 'unsignedInt']);
 
@@ -60,10 +62,10 @@ export function isFhirDateTime(value) {
 }
 
 /**
- * Wrap the `fm:FhirExtension` entries of a mapping as FHIR extensions.
+ * Write the FHIR extensions a mapping names as FHIR extensions.
  *
- * An `fm:FhirExtension` names an extension definition that applies to the
- * mapping target; it carries no value. A FHIR `Extension` without a value is
+ * The mapping names an extension definition that applies to the mapping
+ * target; it has no value for it. A FHIR `Extension` without a value is
  * invalid (invariant `ext-1`), so each entry becomes an extension with the
  * fixed URL {@link EXPORT_EXTENSION_URLS}`.targetExtension` and the named
  * extension's canonical URL as `valueCanonical`.
@@ -79,20 +81,57 @@ export function targetExtensions(mapping) {
     .map(url => ({ url: EXPORT_EXTENSION_URLS.targetExtension, valueCanonical: url }));
 }
 
-function relativePath(path, type) {
-  const text = clean(path) || '';
-  return type && text.startsWith(`${type}.`) ? text.slice(type.length + 1) : text;
+/**
+ * The coding a statement names. Its code system can carry a version
+ * (`system|version`). Without a code system, the value of a type that holds a
+ * coding can be a FHIR token, `system|code`.
+ */
+function toCoding({ system, value, valueType }) {
+  const separator = !system && TOKEN_TYPES.has(valueType) ? value.lastIndexOf('|') : -1;
+  const code = clean(value.slice(separator + 1));
+  if (!code) return { code: value };
+  const [url, version] = (system || value.slice(0, Math.max(separator, 0))).split('|').map(clean);
+  return { system: url, version, code };
 }
 
-/** Parse `system|code` (FHIR token syntax); a value without `|` is a bare code. */
-function tokenToCoding(value, valueType) {
-  if (TOKEN_TYPES.has(valueType) && value.includes('|')) {
-    const index = value.lastIndexOf('|');
-    const system = clean(value.slice(0, index));
-    const code = clean(value.slice(index + 1));
-    if (code) return system ? { system, code } : { code };
+/**
+ * Prepare an element statement for the export.
+ *
+ * The path becomes what `DataRequirement` and `ActivityDefinition` take: it is
+ * relative to the type and consists of element names. FHIR names a choice of
+ * types without `[x]` and has no place for `ofType()` in these paths.
+ *
+ * The mapping states the data type of a value only where the element has a
+ * choice; otherwise it comes from the packages of the FHIR release written.
+ *
+ * @param {import('../core/types.js').ElementMappingData} element - Statement of a mapping.
+ * @param {object} context - Where it belongs.
+ * @param {string} context.type - Resolved FHIR resource type.
+ * @param {FhirTypeFacts} [context.typeFacts] - What the package that defines the type says about it.
+ * @param {ReleaseProfile} context.release - Release profile.
+ * @param {string} context.label - Id of the mapping, for the warning.
+ * @param {string} context.elementId - Id of the BPMN element.
+ * @param {(warning: { code: string, elementId?: string, message: string }) => void} context.warn - Warning sink.
+ * @returns {{ path: string, value?: string, system?: string, valueType?: string }} The prepared
+ *   statement; without `valueType` when the type is not known.
+ */
+function prepareStatement(element, { type, typeFacts, release, label, elementId, warn }) {
+  // The release knows the types of the core package, the facts are those of any package.
+  const getType = name => (name === type && typeFacts) || release.getType(name);
+  const stated = clean(element.path) || '';
+  const typedPath = stated.startsWith(`${type}.`) ? stated.slice(type.length + 1) : stated;
+  const path = typedPath.replace(/\[x\]|\.ofType\([\w.]+\)/g, '');
+  const value = clean(element.value);
+  const system = clean(element.system);
+  const types = element.valueType ? [element.valueType] : getElementTypes(getType, `${type}.${typedPath}`);
+  if (types.length > 1 && value && !system && !element.annotationRef) {
+    warn({
+      code: 'value-type-ambiguous',
+      elementId,
+      message: `Mapping ${label}: ${element.path} can be ${types.join(', ')}. The mapping does not state the type of the value "${value}"; it is exported as a plain code or text.`
+    });
   }
-  return { code: value };
+  return { path, value, system, valueType: types.length === 1 ? types[0] : undefined };
 }
 
 function annotationCodings(annotation) {
@@ -107,7 +146,7 @@ function annotationCodings(annotation) {
  * | Element mapping | DataRequirement |
  * |---|---|
  * | `annotationRef` | `codeFilter` with the codings of the `mt:Annotation` |
- * | `value`, type `code`, `Coding`, `CodeableConcept` or no type | `codeFilter` with one code (`system\|code` is split) |
+ * | `value` of a type that holds a code, or of an unknown type | `codeFilter` with one code, and its `system` |
  * | `value`, type `date`, `dateTime`, `instant` | `dateFilter.valueDateTime` |
  * | `value` of another type | `mustSupport` and a warning: the value has no slot |
  * | path only | `mustSupport` |
@@ -115,24 +154,27 @@ function annotationCodings(annotation) {
  * @param {object} input - Input.
  * @param {FhirMappingData} input.mapping - Mapping data.
  * @param {string} input.type - Resolved FHIR resource type.
+ * @param {FhirTypeFacts} [input.typeFacts] - What the package that defines the type says about it.
  * @param {TerminologyAnnotation[]} input.annotations - `mt:` annotations of the same BPMN element.
  * @param {string} input.elementId - Id of the BPMN element that carries the mapping.
  * @param {string} [input.sourceElementId] - Id to record in the `bpmn-element-id`
  *   extension (set for data objects and data stores).
+ * @param {ReleaseProfile} input.release - Release profile.
  * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
  * @returns {object} FHIR `DataRequirement`.
  * @internal
  */
-export function buildDataRequirement({ mapping, type, annotations, elementId, sourceElementId, warn }) {
+export function buildDataRequirement({ mapping, type, typeFacts, annotations, elementId, sourceElementId, release, warn }) {
+  const label = mapping.id || '(no id)';
   const mustSupport = [];
   const codeFilter = [];
   const dateFilter = [];
 
   for (const element of mapping.elements || []) {
-    const path = relativePath(element.path, type);
+    const { path, value, system, valueType } = prepareStatement(element, { type, typeFacts, release, label, elementId, warn });
     if (!path) continue;
-    const value = clean(element.value);
-    const valueType = clean(element.valueType);
+    // FHIR filters by a code, Coding or CodeableConcept; a CodeableReference (since R4B) has it in `concept`.
+    const codePath = valueType === 'CodeableReference' ? `${path}.concept` : path;
 
     if (element.annotationRef) {
       const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
@@ -140,37 +182,37 @@ export function buildDataRequirement({ mapping, type, annotations, elementId, so
         warn({
           code: 'annotation-not-found',
           elementId,
-          message: `Mapping ${mapping.id || '(no id)'}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
+          message: `Mapping ${label}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
         });
         mustSupport.push(path);
       } else if (!annotation.codings.length) {
         warn({
           code: 'annotation-without-coding',
           elementId,
-          message: `Mapping ${mapping.id || '(no id)'}: mt:Annotation "${element.annotationRef}" has no coding with a code (path ${element.path}).`
+          message: `Mapping ${label}: mt:Annotation "${element.annotationRef}" has no coding with a code (path ${element.path}).`
         });
         mustSupport.push(path);
       } else {
-        codeFilter.push({ path, code: annotationCodings(annotation) });
+        codeFilter.push({ path: codePath, code: annotationCodings(annotation) });
       }
       if (value) {
         warn({
           code: 'element-value-not-exported',
           elementId,
-          message: `Mapping ${mapping.id || '(no id)'}: ${element.path} has both annotationRef and value; the value "${value}" is not exported.`
+          message: `Mapping ${label}: ${element.path} has both annotationRef and value; the value "${value}" is not exported.`
         });
       }
     } else if (!value) {
       mustSupport.push(path);
     } else if (!valueType || CODED_TYPES.has(valueType)) {
-      codeFilter.push({ path, code: [tokenToCoding(value, valueType)] });
+      codeFilter.push({ path: codePath, code: [toCoding({ system, value, valueType })] });
     } else if (DATE_TYPES.has(valueType) && isFhirDateTime(value)) {
       dateFilter.push({ path, valueDateTime: value });
     } else {
       warn({
         code: 'element-value-not-exported',
         elementId,
-        message: `Mapping ${mapping.id || '(no id)'}: the value "${value}" of ${element.path} (type ${valueType}) has no place in a DataRequirement; only the path is exported (mustSupport).`
+        message: `Mapping ${label}: the value "${value}" of ${element.path} (type ${valueType}) has no place in a DataRequirement; only the path is exported (mustSupport).`
       });
       mustSupport.push(path);
     }
@@ -216,12 +258,13 @@ function fhirPathLiteral(value, valueType) {
  * `kind` is set only when the release's value set contains the resource type.
  * Element mappings with a fixed primitive value become `dynamicValue` entries
  * with a constant FHIRPath expression. A coding bound to `<Type>.code`
- * (by `annotationRef` or as `system|code` value) becomes
+ * (by `annotationRef` or as a value with its code system) becomes
  * `ActivityDefinition.code`. Everything else is reported as a warning.
  *
  * @param {object} input - Input.
  * @param {FhirMappingData} input.mapping - Mapping data.
  * @param {string} input.type - Resolved FHIR resource type.
+ * @param {FhirTypeFacts} [input.typeFacts] - What the package that defines the type says about it.
  * @param {TerminologyAnnotation[]} input.annotations - `mt:` annotations of the same BPMN element.
  * @param {string} input.elementId - Id of the BPMN element that carries the mapping.
  * @param {string} input.id - FHIR id of the new resource.
@@ -236,7 +279,7 @@ function fhirPathLiteral(value, valueType) {
  * @internal
  */
 export function buildActivityDefinition({
-  mapping, type, annotations, elementId, id, url, identifier, title, status, date, release, warn
+  mapping, type, typeFacts, annotations, elementId, id, url, identifier, title, status, date, release, warn
 }) {
   const label = mapping.id || '(no id)';
   const dynamicValue = [];
@@ -255,10 +298,8 @@ export function buildActivityDefinition({
   }
 
   for (const element of mapping.elements || []) {
-    const path = relativePath(element.path, type);
+    const { path, value, system, valueType } = prepareStatement(element, { type, typeFacts, release, label, elementId, warn });
     if (!path) continue;
-    const value = clean(element.value);
-    const valueType = clean(element.valueType);
 
     if (element.annotationRef) {
       const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
@@ -289,17 +330,18 @@ export function buildActivityDefinition({
       continue;
     }
 
-    if (path === 'code' && TOKEN_TYPES.has(valueType)) {
-      setCode({ coding: [tokenToCoding(value, valueType)] }, element);
+    if (path === 'code' && (system || TOKEN_TYPES.has(valueType))) {
+      setCode({ coding: [toCoding({ system, value, valueType })] }, element);
       continue;
     }
 
-    const literal = fhirPathLiteral(value, valueType);
+    // A literal has no code system; that of a `code` follows from the element.
+    const literal = system && valueType !== 'code' ? undefined : fhirPathLiteral(value, valueType);
     if (literal === undefined) {
       warn({
         code: 'element-value-not-exported',
         elementId,
-        message: `Mapping ${label}: the value "${value}" of ${element.path} (type ${valueType}) cannot be written as a FHIRPath literal and is not exported.`
+        message: `Mapping ${label}: the value "${value}" of ${element.path} (${valueType ? `type ${valueType}` : `code of ${system}`}) cannot be written as a FHIRPath literal and is not exported.`
       });
       continue;
     }

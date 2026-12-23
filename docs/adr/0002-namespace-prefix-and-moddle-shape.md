@@ -1,10 +1,17 @@
 # ADR-0002: Namespace, prefix and moddle shape of the FHIR mapping extension
 
-- **Status:** accepted
+- **Status:** accepted; the mapping types are replaced by
+  [ADR-0009](0009-store-mappings-as-conceptmap.md)
 - **Date:** 2026-12-21
 - **Deciders:** maintainer (decision of 2026-12-22)
 - **Related:** [ADR-0001](0001-versioning-and-release-please.md); ADR-0004 of
   [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology/blob/main/docs/adr/0004-namespace-authority-and-versioning.md)
+
+> **Note (2026-12-23).** Mappings are stored as a FHIR `ConceptMap`
+> ([ADR-0009](0009-store-mappings-as-conceptmap.md)). Of the types below, only
+> `fm:GeneratedComment` still exists. Namespace URI, prefix and the coupling to
+> `mt:Annotation` by id are still valid. The rest of this document records the
+> decision as it was made.
 
 ## Context
 

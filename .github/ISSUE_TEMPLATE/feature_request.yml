@@ -28,6 +28,7 @@ body:
     attributes:
       label: Impact
       options:
+        - label: Changes the form of the stored `ConceptMap` — needs maintainer sign-off
         - label: Changes the `fm:` moddle descriptor (types, properties, `uri` or `prefix`) — needs maintainer sign-off
         - label: Adds a runtime dependency — needs maintainer approval
         - label: Changes the public package API

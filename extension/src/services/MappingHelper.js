@@ -1,7 +1,9 @@
 /**
- * Reading `fm:Mappings` from BPMN elements.
+ * Reading the FHIR mappings of BPMN elements.
  *
- * These functions are read-only. To change mappings, use the functions in
+ * The mappings of an element are stored as a FHIR `ConceptMap` in its
+ * `bpmn:extensionElements` (ADR-0009). These functions return them as plain
+ * data and are read-only. To change mappings, use the functions in
  * `MappingModeling.js`, which route every edit through the bpmn-js command
  * stack.
  *
@@ -11,37 +13,27 @@
  * @module MappingHelper
  */
 
+import { isMappingConceptMap, readConceptMap } from '../concept-map/concept-map.js';
+
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').DiagramElement} DiagramElement */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 
 /** Namespaced moddle type names of the `fm:` extension. */
 export const FM_TYPES = Object.freeze({
-  MAPPINGS: 'fm:Mappings',
-  MAPPING: 'fm:Mapping',
-  FHIR_EXTENSION: 'fm:FhirExtension',
-  ELEMENT_MAPPING: 'fm:ElementMapping',
   GENERATED_COMMENT: 'fm:GeneratedComment'
 });
 
-/** Scalar attributes of `fm:Mapping`, in descriptor order (without `id`). */
-export const MAPPING_ATTRIBUTES = Object.freeze([
-  'resourceType', 'profile', 'kind', 'fhirVersion',
-  'packageName', 'packageVersion', 'label', 'role'
-]);
-
-/** Attributes of `fm:FhirExtension`, in descriptor order. */
-export const FHIR_EXTENSION_ATTRIBUTES = Object.freeze([
-  'url', 'label', 'packageName', 'packageVersion'
-]);
-
-/** Attributes of `fm:ElementMapping`, in descriptor order. */
-export const ELEMENT_MAPPING_ATTRIBUTES = Object.freeze([
-  'path', 'value', 'valueType', 'annotationRef'
-]);
-
 const DEFAULT_ID_PREFIX = 'fm-map';
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * Where a mapping that was read is stored. It lets the editing functions take
+ * the mapping itself, also when it has no id.
+ *
+ * @type {WeakMap<FhirMappingData, { bo: ModdleElement | undefined, conceptMap: ModdleElement, index: number }>}
+ */
+const sources = new WeakMap();
 
 /**
  * Resolve the business object of a diagram element.
@@ -55,56 +47,54 @@ export function getBusinessObject(element) {
 }
 
 /**
- * Return every `fm:Mappings` container of a BPMN element.
+ * Return the ConceptMaps that hold the mappings of a BPMN element.
  *
- * The helpers of this package write at most one container per element, but
- * hand-authored or merged XML can carry several. Reading therefore always
- * covers all of them.
+ * The functions of this package write one per element, but hand-authored or
+ * merged XML can carry several. Reading therefore always covers all of them. A
+ * ConceptMap that does not map BPMN element types belongs to another tool and
+ * is not returned.
  *
- * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
- * @returns {ModdleElement[]} The containers in document order; empty when the
- *   element carries none.
- * @category Mappings
- */
-export function getMappingsContainers(element) {
-  const bo = getBusinessObject(element);
-  const values = bo?.extensionElements?.values;
-  return Array.isArray(values) ? values.filter(value => value?.$type === FM_TYPES.MAPPINGS) : [];
-}
-
-/**
- * Return the first `fm:Mappings` container of a BPMN element, if it has one.
- * New mappings are appended to this container. To read mappings use
- * {@link getMappings}, which covers every container of the element.
+ * Use {@link getMappings} to read mappings. This function is for code that
+ * works on the FHIR XML itself.
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
- * @returns {ModdleElement | undefined} The container, or `undefined` when the
- *   element carries no mappings.
+ * @returns {ModdleElement[]} The ConceptMaps as generic moddle elements in
+ *   document order; empty when the element carries none.
  * @category Mappings
  */
-export function getMappingsContainer(element) {
-  return getMappingsContainers(element)[0];
+export function getConceptMaps(element) {
+  const values = getBusinessObject(element)?.extensionElements?.values;
+  return Array.isArray(values) ? values.filter(isMappingConceptMap) : [];
 }
 
 /**
  * Read all FHIR mappings of a BPMN element.
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
- * @returns {ModdleElement[]} The `fm:Mapping` elements of all `fm:Mappings`
- *   containers in document order. The array is a copy; an element without
+ * @returns {FhirMappingData[]} The mappings in document order. They contain
+ *   only what is set; `extensions` and `elements` are always arrays. They
+ *   share nothing with the model: changing them has no effect, pass them or
+ *   parts of them to `updateMapping()` or `addMapping()`. An element without
  *   mappings yields an empty array.
  * @example
  * ```js
- * import { getMappings, toMappingData } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+ * import { getMappings } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  *
  * for (const mapping of getMappings(element)) {
- *   console.log(toMappingData(mapping).resourceType);
+ *   console.log(mapping.resourceType, mapping.fhirVersion);
  * }
  * ```
  * @category Mappings
  */
 export function getMappings(element) {
-  return getMappingsContainers(element).flatMap(container => container.values || []);
+  const bo = getBusinessObject(element);
+  const found = getConceptMaps(bo).flatMap(conceptMap =>
+    readConceptMap(conceptMap).map((mapping, index) => ({ mapping, conceptMap, index })));
+  return found.map(({ mapping, conceptMap, index }) => {
+    const hasUniqueId = mapping.id !== undefined && found.filter(other => other.mapping.id === mapping.id).length === 1;
+    sources.set(mapping, { bo, conceptMap, index, hasUniqueId });
+    return mapping;
+  });
 }
 
 /**
@@ -112,7 +102,7 @@ export function getMappings(element) {
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
  * @param {string} id - Mapping id.
- * @returns {ModdleElement | undefined} The `fm:Mapping`, or `undefined`.
+ * @returns {FhirMappingData | undefined} The mapping, or `undefined`.
  * @category Mappings
  */
 export function getMapping(element, id) {
@@ -124,7 +114,7 @@ export function getMapping(element, id) {
  * Test whether a BPMN element carries at least one mapping.
  *
  * @param {DiagramElement | ModdleElement} element - Diagram element or business object.
- * @returns {boolean} `true` when the element has one or more `fm:Mapping`.
+ * @returns {boolean} `true` when the element has one or more mappings.
  * @category Mappings
  */
 export function hasMappings(element) {
@@ -139,7 +129,55 @@ export function hasMappings(element) {
  * @category Mappings
  */
 export function getUsedMappingIds(element) {
-  return getMappings(element).map(mapping => mapping.id).filter(Boolean);
+  return getMappings(element).flatMap(({ id }) => (id ? [id] : []));
+}
+
+/**
+ * Find the stored form of a mapping.
+ *
+ * @param {ModdleElement} bo - Business object.
+ * @param {FhirMappingData | string} mappingOrId - A mapping read from the element, or its id.
+ * @returns {{ conceptMap: ModdleElement, index: number, mapping: FhirMappingData } | undefined}
+ *   The ConceptMap, the position in it and the mapping as it is now;
+ *   `undefined` when the element does not carry it.
+ * @internal
+ */
+export function locateMapping(bo, mappingOrId) {
+  let mapping;
+  if (typeof mappingOrId === 'string') {
+    mapping = getMapping(bo, mappingOrId);
+  } else {
+    const read = sources.get(mappingOrId);
+    if (read?.bo !== bo) return undefined;
+    mapping = getMappingAt(bo, read) || findAgain(getMappings(bo), mappingOrId, read.hasUniqueId);
+  }
+  const source = mapping && sources.get(mapping);
+  return source && { conceptMap: source.conceptMap, index: source.index, mapping };
+}
+
+/**
+ * An edit replaces the ConceptMap. A mapping read before it is found by its id
+ * or, when the id was missing or not unique, by what it says.
+ */
+function findAgain(mappings, stale, hasUniqueId) {
+  if (hasUniqueId) return mappings.find(({ id }) => id === stale.id);
+  const content = JSON.stringify(stale);
+  return mappings.find(mapping => JSON.stringify(mapping) === content);
+}
+
+/**
+ * The mapping at a position of a ConceptMap of a BPMN element.
+ *
+ * @param {ModdleElement} bo - Business object.
+ * @param {{ conceptMap: ModdleElement, index: number }} position - ConceptMap and position in it.
+ * @returns {FhirMappingData | undefined} The mapping; `undefined` when the element does not carry the ConceptMap.
+ * @internal
+ */
+export function getMappingAt(bo, { conceptMap, index }) {
+  return getMappings(bo).find(mapping => {
+    const source = sources.get(mapping);
+    return source?.conceptMap === conceptMap && source.index === index;
+  });
 }
 
 /**
@@ -206,38 +244,4 @@ export function createMappingId(existingIds = []) {
     sequence += 1;
   }
   return `${DEFAULT_ID_PREFIX}-${sequence}`;
-}
-
-function pick(source, keys) {
-  const result = {};
-  for (const key of keys) {
-    const value = source?.[key];
-    if (value !== undefined && value !== null && value !== '') {
-      result[key] = value;
-    }
-  }
-  return result;
-}
-
-/**
- * Convert an `fm:Mapping` moddle element into plain data.
- *
- * The result contains only attributes that are set. `extensions` and
- * `elements` are always arrays, empty when the mapping has none. The result
- * shares nothing with the model and can be passed back to `addMapping()` or
- * `updateMapping()`.
- *
- * @param {ModdleElement} mapping - An `fm:Mapping` element.
- * @returns {FhirMappingData} Plain-data form of the mapping.
- * @category Mappings
- */
-export function toMappingData(mapping) {
-  if (!mapping || mapping.$type !== FM_TYPES.MAPPING) {
-    throw new TypeError('toMappingData() expects an fm:Mapping element.');
-  }
-  return /** @type {FhirMappingData} */ ({
-    ...pick(mapping, ['id', ...MAPPING_ATTRIBUTES]),
-    extensions: (mapping.extensions || []).map(extension => pick(extension, FHIR_EXTENSION_ATTRIBUTES)),
-    elements: (mapping.elements || []).map(element => pick(element, ELEMENT_MAPPING_ATTRIBUTES))
-  });
 }

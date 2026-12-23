@@ -26,6 +26,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'DEFAULT_MAPPING_CONFIG',
       'FHIR_CORE_PACKAGES',
       'FM_TYPES',
+      'FhirMappingCopyModule',
       'SUPPORTED_FHIR_VERSIONS',
       'addMapping',
       'createFhirCatalog',
@@ -36,11 +37,11 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'exportFhirXml',
       'exportFhirXmlFromBpmnXml',
       'fhirMappingModdle',
+      'getConceptMaps',
       'getMapping',
       'getMappings',
-      'getMappingsContainer',
-      'getMappingsContainers',
       'getUsedMappingIds',
+      'hasMappingRole',
       'hasMappings',
       'isFhirPackageError',
       'isMappingTarget',
@@ -48,7 +49,6 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'loadFhirPackage',
       'removeMapping',
       'toFhirXml',
-      'toMappingData',
       'updateMapping',
       'version'
     ]);
@@ -108,7 +108,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       writeFileSync(join(directory, 'consumer.ts'), `/// <reference types="${name}/vite/client" />
 import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId } from '${name}/export';
 import { createFhirCatalog, getFhirReleaseLabel } from '${name}/fhir';
-import { addMapping } from '${name}';
+import { addMapping, exportConceptMap, type FhirMappingData } from '${name}';
 import { createDefaultFhirMappingModule, type FhirMappingServices } from '${name}/modeler';
 import panelModule, { createFhirMappingModule, createFhirMappingServices, FHIR_MAPPING_ERROR_EVENT, getTerminologyAnnotations } from '${name}/properties-panel';
 import diagramModule, { isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
@@ -121,13 +121,14 @@ const services: FhirMappingServices = createFhirMappingServices({ createCatalog:
 const failed: Promise<string[]> = services.setFhirVersions(['R4', 'R5'])
   .then(({ packages }) => packages.filter(({ status }) => status === 'failed').map(pkg => pkg.name));
 const context = { moddle: {} as any, modeling: {} as any };
-const one: { $type: string } = addMapping({} as any, { resourceType: 'Task' }, context);
-const several: Array<{ $type: string }> = addMapping({} as any, [{ resourceType: 'Task' }], context);
+const one: FhirMappingData = addMapping({} as any, { resourceType: 'Task', role: 'output' }, context);
+const several: FhirMappingData[] = addMapping({} as any, [{ resourceType: 'Task' }], context);
 const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
 const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
 const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
 export const used = [failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
   FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(),
+  exportConceptMap({ $type: 'bpmn:Definitions' }).then(({ xml }) => xml.length),
   exportFhirXml({ $type: 'bpmn:Definitions' }, { catalog: createFhirCatalog(), fhirVersion: 'R4' })];
 `);
       for (const moduleResolution of [ 'bundler', 'nodenext' ]) {

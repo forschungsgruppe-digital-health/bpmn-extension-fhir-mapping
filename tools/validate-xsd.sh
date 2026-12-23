@@ -3,10 +3,11 @@
 # Validate the BPMN *core* of each file against the official OMG BPMN 2.0 XSD
 # (Semantic / DI / DC), shipped with bpmn-moddle.
 #
-# SCOPE: this checks structural standard-conformance ONLY. Custom fm:
-# data lives in <extensionElements> and is accepted by the schema via
-# processContents="lax" — i.e. a green XSD result does NOT mean the extensions
-# are valid. Extension correctness is checked by tools/moddle-roundtrip.mjs.
+# SCOPE: this checks structural standard-conformance ONLY. The mappings (a FHIR
+# ConceptMap) and fm: elements live in <extensionElements> and are accepted by
+# the schema via processContents="lax" — i.e. a green XSD result does NOT mean
+# the extensions are valid. The lint rules, tools/moddle-roundtrip.mjs and
+# tools/validate-fhir-xml.mjs check those.
 #
 # Default mode is INFORMATIONAL: it prints per-file PASS/FAIL and a summary, then
 # exits 0 even on failures (so it never blocks on the standard XSD's known

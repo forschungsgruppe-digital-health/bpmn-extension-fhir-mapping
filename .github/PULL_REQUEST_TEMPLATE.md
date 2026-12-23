@@ -18,6 +18,7 @@
 
 <!-- Tick what applies; leave unticked otherwise. -->
 
+- [ ] Changes the form of the stored `ConceptMap` (breaking)
 - [ ] Renames or removes a moddle type or property, or changes the `fm:` `uri` / `prefix` (breaking)
 - [ ] Adds a runtime dependency to `extension/package.json`
 - [ ] Edits a fixture under `examples/invalid/`

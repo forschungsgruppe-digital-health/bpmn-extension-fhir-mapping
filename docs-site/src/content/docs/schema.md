@@ -1,121 +1,213 @@
 ---
-title: XML schema and framework-independent use
-description: The XML contract for FHIR mapping annotations — moddle descriptor, generated XSD — and how to use it outside bpmn-js.
+title: XML format and framework-independent use
+description: How FHIR mappings are stored in a BPMN file — a FHIR ConceptMap per element — and how to read and write them without bpmn-js.
 ---
 
-The properties panel is specific to bpmn-js. The serialized format is not: any BPMN or XML
-tool can read and write the `fm:` elements described here.
+The properties panel is specific to bpmn-js. The stored format is not: any BPMN, XML or
+FHIR tool can read and write what this page describes.
 
-The authoritative generated contract is the [namespace v1 reference](/ns/fhir-mapping/v1/).
-It publishes the moddle descriptor and the XML Schema. This page explains how to use them.
+The mappings of a BPMN element are **one FHIR `ConceptMap`** in its
+`bpmn:extensionElements`. A `ConceptMap` is the FHIR resource that relates concepts of one
+system to concepts of another: here the type of the BPMN element, for example `bpmn:Task`,
+to a FHIR resource type.
 
 :::note[Format decision]
-The format is specified in
-[ADR-0002](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md),
-which is accepted. An incompatible change needs a new namespace version and a migration path.
+The format and its reasons are in [ADR-0009](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0009-store-mappings-as-conceptmap.md),
+which is accepted. The mappings use no namespace of this project; the `fm:` namespace only
+holds the [marker of generated comments](#the-fm-namespace).
 :::
-
-## Namespace
-
-```xml
-<bpmn:definitions
-  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
-  targetNamespace="https://example.invalid/bpmn/process">
-```
-
-`fm` is the conventional prefix. The namespace URI, not the prefix spelling, identifies the
-format. `/v1` is the major version of the XML contract and is independent of the package
-version.
 
 ## Content model
 
-Mapping data is stored below a BPMN element's `bpmn:extensionElements`:
-
-```text
-fm:mappings                (at most one per BPMN element)
-└── fm:mapping             (0..n)  one mapping target
-    ├── fm:fhirExtension   (0..n)  a FHIR extension that applies to the target
-    └── fm:elementMapping  (0..n)  a statement about one element of the target
-```
-
-All scalars are XML attributes; child elements are used only for repetition. No element has
-text content.
-
-| Element | Attributes | Meaning |
-| --- | --- | --- |
-| `fm:mapping` | `id`, `resourceType`, `profile`, `kind`, `fhirVersion`, `packageName`, `packageVersion`, `label`, `role` | One mapping target: a FHIR resource type, a profile (canonical URL), or both |
-| `fm:fhirExtension` | `url`, `label`, `packageName`, `packageVersion` | A FHIR extension on the target, including cross-version extensions |
-| `fm:elementMapping` | `path`, `value`, `valueType`, `annotationRef` | A fixed value for a FHIR element path, or a reference to an `mt:annotation` on the same BPMN element |
-| `fm:generatedComment` | — | Empty marker in the `extensionElements` of a generated `bpmn:TextAnnotation`; see [Diagram](/diagram/#generated-comments) |
-
-`role` is optional and says how the BPMN element relates to the resource: `input`, `output`,
-`performs`, `creates`, `updates`, `reads` or `subject`. The XML format takes any text; the lint
-rule [`mapping-role-known`](/getting-started/#check-a-diagram) reports other values.
-
-A BPMN element can be mapped for several FHIR versions: it then has one `fm:mapping` per
-version, each with its own `id`, `fhirVersion`, `packageName` and `packageVersion`.
-
-## Moddle descriptor and XML Schema
-
-The moddle descriptor `extension/src/moddle/fhir-mapping.json` is the **source of truth**.
-The XML Schema `schema/fhir-mapping.xsd` is generated from it, and a drift guard fails the
-build when the two disagree:
-
-```bash
-npm run xsd:gen         # regenerate after changing the descriptor
-npm run xsd:gen:check   # fail if the committed XSD is stale
-npm run xsd:ext         # validate the example diagrams against BPMN20.xsd + this schema
-```
-
-Both files are published under the namespace URI:
-
-- `…/ns/fhir-mapping/v1/fhir-mapping.json`
-- `…/ns/fhir-mapping/v1/fhir-mapping.xsd`
-
-## What the schema checks, and what it does not
-
-The schema describes **structure only**: which elements and attributes exist and how they
-nest. Every attribute is optional in the schema. Rules such as "a mapping needs an id and a
-target" are checked by the bpmnlint rules listed under
-[Getting started](/getting-started/#check-a-diagram).
-
-`BPMN20.xsd` declares `bpmn:extensionElements` with lax processing, so a validator checks
-`fm:` content only when it has been given this schema as well. To validate a diagram against
-both, import both schemas from a small driver schema:
+The smallest mapping, from
+[`examples/valid/minimal-valid.bpmn`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/examples/valid/minimal-valid.bpmn):
 
 ```xml
-<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <xsd:import namespace="http://www.omg.org/spec/BPMN/20100524/MODEL"
-              schemaLocation="BPMN20.xsd" />
-  <xsd:import namespace="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
-              schemaLocation="fhir-mapping.xsd" />
-</xsd:schema>
+<bpmn:task id="Task_1" name="Record synthetic observation">
+  <bpmn:extensionElements>
+    <ConceptMap xmlns="http://hl7.org/fhir">
+      <status value="draft" />
+      <group>
+        <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+        <target value="http://hl7.org/fhir/resource-types" />
+        <element>
+          <code value="bpmn:Task" />
+          <target id="fm-map-1">
+            <code value="Observation" />
+            <equivalence value="relatedto" />
+          </target>
+        </element>
+      </group>
+    </ConceptMap>
+  </bpmn:extensionElements>
+</bpmn:task>
 ```
 
-:::note
-"Valid against the XSD" does not mean "a valid FHIR mapping". Structure is the schema's job,
-semantics the lint plugin's.
-:::
+The `ConceptMap` always has the form of **FHIR R4**. The FHIR version a mapping points to can
+be any other; it is the `targetVersion` of the group.
 
-## Use with bpmn-moddle, without bpmn-js
+| Statement | Field in the API | Place in the `ConceptMap` |
+| --- | --- | --- |
+| BPMN element | — | `group.element.code`: its type, a code of the [published code system](/CodeSystem/bpmn-element-types/) |
+| Mapping | `id` | one `target`; the id is an attribute |
+| Resource type | `resourceType` | `target.code` |
+| FHIR version | `fhirVersion` | `group.targetVersion`; left out when the mapping has none |
+| Profile | `profile` | `product` with the property `<Type>.meta.profile`, once at most |
+| FHIR extension on the target | `extensions[]` | `product` with the property `<Type>.extension.url`; the label is its `display` |
+| Statement about an element of the target | `elements[]` | `product`: `property` is the path, `value` the value, `system` the code system of a coded value |
+| Role, label, package | `role`, `label`, `packageName`, `packageVersion` | [properties of the target](#role-label-and-package) |
+
+`group.target` is `http://hl7.org/fhir/resource-types` up to FHIR R4B and
+`http://hl7.org/fhir/fhir-types` from R5 on. `equivalence` is always `relatedto`: a step of a
+process is related to a resource type, never equivalent to it.
+
+A `group` holds mappings for one FHIR version. There can be several groups for the same version,
+because the order of the mappings is kept: read all of them. Each mapping has its own id.
+
+### Statements about elements
+
+```xml
+<target id="fm-map-3">
+  <!-- left out: role, label and package -->
+  <code value="Observation" />
+  <equivalence value="relatedto" />
+  <product>
+    <property value="Observation.status" />
+    <value value="final" />
+  </product>
+  <product>
+    <property value="Observation.basedOn" />
+    <value>
+      <extension url="http://hl7.org/fhir/StructureDefinition/data-absent-reason">
+        <valueCode value="unknown" />
+      </extension>
+    </value>
+  </product>
+</target>
+```
+
+- A path never contains `[x]`. For an element with a choice of data types, the type is
+  written as in FHIRPath: `Observation.value.ofType(Quantity)`. In the API it is `valueType`.
+- A path is a URI in FHIR R4. It has no spaces, square brackets or bare `%`, and a colon only
+  before the name of a slice (`Observation.component:systolic`). An index (`Patient.name[0]`) or
+  a URL in the path (`extension('https://…')`) is not possible.
+- A statement without a value says so with the extension `data-absent-reason`, because FHIR
+  requires a value.
+- A statement can refer to a terminology annotation of the same BPMN element with the
+  extension `elementSource`; see [With medical terminology](/compatibility/).
+
+### Role, label and package
+
+FHIR R4 has no place for these. They are written with extensions that HL7 publishes to use
+elements of the R5 `ConceptMap` in R4:
+
+```xml
+<extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+  <extension url="code">
+    <valueCode value="role" />
+  </extension>
+  <extension url="value">
+    <valueCoding>
+      <system value="http://hl7.org/fhir/operation-parameter-use" />
+      <code value="out" />
+    </valueCoding>
+  </extension>
+</extension>
+```
+
+| Property | Value |
+| --- | --- |
+| `role` | `in` (`input` in the API) when the BPMN element uses the resource, `out` (`output`) when it creates or changes it. Only at activities and events: at a data object the arrow gives the direction, and a gateway only reads |
+| `label` | Text |
+| `package` | FHIR package of the target, `name#version` |
+| `extension-package` | The URL of a FHIR extension on the target, a space, and its package. Once per extension |
+
+`role`, `label` and `package` occur once at most. Each property that is used is declared at the top of the `ConceptMap` with the extension
+`…/extension-ConceptMap.property`. The file
+[`lab-order.bpmn`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/examples/valid/lab-order.bpmn)
+shows all of it.
+
+## Read and write it with other tools
+
+A tool that does not know the format only has to **preserve unknown extension elements** on
+load and save, which BPMN 2.0 requires. A tool that reads or writes mappings follows these
+rules:
+
+- **Recognise the right `ConceptMap`.** It has a group whose `source` is
+  `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types`.
+  Leave every other one alone.
+- **Keep what you do not know**: other extensions, comments, `dependsOn`, another
+  `equivalence`. This extension does the same.
+- **Change `group.element.code`** when you change the type of the BPMN element or copy the
+  mappings to an element of another type.
+
+### bpmn-js without this extension
+
+bpmn-js keeps the mappings when a diagram is opened and saved. It **drops them when an
+element is copied and pasted or changed into another type**, because it does not copy
+extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that,
+also when an application passes the clipboard on to another browser window as JSON. Both windows
+need it; see [Getting started](/getting-started/#compose-the-parts-yourself).
+
+### bpmn-moddle, without bpmn-js
 
 ```js
 import { BpmnModdle } from 'bpmn-moddle';
+import { getMappings } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle' with { type: 'json' };
 
 const moddle = new BpmnModdle({ fm: fhirMappingModdle });
-const { rootElement } = await moddle.fromXML(xml);
+const { elementsById } = await moddle.fromXML(xml);
+getMappings(elementsById.Task_1); // [{ id: 'fm-map-1', resourceType: 'Observation', … }]
 ```
 
-## Use from other tools
+:::caution[Do not register a descriptor for the FHIR namespace]
+bpmn-moddle reads XML of a namespace it has no descriptor for as generic elements and writes
+it back. With a descriptor for `http://hl7.org/fhir` it would drop everything the
+descriptor does not declare, and `getMappings()` would find nothing.
+:::
 
-A tool that does not know the namespace only has to **preserve unknown extension elements**
-on load and save, which BPMN 2.0 requires of `extensionElements`. To read mappings, select
-`fm:mapping` elements below an element's `bpmn:extensionElements` by namespace URI.
+### Limits
+
+- When a file declares the FHIR namespace on several elements with different prefixes, for
+  example next to `<f:Questionnaire xmlns:f="http://hl7.org/fhir">` of another tool,
+  bpmn-moddle cannot save it ("no namespace uri given for prefix"). Declare the prefix on
+  `bpmn:definitions` instead.
+- bpmn-moddle does not keep the order of text and elements that are mixed, such as a narrative
+  of another tool with `<p>Task <b>A</b> starts</p>`. After saving, the text comes first. This
+  extension writes no narrative.
+- The HL7 validator warns that it does not know the code system of the BPMN element types,
+  unless you give it the [published resource](/CodeSystem/bpmn-element-types/). A validator
+  for R4 does not know resource types that were added in R4B.
+- Files with elements `fm:mappings`, from before this format, are not read. When the `fm:`
+  descriptor is registered, bpmn-moddle reports these elements as unknown and drops them on
+  save.
+
+## The fm namespace
+
+```xml
+xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
+```
+
+It has one element: `fm:generatedComment`, an empty marker in the `extensionElements` of a
+[generated comment](/diagram/#generated-comments). `fm` is the conventional prefix; the URI
+identifies the namespace. The [namespace v1 reference](/ns/fhir-mapping/v1/) publishes the
+moddle descriptor and the XML Schema that is generated from it.
+
+## What is checked, and by what
+
+| Check | Covers |
+| --- | --- |
+| bpmnlint rules, see [Getting started](/getting-started/#check-a-diagram) | The form of the `ConceptMap`, ids, targets, roles, paths and URLs |
+| FHIR XML Schema, HL7 validator | The `ConceptMap` as a FHIR resource. Neither is part of this package |
+| XML Schema of the `fm:` namespace | The marker of generated comments |
+| `BPMN20.xsd` | The BPMN core. It accepts any content in `bpmn:extensionElements` |
+
+"Valid against the XSD" therefore does not mean "a valid FHIR mapping".
 
 ## Versioning
 
-Adding an optional type or attribute is backwards compatible and keeps `/v1`. Renaming or
-removing one, or changing the URI or prefix, breaks existing diagrams; it requires a
-maintainer decision, a new namespace version and a migration path.
+The form of the `ConceptMap` and the `fm:` namespace are a data contract. Changing the form,
+renaming or removing a type of the namespace, or changing its URI or prefix breaks existing
+diagrams and requires a maintainer decision and a migration path. `/v1` in the namespace URI
+is independent of the package version.

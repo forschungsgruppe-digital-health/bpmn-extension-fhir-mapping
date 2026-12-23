@@ -13,11 +13,13 @@
  * @module diagram
  */
 
+import { FhirMappingCopyModule } from '../concept-map/copy-module.js';
 import FhirMappingBadgeRenderer, { BADGES_CHANGED_EVENT } from './FhirMappingBadgeRenderer.js';
 import FhirMappingCommentVisibility, { COMMENTS_CHANGED_EVENT } from './FhirMappingCommentVisibility.js';
 
 /**
  * @typedef {object} FhirMappingDiagramModuleDefinition - bpmn-js module for `FM` badges and generated comments.
+ * @property {object[]} __depends__ - Modules it needs: the one that keeps mappings on copy and paste.
  * @property {string[]} __init__ - Services initialized when the modeler starts.
  * @property {[string, Function]} fhirMappingBadgeRenderer - Badge renderer (`isVisible()`, `setVisible(boolean)`).
  * @property {[string, Function]} fhirMappingCommentVisibility - Generated-comment switch (`isVisible()`, `setVisible(boolean)`).
@@ -32,6 +34,7 @@ import FhirMappingCommentVisibility, { COMMENTS_CHANGED_EVENT } from './FhirMapp
  * @category Diagram
  */
 const FhirMappingDiagramModule = {
+  __depends__: [ FhirMappingCopyModule ],
   __init__: [ 'fhirMappingBadgeRenderer', 'fhirMappingCommentVisibility' ],
   fhirMappingBadgeRenderer: [ 'type', FhirMappingBadgeRenderer ],
   fhirMappingCommentVisibility: [ 'type', FhirMappingCommentVisibility ]

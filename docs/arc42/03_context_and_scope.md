@@ -26,7 +26,7 @@ graph TB
     subgraph External["External systems"]
         REG["npm-compatible FHIR package registry"]
         MT["bpmn-extension-medical-terminology<br/>(optional, mt: namespace)"]
-        FHIRSYS["FHIR tooling and servers<br/>(consume exported FHIR XML)"]
+        FHIRSYS["FHIR tooling and servers<br/>(consume exported FHIR XML,<br/>can read the stored ConceptMap)"]
     end
 
     MODDLE --> EXT
@@ -47,7 +47,8 @@ graph TB
 
 | Interface | Direction | Format | State |
 |---|---|---|---|
-| BPMN 2.0 XML with `fm:` extension elements | read and write | XML; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available |
+| BPMN 2.0 XML with mappings | read and write | FHIR XML in `extensionElements`: a `ConceptMap` of FHIR R4 ([ADR-0009](../adr/0009-store-mappings-as-conceptmap.md)) | available |
+| BPMN 2.0 XML with generated comments | read and write | marker `fm:generatedComment`; described by the moddle descriptor and `schema/fhir-mapping.xsd` | available |
 | bpmn-js dependency injection (`moddleExtensions`, `additionalModules`) | provided to the host | JavaScript (ESM) | available; composition root `createDefaultFhirMappingModule` (`…/modeler`) |
 | FHIR package registry | outbound, read | npm registry protocol; FHIR packages (`package.tgz` with `StructureDefinition`, `ValueSet` and `CodeSystem` JSON) | available; not needed when the application supplies the packages it scanned at build time |
 | FHIR XML export | outbound | FHIR XML | available (R4, R4B; R5 experimental) |
@@ -63,7 +64,8 @@ schema-backed BPMN extension; that is the position of this package. See the
 
 ## In scope
 
-- The `fm:` data model, its XML Schema and its lint rules.
+- The stored form of the mappings, the `fm:` marker with its XML Schema, and the
+  lint rules.
 - Reading and editing mappings in bpmn-js, including undo and redo.
 - Loading FHIR packages and searching their resource types, profiles and
   extensions.

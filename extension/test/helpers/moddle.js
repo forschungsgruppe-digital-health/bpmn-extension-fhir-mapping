@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BpmnModdle } from 'bpmn-moddle';
 import fhirMappingModdle from '../../src/moddle/fhir-mapping.json';
 import medicalTerminologyModdle from '../fixtures/medical-terminology.moddle.json';
@@ -23,8 +25,10 @@ export function setup(options) {
   return { ...stack, moddle, bo, element, ctx: { moddle, modeling: stack.modeling } };
 }
 
+const examples = join(dirname(fileURLToPath(import.meta.url)), '../../../examples/valid');
+
 export function readExample(name) {
-  return readFileSync(new URL(`../../../examples/valid/${name}`, import.meta.url), 'utf8');
+  return readFileSync(join(examples, name), 'utf8');
 }
 
 /** Find an element by id anywhere below a parsed `bpmn:Definitions`. */

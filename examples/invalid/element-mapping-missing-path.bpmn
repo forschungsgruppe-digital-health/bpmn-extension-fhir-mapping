@@ -3,7 +3,6 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
                   id="Definitions_element_mapping_missing_path"
                   targetNamespace="https://example.invalid/bpmn/Definitions_element_mapping_missing_path">
   <bpmn:process id="Process_1" isExecutable="false">
@@ -14,11 +13,23 @@
       <bpmn:extensionElements>
         <!-- NEGATIVE TEST: an element mapping needs a FHIR element path.
              expect-lint: fhir-mapping/element-mapping-requires-path -->
-        <fm:mappings>
-          <fm:mapping id="fm-map-1" resourceType="Observation">
-            <fm:elementMapping value="final" valueType="code" />
-          </fm:mapping>
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <element>
+              <code value="bpmn:Task" />
+              <target id="fm-map-1">
+                <code value="Observation" />
+                <equivalence value="relatedto" />
+                <product>
+                  <value value="final" />
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

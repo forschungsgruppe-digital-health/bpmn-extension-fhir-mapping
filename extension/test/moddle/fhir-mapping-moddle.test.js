@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import descriptor from '../../src/moddle/fhir-mapping.json';
-import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
-import { FM_NS, MT_NS, createModdle, findById, readExample } from '../helpers/moddle.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
+import { MT_NS, createModdle, findById, readExample } from '../helpers/moddle.js';
 
 const count = (xml, pattern) => (xml.match(pattern) || []).length;
+
+/** The ConceptMaps of a document, without the white space between the tags. */
+const conceptMaps = xml => (xml.match(/<ConceptMap[\s\S]*?<\/ConceptMap>/g) || []).map(map => map.replace(/>\s+</g, '><'));
 
 async function roundtrip(moddle, xml) {
   const first = await moddle.fromXML(xml);
@@ -14,47 +17,14 @@ async function roundtrip(moddle, xml) {
 }
 
 describe('fm: moddle descriptor', () => {
-  it('declares the agreed namespace, prefix and types', () => {
+  it('declares the agreed namespace and prefix, and only the marker of generated comments', () => {
     expect(descriptor.name).toBe('FhirMapping');
     expect(descriptor.prefix).toBe('fm');
     expect(descriptor.uri).toBe(
       'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1'
     );
     expect(descriptor.xml).toEqual({ tagAlias: 'lowerCase' });
-    expect(descriptor.types.map(type => type.name)).toEqual([
-      'Mappings', 'GeneratedComment', 'Mapping', 'FhirExtension', 'ElementMapping'
-    ]);
-    expect(descriptor.types.every(type => type.superClass.join() === 'Element')).toBe(true);
-  });
-
-  it('serialises every scalar as an attribute and uses child elements only for lists', () => {
-    const properties = type => descriptor.types.find(entry => entry.name === type).properties || [];
-    const names = (type, filter) => properties(type).filter(filter).map(property => property.name);
-
-    expect(names('Mapping', property => property.isAttr)).toEqual([
-      'id', 'resourceType', 'profile', 'kind', 'fhirVersion', 'packageName', 'packageVersion', 'label', 'role'
-    ]);
-    expect(properties('Mapping').filter(property => !property.isAttr)).toEqual([
-      { name: 'extensions', isMany: true, type: 'FhirExtension' },
-      { name: 'elements', isMany: true, type: 'ElementMapping' }
-    ]);
-    expect(names('FhirExtension', property => property.isAttr)).toEqual(['url', 'label', 'packageName', 'packageVersion']);
-    expect(names('ElementMapping', property => property.isAttr)).toEqual(['path', 'value', 'valueType', 'annotationRef']);
-    expect(properties('GeneratedComment')).toEqual([]);
-    for (const type of descriptor.types) {
-      for (const property of type.properties || []) {
-        expect(property.isBody, `${type.name}.${property.name}`).toBeUndefined();
-        expect(Boolean(property.isAttr) !== Boolean(property.isMany), `${type.name}.${property.name}`).toBe(true);
-      }
-    }
-  });
-
-  it.each(['minimal-valid.bpmn', 'lab-order.bpmn'])('round-trips %s without warnings', async (name) => {
-    const xml = readExample(name);
-    const { first, a, b } = await roundtrip(createModdle(), xml);
-    expect(first.warnings).toEqual([]);
-    expect(a).toBe(b);
-    expect(count(a, /<fm:[a-zA-Z]/g)).toBe(count(xml, /<fm:[a-zA-Z]/g));
+    expect(descriptor.types).toEqual([{ name: 'GeneratedComment', superClass: [ 'Element' ] }]);
   });
 
   it('marks a generated text annotation with fm:GeneratedComment', async () => {
@@ -74,36 +44,50 @@ describe('fm: moddle descriptor', () => {
   });
 });
 
+describe('the ConceptMap in a BPMN file', () => {
+  it.each([
+    'minimal-valid.bpmn', 'lab-order.bpmn', 'referral-pathway.bpmn', 'terminology-and-fhir-mapping.bpmn'
+  ])('%s keeps it unchanged when it is loaded and saved', async (name) => {
+    const xml = readExample(name);
+    const { first, a, b } = await roundtrip(createModdle(), xml);
+    expect(first.warnings).toEqual([]);
+    expect(a).toBe(b);
+    expect(conceptMaps(xml).length).toBeGreaterThan(0);
+    expect(conceptMaps(a)).toEqual(conceptMaps(xml));
+  });
+
+  it('is kept by a modeler that does not know this extension', async () => {
+    const xml = readExample('lab-order.bpmn');
+    const { BpmnModdle } = await import('bpmn-moddle');
+    const { first, a } = await roundtrip(new BpmnModdle(), xml);
+    expect(first.warnings).toEqual([]);
+    expect(conceptMaps(a)).toEqual(conceptMaps(xml));
+  });
+});
+
 describe('coexistence with bpmn-extension-medical-terminology (mt:)', () => {
   const xml = readExample('terminology-and-fhir-mapping.bpmn');
 
-  it('uses both namespaces on one BPMN element in the fixture', () => {
-    expect(xml).toContain(`xmlns:fm="${FM_NS}"`);
-    expect(xml).toContain(`xmlns:mt="${MT_NS}"`);
-  });
-
-  it('round-trips with both descriptors registered and exposes typed objects', async () => {
+  it('round-trips with the mt: descriptor registered and refers to the annotation', async () => {
     const { first, second, a, b } = await roundtrip(createModdle({ withTerminology: true }), xml);
     expect(first.warnings).toEqual([]);
+    expect(xml).toContain(`xmlns:mt="${MT_NS}"`);
     expect(a).toBe(b);
-    expect(count(a, /<fm:[a-zA-Z]/g)).toBe(4);
     expect(count(a, /<mt:[a-zA-Z]/g)).toBe(3);
 
     const task = findById(second.rootElement, 'Task_1');
-    expect(task.extensionElements.values.map(value => value.$type)).toEqual(['mt:Annotations', 'fm:Mappings']);
+    expect(task.extensionElements.values.map(value => value.$type)).toEqual(['mt:Annotations', 'ns0:ConceptMap']);
 
     const annotation = task.extensionElements.values[0].values[0];
-    const mapping = toMappingData(getMappings(task)[0]);
-    const binding = mapping.elements.find(element => element.path === 'Observation.code');
-    expect(binding.annotationRef).toBe(annotation.id);
+    const binding = getMappings(task)[0].elements.find(element => element.path === 'Observation.code');
+    expect(binding).toEqual({ path: 'Observation.code', annotationRef: annotation.id });
     expect(annotation.codings[0].code).toBe('SYN-001');
   });
 
-  it('keeps the mt: data when only the fm: descriptor is registered', async () => {
+  it('keeps the mt: data when its descriptor is not registered', async () => {
     const { first, second, a, b } = await roundtrip(createModdle(), xml);
     expect(first.warnings).toEqual([]);
     expect(a).toBe(b);
-    expect(count(a, /<fm:[a-zA-Z]/g)).toBe(4);
     expect(count(a, /<mt:[a-zA-Z]/g)).toBe(3);
     expect(a).toContain('<mt:coding system="https://example.invalid/fhir/CodeSystem/synthetic-codes" code="SYN-001" display="Synthetic vital sign" />');
     expect(getMappings(findById(second.rootElement, 'Task_1'))).toHaveLength(1);

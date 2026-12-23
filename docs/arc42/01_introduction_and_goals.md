@@ -12,20 +12,21 @@ that the result is a FHIR `Observation`, or which profile that `Observation`
 has to conform to.
 
 This extension adds that statement as an optional layer. A BPMN element can
-carry `fm:Mapping` elements, each naming an HL7 FHIR resource type or a profile
+carry mappings, each naming an HL7 FHIR resource type or a profile
 (`StructureDefinition`) as a *mapping target*, optionally with FHIR extensions
 and element-level details. The mappings can then be shown in the diagram,
 checked, and applied to produce FHIR XML.
 
-All extension data is persisted as standard BPMN 2.0 `extensionElements`.
-Applications that do not understand the `fm:` namespace still process the BPMN
-core; applications that register the descriptor read and edit typed objects.
+The mappings of an element are stored as a FHIR `ConceptMap` in its standard
+BPMN 2.0 `extensionElements`. Applications that do not know the extension still
+process the BPMN core. FHIR tools can read the `ConceptMap`. Applications that use
+this package read and edit the mappings as plain objects.
 
 ## Requirements overview
 
 | Area | Requirement | State |
 |---|---|---|
-| Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; own namespace, moddle descriptor and XML Schema generated from it | available; format accepted (ADR-0002) |
+| Data model | Annotate BPMN elements with FHIR resources or profiles as mapping targets; stored as a FHIR `ConceptMap` in the BPMN file | available; format accepted (ADR-0009) |
 | FHIR versions | FHIR R4 by default; other versions, packages and annotatable BPMN element types by configuration | available: R4, R4B and R5, also side by side in one catalog; switchable at runtime |
 | FHIR packages | Load specification and implementation-guide packages from an npm-compatible FHIR registry; scanned automatically; resources and profiles by default, extensions optionally | available |
 | Editing | Properties-panel group with search over the loaded packages, filterable by what the packages state (category, workflow pattern, maturity and more); one element can be mapped for several FHIR versions in one step | available |
@@ -43,8 +44,8 @@ The complete catalogue, with priorities and issues, is [`docs/requirements.md`](
 | Priority | Goal | How it is checked |
 |---|---|---|
 | 1 | **Standard conformance** — diagrams stay valid BPMN 2.0; extension data lives only in `extensionElements` | `npm run lint:bpmn`, `npm run check:xsd`, `npm run xsd:ext` |
-| 2 | **Lossless persistence** — `fm:` data survives load and save unchanged, alongside foreign extension data | `npm run check:roundtrip`, Vitest |
-| 3 | **Stable data contract** — namespace, prefix, types and properties do not change by accident | `npm run xsd:gen:check`, `npm run check:namespace`, maintainer sign-off |
+| 2 | **Lossless persistence** — mappings survive load and save unchanged, alongside foreign extension data | `npm run check:roundtrip`, Vitest |
+| 3 | **Stable data contract** — the form of the stored `ConceptMap`, the `fm:` namespace and its prefix do not change by accident | Vitest, `npm run lint:bpmn`, `npm run xsd:gen:check`, `npm run check:namespace`, maintainer sign-off |
 | 4 | **Integrability** — a raw-ESM package with peer dependencies only, usable with stock bpmn-js | `npm run check:packages` |
 | 5 | **Reproducible releases** — one version across all release artifacts | `npm run check:versions`, Release Please |
 

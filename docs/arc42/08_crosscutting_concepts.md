@@ -7,53 +7,71 @@ _Explains technical concepts and patterns that apply across multiple building bl
 ```mermaid
 classDiagram
     class BpmnElement["BPMN element"]
-    class Mappings["fm:Mappings"]
-    class Mapping["fm:Mapping"] {
+    class ConceptMap["ConceptMap (FHIR R4)"]
+    class Group["group"] {
+        source
+        target
+        targetVersion
+    }
+    class Target["element.target = one mapping"] {
         id
-        resourceType
-        profile
-        kind
-        fhirVersion
-        packageName
-        packageVersion
-        label
-        role
+        code
+        equivalence
+        role, label, package
     }
-    class FhirExtension["fm:FhirExtension"] {
-        url
-        label
-        packageName
-        packageVersion
-    }
-    class ElementMapping["fm:ElementMapping"] {
-        path
+    class Product["product"] {
+        property
+        system
         value
-        valueType
-        annotationRef
+        display
     }
     class TextAnnotation["bpmn:TextAnnotation"]
     class GeneratedComment["fm:GeneratedComment"]
     class Annotation["mt:Annotation (other extension)"]
 
-    BpmnElement "1" --> "0..1" Mappings : extensionElements
-    Mappings "1" --> "*" Mapping : values
-    Mapping "1" --> "*" FhirExtension : extensions
-    Mapping "1" --> "*" ElementMapping : elements
-    ElementMapping ..> Annotation : annotationRef
+    BpmnElement "1" --> "0..1" ConceptMap : extensionElements
+    ConceptMap "1" --> "1..*" Group : each for one FHIR version
+    Group "1" --> "1..*" Target
+    Target "1" --> "*" Product : profile, FHIR extensions, element statements
+    Product ..> Annotation : elementSource
     TextAnnotation "1" --> "0..1" GeneratedComment : extensionElements
 ```
 
-The format is specified in
-[ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md).
+The table in [ADR-0009](../adr/0009-store-mappings-as-conceptmap.md) says where
+each statement is in the `ConceptMap`. In the API a mapping is plain data
+(`FhirMappingData`):
+
+| Field | In the `ConceptMap` |
+|---|---|
+| `id`, `resourceType` | `target.id`, `target.code` |
+| `fhirVersion` | `group.targetVersion` |
+| `role`, `label`, `packageName` with `packageVersion` | properties of the target |
+| `profile` | product `<Type>.meta.profile` |
+| `extensions[]` | product `<Type>.extension.url` each |
+| `elements[]`: `path`, `valueType`, `system`, `value`, `annotationRef` | product with the path as property each |
+
+## FHIR content in a BPMN file
+
+bpmn-moddle reads XML of a namespace without a descriptor as generic elements and
+writes it back: elements, attributes and text, with the two limits named in
+[ADR-0009](../adr/0009-store-mappings-as-conceptmap.md). The extension relies on this:
+
+- No descriptor is registered for the FHIR namespace.
+- A `ConceptMap` without the code system of the BPMN element types as source is
+  foreign and left alone.
+- In the extension's own `ConceptMap`, content it does not write is kept in every edit.
+- bpmn-js leaves generic elements behind when an element is copied, pasted or
+  changed into another type. `FhirMappingCopyModule` takes the mappings along; the
+  modules for the panel and the diagram include it.
 
 ## Undoable editing
 
 `MappingModeling` performs every edit as exactly one
-`modeling.updateModdleProperties` call. New arrays are assigned instead of
-mutating existing ones, because the command stack keeps the old arrays for
-undo. Removing the last mapping removes the empty `fm:Mappings` container and,
-if nothing else is left, the `bpmn:extensionElements`; foreign extension
-elements are never touched.
+`modeling.updateModdleProperties` call. It never mutates the `ConceptMap` in the
+model: a changed copy takes its place, and the command stack keeps the original
+for undo. Removing the last mapping removes the `ConceptMap` and, if nothing else
+is left, the `bpmn:extensionElements`; foreign extension elements are never
+touched.
 
 ## Configuration
 
@@ -64,14 +82,14 @@ for the default annotatable BPMN element types is documented in
 
 ## Single source of truth and derived views
 
-`fm:Mappings` is the only place where mapping meaning is stored. Three things
-are derived from it and never read back:
+The `ConceptMap` of a BPMN element is the only place where the meaning of its
+mappings is stored. Three things are derived from it and never read back:
 
 | Derived view | Persisted? | Rule |
 |---|---|---|
 | "FM" badge | no — SVG in the element graphics | Shown when an element has at least one mapping; not written to XML or BPMN-DI |
 | Generated comment | yes — `bpmn:TextAnnotation` + `bpmn:Association`, marked with `fm:GeneratedComment` | Regenerated from the mappings; removed completely, including BPMN-DI, when comments are hidden |
-| FHIR export | no — a separate document | One-way; generated comments are not exported as content |
+| FHIR export (`PlanDefinition` bundle, `ConceptMap` of the diagram) | no — a separate document | One-way; generated comments are not exported as content |
 
 Only the marker identifies a generated comment. Annotations without it, and
 comments marked by another extension (`mt:generatedComment`), are never changed.
@@ -97,19 +115,20 @@ helps to pick.
 
 ## FHIR versions
 
-Three independent version axes exist and must not be confused:
+Four independent version axes exist and must not be confused:
 
 | Axis | Example | Owner |
 |---|---|---|
 | Package version (SemVer) | `0.1.0` | Release Please (ADR-0001) |
-| Namespace / format version | `/v1` | Maintainer decision (ADR-0002) |
+| Version of the `fm:` namespace | `/v1` | Maintainer decision (ADR-0002) |
+| FHIR version of the stored `ConceptMap` | R4, always | Maintainer decision (ADR-0009) |
 | FHIR version and FHIR package version | `4.0.1`, `hl7.fhir.r4.core@4.0.1` | Configuration; pinned per mapping |
 
 Several FHIR versions can be active at the same time; R4 alone is the default. One
 function (`normalizeFhirVersion`) accepts `R4`, `4.0` and `4.0.1` alike. What is
 derived from packages is kept apart per release. A type that several active
 versions define is one search result with one definition per version. An element
-that is mapped for several versions has one `fm:mapping` per version
+that is mapped for several versions has one mapping per version
 ([ADR-0008](../adr/0008-several-fhir-versions-at-once.md)).
 
 The releases differ in the resource types, in their classification and in the

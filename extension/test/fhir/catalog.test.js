@@ -469,7 +469,6 @@ describe('toFhirMappingData', () => {
     const catalog = createFixtureCatalog({ config: { kinds: ['resource', 'profile'] } });
     expect(toFhirMappingData(await catalog.get(`${CORE}/Observation`))).toEqual({
       resourceType: 'Observation',
-      kind: 'resource',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',
@@ -478,7 +477,6 @@ describe('toFhirMappingData', () => {
     expect(toFhirMappingData(await catalog.get(`${CORE}/bp`))).toEqual({
       resourceType: 'Observation',
       profile: `${CORE}/bp`,
-      kind: 'profile',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',

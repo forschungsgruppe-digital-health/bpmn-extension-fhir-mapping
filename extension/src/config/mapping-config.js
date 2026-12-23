@@ -13,7 +13,7 @@
  * The list starts from the default annotation targets of
  * bpmn-extension-medical-terminology (tasks, sub-process, gateways, data
  * object and data store references, events, sequence flow), so that an element
- * that can carry `mt:` annotations can also carry `fm:` mappings. It adds
+ * that can carry `mt:` annotations can also carry FHIR mappings. It adds
  * types that are natural FHIR mapping targets and that bpmn-js renders as a
  * selectable diagram element:
  *

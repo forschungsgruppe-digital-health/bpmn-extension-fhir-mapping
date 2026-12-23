@@ -1,15 +1,16 @@
 /**
  * HL7 FHIR mapping targets for BPMN process models.
  *
- * This package is a bpmn.io extension. It adds an `fm:` namespace to the BPMN
- * model so that BPMN elements can be annotated with the FHIR resource types
- * and profiles they map to.
+ * This package is a bpmn.io extension. It annotates BPMN elements with the FHIR
+ * resource types and profiles they map to. The mappings of an element are
+ * stored in the BPMN file as a FHIR ConceptMap.
  *
  * The public surface of this entry point has three core layers, plus the most
  * used names of the FHIR catalog and the FHIR export:
  *
- * 1. **XML schema** — {@link fhirMappingModdle}, the moddle descriptor that
- *    makes bpmn-js read and write `fm:` data.
+ * 1. **XML schema** — {@link fhirMappingModdle}, the moddle descriptor of the
+ *    `fm:` namespace, which marks generated comments. The ConceptMap needs no
+ *    descriptor.
  * 2. **Model access** — {@link getMappings}, {@link addMapping},
  *    {@link updateMapping} and {@link removeMapping} read and edit the
  *    mappings of a BPMN element; edits are undoable.
@@ -40,7 +41,7 @@
  * The bpmn-moddle extension descriptor defining the `fm:` namespace.
  *
  * @categoryDescription Mappings
- * Reading and editing `fm:Mappings` on a BPMN element.
+ * Reading and editing the FHIR mappings of a BPMN element.
  *
  * @categoryDescription Configuration
  * Defaults (FHIR R4, annotatable BPMN element types) and user configuration.
@@ -89,19 +90,19 @@ import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'jso
  */
 
 /**
- * Plain-data form of one FHIR mapping target (`fm:Mapping`).
+ * One FHIR mapping of a BPMN element.
  *
  * @typedef {import('./core/types.js').FhirMappingData} FhirMappingData
  */
 
 /**
- * Plain-data form of a FHIR extension on a mapping (`fm:FhirExtension`).
+ * A FHIR extension that applies to the target of a mapping.
  *
  * @typedef {import('./core/types.js').FhirExtensionData} FhirExtensionData
  */
 
 /**
- * Plain-data form of an element-level statement (`fm:ElementMapping`).
+ * A statement about one element of the target of a mapping.
  *
  * @typedef {import('./core/types.js').ElementMappingData} ElementMappingData
  */
@@ -173,10 +174,12 @@ import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'jso
  */
 
 /**
- * bpmn-moddle extension descriptor defining the `fm:` XML namespace
- * (`fm:Mappings`, `fm:Mapping`, `fm:FhirExtension`, `fm:ElementMapping` and
- * `fm:GeneratedComment`). Register it under
- * `moddleExtensions: { fm: fhirMappingModdle }`.
+ * bpmn-moddle extension descriptor of the `fm:` XML namespace. Its only type,
+ * `fm:GeneratedComment`, marks the comments that the extension generates.
+ * Register it under `moddleExtensions: { fm: fhirMappingModdle }`.
+ *
+ * Do not register a descriptor for the FHIR namespace: the mappings are read
+ * and written as generic elements.
  *
  * @type {object}
  * @category XML schema
@@ -195,15 +198,13 @@ export const version = fhirMappingModdleJson.version;
 /** @category Mappings */
 export {
   FM_TYPES,
-  getMappingsContainer,
-  getMappingsContainers,
+  getConceptMaps,
   getMappings,
   getMapping,
   hasMappings,
   getUsedMappingIds,
   isValidMappingId,
-  createMappingId,
-  toMappingData
+  createMappingId
 } from './services/MappingHelper.js';
 
 /** @category Mappings */
@@ -212,6 +213,12 @@ export {
   updateMapping,
   removeMapping
 } from './services/MappingModeling.js';
+
+/** @category Mappings */
+export { FhirMappingCopyModule } from './concept-map/copy-module.js';
+
+/** @category Configuration */
+export { hasMappingRole } from './core/roles.js';
 
 /** @category Configuration */
 export {

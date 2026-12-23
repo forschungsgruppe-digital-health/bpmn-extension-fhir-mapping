@@ -28,7 +28,7 @@ body:
     attributes:
       label: Area
       options:
-        - Moddle descriptor / XML serialisation
+        - Stored mappings (ConceptMap) / moddle descriptor
         - XML schema (XSD)
         - Properties panel
         - Generated BPMN comments

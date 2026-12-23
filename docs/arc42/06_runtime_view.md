@@ -18,6 +18,7 @@ sequenceDiagram
     participant P as Properties panel group
     participant C as FhirCatalog
     participant MM as MappingModeling
+    participant CM as concept-map
     participant CS as bpmn-js command stack
     participant BO as Business object
 
@@ -27,9 +28,11 @@ sequenceDiagram
     M->>P: choose "Observation"
     P->>P: toFhirMappingData(release) for every chosen FHIR version
     P->>MM: addMapping(element, [data, …], { moddle, modeling })
-    MM->>MM: mint ids fm-map-n, create one fm:Mapping per item
+    MM->>MM: check the data, mint ids fm-map-n
+    MM->>CM: ConceptMap of the element (if any), mappings
+    CM-->>MM: new ConceptMap, or a changed copy
     MM->>CS: modeling.updateModdleProperties (one step)
-    CS->>BO: extensionElements gets fm:Mappings with the new values
+    CS->>BO: extensionElements gets the ConceptMap
     CS-->>P: elements.changed
     P-->>M: mapping listed
     M->>CS: undo
@@ -39,13 +42,17 @@ sequenceDiagram
 Points that hold:
 
 - `addMapping`, `updateMapping` and `removeMapping` each perform exactly one
-  `modeling.updateModdleProperties` call. New arrays are assigned; existing
-  ones are not mutated, because the command stack keeps them for undo. A list
-  of mappings is one step as well, and none is added when one is invalid.
-- Removing the last mapping removes the empty `fm:Mappings` container and, if
-  nothing else is left, the `bpmn:extensionElements`.
-- Extension elements of other namespaces on the same element are never
-  touched.
+  `modeling.updateModdleProperties` call. A `ConceptMap` in the model is never
+  mutated: the edit works on a copy that takes its place, and the command stack
+  keeps the original for undo. A list of mappings is one step as well, and none is
+  added when one is invalid.
+- Reading returns plain data that shares nothing with the model. After an edit,
+  data read before is out of date; its id still finds the mapping.
+- Removing the last mapping removes the `ConceptMap` and, if nothing else is left,
+  the `bpmn:extensionElements`.
+- Other extension elements are never touched, including a `ConceptMap` of another
+  tool. Content of the extension's own `ConceptMap` that it does not write is
+  copied along.
 - The chosen entry's FHIR version, package name and package version are stored
   in the mapping.
 
@@ -100,7 +107,7 @@ sequenceDiagram
     E->>C: getReleaseFacts(fhirVersion)
     C-->>E: facts of the core package, or FhirPackageError (missing-package)
     E->>W: walk processes, flow nodes, flows
-    W-->>E: elements with their fm:Mapping data (generated comments skipped)
+    W-->>E: elements with their mappings (generated comments skipped)
     E->>E: choose the mappings of the release
     E->>T: build PlanDefinition per process
     T->>T: sequence flow → relatedAction, gateways → selectionBehavior
@@ -118,13 +125,16 @@ the profile first and then of the resource type. Rules, warnings and limits:
 [`docs/export.md`](../export.md); target structure and non-goals:
 [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md).
 
+`exportConceptMap()` takes a shorter way. It collects the stored mappings of the
+diagram in one `ConceptMap` and needs neither the catalog nor a FHIR version.
+
 ## 6.4 Toggle generated comments
 
 1. The modeller switches comments on. For every element with mappings the
    diagram module creates a `bpmn:TextAnnotation` with an
    `<fm:generatedComment/>` marker and a `bpmn:Association`, through the
    command stack.
-2. When a mapping changes, the comment text is regenerated from the `fm:` data.
+2. When a mapping changes, the comment text is regenerated from the mappings.
    The text is never read back.
 3. The modeller switches comments off. Every marked annotation is removed with
    its association and its BPMN-DI. Annotations without the marker, and

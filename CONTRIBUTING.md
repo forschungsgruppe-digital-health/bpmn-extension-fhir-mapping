@@ -24,8 +24,8 @@ resolves as well.
 | Path | Purpose |
 |---|---|
 | `extension/` | Published `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package |
-| `extension/lint/bpmnlint-plugin-fhir-mapping/` | bpmnlint rules for `fm:` data (private workspace) |
-| `schema/` | XML Schema generated from the moddle descriptor |
+| `extension/lint/bpmnlint-plugin-fhir-mapping/` | bpmnlint rules for the stored mappings (private workspace) |
+| `schema/` | XML Schema of the `fm:` namespace, generated from the moddle descriptor |
 | `demo/` | Private bpmn-js integration demo; loads its FHIR packages from the registry when it opens |
 | `examples/valid/` | Synthetic BPMN fixtures that must pass |
 | `examples/invalid/` | Negative BPMN fixtures that must fail lint |
@@ -47,7 +47,7 @@ npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
-npm run check:fhir-xml      # validate examples/export and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify)
+npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of verify)
 npm run dev                 # demo modeler
@@ -163,16 +163,23 @@ documentation site has been promoted to `main` and deployed from there.
 
 ## Extension rules
 
-FHIR mapping data belongs only in `fm:` elements under
-`bpmn:extensionElements`. Do not change BPMN core structures, and do not store
-mapping meaning in BPMN-DI. Generated `bpmn:TextAnnotation` /
+The mappings of a BPMN element are stored only as a FHIR `ConceptMap` under its
+`bpmn:extensionElements`
+([ADR-0009](docs/adr/0009-store-mappings-as-conceptmap.md)). Do not change BPMN
+core structures, and do not store mapping meaning in BPMN-DI. Preserve every
+`ConceptMap` of another tool and, in ours, what this extension does not write. Do
+not register a moddle descriptor for the FHIR namespace. Generated `bpmn:TextAnnotation` /
 `bpmn:Association` comments carry an `fm:GeneratedComment` marker and are
 removed completely when hidden. Examples and tests must use clearly synthetic
 data.
 
-The moddle descriptor is `extension/src/moddle/fhir-mapping.json`. After
-changing it, run `npm run xsd:gen` and commit the regenerated schema, and keep
-`extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+`extension/src/concept-map/` is the only place that knows the form of the
+`ConceptMap`; everything else works with plain mapping data. When that data changes,
+keep `extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+
+The moddle descriptor `extension/src/moddle/fhir-mapping.json` describes the `fm:`
+namespace, which holds the marker of generated comments. After changing it, run
+`npm run xsd:gen` and `npm run docs:namespace` and commit the results.
 
 The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
 live in `extension/src/config/mapping-config.json`; consumers override them
@@ -190,6 +197,8 @@ data of `extension/src` or `extension/lint`; comments may name them.
 
 Ask a maintainer before you
 
+- change the form of the stored `ConceptMap` (breaking: existing diagrams lose
+  mappings),
 - rename or remove a moddle type or property, or change the `uri` or `prefix`
   (breaking: existing diagrams stop loading correctly),
 - add a runtime dependency to `extension/package.json`,

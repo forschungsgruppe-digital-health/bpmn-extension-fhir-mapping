@@ -18,23 +18,39 @@ status, a clinical code, a cost estimate, or — in this repository — the FHIR
 resource a task maps to. BPMN 2.0 plans for exactly
 this with an **extension mechanism**. Every BPMN element can carry a
 `<bpmn:extensionElements>` container, and inside it you may place **any
-well-formed XML in your own namespace**:
+well-formed XML in a namespace other than BPMN's own**. This is a task that is
+mapped to the FHIR resource `Observation`, from
+[`examples/valid/minimal-valid.bpmn`](../examples/valid/minimal-valid.bpmn):
 
 ```xml
 <bpmn:task id="Task_1" name="Record synthetic observation">
   <bpmn:extensionElements>
-    <fm:mappings>
-      <fm:mapping id="fm-map-1" resourceType="Observation" />
-    </fm:mappings>
+    <ConceptMap xmlns="http://hl7.org/fhir">
+      <status value="draft" />
+      <group>
+        <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+        <target value="http://hl7.org/fhir/resource-types" />
+        <element>
+          <code value="bpmn:Task" />
+          <target id="fm-map-1">
+            <code value="Observation" />
+            <equivalence value="relatedto" />
+          </target>
+        </element>
+      </group>
+    </ConceptMap>
   </bpmn:extensionElements>
 </bpmn:task>
 ```
 
+[Section 3](#3-what-is-stored-a-fhir-conceptmap) explains the content.
+
 Two rules make this safe:
 
-- **Your data lives in your own namespace** (`fm:`, bound to a URI you own) —
-  never under `bpmn:`. A tool that doesn't know your extension simply ignores
-  the foreign-namespace content and the rest of the diagram still works.
+- **The data has a namespace of its own**, never `bpmn:`. It can be a namespace you
+  define (here `fm:`, for the marker of generated comments) or one of a standard
+  you use (here FHIR, for the mappings). A tool that doesn't know your extension
+  simply ignores the content and the rest of the diagram still works.
 - **The standard XSD does not police your data.** The schema declares
   `extensionElements` with `processContents="lax"`, which tells an XML validator
   "validate this child only if you happen to have its schema; otherwise accept
@@ -81,7 +97,7 @@ BPMN element*; it may add data, never redefine the standard. The OMG publishes
 the XSDs but **no normative conformance test suite or CLI** that validates
 extension content: establishing that correctness is the extension author's job.
 In this repository that job is done by the **moddle round-trip** and the
-**bpmnlint plugin**, exactly as Section 3 describes.
+**bpmnlint plugin**, exactly as Section 4 describes.
 
 ---
 
@@ -95,17 +111,50 @@ all of them, but it helps to know the layers:
 | **[diagram-js](https://github.com/bpmn-io/diagram-js)** | foundation | Generic diagram rendering & interaction engine (shapes, canvas, events). BPMN-agnostic. | Installed with bpmn-js; relevant for the editor behaviour in `extension/src/`. |
 | **[bpmn-js](https://github.com/bpmn-io/bpmn-js)** | editor/viewer | The BPMN modeler/viewer built on diagram-js. Renders a `.bpmn` file as an editable diagram. | A `peerDependency`; your optional `extension/src/` modules plug into it via `additionalModules`. |
 | **[moddle](https://github.com/bpmn-io/moddle)** | meta-model | A library for describing a data model in JSON and mapping it to/from objects. The generic engine. | Indirect — the engine underneath bpmn-moddle. |
-| **[bpmn-moddle](https://github.com/bpmn-io/bpmn-moddle)** | meta-model (BPMN) | moddle pre-loaded with the BPMN 2.0 model. Reads BPMN XML into JS objects (`fromXML`) and writes them back (`toXML`). Accepts **extra descriptors** so it understands *your* namespace too. | `tools/moddle-roundtrip.mjs` registers your descriptor and round-trips every example. |
+| **[bpmn-moddle](https://github.com/bpmn-io/bpmn-moddle)** | meta-model (BPMN) | moddle pre-loaded with the BPMN 2.0 model. Reads BPMN XML into JS objects (`fromXML`) and writes them back (`toXML`). Accepts **extra descriptors** for further namespaces; XML of a namespace without a descriptor becomes generic elements. | `tools/moddle-roundtrip.mjs` registers your descriptor and round-trips every example. |
 | **[bpmnlint](https://github.com/bpmn-io/bpmnlint)** | linter | Rule engine that walks the parsed model and reports violations. Ships `recommended` rules; accepts custom **plugins** and **moddleExtensions**. | `extension/lint/bpmnlint-plugin-fhir-mapping/` + `.bpmnlintrc`. |
-| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | Peer deps; the properties-panel module under `extension/src/properties-panel/` will build on them (planned — a placeholder today). |
+| **[properties-panel](https://github.com/bpmn-io/properties-panel)** + **[bpmn-js-properties-panel](https://github.com/bpmn-io/bpmn-js-properties-panel)** | editor UI | The properties-panel framework (form entries) and its bpmn-js integration — where custom form controls for your data live. | Peer deps; the properties-panel module under `extension/src/properties-panel/` builds on them. |
 
 The key idea: **bpmn-moddle is the read/write layer, bpmn-js is the UI layer, and
-bpmnlint is the rules layer.** Your extension teaches each of them about your
-data — but only the read/write layer (the moddle descriptor) is mandatory.
+bpmnlint is the rules layer.** An extension can add to each of them.
 
 ---
 
-## 3. Two schemas, two scopes — XSD vs. the moddle descriptor
+## 3. What is stored: a FHIR ConceptMap
+
+**For readers who know BPMN.** FHIR is the HL7 standard for exchanging health data.
+Its building blocks are *resources*: an `Observation` is a measurement or finding, a
+`ServiceRequest` an order. A *profile* narrows a resource type for a use case, for
+example "an `Observation` for a laboratory result in this project". This extension
+records which resource type or profile a BPMN element is about.
+
+**For readers who know FHIR.** A BPMN element is a step, an event or a document in a
+process model. It describes what happens in general, not what happened to one
+patient. A mapping therefore names definitions and never holds patient data.
+
+A `ConceptMap` is FHIR's own way to say "this concept of one system relates to that
+concept of another". Here the first concept is the type of the BPMN element, for
+example `bpmn:UserTask`, and the second is the FHIR resource type:
+
+| You want to say | In the panel and the API | In the `ConceptMap` |
+|---|---|---|
+| This step is about an `Observation` | `resourceType` | `target.code` |
+| … of this profile | `profile` | a `product` with the property `Observation.meta.profile` |
+| … in FHIR R4 | `fhirVersion` | `group.targetVersion` |
+| The step creates it | `role: 'output'` | a property `role` of the target |
+| Its status is `final` | an element statement | a `product` with the property `Observation.status` |
+
+Each BPMN element has its own `ConceptMap`, inside the element. A mapping for another
+FHIR version is another group in the same `ConceptMap`.
+
+FHIR content stays readable for FHIR tools this way, and nobody has to learn a format
+of ours. The price is length: a full mapping is about 60 lines of XML. It is written by the
+editor, not by hand. The complete form and the reasons are in
+[ADR-0009](adr/0009-store-mappings-as-conceptmap.md).
+
+---
+
+## 4. Two schemas, two scopes — XSD vs. the moddle descriptor
 
 The single most common point of confusion is the relationship between the
 **BPMN20.xsd** and your **moddle descriptor**. They are both "schemas," but they
@@ -116,10 +165,17 @@ cover *different parts of the file*:
   your example diagrams are structurally valid BPMN. Because of
   `processContents="lax"`, it stops at the boundary of `extensionElements`.
 - **The moddle descriptor** (`extension/src/moddle/fhir-mapping.json`) is effectively
-  *the schema for your extension data*. It declares your namespace, prefix, and
-  the typed shape of each custom element (which attributes, which child
+  *the schema for the data in your own namespace*. It declares your namespace,
+  prefix, and the typed shape of each custom element (which attributes, which child
   elements, which are repeatable). bpmn-moddle uses it to parse and serialise
   your data; bpmnlint uses it to recognise your types.
+
+In this repository the descriptor holds a single type, the marker
+`fm:GeneratedComment`. The mappings are in the FHIR namespace, for which there is
+**no descriptor, on purpose**. bpmn-moddle keeps XML of an unknown namespace
+as generic elements. With a descriptor it would drop everything the
+descriptor does not declare, for example FHIR content of another tool. The shape of a
+`ConceptMap` is defined by FHIR and its XML Schema.
 
 So the two schemas are complementary, not competing:
 
@@ -127,10 +183,10 @@ So the two schemas are complementary, not competing:
 > data well-shaped?"** Neither one validates the other's territory. "XSD passed"
 > never means "the extension is valid."
 
-What about *semantic* constraints the moddle descriptor can't express — e.g.
-"every mapping **must** have an id and a target"? Shape is structural; "must" is a
-rule. Those go in the **bpmnlint plugin**. That is the whole reason the plugin
-exists.
+What about constraints neither of them can express — e.g. "every mapping **must**
+have an id and a target"? Those go in the **bpmnlint plugin**. That is the whole
+reason the plugin exists. Here it also checks that the `ConceptMap` has the form
+this extension reads.
 
 ### Optional: an extension XSD for XSD-native consumers
 
@@ -154,12 +210,12 @@ generated XSD together, using a small *driver schema* that imports both — the
 stock `BPMN20.xsd` is never modified. Because `extensionElements` is `lax`, the
 extension schema is consulted only when the validator actually holds it, so the
 runner includes a self-check that deliberately feeds a malformed element and
-fails if it sneaks through. Even then the XSD covers **structure only** — the
-semantic rules stay in the lint plugin.
+fails if it sneaks through. Even then the XSD covers **structure only**, and only
+that of the `fm:` namespace — the rules for the mappings stay in the lint plugin.
 
 ---
 
-## 4. How it all fits together at runtime
+## 5. How it all fits together at runtime
 
 When a `.bpmn` file is loaded, edited, and saved, the data flows like this — and
 each validation tool inspects a different stage:
@@ -179,9 +235,9 @@ flowchart LR
   LINT["bpmnlint + your plugin"] -. "checks your data's semantics" .-> OBJ
 ```
 
-- **bpmn-moddle** turns XML into objects and back. With your descriptor
-  registered, your `fm:` data survives the trip; without it, the data would
-  be dropped on save. The **round-trip tool** asserts exactly this.
+- **bpmn-moddle** turns XML into objects and back. Elements of the `fm:` namespace
+  become typed objects, the `ConceptMap` becomes generic elements. Both survive the
+  trip. The **round-trip tool** asserts exactly this.
 - **bpmn-js** (optional) lets a human render and edit those objects. Your
   `extension/src/` modules decide how your data is shown and changed.
 - **bpmnlint** runs your rules over the parsed objects to enforce semantics.
@@ -197,26 +253,24 @@ A consumer plugs your extension into a bpmn-js `Modeler` (or `Viewer`) through
 two separate slots, and the distinction *is* the mental model:
 
 - **`moddleExtensions: { fm: <descriptor> }`** — the **data layer**. Registers
-  your moddle descriptor so bpmn-moddle can read and write your `fm:` data.
-  **Required**: without it, your custom data is silently dropped the next time
-  the diagram is saved.
-- **`additionalModules: [ <module> ]`** — the **UI layer**. Injects your
-  optional bpmn-js modules from `extension/src/` (the properties-panel group, the
-  generated-comment module, …). **Optional**: it only changes the editing
-  experience; the data is valid and round-trips with or without it. One call,
-  `createDefaultFhirMappingModule()` from the `…/modeler` entry point, returns
-  all of them together with the default FHIR catalog.
+  your moddle descriptor so bpmn-moddle knows the types of your namespace. Here it
+  is needed to create and recognise generated comments. Do not register a
+  descriptor for the FHIR namespace.
+- **`additionalModules: [ <module> ]`** — the **behaviour and UI layer**. Injects
+  bpmn-js modules from `extension/src/` (the properties-panel group, the
+  generated-comment module, …). One call, `createDefaultFhirMappingModule()` from
+  the `…/modeler` entry point, returns all of them together with the default FHIR
+  catalog. An application that uses neither the panel nor the diagram module still
+  needs `FhirMappingCopyModule`: without it bpmn-js drops the mappings when a user
+  copies an element or changes its type.
 
-So the descriptor goes in one slot (so the data is *understood*) and the
-bpmn-js modules in the other (so the data is *editable*). The
-[`demo/`](../demo/) playground is a runnable instance of the diagram above: it
+The [`demo/`](../demo/) playground is a runnable instance of the diagram above: it
 constructs a `Modeler` with **both** slots wired to the real `extension/`
-artifacts. It shows the data layer (`fm:` data survives load and save) and the
-UI layer (XML → objects → panel and back), and adds the FHIR export.
+artifacts, and adds the FHIR export.
 
 ---
 
-## 5. Glossary
+## 6. Glossary
 
 | Term | Meaning |
 |------|---------|
@@ -226,22 +280,26 @@ UI layer (XML → objects → panel and back), and adds the FHIR export.
 | **bpmn-js** | The BPMN modeler/viewer — the thing that draws and edits the diagram. |
 | **moddle** | A library for defining a data model in JSON and binding it to objects. |
 | **bpmn-moddle** | moddle loaded with the BPMN model; reads/writes BPMN XML (`fromXML` / `toXML`) and accepts your extension descriptor. |
-| **moddle descriptor** | The JSON file (`extension/src/moddle/*.json`) that declares your namespace, prefix, and typed element shapes. The required core of an extension. |
-| **descriptor type** | One entry in the descriptor's `types` array — a custom element (e.g. `Mapping`) with its `properties`. |
+| **moddle descriptor** | The JSON file (`extension/src/moddle/*.json`) that declares your namespace, prefix, and typed element shapes. |
+| **generic element** | What bpmn-moddle makes of XML without a descriptor: a name, attributes, text and children. It is written back, except for the order of mixed text and elements. |
+| **descriptor type** | One entry in the descriptor's `types` array — a custom element (e.g. `GeneratedComment`) with its `properties`. |
 | **`superClass: ["Element"]`** | Marks a descriptor type as something that can live under `extensionElements`. |
 | **`isAttr` / `isMany` / `isBody`** | Property flags: XML attribute / repeatable child element / element text content. |
 | **bpmnlint** | The BPMN linter; runs `recommended` plus your plugin's rules over the parsed model. |
 | **lint plugin** | A package (`bpmnlint-plugin-*`) of custom rules enforcing semantics the descriptor and XSD cannot express. |
 | **`extensionElements`** | The standard BPMN container under any element that holds foreign-namespace custom data. |
-| **namespace / prefix / URI** | Your data lives in its own XML namespace, identified by a stable URI you own and referenced via a short prefix (here `fm`). |
+| **namespace / prefix / URI** | Extension data lives in an XML namespace other than BPMN's, identified by a stable URI. Here: `fm:` for the comment marker, `http://hl7.org/fhir` for the mappings. |
 | **`processContents="lax"`** | The XSD setting on `extensionElements` that makes a validator skip (rather than reject) content it has no schema for — why the XSD never checks your data. |
-| **round-trip** | Parsing XML to objects and serialising back; proves your data is understood and lossless. |
+| **round-trip** | Parsing XML to objects and serialising back; proves that nothing is lost. |
 | **XSD (BPMN20.xsd)** | The official XML Schema for the BPMN core; validates `bpmn:` structure only. |
 | **DI / `bpmndi` / `dc` / `di`** | Diagram Interchange — the standard namespaces that store shape positions and waypoints (the visual layout), separate from the semantic model. |
+| **FHIR** | HL7 Fast Healthcare Interoperability Resources; the standard for exchanging health data. R4, R4B and R5 are its releases. |
+| **resource type / profile** | A FHIR building block such as `Observation` / a definition that narrows it for a use case. The target of a mapping. |
+| **`ConceptMap`** | The FHIR resource that relates concepts of one system to concepts of another; the form in which mappings are stored. |
 
 ---
 
-## 6. Further reading
+## 7. Further reading
 
 **Building a bpmn.io extension — the canonical examples:**
 

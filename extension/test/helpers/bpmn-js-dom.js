@@ -1,3 +1,5 @@
+import { afterAll } from 'vitest';
+
 // jsdom implements neither CSS.escape nor SVG layout, both used by diagram-js.
 // Import this module before creating a bpmn-js modeler in a jsdom test.
 
@@ -36,8 +38,30 @@ if (!('transform' in SVGElement.prototype)) {
   });
 }
 
-export const FM_NS = 'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1';
+// The properties panel runs its effects up to 35 ms after it was rendered, also
+// when the test is over. They must not meet an environment without a DOM.
+afterAll(async () => {
+  for (const delay of [50, 10]) await new Promise(resolve => { setTimeout(resolve, delay); });
+});
+
 export const MT_NS = 'https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/ns/terminology/v1';
+
+/**
+ * Stored mappings as the FHIR XML of a BPMN file.
+ *
+ * @param {string} targets - The `target` elements, one per mapping.
+ * @param {string} [bpmnType] - Type of the BPMN element.
+ */
+export const conceptMapXml = (targets, bpmnType = 'bpmn:Task') => `
+  <ConceptMap xmlns="http://hl7.org/fhir">
+    <status value="draft" />
+    <group>
+      <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+      <target value="http://hl7.org/fhir/resource-types" />
+      <targetVersion value="4.0.1" />
+      <element><code value="${bpmnType}" />${targets}</element>
+    </group>
+  </ConceptMap>`;
 
 /** Synthetic diagram: start event, two tasks, end event, three sequence flows. */
 export const PROCESS_DIAGRAM = `<?xml version="1.0" encoding="UTF-8"?>

@@ -12,13 +12,17 @@
       <value value="https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"/>
     </telecom>
   </contact>
-  <description value="Id of the BPMN element, a data object or data store, that this data requirement was generated from."/>
+  <description value="Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap."/>
   <fhirVersion value="4.0.1"/>
   <kind value="complex-type"/>
   <abstract value="false"/>
   <context>
     <type value="element"/>
     <expression value="DataRequirement"/>
+  </context>
+  <context>
+    <type value="element"/>
+    <expression value="ConceptMap.group.element"/>
   </context>
   <type value="Extension"/>
   <baseDefinition value="http://hl7.org/fhir/StructureDefinition/Extension"/>
@@ -27,7 +31,7 @@
     <element id="Extension">
       <path value="Extension"/>
       <short value="BPMN element id"/>
-      <definition value="Id of the BPMN element, a data object or data store, that this data requirement was generated from."/>
+      <definition value="Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap."/>
       <min value="0"/>
       <max value="1"/>
     </element>

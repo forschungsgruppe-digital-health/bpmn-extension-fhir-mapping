@@ -76,7 +76,7 @@ export function renderNamespacePage(descriptor) {
   const lines = [
     '---',
     `title: "FHIR mapping namespace ${formatVersion}"`,
-    'description: "The stable XML namespace contract for FHIR mapping annotations in BPMN files."',
+    'description: "XML namespace of the elements this extension adds to BPMN files."',
     'editUrl: false',
     '---',
     '',
@@ -85,6 +85,11 @@ export function renderNamespacePage(descriptor) {
     '`tools/generate-namespace-docs.mjs`. CI rejects changes when the descriptor,',
     'generated XSD and this reference disagree.',
     ':::',
+    '',
+    'The FHIR mappings are **not** in this namespace. They are stored as a FHIR',
+    '`ConceptMap` in the namespace `http://hl7.org/fhir`; see',
+    '[ADR-0009](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/main/docs/adr/0009-store-mappings-as-conceptmap.md).',
+    'This namespace holds only what FHIR has no place for.',
     '',
     '## Identifier',
     '',
@@ -146,7 +151,7 @@ export function renderNamespacePage(descriptor) {
   lines.push('`https://forschungsgruppe-digital-health.github.io/<repository>/ns/<extension>/v<format-major>`.');
   lines.push('');
   lines.push('See [ADR-0002](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/main/docs/adr/0002-namespace-prefix-and-moddle-shape.md)');
-  lines.push('for the format decision and');
+  lines.push('for the decision on the namespace and');
   lines.push('[ADR-0004 of bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology/blob/main/docs/adr/0004-namespace-authority-and-versioning.md)');
   lines.push('for the namespace authority and versioning convention of the extension family.');
   lines.push('');

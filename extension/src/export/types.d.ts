@@ -28,7 +28,7 @@ export declare const EXPORT_EXTENSION_URLS: Readonly<{
   expressionLanguage: string;
 }>;
 
-/** Code system URI used for BPMN element types in the experimental ConceptMap. */
+/** Code system of the BPMN element types: the source of every ConceptMap, in the BPMN file and exported. */
 export declare const BPMN_ELEMENT_TYPE_SYSTEM: string;
 
 /** Rewrite a string into a valid FHIR id. */

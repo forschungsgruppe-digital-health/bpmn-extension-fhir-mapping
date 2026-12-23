@@ -9,11 +9,11 @@
 
 /**
  * Convert a catalog entry of kind `resource` or `profile` to the plain-data
- * form of an `fm:Mapping`, ready for `addMapping()`.
+ * form of a mapping, ready for `addMapping()`.
  *
  * @param {import('../core/types.js').FhirCatalogEntry} entry - Catalog entry of kind `resource` or `profile`.
  * @returns {FhirMappingData} Mapping data without an id: `resourceType`, for a
- *   profile also `profile`, plus `kind`, `fhirVersion`, package and `label`.
+ *   profile also `profile`, plus `fhirVersion`, package and `label`.
  * @throws {TypeError} When the entry is an extension; use `toFhirExtensionData()` for those.
  * @example
  * ```js
@@ -27,7 +27,7 @@ export function toFhirMappingData(entry) {
     throw new TypeError('toFhirMappingData expects a catalog entry of kind "resource" or "profile".');
   }
   /** @type {FhirMappingData} */
-  const data = { resourceType: entry.type, kind: entry.kind };
+  const data = { resourceType: entry.type };
   if (entry.kind === 'profile') data.profile = entry.url;
   if (entry.fhirVersion) data.fhirVersion = entry.fhirVersion;
   if (entry.package?.name) data.packageName = entry.package.name;
