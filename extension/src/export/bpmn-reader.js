@@ -128,7 +128,8 @@ export function walkBpmn(root, visit) {
   const containment = [
     'rootElements', 'flowElements', 'artifacts', 'participants', 'messageFlows', 'laneSets', 'lanes',
     'childLaneSet', 'dataInputAssociations', 'dataOutputAssociations', 'ioSpecification',
-    'dataInputs', 'dataOutputs', 'properties'
+    'dataInputs', 'dataOutputs', 'inputSets', 'outputSets', 'properties', 'dataState',
+    'eventDefinitions', 'loopCharacteristics', 'resources'
   ];
   const seen = new Set();
 

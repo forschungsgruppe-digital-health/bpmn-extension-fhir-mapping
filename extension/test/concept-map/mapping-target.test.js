@@ -84,6 +84,8 @@ describe('changeMappingData', () => {
     [{ elements: [{ path: "Observation.component.where(code='a:b').value" }] }, /":" other than before a slice name/],
     [{ elements: [{ path: 'Observation.component[0].code' }] }, /must not contain spaces, square brackets/],
     [{ elements: [{ path: '%resource.code' }] }, /"%", or/],
+    [{ elements: [{ path: 'Observation. ' }] }, /path "Observation\." must not end with a dot/],
+    [{ elements: [{ path: 'Observation.code.', valueType: 'Quantity', value: '1' }] }, /must not end with a dot/],
     [{ elements: [{ path, valueType: 'x)' }] }, /not the name of a FHIR data type/],
     [{ elements: [{ path, value: '1', system: 'https://example.invalid/cs|Version 1' }] }, /code system .* is not a valid URI/],
     [{ elements: [{ path, annotationRef: 'a b' }] }, /annotation id "a b" must not contain spaces/],

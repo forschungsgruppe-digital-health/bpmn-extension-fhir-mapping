@@ -35,7 +35,8 @@ import {
   EXPORT_EXTENSION_URLS,
   buildActivityDefinition,
   buildDataRequirement,
-  isFhirDateTime
+  isFhirDateTime,
+  reportRest
 } from './mapping-translation.js';
 import { createIdRegistry } from './ids.js';
 import { UNSUPPORTED_GATEWAYS, analyseScope } from './scope-analysis.js';
@@ -56,6 +57,15 @@ import { MAPPING_ROLES, isMappingRole } from '../core/roles.js';
  *   `ActivityDefinition` resources.
  * @property {Map<ModdleElement, object[]>} participantsByNode - Participants
  *   of the flow nodes, from the lanes.
+ * @property {Set<object[]>} usedParticipants - The lists of `participantsByNode`
+ *   that an action has got.
+ */
+
+/**
+ * @typedef {object} MappedLane - A lane that is mapped to a participant type.
+ * @property {ModdleElement} lane - `bpmn:Lane`.
+ * @property {object[]} participants - What its flow nodes get.
+ * @property {object[]} mappings - Its mappings to participant types.
  */
 
 const PLAN_DEFINITION_TYPE = Object.freeze({
@@ -71,27 +81,33 @@ function listTypes(types) {
 
 // ── lanes ────────────────────────────────────────────────
 
+/** What a warning calls a lane. */
+function laneName(lane) {
+  return clean(lane.name) || clean(lane.id) || '(no id)';
+}
+
 /**
  * Read one lane and its child lanes: participants of its flow nodes and, in
  * releases that have them, an actor.
  *
  * @param {ModdleElement} lane - `bpmn:Lane`.
  * @param {object[]} inherited - Participants of the enclosing lane.
- * @param {{ env: object, actionId: Function, actors: object[], participantsByNode: Map<ModdleElement, object[]> }} lanes
- *   Environment, id registry and the two collections the lanes are read into.
+ * @param {{ env: object, actionId: Function, actors: object[], participantsByNode: Map<ModdleElement, object[]>, mappedLanes: MappedLane[] }} lanes
+ *   Environment, id registry and the collections the lanes are read into.
  * @returns {void}
  */
 function readLane(lane, inherited, lanes) {
-  const { env, actionId, actors, participantsByNode } = lanes;
+  const { env, actionId, actors, participantsByNode, mappedLanes } = lanes;
   const { release, warn } = env;
   const name = clean(lane.name);
   const types = [];
+  const mappings = [];
   for (const mapping of env.mappingsOf(lane)) {
     const resolved = env.targetOf(mapping);
     const code = release.participantTypes.get(resolved.type);
     if (code) {
-      env.checkVersion(mapping, lane);
       types.push(code);
+      mappings.push(mapping);
     } else {
       warn({
         code: 'mapping-not-exported',
@@ -115,14 +131,15 @@ function readLane(lane, inherited, lanes) {
   } else {
     // A nested lane without a participant type of its own keeps the
     // participants of the enclosing lane.
-    const enclosing = inherited.length ? ' Its flow nodes get the participant of the enclosing lane.' : '';
+    const enclosing = inherited.length ? ' The participant of the enclosing lane applies instead.' : '';
     warn({
       code: 'lane-not-exported',
       elementId: lane.id,
-      message: `Lane "${name || lane.id}" is not exported: in FHIR ${release.release} action.participant requires a type.${enclosing} Map the lane to ${listTypes(release.participantTypes.keys())}, or export as R5.`
+      message: `Lane "${laneName(lane)}" is not exported: in FHIR ${release.release} action.participant requires a type.${enclosing} Map the lane to ${listTypes(release.participantTypes.keys())}, or export as R5.`
     });
     participants = inherited;
   }
+  if (mappings.length) mappedLanes.push({ lane, participants, mappings });
 
   // The innermost lane that lists a flow node decides; child lanes are read
   // after their parent and overwrite its entry.
@@ -137,15 +154,47 @@ function readLane(lane, inherited, lanes) {
  *
  * @param {ModdleElement} process - `bpmn:Process`.
  * @param {{ env: object, actionId: Function }} context - Environment and id registry.
- * @returns {{ actors: object[], participantsByNode: Map<ModdleElement, object[]> }}
- *   `PlanDefinition.actor` and the participants of every flow node a lane lists.
+ * @returns {{ actors: object[], participantsByNode: Map<ModdleElement, object[]>, mappedLanes: MappedLane[] }}
+ *   `PlanDefinition.actor`, the participants of every flow node a lane lists, and
+ *   the lanes with a participant type.
  */
 function readLanes(process, { env, actionId }) {
-  const lanes = { env, actionId, actors: [], participantsByNode: new Map() };
+  const lanes = { env, actionId, actors: [], participantsByNode: new Map(), mappedLanes: [] };
   for (const laneSet of process.laneSets || []) {
     for (const lane of laneSet.lanes || []) readLane(lane, [], lanes);
   }
-  return { actors: lanes.actors, participantsByNode: lanes.participantsByNode };
+  return { actors: lanes.actors, participantsByNode: lanes.participantsByNode, mappedLanes: lanes.mappedLanes };
+}
+
+/**
+ * Report what of the mapped lanes is not exported. Where a lane is no actor it
+ * exists only as the participant of actions, so this is known when they are built.
+ *
+ * @param {MappedLane[]} mappedLanes - Lanes with a participant type.
+ * @param {PlanContext} ctx - Shared state, after the actions are built.
+ * @returns {void}
+ */
+function reportLanes(mappedLanes, { env, usedParticipants }) {
+  const { release, targetOf, checkVersion, warn } = env;
+  for (const { lane, participants, mappings } of mappedLanes) {
+    if (!release.hasActors && !usedParticipants.has(participants)) {
+      warn({
+        code: 'lane-not-exported',
+        elementId: lane.id,
+        message: `Lane "${laneName(lane)}" and its mappings (${mappings.map(({ id }) => id || 'no id').join(', ')}) are not exported: in FHIR ${release.release} a lane is the participant of its actions, and no action gets its participant. The lane has no element that is exported as an action with participants, or another lane, such as a nested one, lists its elements as well.`
+      });
+      continue;
+    }
+    for (const mapping of mappings) {
+      checkVersion(mapping, lane);
+      reportRest(mapping, {
+        subject: `Lane mapping ${mapping.id || '(no id)'}`,
+        written: `the participant type "${release.participantTypes.get(targetOf(mapping).type)}" is exported`,
+        elementId: lane.id,
+        warn
+      });
+    }
+  }
 }
 
 // ── shared helpers ───────────────────────────────────────
@@ -327,17 +376,14 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
     const isInput = readsResource(node, mapping, `${label} (${type})`, warn);
 
     if (!isInput && pattern === 'definition') {
-      const canonical = (mapping.elements || [])
-        .filter(element => element.path === `${type}.url`)
-        .map(element => clean(element.value))
-        .find(Boolean);
+      const reference = (mapping.elements || []).find(({ path, value }) => path === `${type}.url` && clean(value));
       if (!release.definitionTargets.includes(type)) {
         warn({
           code: 'definition-not-referenceable',
           elementId: node.id,
           message: `Mapping ${label}: action.definitionCanonical of FHIR ${release.release} cannot reference a ${type}; the target is exported as an output requirement.`
         });
-      } else if (!canonical) {
+      } else if (!reference) {
         warn({
           code: 'definition-without-canonical',
           elementId: node.id,
@@ -350,7 +396,21 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
           message: `Mapping ${label}: the action already has a definition; ${type} is exported as an output requirement.`
         });
       } else {
+        const canonical = clean(reference.value);
         action.definitionCanonical = canonical;
+        reportRest({
+          ...mapping,
+          elements: mapping.elements.flatMap(element => {
+            const { path, value, annotationRef, system } = element;
+            if (path !== reference.path || clean(value) !== canonical) return [element];
+            return annotationRef || system ? [{ path, annotationRef, system }] : [];
+          })
+        }, {
+          subject: `Mapping ${label}`,
+          written: 'the canonical URL is exported (action.definitionCanonical)',
+          elementId: node.id,
+          warn
+        });
         continue;
       }
     }
@@ -436,7 +496,7 @@ function applyDataAssociations(node, action, env) {
 // ── one flow node → one action ───────────────────────────
 
 function buildNodeAction(node, isGroup, ctx) {
-  const { env, participantsByNode } = ctx;
+  const { env, participantsByNode, usedParticipants } = ctx;
   const { release, warn } = env;
   const action = newAction(node, ctx);
   action.description = getDocumentation(node);
@@ -529,8 +589,10 @@ function buildNodeAction(node, isGroup, ctx) {
     }
   }
 
-  if (!is(node, 'bpmn:Gateway')) {
-    action.participant.push(...(participantsByNode.get(node) || []).map(entry => structuredClone(entry)));
+  const participants = participantsByNode.get(node);
+  if (participants && !is(node, 'bpmn:Gateway')) {
+    usedParticipants.add(participants);
+    action.participant.push(...participants.map(entry => structuredClone(entry)));
   }
   applyMappings(node, action, ctx);
   applyDataAssociations(node, action, env);
@@ -698,6 +760,12 @@ function profilesOf(process, env) {
       if (env.targetOf(mapping).type === 'PlanDefinition' && mapping.profile) {
         env.checkVersion(mapping, process);
         profile.push(mapping.profile);
+        reportRest({ ...mapping, profile: undefined }, {
+          subject: `Process mapping ${mapping.id || '(no id)'}`,
+          written: 'the profile is exported (meta.profile)',
+          elementId: process.id,
+          warn: env.warn
+        });
       } else {
         env.warn({
           code: 'mapping-not-exported',
@@ -724,11 +792,12 @@ export function buildPlanDefinition(process, env) {
   const activityDefinitions = [];
   const id = env.resourceId('PlanDefinition', env.sourceId(process));
 
-  const { actors, participantsByNode } = readLanes(process, { env, actionId });
+  const { actors, participantsByNode, mappedLanes } = readLanes(process, { env, actionId });
   /** @type {PlanContext} */
-  const ctx = { env, process, actionId, activityDefinitions, participantsByNode };
+  const ctx = { env, process, actionId, activityDefinitions, participantsByNode, usedParticipants: new Set() };
 
   const action = buildScope(process, ctx);
+  reportLanes(mappedLanes, ctx);
   const profile = profilesOf(process, env);
 
   const planDefinition = {

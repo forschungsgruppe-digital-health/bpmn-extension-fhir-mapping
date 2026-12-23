@@ -90,7 +90,8 @@ because the order of the mappings is kept: read all of them. Each mapping has it
   written as in FHIRPath: `Observation.value.ofType(Quantity)`. In the API it is `valueType`.
 - A path is a URI in FHIR R4. It has no spaces, square brackets or bare `%`, and a colon only
   before the name of a slice (`Observation.component:systolic`). An index (`Patient.name[0]`) or
-  a URL in the path (`extension('https://…')`) is not possible.
+  a URL in the path (`extension('https://…')`) is not possible. It names an element, so it does
+  not end with a dot.
 - A statement without a value says so with the extension `data-absent-reason`, because FHIR
   requires a value.
 - A statement can refer to a terminology annotation of the same BPMN element with the

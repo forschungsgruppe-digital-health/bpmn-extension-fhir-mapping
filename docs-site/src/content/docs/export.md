@@ -17,8 +17,10 @@ Try it in the [demo](/demo/): **Export FHIR XML** shows the warnings and the XML
 
 :::caution[One-way and lossy by design]
 A `PlanDefinition` is a tree of actions with ordering constraints, not a graph. Some BPMN
-constructs have no counterpart. The export reports each of them as a warning and never drops
-one silently. Nothing is read back from an exported file; the
+constructs have no counterpart, and some resources have no place for everything a mapping says.
+The export reports this as warnings; what it leaves out without one is
+[listed in the repository](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/export.md#not-exported-without-warning).
+Nothing is read back from an exported file; the
 [mappings in the BPMN file](/schema/) stay the only source.
 :::
 
@@ -138,8 +140,9 @@ warning names the BPMN element it is about. Examples:
 | `boundary-path-unconditional` | Action that is reached only through a boundary event: exported as an ordinary action |
 | `expression-language-not-exported` | Language of a condition expression that is not a media type |
 | `message-flow-not-exported` | Collaboration content without counterpart |
-| `lane-not-exported` | Lane that cannot be a participant in R4 / R4B |
+| `lane-not-exported` | Lane that cannot be a participant in R4 / R4B, or whose participant no action gets |
 | `mapping-not-exported` | Mapping on an element the export has no rule for |
+| `mapping-partly-exported` | Mapping of which only the canonical URL, the participant type or the profile is exported; the message lists the rest |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
 | `value-type-ambiguous` | Value of an element with a choice of types, without a stated type: exported as a plain code or text |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
@@ -149,7 +152,8 @@ warning names the BPMN element it is about. Examples:
 | `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
 
 Diagram interchange, text annotations (including [generated comments](/diagram/)) and data
-objects without mappings are not exported and not reported.
+objects without mappings are not exported and not reported. The same holds for the package of a
+mapping and the display texts of its FHIR extensions.
 
 ## ConceptMap (experimental)
 
