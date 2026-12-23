@@ -89,6 +89,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci --legacy-peer-deps
 
       - name: Ensure xmllint is available (for XSD validation)
@@ -116,12 +117,14 @@ jobs:
       - name: Verify (packages + versions + conformance + tests)
         run: npm run verify
 
-      # Blocking gate: no high/critical CVEs in *production* (shipped)
-      # dependencies. The published package has no runtime dependencies, so
-      # this covers the private demo's dependency tree. Dev-only advisories
-      # are tracked separately and do not block here.
-      - name: Dependency audit (production deps)
-        run: npm audit --omit=dev --audit-level=high
+      # Blocking gate: no high or critical advisory in any dependency of the
+      # root lockfile, development dependencies included. The result depends
+      # on the advisory database of the day and not only on the change, so it
+      # is not part of `npm run verify`. It runs after a failed verify as
+      # well, so that one run reports both.
+      - name: Dependency audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --audit-level=high
 
   # One check for the whole workflow: green only if every job above succeeded.
   # `always()` keeps this job from being skipped when one of them failed.

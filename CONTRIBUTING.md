@@ -231,6 +231,43 @@ the version and the changelog:
 | `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major release (minor while the version is below 1.0.0) |
 | `docs:`, `chore:`, `test:`, `refactor:`, `ci:` | no release on their own |
 
+## Dependency updates and pinned actions
+
+Dependabot opens weekly pull requests into `dev` for the root lockfile, the
+lockfile of `docs-site/` and the actions of the workflows
+(`.github/dependabot.yml`). Their titles start with `chore(deps…):` or
+`ci(deps):`, which cause no release. Review them like any other pull request; an
+update that leaves a peer range of `extension/package.json` needs a decision
+about that range.
+
+Change a dependency by hand with `npm install --legacy-peer-deps <package>@<range>`
+and commit `package.json` and `package-lock.json` together. Use npm 11 (it comes
+with Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the
+`libc` fields that npm 11 writes into the lockfile.
+
+After `npm run verify`, CI runs `npm audit --audit-level=high` for the root
+lockfile, development dependencies included. It can fail without a change in the
+repository, when a new advisory is published. Fix that with an update in a pull
+request of its own, not by lowering the level.
+
+Every action is pinned to a full commit SHA, with the release it belongs to in a
+comment:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+```
+
+`extension/test/tools/action-pins.test.js` fails on an action that is not pinned
+like this, or that is pinned to two different commits. To change one by hand,
+look up the commit of the full release tag and update every use of the action:
+
+```bash
+gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
+```
+
+A checkout sets `persist-credentials: false`, and a workflow has
+`permissions: contents: read`; a job that needs more states it itself.
+
 ## Releases and publishing
 
 The published package is
