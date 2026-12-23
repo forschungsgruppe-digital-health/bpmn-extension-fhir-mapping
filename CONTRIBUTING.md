@@ -67,7 +67,9 @@ not download FHIR packages. The demo does so in the browser when it is opened.
 ## Documentation site and GitHub Pages
 
 The documentation site lives in `docs-site/` (Astro + Starlight). It is not an
-npm workspace and has its own lockfile.
+npm workspace and has its own lockfile. Its build needs Node.js 22.23.4 or
+later; Astro stops on an older version. If the Docker preview stops for that
+reason, renew its base image with `docker compose build --pull`.
 
 ```bash
 npm run docs:install        # once: install the site's dependencies

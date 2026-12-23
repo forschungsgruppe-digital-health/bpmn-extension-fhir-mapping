@@ -112,6 +112,8 @@ link-checked:
 bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site
 ```
 
+The site build needs Node.js 22.23.4 or later; Astro stops on an older version.
+
 ### Local preview in Docker
 
 The same tree can be built and served in a container, without Node.js on the host:
