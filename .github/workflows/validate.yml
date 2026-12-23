@@ -5,10 +5,16 @@ on:
     branches: [dev, main]
   # No base-branch filter: stacked pull requests (base = another feature
   # branch) are validated too. `edited` covers retargeting a stacked pull
-  # request to dev after its parent merged; the job-level condition below
-  # keeps title/description edits from starting a run.
+  # request to dev after its parent merged. It also fires for an edit of the
+  # title or the description, and the jobs run then as well: GitHub counts a
+  # skipped job as a passed check, so a job that skipped such an edit would
+  # replace a failed result of the same commit. Give no job here an `if` that
+  # can skip it.
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  # For other workflows that need the full check before they go on. The call
+  # needs no secrets; its checks are named `<calling job> / <job>`.
+  workflow_call:
   # Release Please opens its pull request with GITHUB_TOKEN, and events caused
   # by that token start no workflows. release-please.yml therefore dispatches
   # this workflow on the release branch; maintainers can also run it by hand.
@@ -17,10 +23,18 @@ on:
 permissions:
   contents: read
 
+# A newer event of the same pull request cancels the older run. Every other
+# run gets a group of its own (the run id), so each commit on dev and main
+# keeps its result. In a called run the github context is the caller's, so it
+# gets a group of its own too and never waits for or cancels its caller.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The ruleset on main requires checks of this workflow by name. Rename a job
+# only together with it.
 jobs:
   build-and-test:
-    # Skip `edited` events that did not change the base branch.
-    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -28,10 +42,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes with git, so the token does not stay on disk, where
+          # an install script or a test could read it.
+          persist-credentials: false
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -57,19 +75,21 @@ jobs:
 
   conformance:
     name: BPMN conformance & conventions
-    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci --legacy-peer-deps
 
       - name: Ensure xmllint is available (for XSD validation)
@@ -97,9 +117,30 @@ jobs:
       - name: Verify (packages + versions + conformance + tests)
         run: npm run verify
 
-      # Blocking gate: no high/critical CVEs in *production* (shipped)
-      # dependencies. The published package has no runtime dependencies, so
-      # this covers the private demo's dependency tree. Dev-only advisories
-      # are tracked separately and do not block here.
-      - name: Dependency audit (production deps)
-        run: npm audit --omit=dev --audit-level=high
+      # Blocking gate: no high or critical advisory in any dependency of the
+      # root lockfile, development dependencies included. The result depends
+      # on the advisory database of the day and not only on the change, so it
+      # is not part of `npm run verify`. It runs after a failed verify as
+      # well, so that one run reports both.
+      - name: Dependency audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --audit-level=high
+
+  # One check for the whole workflow: green only if every job above succeeded.
+  # `always()` keeps this job from being skipped when one of them failed.
+  validate:
+    needs: [build-and-test, conformance]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # Checks out nothing and calls no API: it only reads the results.
+    permissions: {}
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::Not every job of this workflow succeeded; see the results above."
+            exit 1
+          fi

@@ -11,15 +11,16 @@
  *
  *     <!-- expect-lint: fhir-mapping/mapping-requires-id -->
  *
- * The fixture then has to be rejected by that rule; being rejected for some
- * other reason (an import warning, a core BPMN rule) does not count. A fixture
- * without the annotation fails the gate. Fixtures are discovered recursively,
- * like the `lint:invalid` glob.
+ * The fixture then has to be rejected by that rule and by nothing else: a
+ * second problem (another rule, a warning, an import warning) fails the gate,
+ * because the fixture would keep failing lint after its own rule stopped
+ * firing. A fixture without the annotation fails the gate as well. Fixtures are
+ * discovered recursively, like the `lint:invalid` glob.
  *
  * Usage: node tools/check-invalid-fixtures.mjs [fixture-dir]
- * Exit:  0 = every invalid fixture is rejected by its named rule(s), 1 = a
- *        fixture passed lint, was rejected for another reason or lacks the
- *        annotation (or there are no fixtures / bpmnlint is missing).
+ * Exit:  0 = every invalid fixture is rejected by exactly its named rule(s),
+ *        1 = a fixture passed lint, has another problem or lacks the annotation
+ *        (or there are no fixtures / bpmnlint is missing).
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -39,6 +40,19 @@ export function expectedRules(xml) {
 /** Rule names bpmnlint reported as errors. */
 export function reportedRules(output) {
   return [...new Set([...output.matchAll(/\berror\s+.*?\s{2,}(\S+)\s*$/gm)].map((m) => m[1]))];
+}
+
+/**
+ * Problems in the output of bpmnlint, errors and warnings, that none of the
+ * given rules reported. An import warning names no rule, so it is always among
+ * them.
+ */
+export function otherProblems(output, rules) {
+  return output.split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /(?:^|\s{2})(?:error|warning)\s{2}/.test(line))
+    .filter((line) => !rules.some((rule) => line.endsWith(`  ${rule}`)))
+    .map((line) => line.replace(/\s{2,}/g, '  '));
 }
 
 /**
@@ -68,6 +82,14 @@ export function judgeFixture({ xml, status, output }) {
       ok: false,
       rules,
       reason: `was rejected, but not by ${missing.join(', ')} (got: ${rules.join(', ') || 'none'})`
+    };
+  }
+  const others = otherProblems(output, expected);
+  if (others.length) {
+    return {
+      ok: false,
+      rules,
+      reason: `has a problem besides ${expected.join(', ')}: ${others.join('; ')}`
     };
   }
   return { ok: true, rules };
@@ -127,7 +149,7 @@ function main(fixtureDir) {
     console.error(`\ncheck-invalid-fixtures: ${failures} fixture(s) were not rejected as intended.`);
     return 1;
   }
-  console.log(`check-invalid-fixtures: all ${files.length} invalid fixture(s) are rejected.`);
+  console.log(`check-invalid-fixtures: all ${files.length} invalid fixture(s) are rejected by exactly their rule.`);
   return 0;
 }
 

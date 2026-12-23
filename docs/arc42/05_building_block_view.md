@@ -167,7 +167,7 @@ services of their own, so the diagram module keeps its two services.
 |---|---|
 | `bpmn-files.mjs` | The file set of the conformance checks: the default set, or the `.bpmn` files named on the command line; a named file that does not exist fails the check. Used by `lint-bpmn.mjs`, `moddle-roundtrip.mjs`, `validate-xsd-ext.mjs` and `validate-xsd.sh` |
 | `lib/is-main.mjs` | The one "run only when executed as the main module" guard of the tools; compares real paths, so a tool also runs in a checkout reached through a symbolic link |
-| `lint-bpmn.mjs`, `check-invalid-fixtures.mjs` | Lint the valid fixtures; make sure each negative fixture fails |
+| `lint-bpmn.mjs`, `check-invalid-fixtures.mjs` | Lint the valid fixtures; make sure each negative fixture is rejected by exactly the rule it names |
 | `moddle-roundtrip.mjs` | Mappings and comment markers survive load and save, alongside foreign extension data |
 | `moddle-to-xsd.mjs`, `validate-xsd-ext.mjs`, `validate-xsd.sh` | Generate the XSD of the `fm:` marker, guard it against drift, validate fixtures |
 | `check-namespace-consistency.mjs` | One namespace across descriptor, schema, fixtures and documents |

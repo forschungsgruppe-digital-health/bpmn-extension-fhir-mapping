@@ -14,6 +14,13 @@ name: publish
 # `-suffix`) are published under the `rc` dist-tag, everything else under `latest`.
 # This publish is idempotent: an already-published version is skipped, so re-runs
 # and multiple release events do not fail.
+#
+# Two jobs, so that the token that can publish is never in a job that runs code
+# of the repository or of its dependencies:
+#   - `pack`     checks the release tag, installs, verifies and packs with
+#                read-only rights,
+#   - `publish`  checks out nothing, installs nothing and hands the tarball of
+#                `pack` to npm.
 on:
   release:
     types: [published]
@@ -42,26 +49,30 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write # publish to GitHub Packages
 
 jobs:
-  publish:
+  pack:
     # Manual runs are intentionally limited to the trusted main branch and
     # remain available there for targeted recovery. A call from
     # release-please.yml runs under that workflow's `push` event on main.
     if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      package: ${{ steps.pack.outputs.package }}
+      dist-tag: ${{ steps.pack.outputs.dist-tag }}
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          registry-url: https://npm.pkg.github.com
-          # Package-name scope == owning org, as GitHub Packages requires.
-          scope: "@forschungsgruppe-digital-health"
 
       - run: npm ci --legacy-peer-deps
 
@@ -82,30 +93,88 @@ jobs:
           npm run check:versions -- --tag "$RELEASE_TAG"
           npm run verify
 
-      # Publish each workspace. Raw-src publish (no build step). Already-published
-      # versions return a conflict and are skipped; any other failure fails the job.
-      - name: Publish packages to GitHub Packages
+      # Raw-src package (no build step). The checksum travels as a job output,
+      # not in the artifact, so `publish` can tell that it got this very file.
+      - name: Pack the extension
+        id: pack
+        run: |
+          dir="$RUNNER_TEMP/package"
+          mkdir -p "$dir"
+          npm pack --workspace=extension --ignore-scripts --pack-destination "$dir"
+          file=$(basename "$dir"/*.tgz)
+          sha256=$(sha256sum "$dir/$file" | cut -d ' ' -f 1)
+          name=$(node -p 'require("./extension/package.json").name')
+          version=$(node -p 'require("./extension/package.json").version')
+          dist_tag=latest
+          if [[ "$version" == *-* ]]; then dist_tag=rc; fi
+          {
+            echo "file=$file"
+            echo "sha256=$sha256"
+            echo "package=$name@$version"
+            echo "dist-tag=$dist_tag"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  # Never add a checkout, an install or a script of the repository here.
+  # extension/test/tools/publish-workflow.test.js lists the steps, actions and
+  # npm commands of this job and fails on any other.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # publish to GitHub Packages
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          # Package-name scope == owning org, as GitHub Packages requires.
+          scope: "@forschungsgruppe-digital-health"
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+
+      - name: Check that the tarball is the one that was packed
+        env:
+          TARBALL: ${{ runner.temp }}/package/${{ needs.pack.outputs.file }}
+          SHA256: ${{ needs.pack.outputs.sha256 }}
+        run: |
+          actual=$(sha256sum "$TARBALL" | cut -d ' ' -f 1)
+          if [ -z "$SHA256" ] || [ "$actual" != "$SHA256" ]; then
+            echo "::error::the downloaded tarball is not the one the pack job wrote"
+            exit 1
+          fi
+
+      # Already-published versions return a conflict and are skipped; any other
+      # failure fails the job.
+      - name: Publish the tarball to GitHub Packages
         env:
           # Prefer an explicit PAT for package publishing (write:packages), because
           # org/package ACLs may block publishing with GITHUB_TOKEN.
           NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          TARBALL: ${{ runner.temp }}/package/${{ needs.pack.outputs.file }}
+          PACKAGE: ${{ needs.pack.outputs.package }}
+          DIST_TAG: ${{ needs.pack.outputs.dist-tag }}
         run: |
-          for pkg in extension; do
-            version=$(node -p 'require("./extension/package.json").version')
-            tag=latest
-            if [[ "$version" == *-* ]]; then tag=rc; fi
-            echo "::group::publish @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"
-            if npm publish --workspace="$pkg" --tag="$tag" 2>publish-err.log; then
-              echo "published $pkg"
-            elif grep -qiE "cannot publish over|already exists|EPUBLISHCONFLICT|409|conflict" publish-err.log; then
-              echo "skip $pkg — this version is already published"
-            else
-              cat publish-err.log
-              if grep -qiE "permission_denied: write_package|403 Forbidden" publish-err.log; then
-                echo "::error::missing package publish permission; configure GH_PACKAGES_TOKEN or PACKAGES_TOKEN with write:packages"
-              fi
-              echo "::error::publish failed for $pkg"
-              exit 1
+          log="$RUNNER_TEMP/publish-err.log"
+          if npm publish "$TARBALL" --tag="$DIST_TAG" --ignore-scripts 2>"$log"; then
+            echo "published $PACKAGE ($DIST_TAG)"
+          elif grep -qiE "cannot publish over|already exists|EPUBLISHCONFLICT|409|conflict" "$log"; then
+            echo "skip $PACKAGE — this version is already published"
+          else
+            cat "$log"
+            if grep -qiE "permission_denied: write_package|403 Forbidden" "$log"; then
+              echo "::error::missing package publish permission; configure GH_PACKAGES_TOKEN or PACKAGES_TOKEN with write:packages"
             fi
-            echo "::endgroup::"
-          done
+            echo "::error::publish failed for $PACKAGE"
+            exit 1
+          fi

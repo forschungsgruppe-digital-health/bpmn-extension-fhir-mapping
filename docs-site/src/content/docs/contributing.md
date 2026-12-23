@@ -40,7 +40,7 @@ staged file types; pre-push: `npm run verify`).
 | Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
 | Version consistency | `check:versions` | one version across all release artefacts |
 | BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN rules and those for the mappings |
-| Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` still fails |
+| Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` is rejected by exactly the rule it names |
 | Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
 | Schema drift | `xsd:gen:check` | the committed XSD of the `fm:` namespace matches the descriptor |
 | Schema validation | `xsd:ext` | fixtures are valid against BPMN core plus the extension XSD |
@@ -112,6 +112,8 @@ link-checked:
 bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site
 ```
 
+The site build needs Node.js 22.23.4 or later; Astro stops on an older version.
+
 ### Local preview in Docker
 
 The same tree can be built and served in a container, without Node.js on the host:
@@ -178,7 +180,8 @@ What a maintainer has to enable once is listed in
 ## Releases
 
 Release Please maintains the release pull request on `main`, tags releases as
-`fhir-mapping-v<version>` and writes the changelog; `publish.yml` publishes the package to
+`fhir-mapping-v<version>` and writes the changelog. It starts only after the full `validate`
+workflow has passed on the pushed commit. `publish.yml` publishes the package to
 GitHub Packages when the GitHub Release is published. Never edit a version by hand and never
 publish manually.
 

@@ -2,14 +2,18 @@
   "name": "bpmn-extension-fhir-mapping",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
 
-  // Install xmllint (for the xsd / xsd:ext checks) and all workspace deps.
+  // Install xmllint (for the xsd / xsd:ext checks) and all workspace deps,
+  // exactly as locked in package-lock.json (the same command CI uses).
   // The `demo` workspace pulls in bpmn-js + properties-panel + vite, so the
   // modeler is ready to run after the container is created.
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm install --legacy-peer-deps --no-audit --no-fund",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm ci --legacy-peer-deps --no-audit --no-fund",
 
-  // Bring the modeler up automatically (idempotent: skip if already running).
-  // --host exposes it on 0.0.0.0 so the forwarded port works in Codespaces.
-  "postAttachCommand": "pgrep -f 'vite' >/dev/null 2>&1 || (nohup npm --prefix demo run dev -- --host --port 5173 >/tmp/vite-demo.log 2>&1 &)",
+  // Bring the modeler up automatically. Idempotent: start-demo.sh skips the
+  // start if something already answers on 127.0.0.1:5173. The server binds
+  // loopback only (--host 127.0.0.1, not 0.0.0.0); forwardPorts tunnels to the
+  // container's loopback, so the forwarded port works locally and in Codespaces.
+  // Log: /tmp/vite-demo.log
+  "postAttachCommand": "sh .devcontainer/start-demo.sh",
 
   "forwardPorts": [5173],
   "portsAttributes": {

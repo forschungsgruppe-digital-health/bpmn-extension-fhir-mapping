@@ -18,8 +18,9 @@ Run `npm run verify` before proposing a commit or pull request
   of `tools/check-fhir-resource-names.mjs` (ADR-0007)
 - `npm run check:conformance` — BPMN linting of `examples/valid/` and the
   demo's own examples (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
-  `examples/invalid/` must each fail lint (`check:invalid`), moddle roundtrip of
-  the extension data (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
+  `examples/invalid/` must each be rejected by exactly the rule they name
+  (`check:invalid`), moddle roundtrip of the extension data
+  (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
   validation against BPMN core plus the extension XSD (`xsd:ext`),
   informational BPMN-core XSD validation (`check:xsd`), generated
   documentation pages and the published FHIR resources are current
@@ -149,3 +150,7 @@ through pull requests into `dev` (stacked pull requests are welcome); releases
 are promoted with a separate `dev` to `main` pull request. Release Please turns
 the commits on `main` into a release PR, and the publish workflow publishes on
 release. See `CONTRIBUTING.md`.
+
+Pin every GitHub Action to a full commit SHA with its release in a comment, and
+never edit `.template.json` by hand. `CONTRIBUTING.md` describes both, as well as
+dependency updates and how to take over later changes of the template.
