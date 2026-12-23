@@ -6,7 +6,7 @@ const { isUriReference } = require('../lib/vocabulary');
  * it there is nothing its value could apply to. FHIR stores a path as a URI,
  * which has no spaces, square brackets or bare "%", and here a colon only before
  * the name of a slice; an element with a choice of types has its name without
- * `[x]`.
+ * `[x]`. A path that ends with a dot, such as `Observation.`, names no element.
  */
 module.exports = function () {
   function check(node, reporter) {
@@ -23,6 +23,11 @@ module.exports = function () {
           reporter.report(
             node.id,
             `The element path "${property}" of ${describe(target)} must not contain spaces, square brackets, "%", or ":" other than before a slice name`
+          );
+        } else if (property.replace(/\.ofType\([\w.]+\)$/, '').endsWith('.')) {
+          reporter.report(
+            node.id,
+            `The element path "${property}" of ${describe(target)} must not end with a dot: it names no element`
           );
         }
       });

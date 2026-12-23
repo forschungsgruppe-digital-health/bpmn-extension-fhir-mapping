@@ -217,7 +217,7 @@ the `ConceptMap` of this extension, not at those of other tools:
 | `mapping-requires-target` | every mapping has a resource type or a profile, no more than one profile, and the code system of its group fits the FHIR version |
 | `mapping-requires-id` | every mapping has a valid `id`, unique among the mappings of its BPMN element |
 | `mapping-role-known` | a role is `in` or `out`, and only activities and events have one |
-| `element-mapping-requires-path` | every statement about an element has a path, without `[x]`, spaces, square brackets or `%`, and with a colon only before the name of a slice |
+| `element-mapping-requires-path` | every statement about an element has a path, without `[x]`, spaces, square brackets or `%`, with a colon only before the name of a slice, and with no dot at the end |
 | `fhir-extension-requires-url` | every FHIR extension of a mapping has a URL without spaces and is listed once, and a package is stated for one of them |
 
 The plugin is a private workspace of the repository

@@ -178,6 +178,9 @@ function assertStatement({ path, system, value, valueType, annotationRef }, type
   if (!isUriReference(path)) {
     throw new TypeError(`The element path "${path}" must not contain spaces, square brackets, "%", or ":" other than before a slice name.`);
   }
+  if (path.endsWith('.')) {
+    throw new TypeError(`The element path "${path}" must not end with a dot: it names no element.`);
+  }
   if (valueType && !DATA_TYPE.test(valueType)) {
     throw new TypeError(`"${valueType}" is not the name of a FHIR data type.`);
   }

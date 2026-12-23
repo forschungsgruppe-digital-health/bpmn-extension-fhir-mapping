@@ -84,7 +84,7 @@
  * @property {string} path - FHIR element path, for example `Observation.code`.
  *   An element with a choice of types has its name without `[x]`: `Observation.value`.
  *   Spaces, square brackets and `%` are not possible, and a colon only before the name
- *   of a slice: it has no index and no URL.
+ *   of a slice: it has no index and no URL. It does not end with a dot.
  * @property {string} [system] - Code system of `value`, for an element that holds a coding.
  * @property {string} [value] - Fixed value, as text.
  * @property {string} [valueType] - FHIR data type of the value. Needed only for an

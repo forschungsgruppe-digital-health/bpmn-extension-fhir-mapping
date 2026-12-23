@@ -535,6 +535,8 @@ describe('element-mapping-requires-path', () => {
       product('Patient.name[0].family', 'x'),
       product("Patient.extension('https://example.invalid/e').value", 'x'),
       product('Observation.value[x]', '1'),
+      product('Observation.', '1'),
+      product('Observation.code..ofType(Quantity)', '1'),
       product('Observation.status', 'final')
     ].join('') }))))).toEqual([
       'An element mapping of FHIR mapping "fm-map-1" requires a FHIR element path ("property")',
@@ -543,7 +545,9 @@ describe('element-mapping-requires-path', () => {
       'The element path "Patient.name[0].family" of FHIR mapping "fm-map-1" must not contain spaces, square brackets, "%", or ":" other than before a slice name',
       `The element path "Patient.extension('https://example.invalid/e').value" of FHIR mapping "fm-map-1" must not contain spaces, square brackets, "%", or ":" other than before a slice name`,
       'The element path "Observation.value[x]" of FHIR mapping "fm-map-1" must not contain "[x]"; '
-        + 'add ".ofType(<data type>)" to state the type'
+        + 'add ".ofType(<data type>)" to state the type',
+      'The element path "Observation." of FHIR mapping "fm-map-1" must not end with a dot: it names no element',
+      'The element path "Observation.code..ofType(Quantity)" of FHIR mapping "fm-map-1" must not end with a dot: it names no element'
     ]);
   });
 });
