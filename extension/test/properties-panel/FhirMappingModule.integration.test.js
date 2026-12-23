@@ -16,7 +16,7 @@ import FhirMappingPropertiesPanelModule, {
 import FhirMappingDiagramModule, { isGeneratedComment } from '../../src/diagram/index.js';
 import { DEFAULT_MAPPING_CONFIG } from '../../src/config/mapping-config.js';
 import { getMappings } from '../../src/services/MappingHelper.js';
-import fhirMappingModdle from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
+import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
 import { createStubCatalog } from '../helpers/stub-catalog.js';
 
 let modeler;
@@ -33,7 +33,7 @@ async function createModeler(modules, { withPanel = true } = {}) {
       ...(withPanel ? [ BpmnPropertiesPanelModule, BpmnPropertiesProviderModule ] : []),
       ...modules
     ],
-    moddleExtensions: { fm: fhirMappingModdle }
+    moddleExtensions: { fm: FhirMappingModdleDescriptor }
   });
   await modeler.importXML(PROCESS_DIAGRAM);
   return modeler;

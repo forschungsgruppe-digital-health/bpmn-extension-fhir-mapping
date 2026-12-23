@@ -440,8 +440,8 @@ export interface FhirMappingVisibilityService {
 
 // ─── Exports of src/index.js ────────────────────────────────
 
-/** The `fm:` moddle descriptor. Register as `moddleExtensions: { fm: fhirMappingModdle }`. */
-export declare const fhirMappingModdle: ModdleDescriptor;
+/** The `fm:` moddle descriptor. Register as `moddleExtensions: { fm: FhirMappingModdleDescriptor }`. */
+export declare const FhirMappingModdleDescriptor: ModdleDescriptor;
 
 /** Package version. */
 export declare const version: string;

@@ -103,7 +103,7 @@ MappingCopyBehavior.$inject = [ 'eventBus', 'moddle' ];
  * ```js
  * new BpmnModeler({
  *   additionalModules: [ FhirMappingCopyModule ],
- *   moddleExtensions: { fm: fhirMappingModdle }
+ *   moddleExtensions: { fm: FhirMappingModdleDescriptor }
  * });
  * ```
  * @category Mappings

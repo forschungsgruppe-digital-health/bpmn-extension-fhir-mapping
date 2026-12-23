@@ -88,8 +88,8 @@
         "collapsed": true,
         "items": [
           {
-            "label": "fhirMappingModdle",
-            "link": "/api/variables/fhirmappingmoddle/"
+            "label": "FhirMappingModdleDescriptor",
+            "link": "/api/variables/fhirmappingmoddledescriptor/"
           },
           {
             "label": "version",

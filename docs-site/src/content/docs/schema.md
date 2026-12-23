@@ -155,9 +155,9 @@ need it; see [Getting started](/getting-started/#compose-the-parts-yourself).
 ```js
 import { BpmnModdle } from 'bpmn-moddle';
 import { getMappings } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
-import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle' with { type: 'json' };
+import FhirMappingModdleDescriptor from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle' with { type: 'json' };
 
-const moddle = new BpmnModdle({ fm: fhirMappingModdle });
+const moddle = new BpmnModdle({ fm: FhirMappingModdleDescriptor });
 const { elementsById } = await moddle.fromXML(xml);
 getMappings(elementsById.Task_1); // [{ id: 'fm-map-1', resourceType: 'Observation', … }]
 ```

@@ -75,7 +75,7 @@ in the repository. All codes in it are synthetic.
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import {
   createDefaultFhirMappingModule,
-  fhirMappingModdle
+  FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import { TerminologyModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-medical-terminology';
 
@@ -85,7 +85,7 @@ const modeler = new BpmnModeler({
     /* properties panel modules, the modules of the terminology extension, */
     createDefaultFhirMappingModule()
   ],
-  moddleExtensions: { fm: fhirMappingModdle, mt: TerminologyModdleDescriptor }
+  moddleExtensions: { fm: FhirMappingModdleDescriptor, mt: TerminologyModdleDescriptor }
 });
 ```
 

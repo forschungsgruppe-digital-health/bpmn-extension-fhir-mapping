@@ -21,7 +21,7 @@
 
 import { createFhirCatalog } from '../fhir/catalog.js';
 import { createIndexedDbPackageCache } from '../fhir/package-cache.js';
-import fhirMappingModdleJson from '../moddle/fhir-mapping.json' with { type: 'json' };
+import fhirMappingModdleDescriptorJson from '../moddle/fhir-mapping.json' with { type: 'json' };
 import { createFhirMappingModule } from '../services/FhirMappingServices.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
@@ -95,7 +95,7 @@ function assertPlainObject(value, name) {
  * its own catalog. The active FHIR versions decide what the search offers;
  * mappings already in the diagram keep the version they were created with.
  *
- * Register the moddle descriptor next to it: `moddleExtensions: { fm: fhirMappingModdle }`.
+ * Register the moddle descriptor next to it: `moddleExtensions: { fm: FhirMappingModdleDescriptor }`.
  *
  * @param {FhirMappingConfigOverrides | FhirMappingConfig} [config] - Mapping
  *   configuration: overrides or a configuration from `createMappingConfig()`.
@@ -108,7 +108,7 @@ function assertPlainObject(value, name) {
  * import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
  * import {
  *   createDefaultFhirMappingModule,
- *   fhirMappingModdle
+ *   FhirMappingModdleDescriptor
  * } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
  * import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
  *
@@ -120,7 +120,7 @@ function assertPlainObject(value, name) {
  *     BpmnPropertiesProviderModule,
  *     createDefaultFhirMappingModule({ kinds: ['resource', 'profile', 'extension'] })
  *   ],
- *   moddleExtensions: { fm: fhirMappingModdle }
+ *   moddleExtensions: { fm: FhirMappingModdleDescriptor }
  * });
  *
  * // later: offer FHIR R5 as well
@@ -164,4 +164,4 @@ export function createDefaultFhirMappingModule(config = {}, options = {}) {
  * @type {object}
  * @category XML schema
  */
-export const fhirMappingModdle = fhirMappingModdleJson;
+export const FhirMappingModdleDescriptor = fhirMappingModdleDescriptorJson;

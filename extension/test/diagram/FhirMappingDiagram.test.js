@@ -13,7 +13,7 @@ import FhirMappingDiagramModule, {
 import { getCanonicalShortName, getFhirVersionName, getMappedVersionNames } from '../../src/diagram/generated-comment.js';
 import { addMapping, removeMapping, updateMapping } from '../../src/services/MappingModeling.js';
 import { getMappings } from '../../src/services/MappingHelper.js';
-import fhirMappingModdle from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
+import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
 import medicalTerminologyModdle from '../fixtures/medical-terminology.moddle.json' with { type: 'json' };
 
 const BADGE_RADIUS = 12;
@@ -26,7 +26,7 @@ async function createModeler({ modules = [ FhirMappingDiagramModule ], xml = PRO
   modeler = new Diagram({
     container,
     additionalModules: modules,
-    moddleExtensions: { fm: fhirMappingModdle, mt: medicalTerminologyModdle }
+    moddleExtensions: { fm: FhirMappingModdleDescriptor, mt: medicalTerminologyModdle }
   });
   await modeler.importXML(xml);
   return modeler;

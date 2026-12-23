@@ -29,7 +29,7 @@ import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
 import {
   createDefaultFhirMappingModule,
-  fhirMappingModdle
+  FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
@@ -41,7 +41,7 @@ const modeler = new BpmnModeler({
     BpmnPropertiesProviderModule,
     createDefaultFhirMappingModule()
   ],
-  moddleExtensions: { fm: fhirMappingModdle }
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
 
 // Other FHIR versions at runtime, the default first; the open panel follows.
@@ -123,7 +123,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 
 | Group | Names |
 |---|---|
-| `fm:` namespace | `fhirMappingModdle`, `version`, `FM_TYPES` |
+| `fm:` namespace | `FhirMappingModdleDescriptor`, `version`, `FM_TYPES` |
 | Reading | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `getUsedMappingIds`, `hasMappingRole` |
 | Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId`, `FhirMappingCopyModule` |
 | Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
@@ -135,7 +135,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | Import | Content |
 |---|---|
 | `.` | Moddle descriptor, mapping helpers, configuration, and the most used names of `./fhir` and `./export`. Loads in plain Node.js |
-| `./modeler` | Composition root: `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`. Needs a bundler |
+| `./modeler` | Composition root: `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`. Needs a bundler |
 | `./moddle` | Raw JSON moddle descriptor |
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |

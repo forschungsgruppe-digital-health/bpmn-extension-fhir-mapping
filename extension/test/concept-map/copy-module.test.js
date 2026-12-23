@@ -2,7 +2,7 @@
 import '../helpers/bpmn-js-dom.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import Modeler from 'bpmn-js/lib/Modeler.js';
-import { FhirMappingCopyModule, addMapping, fhirMappingModdle, getMappings } from '../../src/index.js';
+import { FhirMappingCopyModule, addMapping, FhirMappingModdleDescriptor, getMappings } from '../../src/index.js';
 import { PROCESS_DIAGRAM, conceptMapXml } from '../helpers/bpmn-js-dom.js';
 
 const FOREIGN = `<bpmn:extensionElements>
@@ -16,7 +16,7 @@ async function open({ modules = [FhirMappingCopyModule], xml = PROCESS_DIAGRAM }
   modeler?.destroy();
   const container = document.body.appendChild(document.createElement('div'));
   modeler = new Modeler({
-    container, additionalModules: modules, moddleExtensions: { fm: fhirMappingModdle }
+    container, additionalModules: modules, moddleExtensions: { fm: FhirMappingModdleDescriptor }
   });
   await modeler.importXML(xml);
   const element = modeler.get('elementRegistry').get('A');
@@ -87,7 +87,7 @@ describe('FhirMappingCopyModule', () => {
     const comment = '<comment value="of another tool"/>';
     const xml = PROCESS_DIAGRAM.replace('<bpmn:task id="A" name="Synthetic task A" />', `<bpmn:task id="A" name="Synthetic task A"><bpmn:extensionElements>
       ${conceptMapXml(`<target id="fm-map-1"><code value="Observation"/><equivalence value="wider"/>${comment}</target>`)}
-      <fm:generatedComment xmlns:fm="${fhirMappingModdle.uri}" />
+      <fm:generatedComment xmlns:fm="${FhirMappingModdleDescriptor.uri}" />
     </bpmn:extensionElements></bpmn:task>`);
     const { element, saveConceptMap } = await open({ xml });
     const stored = await saveConceptMap();

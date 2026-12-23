@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BpmnModdle } from 'bpmn-moddle';
-import fhirMappingModdle from '../../src/moddle/fhir-mapping.json';
+import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json';
 import medicalTerminologyModdle from '../fixtures/medical-terminology.moddle.json';
 import { createCommandStack } from './command-stack.js';
 
-export const FM_NS = fhirMappingModdle.uri;
+export const FM_NS = FhirMappingModdleDescriptor.uri;
 export const MT_NS = medicalTerminologyModdle.uri;
 
 /** A moddle that knows `fm:` only, or `fm:` and `mt:`. */
 export function createModdle({ withTerminology = false } = {}) {
   return new BpmnModdle(
-    withTerminology ? { fm: fhirMappingModdle, mt: medicalTerminologyModdle } : { fm: fhirMappingModdle }
+    withTerminology ? { fm: FhirMappingModdleDescriptor, mt: medicalTerminologyModdle } : { fm: FhirMappingModdleDescriptor }
   );
 }
 

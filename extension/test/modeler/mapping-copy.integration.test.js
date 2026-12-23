@@ -10,7 +10,7 @@ import { BpmnPropertiesPanelModule } from 'bpmn-js-properties-panel';
 import FhirMappingDiagramModule from '../../src/diagram/index.js';
 import FhirMappingPropertiesPanelModule from '../../src/properties-panel/index.js';
 import { getMappings } from '../../src/services/MappingHelper.js';
-import fhirMappingModdle from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
+import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
 import medicalTerminologyModdle from '../fixtures/medical-terminology.moddle.json' with { type: 'json' };
 
 const MODULES = {
@@ -44,7 +44,7 @@ async function open(modules, extensionXml) {
   const modeler = new BpmnModeler({
     container: document.body.appendChild(document.createElement('div')),
     additionalModules: modules,
-    moddleExtensions: { fm: fhirMappingModdle, mt: medicalTerminologyModdle }
+    moddleExtensions: { fm: FhirMappingModdleDescriptor, mt: medicalTerminologyModdle }
   });
   modelers.push(modeler);
   await modeler.importXML(PROCESS_DIAGRAM

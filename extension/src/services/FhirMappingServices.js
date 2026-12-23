@@ -205,7 +205,7 @@ export function createFhirMappingServices({ catalog: supplied, createCatalog, co
  * ```js
  * import BpmnModeler from 'bpmn-js/lib/Modeler';
  * import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
- * import { fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+ * import { FhirMappingModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  * import { createFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
  *
  * const modeler = new BpmnModeler({
@@ -216,7 +216,7 @@ export function createFhirMappingServices({ catalog: supplied, createCatalog, co
  *     BpmnPropertiesProviderModule,
  *     createFhirMappingModule({ catalog })
  *   ],
- *   moddleExtensions: { fm: fhirMappingModdle }
+ *   moddleExtensions: { fm: FhirMappingModdleDescriptor }
  * });
  * ```
  * @category Services
