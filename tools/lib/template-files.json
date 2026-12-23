@@ -1,0 +1,26 @@
+{
+  "maintained": [
+    ".agents",
+    ".claude",
+    ".devcontainer",
+    ".gitattributes",
+    ".github",
+    ".gitignore",
+    ".npmrc",
+    ".nvmrc",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    "demo",
+    "docs",
+    "extension/README.md",
+    "release-please-config.json",
+    "skills",
+    "tools"
+  ],
+  "notRenamed": [
+    "docs/using-the-template.md",
+    "tools/check-package-conventions.mjs",
+    "tools/test/check-package-conventions.test.mjs"
+  ]
+}

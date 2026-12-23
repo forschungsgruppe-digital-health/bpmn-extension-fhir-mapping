@@ -150,3 +150,7 @@ through pull requests into `dev` (stacked pull requests are welcome); releases
 are promoted with a separate `dev` to `main` pull request. Release Please turns
 the commits on `main` into a release PR, and the publish workflow publishes on
 release. See `CONTRIBUTING.md`.
+
+Pin every GitHub Action to a full commit SHA with its release in a comment, and
+never edit `.template.json` by hand. `CONTRIBUTING.md` describes both, as well as
+dependency updates and how to take over later changes of the template.

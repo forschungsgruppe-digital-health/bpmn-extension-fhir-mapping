@@ -55,6 +55,8 @@
     "preview:docker:down": "docker compose down",
     "verify": "npm run check:packages && npm run check:versions && npm run check:fhir-names && npm run check:conformance && npm test",
     "validate": "npm run verify",
+    "template:status": "node tools/template-status.mjs",
+    "template:update": "node tools/template-update.mjs",
     "hooks:install": "node tools/setup-hooks.mjs",
     "prepare": "node tools/setup-hooks.mjs"
   },

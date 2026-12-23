@@ -270,6 +270,39 @@ gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
 A checkout sets `persist-credentials: false`, and a workflow has
 `permissions: contents: read`; a job that needs more states it itself.
 
+## Later changes of the template
+
+This repository was created from
+[bpmn-extension-template](https://github.com/forschungsgruppe-digital-health/bpmn-extension-template)
+and has moved on in its own way since. `.template.json` records the commit of the
+template up to which its changes have been reviewed here. Two commands compare
+the two; both need the network:
+
+```bash
+npm run template:status     # what the template has changed since; changes nothing
+npm run template:update     # merge that on a new branch, without committing
+```
+
+The workflow `template-status.yml` runs the first one every week and keeps one
+issue about it. Close the issue when the changes do not fit: it stays closed until
+the template changes again.
+
+1. Read the report. For each entry decide whether it is needed here, already
+   solved in another way, or not applicable.
+2. Run `npm run template:update` on an up-to-date `dev` without uncommitted
+   changes, and undo what is not needed. For a few files it is easier to take
+   them by hand; `npm run template:update -- --record` then records that
+   everything up to now has been reviewed.
+3. Run `npm run verify` and open a pull request into `dev` that includes
+   `.template.json`. Do not edit that file by hand.
+
+The commands (`tools/template-*.mjs`) and the files of `tools/lib/` they use are
+unchanged copies; change them in the template, not here. Their messages name
+`docs/using-the-template.md`, a page of the template. With `-- --settings`,
+`template:status` also compares the settings on GitHub with those the template
+recommends; it lists merge commits as a difference, which this repository uses on
+purpose (see *Releases and publishing*).
+
 ## Releases and publishing
 
 The published package is
