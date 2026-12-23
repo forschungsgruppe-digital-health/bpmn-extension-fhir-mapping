@@ -174,7 +174,7 @@ export function PackagesEntry(props) {
     }[pkg.status];
     return h('li', { key: `${pkg.name}@${pkg.version}`, class: `fm-packages__item fm-packages__item--${pkg.status}` },
       h('code', null, `${pkg.name}@${pkg.version}`),
-      pkg.fhirVersion && h('span', { class: 'fm-chip fm-chip--static' }, getFhirVersionName(pkg.fhirVersion)),
+      pkg.fhirVersion && h('span', { class: 'fm-tag' }, getFhirVersionName(pkg.fhirVersion)),
       h('span', { class: 'fm-packages__note' },
         [ note, inactive && translate('version not active') ].filter(Boolean).join(', ')
       )
@@ -199,11 +199,11 @@ export function PackagesEntry(props) {
     }
     return h('div', { class: 'fm-filter-row fm-versions' },
       h('span', { class: 'fm-filter-row__label' }, label),
-      (active.length ? active : config.fhirVersions).map(fhirVersion =>
-        h('span', { class: 'fm-chip fm-chip--static', title: translate('FHIR {version}', { version: fhirVersion }) },
+      h('div', { class: 'fm-chips' }, (active.length ? active : config.fhirVersions).map(fhirVersion =>
+        h('span', { class: 'fm-tag', title: translate('FHIR {version}', { version: fhirVersion }) },
           getFhirVersionName(fhirVersion)
         )
-      )
+      ))
     );
   }
 
@@ -213,7 +213,7 @@ export function PackagesEntry(props) {
       translate('No FHIR catalog is configured; mappings cannot be searched.')
     ),
     catalog && h(Fragment, null,
-      h('div', { class: 'bio-properties-panel-label', id: `${id}-list-label` }, translate('FHIR packages')),
+      h('div', { class: 'fm-section__title', id: `${id}-list-label` }, translate('FHIR packages')),
       packages.length > 0
         ? h('ul', { class: 'fm-packages__list', 'aria-labelledby': `${id}-list-label` }, packages.map(renderPackage))
         : h('div', { class: 'fm-hint' }, translate('No FHIR package is loaded.')),

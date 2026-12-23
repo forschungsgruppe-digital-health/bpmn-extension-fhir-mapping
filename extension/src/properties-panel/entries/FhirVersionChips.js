@@ -16,7 +16,7 @@ export function FhirVersionChips({ id, label, versions, onToggle }) {
 
   return h('div', { class: 'fm-filter-row fm-versions', role: 'group', 'aria-labelledby': id },
     h('span', { class: 'fm-filter-row__label', id }, label),
-    versions.map(({ fhirVersion, on, title }) => {
+    h('div', { class: 'fm-chips' }, versions.map(({ fhirVersion, on, title }) => {
       const locked = on && isLast;
       return h('button', {
         key: fhirVersion,
@@ -27,6 +27,6 @@ export function FhirVersionChips({ id, label, versions, onToggle }) {
         title,
         onClick: () => { if (!locked) onToggle(fhirVersion); }
       }, getFhirVersionName(fhirVersion));
-    })
+    }))
   );
 }

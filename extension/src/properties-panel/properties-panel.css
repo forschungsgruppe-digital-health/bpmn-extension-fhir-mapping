@@ -4,12 +4,16 @@
  * All selectors are scoped under `.fhir-mapping` and use the `fm-` class
  * prefix. Colours come from the custom properties of
  * @bpmn-io/properties-panel, so the group follows the host theme.
+ *
+ * Text has the three sizes of the host: small for all text and buttons, base
+ * for input fields, smallest for tags and chips. Set no other size here.
  */
 
 .fhir-mapping {
   --fm-text: var(--text-base-color, inherit);
   --fm-muted: var(--description-color, currentColor);
   --fm-border: var(--input-border-color, currentColor);
+  --fm-divider: var(--group-bottom-border-color, var(--input-border-color, currentColor));
   --fm-surface: var(--group-background-color, transparent);
   --fm-hover-surface: var(--dropdown-item-hover-background-color, rgba(0, 0, 0, 0.06));
   --fm-focus-surface: var(--input-focus-background-color, rgba(0, 0, 0, 0.04));
@@ -17,10 +21,31 @@
   --fm-focus-border: var(--input-focus-border-color, var(--link-color, currentColor));
   --fm-warning: #8a6500;
   --fm-warning-surface: #fff3cd;
+  --fm-size-text: var(--text-size-small, 13px);
+  --fm-size-input: var(--text-size-base, 14px);
+  --fm-size-tag: var(--text-size-smallest, 12px);
 
-  padding: 2px 12px 6px;
+  /* The left and right edge of the entries in the groups of the host. */
+  padding: 2px 32px 6px 12px;
   color: var(--fm-text);
+  /* Package names, URLs and paths have no spaces, and the panel cuts off what sticks out. */
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The host sets the size and line height on every element of the panel
+ * (`.bio-properties-panel *`), so a size set on a container does not reach its
+ * children. Inside the group both are inherited again.
+ */
+.fhir-mapping,
+.bio-properties-panel .fhir-mapping {
+  font-size: var(--fm-size-text);
   line-height: 1.4;
+}
+
+.bio-properties-panel .fhir-mapping * {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .fhir-mapping,
@@ -54,6 +79,8 @@
 
 .fhir-mapping .bio-properties-panel-input {
   width: 100%;
+  font-size: var(--fm-size-input);
+  line-height: var(--text-line-height, 21px);
 }
 
 .fhir-mapping .bio-properties-panel-error {
@@ -71,20 +98,18 @@
 .fhir-mapping .fm-code {
   color: var(--fm-accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
 }
 
+/* A tag tells something and has corners; a chip is a button and is round. */
 .fhir-mapping .fm-tag,
 .fhir-mapping .fm-chip {
   display: inline-block;
-  padding: 1px 6px;
+  padding: 0 5px;
   border: 1px solid var(--fm-border);
-  border-radius: 10px;
+  border-radius: 3px;
   background: transparent;
   color: var(--fm-muted);
-  font-size: 0.8em;
-  line-height: 1.4;
+  font-size: var(--fm-size-tag);
   white-space: nowrap;
 }
 
@@ -100,7 +125,19 @@
 
 .fhir-mapping button.fm-chip {
   min-width: 24px;
+  min-height: 24px;
+  padding: 1px 8px;
+  border-radius: 12px;
   cursor: pointer;
+}
+
+.fhir-mapping .fm-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .fhir-mapping button.fm-chip:hover {
@@ -132,7 +169,6 @@
 .fhir-mapping .fm-empty {
   margin: 4px 0;
   color: var(--fm-muted);
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-hint:empty {
@@ -149,10 +185,10 @@
   padding: 1px 4px;
   border-radius: 3px;
   background: var(--fm-warning-surface);
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-button {
+  min-height: var(--input-height, 28px);
   margin-top: 6px;
   padding: 3px 10px;
   border: 1px solid var(--fm-border);
@@ -172,6 +208,8 @@
 }
 
 .fhir-mapping .fm-button--link {
+  min-height: 24px;
+  margin-top: 2px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -180,15 +218,17 @@
 
 .fhir-mapping .fm-icon-button {
   flex-shrink: 0;
-  min-width: 20px;
-  padding: 0 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
   border-radius: 3px;
   background: transparent;
   color: var(--fm-muted);
   cursor: pointer;
-  font-size: 1.1em;
-  line-height: 1.2;
+  /* The size of a symbol, not of a text. */
+  font-size: 16px;
+  line-height: 1;
 }
 
 .fhir-mapping .fm-icon-button:hover {
@@ -208,9 +248,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 6px;
-  padding: 1px 0;
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
+  padding: 2px 0;
+}
+
+/* A package reads the same here, in a mapping and in the search results. */
+.fhir-mapping .fm-packages__item code {
+  font-family: inherit;
 }
 
 .fhir-mapping .fm-packages__note {
@@ -223,14 +266,19 @@
 
 .fhir-mapping .fm-load-problem {
   margin: 4px 0;
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
 }
 
+/* Package names are long, versions are short: the button stands beside the version. */
 .fhir-mapping .fm-packages__load {
-  margin-top: 4px;
-  padding-top: 2px;
-  border-top: 1px dashed var(--fm-border);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 6px;
+  margin-top: 2px;
+}
+
+.fhir-mapping .fm-packages__load .fm-field:first-child {
+  grid-column: 1 / -1;
 }
 
 /* ─── Mapping list ───────────────────────────────────────── */
@@ -254,19 +302,23 @@
   border-color: var(--fm-focus-border);
 }
 
+/* The buttons keep their place when a long name wraps. */
 .fhir-mapping .fm-mapping__header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .fhir-mapping .fm-mapping__type {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
   font-weight: 600;
 }
 
 .fhir-mapping .fm-mapping__edit {
-  margin-left: auto;
+  flex-shrink: 0;
+  min-height: 24px;
   padding: 2px 6px;
   border: 0;
   border-radius: 3px;
@@ -282,9 +334,19 @@
 .fhir-mapping .fm-mapping__label,
 .fhir-mapping .fm-mapping__profile,
 .fhir-mapping .fm-mapping__counts {
-  margin-top: 2px;
   color: var(--fm-muted);
-  font-size: 0.9em;
+}
+
+.fhir-mapping .fm-mapping__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.fhir-mapping .fm-mapping__meta:empty {
+  display: none;
 }
 
 .fhir-mapping .fm-mapping__profile {
@@ -294,9 +356,9 @@
 }
 
 .fhir-mapping .fm-details {
-  margin-top: 6px;
+  margin-top: 8px;
   padding-top: 2px;
-  border-top: 1px solid var(--fm-border);
+  border-top: 1px solid var(--fm-divider);
 }
 
 .fhir-mapping .fm-facts {
@@ -304,7 +366,6 @@
   grid-template-columns: auto 1fr;
   gap: 2px 8px;
   margin: 8px 0 0;
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-facts dt {
@@ -313,30 +374,36 @@
 
 .fhir-mapping .fm-facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .fhir-mapping .fm-section {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
-.fhir-mapping .fm-section__title {
+.fhir-mapping .fm-section__title,
+.fhir-mapping.fm-packages .fm-filter-row__label {
   font-weight: 600;
+}
+
+.fhir-mapping > .fm-section__title {
+  margin: 8px 0 4px;
 }
 
 .fhir-mapping .fm-row {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  padding: 3px 0;
-  border-bottom: 1px dotted var(--fm-border);
-  font-size: 0.9em;
+  padding: 2px 0;
+}
+
+.fhir-mapping .fm-row + .fm-row {
+  border-top: 1px solid var(--fm-divider);
 }
 
 .fhir-mapping .fm-row__content {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 3px 0;
 }
 
 .fhir-mapping .fm-row__label {
@@ -350,7 +417,6 @@
 
 .fhir-mapping .fm-row__url {
   display: block;
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-row__binding {
@@ -373,31 +439,40 @@
   border-radius: 4px;
 }
 
+/* The search is in a frame already: the filters need none of their own. */
 .fhir-mapping .fm-filters {
-  margin: 6px 0 0;
-  padding: 2px 8px 6px;
-  border: 1px solid var(--fm-border);
-  border-radius: 4px;
+  min-width: 0;
+  margin: 6px 0 10px;
+  padding: 0;
+  border: 0;
 }
 
 .fhir-mapping .fm-filters legend {
-  padding: 0 4px;
-  color: var(--fm-muted);
-  font-size: 0.9em;
+  padding: 0;
+  font-weight: 600;
 }
 
 .fhir-mapping .fm-filter-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  gap: 4px 6px;
   margin-top: 4px;
 }
 
 .fhir-mapping .fm-filter-row__label {
-  min-width: 62px;
-  color: var(--fm-muted);
-  font-size: 0.9em;
+  /* In line with the first row of chips. */
+  padding: 3px 0;
+}
+
+/* One column for the labels of the chips and of the selects. */
+.fhir-mapping .fm-filters .fm-filter-row__label,
+.fhir-mapping .fm-inline-field span {
+  flex: 0 0 104px;
+}
+
+/* Beside the label if two chips fit there, otherwise below it. */
+.fhir-mapping .fm-filters .fm-chips {
+  flex-basis: 170px;
 }
 
 .fhir-mapping .fm-inline-field {
@@ -405,12 +480,6 @@
   flex: 1 1 100%;
   align-items: center;
   gap: 6px;
-  color: var(--fm-muted);
-  font-size: 0.9em;
-}
-
-.fhir-mapping .fm-inline-field span {
-  flex: 0 0 104px;
 }
 
 .fhir-mapping .fm-inline-field select {
@@ -423,9 +492,9 @@
 }
 
 .fhir-mapping .fm-more-filters summary {
+  padding: 3px 0;
   color: var(--fm-accent);
   cursor: pointer;
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-results {
@@ -443,10 +512,10 @@
   position: sticky;
   top: 0;
   padding: 2px 8px;
-  border-bottom: 1px solid var(--fm-border);
+  border-bottom: 1px solid var(--fm-divider);
   background: var(--fm-surface, #fff);
   color: var(--fm-muted);
-  font-size: 0.8em;
+  font-size: var(--fm-size-tag);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -471,7 +540,6 @@
 
 .fhir-mapping .fm-result__text {
   color: var(--fm-muted);
-  font-size: 0.9em;
 }
 
 .fhir-mapping .fm-result__meta {
@@ -483,7 +551,6 @@
 }
 
 .fhir-mapping .fm-result__package {
-  margin-left: auto;
   color: var(--fm-muted);
-  font-size: 0.8em;
+  font-size: var(--fm-size-tag);
 }

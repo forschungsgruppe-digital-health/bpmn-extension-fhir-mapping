@@ -514,10 +514,10 @@ describe('FHIR mapping properties panel', () => {
         { id: 'fm-map-2', resourceType: 'ServiceRequest' }
       ]);
       expect(mappingsOf(context)[1]).not.toHaveProperty('profile');
-      const [ first, second ] = view.container.querySelectorAll('.fm-mapping__header');
-      expect(first.textContent).toContain('R4');
+      const [ first, second ] = view.container.querySelectorAll('.fm-mapping');
+      expect(first.querySelector('.fm-mapping__meta').textContent).toContain('R4');
       expect(first.querySelector('.fm-tag--kind').textContent).toBe('Profile');
-      expect(first.parentElement.textContent).toContain('Synthetic vital sign profile');
+      expect(first.textContent).toContain('Synthetic vital sign profile');
       expect(second.querySelector('.fm-tag--kind')).toBeNull();
     });
 
@@ -655,7 +655,7 @@ describe('FHIR mapping properties panel', () => {
       });
       await waitFor(() => expect(screen.getByText('Synthetic vital sign')).not.toBeNull());
       // The profile alone says that this is a mapping to one.
-      expect(screen.getByText('Profile', { selector: '.fm-mapping__header .fm-tag' })).not.toBeNull();
+      expect(screen.getByText('Profile', { selector: '.fm-mapping__meta .fm-tag' })).not.toBeNull();
 
       for (let step = 0; step < 3; step++) {
         expect(context.commandStack.canUndo()).toBe(true);
@@ -1323,7 +1323,7 @@ describe('FHIR mapping properties panel', () => {
       const context = createContext();
       const view = render(h(PackagesEntry, { element: context.element }));
 
-      expect([ ...view.container.querySelectorAll('.fm-versions .fm-chip') ].map(node => [ node.tagName, node.textContent ]))
+      expect([ ...view.container.querySelectorAll('.fm-versions .fm-tag') ].map(node => [ node.tagName, node.textContent ]))
         .toEqual([ [ 'SPAN', 'R4' ] ]);
       expect(items(view)).toEqual([ 'hl7.fhir.r4.core@4.0.1R4', 'synthetic.example.ig@0.1.0R4' ]);
       expect(view.container.querySelector('.fm-load-problem')).toBeNull();
