@@ -884,8 +884,8 @@ describe('exportFhir – values of element mappings', () => {
       { path: 'occurrence', expression: { language: 'text/fhirpath', expression: '@2024-01-01' } }
     ]);
     expect(warnings.map(({ code, message }) => [code, /of (\S+) \((.+?)\)/.exec(message).slice(1)])).toEqual([
-      ['element-value-not-exported', ['ServiceRequest.asNeeded', `code of ${CS}`]],
-      ['element-value-not-exported', ['ServiceRequest.category', 'type CodeableConcept']]
+      ['element-value-not-exported', ['ServiceRequest.asNeeded', `code system ${CS}`]],
+      ['element-value-not-exported', ['ServiceRequest.category', `type CodeableConcept, code system ${CS}`]]
     ]);
     const token = await runElements('ServiceRequest', [{ path: 'ServiceRequest.code', value: `${CS}|lab` }]);
     expect(token.definition.code).toEqual({ coding: [{ system: CS, code: 'lab' }] });

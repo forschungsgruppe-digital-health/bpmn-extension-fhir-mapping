@@ -8,8 +8,9 @@ plain objects (FHIR JSON form) or as FHIR XML.
 
 The export is **one-way and lossy by design**. `PlanDefinition` is a tree of
 actions with ordering constraints, not a graph, so some BPMN constructs have no
-counterpart. The export reports each of them as a structured warning and never
-drops one silently. The mappings in the BPMN file
+counterpart, and some resources have no place for everything a mapping says. The
+export reports this as structured warnings; what it leaves out without one is
+[listed below](#not-exported-without-warning). The mappings in the BPMN file
 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)) stay the only source;
 nothing is read back from an exported file.
 
@@ -192,7 +193,7 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 
 | Target | Role | FHIR |
 |---|---|---|
-| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns (`definition-without-canonical`) and writes an output requirement |
+| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns (`definition-without-canonical`) and writes an output requirement. The action takes nothing else from the mapping: label, profile, FHIR extensions and all other element mappings are reported (`mapping-partly-exported`) |
 | Definition pattern, any other type (`EventDefinition`, `Measure`, `OperationDefinition`, …) | not `input` | `action.output` as `DataRequirement`, with the warning `definition-not-referenceable`: `action.definitionCanonical` does not allow the type |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
@@ -226,7 +227,8 @@ Defaults and limits:
   requirements `input.title` / `output.title` (R5) or the corresponding
   cross-version extension (R4, R4B).
 - **Process mappings**: a `PlanDefinition` profile on the process becomes
-  `PlanDefinition.meta.profile`. Other process mappings are reported.
+  `PlanDefinition.meta.profile`; what else the mapping says is reported
+  (`mapping-partly-exported`). Other process mappings are reported as a whole.
 
 ### Element mappings
 
@@ -257,7 +259,11 @@ A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
   version, `https://example.org/cs|1.0`. Without `system`, a value of the form
   `system|code` is split where the element holds a coding. For an
   `ActivityDefinition`, a value with a code system that is neither its `code` nor
-  of type `code` is reported: a FHIRPath literal has no code system.
+  of type `code` is reported: a FHIRPath literal has no code system. In a
+  `DataRequirement`, the code system of a date is reported; the date is written.
+- **Path without an element**: a path that is only the type and a dot, such as
+  `Observation.`, is reported (`element-mapping-not-exported`). The edit functions
+  refuse it, but a file can contain it.
 - **Path**: relative to the type and without the choice of a type, as FHIR
   requires it here: `Observation.status` → `status`,
   `Observation.value.ofType(Quantity).unit` → `value.unit`. A code filter on a
@@ -274,6 +280,11 @@ A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
   patient, practitioner, related-person and device. Only a lane mapped to `Patient`,
   `Practitioner`, `RelatedPerson` or `Device` is exported
   (`participant.type` plus `role.text` = lane name); other lanes are reported.
+  A lane exists only as the participant of its actions: if no action gets it,
+  for example because the lane is empty or a nested lane lists its elements as
+  well, that is reported (`lane-not-exported`).
+- A participant has only a type. What else the mapping of a lane says is reported
+  (`mapping-partly-exported`).
 - **Nested lanes**: a flow node belongs to the innermost lane that lists it.
   In R4 and R4B a nested lane that has no participant type of its own passes
   the participant of the enclosing lane on to its flow nodes (and is reported,
@@ -361,14 +372,15 @@ Every warning is `{ code, elementId?, message }`.
 | `compensation-not-exported` | Compensation activity |
 | `called-element-not-resolved` | Call activity without a called process in the same file |
 | `message-flow-not-exported`, `participant-without-process`, `unsupported-root-element` | Collaboration content without counterpart |
-| `lane-not-exported` | Lane that cannot be a participant in R4 / R4B |
+| `lane-not-exported` | Lane that cannot be a participant in R4 / R4B, or whose participant no action gets |
 | `dangling-sequence-flow` | Sequence flow without source or target in its scope |
 | `mapping-not-exported` | Mapping on an element the export has no rule for (sequence flow, participant, boundary event, …) |
+| `mapping-partly-exported` | Mapping of which only one thing is exported: the canonical URL of a definition, the type of a participant or the profile of a process. The message lists the rest |
 | `data-mapping-not-connected` | Mapped data object or store without data association to an exported activity |
 | `mapping-without-type` | Mapping without `resourceType` whose profile the catalog does not know |
 | `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
-| `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target, or a value next to an `annotationRef` |
+| `element-value-not-exported`, `element-mapping-not-exported` | Element mapping, or its value or code system, without a slot in the target; a value next to an `annotationRef`; a path without an element |
 | `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
@@ -393,6 +405,20 @@ Every warning is `{ code, elementId?, message }`.
   other flow: with a label it gets the label as condition, without one it has
   no condition.
 - Converging exclusive and parallel gateways (implicit, see above).
+- Name and documentation of an element that has no action or resource of its own,
+  unless a rule above uses them: start and end events without trigger, converging
+  gateways, sequence flows, lanes, data objects and data stores.
+- A mapping of another FHIR release, when one with the same type and role is
+  exported for this one (see [Several FHIR versions in one model](#several-fhir-versions-in-one-model)).
+- Of a mapping: its package; the display text and the package of its FHIR
+  extensions; a label that only repeats the resource type; the role at elements
+  other than activities and events. Its id is written only for an
+  `ActivityDefinition`.
+- Of an element mapping: a code system without a value; the code system of a
+  value of type `code` in an `ActivityDefinition`, because it follows from the
+  element; the data type of a path without a value.
+- What other software adds to the `ConceptMap`, including a `product` without
+  `property`. It is not part of a mapping.
 
 ## What the export does not attempt
 

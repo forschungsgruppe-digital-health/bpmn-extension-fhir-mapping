@@ -7,10 +7,10 @@
  * Request-pattern mapping. The result is available as plain objects (FHIR
  * JSON form) or as FHIR XML.
  *
- * The export is one-way and lossy by design. Every BPMN construct it cannot
- * represent is reported as a structured warning; nothing is dropped silently.
- * The correspondence rules, their sources and the limits are documented in
- * `docs/export.md`.
+ * The export is one-way and lossy by design. BPMN constructs and parts of
+ * mappings it cannot represent are reported as structured warnings. The
+ * correspondence rules, their sources, the limits and what is left out without
+ * a warning are documented in `docs/export.md`.
  *
  * What a FHIR release looks like — element order, codes, reference targets,
  * workflow patterns — is read from its core package through `options.catalog`.
@@ -308,7 +308,7 @@ async function prepare(definitions, options = {}) {
       warn({
         code: 'fhir-version-mismatch',
         elementId: element.id,
-        message: `Mapping ${mapping.id || '(no id)'} targets FHIR ${mapping.fhirVersion}, the export writes FHIR ${release.release}. The mapping is exported unchanged.`
+        message: `Mapping ${mapping.id || '(no id)'} targets FHIR ${mapping.fhirVersion}, the export writes FHIR ${release.release}. The mapping is exported without conversion.`
       });
     }
   };
