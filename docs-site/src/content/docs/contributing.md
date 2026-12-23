@@ -180,7 +180,8 @@ What a maintainer has to enable once is listed in
 ## Releases
 
 Release Please maintains the release pull request on `main`, tags releases as
-`fhir-mapping-v<version>` and writes the changelog; `publish.yml` publishes the package to
+`fhir-mapping-v<version>` and writes the changelog. It starts only after the full `validate`
+workflow has passed on the pushed commit. `publish.yml` publishes the package to
 GitHub Packages when the GitHub Release is published. Never edit a version by hand and never
 publish manually.
 

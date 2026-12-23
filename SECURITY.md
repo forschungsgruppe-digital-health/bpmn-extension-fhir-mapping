@@ -49,5 +49,7 @@ installs from the lockfile; a workflow that does not is a defect to report. Advi
 lockfile, development dependencies included, are gated at `high` in CI
 (`npm audit --audit-level=high`). Dependabot proposes updates of the dependencies and the actions
 (`.github/dependabot.yml`).
-Release tags and changelogs are managed by `release-please.yml`; releases publish to GitHub
-Packages via `publish.yml`.
+Release tags and changelogs are managed by `release-please.yml`, in which Release Please starts only
+after the full `validate.yml` has passed on the pushed commit; releases publish to GitHub Packages
+via `publish.yml`, which verifies the tagged commit and whose publishing job runs no code of the
+repository or its dependencies.

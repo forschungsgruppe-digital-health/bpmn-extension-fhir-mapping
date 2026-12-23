@@ -315,11 +315,23 @@ Release Please runs with the built-in `GITHUB_TOKEN`. GitHub starts no
 workflows for events caused by that token, so `release-please.yml` starts the
 follow-up work itself:
 
+- **Checking first.** On every push to `main`, the job `verify` runs the whole
+  `validate` workflow, and Release Please starts only after it has passed. That
+  includes the dependency audit: when a new advisory stops a release, bring the
+  update to `main`; the run of that push then creates the tag. The tag is on the
+  merge commit of the release pull request, which can be an earlier or a later
+  commit than the one checked, so merge that pull request only while no run of
+  `release-please` is in progress.
 - **Publishing.** When Release Please has created a release,
   `release-please.yml` calls `publish.yml` with the new tag. `publish.yml` also
   runs when a person publishes a GitHub Release, and can be dispatched by hand
-  from `main` for an existing tag (recovery). Publishing an already published
-  version is skipped.
+  from `main` for an existing tag (recovery). Its job `pack` checks the tag
+  against the version, runs `npm run verify` on the tagged commit and packs the
+  extension, with read-only rights. If it fails because of that commit, nothing
+  is published; fix the cause on `main` and release a new version. Its job
+  `publish` holds the token that can publish; it checks out and installs nothing,
+  compares the checksum of the tarball and publishes it. Publishing an already
+  published version is skipped.
 - **Validating the release pull request.** `release-please.yml` dispatches the
   `validate` workflow on the release branch each time it creates or updates
   the release pull request; the checks appear on that pull request. Wait for
