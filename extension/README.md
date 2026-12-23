@@ -151,6 +151,15 @@ The package is ESM-only, ships its sources without a build step, and has no
 runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
 `@bpmn-io/properties-panel` are peer dependencies.
 
+## Funding
+
+This package is developed in **[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**,
+a joint project of the German Medical Informatics Initiative (MII). It is funded by the
+German Federal Ministry of Research, Technology and Space (BMFTR) under grant number
+**01ZZ2506A**. The
+[repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#project-context)
+describes the project.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
