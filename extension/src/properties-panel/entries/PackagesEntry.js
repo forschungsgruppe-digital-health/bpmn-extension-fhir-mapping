@@ -11,7 +11,8 @@ import {
   FHIR_MAPPING_PACKAGES_ENTRY_ID
 } from '../error-contract.js';
 import { useCatalogState } from '../useCatalogState.js';
-import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
+import { usePackageProblem } from '../usePackageProblem.js';
+import { useShowEntry } from '../useShowEntry.js';
 import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 import { FhirVersionChips } from './FhirVersionChips.js';
 import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
@@ -44,12 +45,35 @@ export function listPackageItems(catalog, loadState) {
   ];
 }
 
+/** Whether a version is the one asked for: exactly, by a wildcard such as `5.4.x`, or as the newest one. */
+function matchesVersion(version, wanted) {
+  if (wanted === 'latest' || version === wanted) return true;
+  const prefix = wanted.replace(/(^|\.)[xX*](\.[xX*])*$/, '$1');
+  return prefix !== wanted && version.startsWith(prefix);
+}
+
+/**
+ * Tell later whether a package that could not be loaded has arrived in another way.
+ *
+ * @param {{ name: string, version: string }} wanted - What the user asked for.
+ * @param {object} catalog - The catalog before the attempt. What it holds then does not count:
+ *   the user may have asked for a newer version of it.
+ * @returns {(catalog: object | undefined) => boolean} The question, for the catalog as it is then.
+ */
+export function createArrivalCheck(wanted, catalog) {
+  const held = new Set(listPackages(catalog).map(pkg => `${pkg.name}@${pkg.version}`));
+  return current => listPackages(current).some(pkg => pkg.name === wanted.name
+    && matchesVersion(pkg.version, wanted.version) && !held.has(`${pkg.name}@${pkg.version}`));
+}
+
 /**
  * Shows the FHIR versions and packages of the catalog: which versions are
  * active — the user can switch them — and for every package whether it is
  * loaded, with the number of definitions found in it. Packages that failed can
  * be tried again. When the catalog can load packages (`catalog.loadPackage`), a
  * small form loads another package by name and, optionally, version.
+ *
+ * What goes wrong here belongs to no BPMN element: see `usePackageProblem()`.
  *
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
@@ -60,6 +84,7 @@ export function PackagesEntry(props) {
   const translate = useService('translate');
   const eventBus = useService('eventBus', false);
   const services = useService('fhirMappingServices', false);
+  const findings = useService('fhirMappingFindings', false);
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
   const { loadState } = useCatalogState(catalog, eventBus);
@@ -67,7 +92,6 @@ export function PackagesEntry(props) {
   const [ name, setName ] = useState('');
   const [ version, setVersion ] = useState('');
   const [ busy, setBusy ] = useState(false);
-  const [ error, setError ] = useState('');
   const [ status, setStatus ] = useState('');
   const rootRef = useRef(null);
   // Screen readers hear about the end of loading only when there was a beginning.
@@ -76,16 +100,17 @@ export function PackagesEntry(props) {
     if (loadState.status === 'loading') wasLoading.current = true;
   }, [ loadState ]);
 
-  usePropertiesPanelErrors({ [id]: error }, eventBus);
+  const { message: error, panelError, setProblem } = usePackageProblem(id, findings, eventBus);
+  useShowEntry(id, { rootRef, focus: [ '.fm-packages__load input', 'button' ] });
 
   const active = getActiveFhirVersions(catalog);
   const isActive = fhirVersion => active.some(other => isSameFhirRelease(other, fhirVersion));
   const packages = listPackageItems(catalog, loadState);
   const canSwitch = typeof catalog?.setFhirVersions === 'function' && loadState.versions.length > 0;
 
-  function reportError(operation, cause, message) {
-    eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: cause, operation });
-    setError(message);
+  function reportError(operation, problem) {
+    eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: problem.error, operation });
+    setProblem(problem);
   }
 
   async function toggleVersion(fhirVersion) {
@@ -95,13 +120,19 @@ export function PackagesEntry(props) {
       ? current.filter(other => other !== fhirVersion)
       : [ ...current, fhirVersion ];
     if (!next.length) return;
-    setError('');
+    setProblem();
     try {
       await catalog.setFhirVersions(next);
     } catch (switchError) {
-      reportError('setFhirVersions', switchError, translate('Could not switch the FHIR version: {message}', {
-        message: switchError?.message || translate('unknown error')
-      }));
+      const stuck = String(getActiveFhirVersions(catalog));
+      reportError('setFhirVersions', {
+        cause: 'fhir-version',
+        message: translate('Could not switch the FHIR version: {message}', {
+          message: switchError?.message || translate('unknown error')
+        }),
+        error: switchError,
+        isSolved: now => String(getActiveFhirVersions(now)) !== stuck
+      });
     }
   }
 
@@ -126,15 +157,19 @@ export function PackagesEntry(props) {
     setStatus('');
 
     if (!PACKAGE_NAME_PATTERN.test(reference.name)) {
-      setError(translate('Enter a package name, for example hl7.fhir.us.core. The version is optional; without one the newest release is loaded.'));
+      setProblem({
+        cause: 'package-name',
+        message: translate('Enter a package name, for example hl7.fhir.us.core. The version is optional; without one the newest release is loaded.')
+      });
       return;
     }
 
+    const isSolved = createArrivalCheck(reference, catalog);
     let destroyed = false;
     const onDestroy = () => { destroyed = true; };
     eventBus?.on('diagram.destroy', onDestroy);
     setBusy(true);
-    setError('');
+    setProblem();
     try {
       // A catalog may report what it loaded: the resolved version, the FHIR
       // version and the number of entries for the configured kinds.
@@ -149,10 +184,15 @@ export function PackagesEntry(props) {
       });
     } catch (loadError) {
       if (destroyed) return;
-      reportError('loadPackage', loadError, translate('Could not load {name}@{version}: {message}', {
-        ...reference,
-        message: loadError?.message || translate('unknown error')
-      }));
+      reportError('loadPackage', {
+        cause: `package:${reference.name}@${reference.version}`,
+        message: translate('Could not load {name}@{version}: {message}', {
+          ...reference,
+          message: loadError?.message || translate('unknown error')
+        }),
+        error: loadError,
+        isSolved
+      });
     } finally {
       eventBus?.off('diagram.destroy', onDestroy);
       setBusy(false);
@@ -269,6 +309,7 @@ export function PackagesEntry(props) {
       ),
       h('div', { class: 'fm-hint fm-packages__result', role: 'status', 'aria-live': 'polite' }, status)
     ),
-    h(PropertiesPanelErrorEntry, { id, localError: error })
+    // The message of the form comes before one that somebody else has for this entry.
+    h(PropertiesPanelErrorEntry, { id, localError: error, suppressError: error && panelError })
   );
 }

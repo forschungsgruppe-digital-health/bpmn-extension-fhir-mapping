@@ -22,6 +22,7 @@ import {
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
+import { useShowEntry } from '../useShowEntry.js';
 import { CatalogSearch } from './CatalogSearch.js';
 import { FhirVersionChips } from './FhirVersionChips.js';
 import { useFocusRestore } from './useFocusRestore.js';
@@ -78,7 +79,7 @@ export function MappingListEntry(props) {
     limit: propertiesConfig.searchLimit ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchLimit
   };
 
-  const [ adding, setAdding ] = useState(false);
+  const [ addingFor, setAddingFor ] = useState(null);
   const [ expandedId, setExpandedId ] = useState(null);
   const [ actionError, setActionError ] = useState('');
   const [ searchError, setSearchError ] = useState('');
@@ -97,6 +98,11 @@ export function MappingListEntry(props) {
   const targetVersions = stillActive.length ? stillActive : activeVersions.slice(0, 1);
 
   const bo = element.businessObject;
+  // The search belongs to the element it was opened for. It must not be there
+  // for another one, not even until the effect below has closed it: a control
+  // that is about to go away would take the focus with it.
+  const adding = addingFor === bo;
+  const setAdding = open => setAddingFor(open ? bo : null);
   const ctx = { moddle, modeling };
   const mappings = getMappings(bo);
   const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
@@ -136,6 +142,11 @@ export function MappingListEntry(props) {
     [FHIR_MAPPING_SEARCH_ENTRY_ID]: searchError
   }, eventBus);
   const entryError = panelErrors[id];
+
+  useShowEntry(id, { rootRef, focus: [
+    '.fm-mapping--expanded .fm-mapping__edit', '.fm-add__search input', '.fm-mapping__edit', '.fm-add-button:enabled'
+  ] });
+  useShowEntry(FHIR_MAPPING_SEARCH_ENTRY_ID, { rootRef, focus: [ '.fm-add__search input', '.fm-add-button:enabled' ] });
 
   function run(operation, action) {
     try {

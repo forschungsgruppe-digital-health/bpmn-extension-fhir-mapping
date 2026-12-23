@@ -173,7 +173,7 @@ export const used = [failed, one, several, createDefaultFhirMappingModule({ fhir
       'getTerminologyAnnotations',
       'resolveFhirMappingPropertiesConfig'
     ]);
-    expect(panel.default.__init__).toEqual([ 'fhirMappingPropertiesProvider' ]);
+    expect(panel.default.__init__).toEqual([ 'fhirMappingPropertiesProvider', 'fhirMappingFindings' ]);
 
     const modelerEntry = await import('../src/modeler/index.js');
     expect(Object.keys(modelerEntry).sort()).toEqual([ 'FhirMappingModdleDescriptor', 'createDefaultFhirMappingModule' ]);

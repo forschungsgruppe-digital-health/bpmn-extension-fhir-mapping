@@ -6,6 +6,7 @@
  */
 
 import { FhirMappingCopyModule } from '../concept-map/copy-module.js';
+import FhirMappingFindings from './FhirMappingFindings.js';
 import FhirMappingPropertiesProvider from './FhirMappingPropertiesProvider.js';
 import { resolveFhirMappingPropertiesConfig } from './config.js';
 
@@ -16,6 +17,7 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
  * @property {object[]} __depends__ - Modules it needs: the one that keeps mappings on copy and paste.
  * @property {string[]} __init__ - Services initialized when the modeler starts.
  * @property {[string, Function]} fhirMappingPropertiesProvider - Provider registration.
+ * @property {[string, Function]} fhirMappingFindings - Reports package problems to a findings layer, when the editor has one.
  * @property {[string, FhirMappingPropertiesConfig]} fhirMappingPropertiesConfig - Resolved display options.
  */
 
@@ -42,8 +44,9 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
 export function createFhirMappingPropertiesPanelModule(config = {}) {
   return {
     __depends__: [ FhirMappingCopyModule ],
-    __init__: [ 'fhirMappingPropertiesProvider' ],
+    __init__: [ 'fhirMappingPropertiesProvider', 'fhirMappingFindings' ],
     fhirMappingPropertiesProvider: [ 'type', FhirMappingPropertiesProvider ],
+    fhirMappingFindings: [ 'type', FhirMappingFindings ],
     fhirMappingPropertiesConfig: [ 'value', resolveFhirMappingPropertiesConfig(config) ]
   };
 }

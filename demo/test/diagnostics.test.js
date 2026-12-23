@@ -168,36 +168,68 @@ describe('the findings list', () => {
   });
 });
 
-// The group sends its errors with `propertiesPanel.setErrors`. The panel
-// adapter stops this event and sends one map with the messages of all senders.
 describe('the error entries of the FHIR mapping group', () => {
+  const group = () => panel.querySelector('[data-group-id="group-fhir-mapping"]');
   const entry = () => panel.querySelector('[data-entry-id="fhir-mapping-packages"]');
-  const errors = () => [ ...panel.querySelectorAll('[data-group-id="group-fhir-mapping"] .bio-properties-panel-error') ]
+  const errors = () => [ ...group().querySelectorAll('.bio-properties-panel-error') ]
     .map(({ textContent }) => textContent);
+  const button = name => [ ...group().querySelectorAll('button') ].find(({ textContent }) => textContent.trim() === name);
   const external = () => diagnostics.getBySource('external');
+  const packages = () => diagnostics.getBySource('fhir-mapping');
 
   async function select(id) {
     modeler.get('selection').select(element(id));
-    await vi.waitFor(() => expect(panel.querySelector('[data-group-id="group-fhir-mapping"]')).not.toBeNull());
+    await vi.waitFor(() => expect(group()).not.toBeNull());
   }
 
   /** Without a valid name the form shows an error. */
   async function failToLoad() {
     await vi.waitFor(() => expect(entry()).not.toBeNull());
-    [ ...entry().querySelectorAll('button') ].find(({ textContent }) => textContent.trim() === 'Load package').click();
+    button('Load package').click();
     await vi.waitFor(() => expect(errors()).toHaveLength(1));
   }
 
-  it('show a message once and list it as a finding of the source "external"', async () => {
+  it('of the package form are findings of the application, whatever is selected', async () => {
     await select('Task_Assess');
     await failToLoad();
-    expect(errors()[0]).toMatch(/^Enter a package name/);
-    await vi.waitFor(() => expect(external()).toHaveLength(1));
+    const [ message ] = errors();
+    expect(message).toMatch(/^Enter a package name/);
+    expect(packages()).toMatchObject([ { severity: 'error', message, scope: { type: 'application' } } ]);
+    expect(markers()).toEqual([]);
+
+    await select('Task_Refer');
+    expect(packages()).toHaveLength(1);
+    expect(external()).toEqual([]);
+    expect(rows()).toHaveLength(1);
+
+    findings.querySelector('.bpd-list__action').click();
+    expect(packages()).toEqual([]);
+    await vi.waitFor(() => expect(errors()).toEqual([]));
+  });
+
+  // The group sends the errors of a BPMN element with `propertiesPanel.setErrors`.
+  // The panel adapter stops this event and sends one map with the messages of all senders.
+  it('of an element are findings of the source "external", and a click leads to the entry', async () => {
+    vi.spyOn(modeler.get('canvas'), 'scrollToElement').mockImplementation(() => {});
+    modeler.get('canvas').getContainer().scrollIntoView = vi.fn();
+    vi.spyOn(modeler.get('fhirMappingServices').catalog, 'search').mockRejectedValue(new Error('Synthetic failure'));
+    await select('Task_Assess');
+    // The entry closes the search once, right after it was rendered.
+    await vi.waitFor(() => {
+      button('+ Add mapping')?.click();
+      expect(external()).toHaveLength(1);
+    });
     expect(external()[0]).toMatchObject({
       severity: 'error',
       message: errors()[0],
-      scope: { type: 'entry', elementId: 'Task_Assess', entryId: 'fhir-mapping-packages' }
+      scope: { type: 'entry', elementId: 'Task_Assess', entryId: 'fhir-mapping-search' }
     });
+    expect(group().querySelector('.bio-properties-panel-group-entries.open')).toBeNull();
+
+    document.activeElement.blur();
+    rows()[0].click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(group().querySelector('.fm-search input')));
+    expect(group().querySelector('.bio-properties-panel-group-entries.open')).not.toBeNull();
   });
 
   it('win over a finding at the same entry and leave it in place', async () => {
@@ -209,7 +241,7 @@ describe('the error entries of the FHIR mapping group', () => {
     } ]);
     await select('Task_Assess');
     await vi.waitFor(() => expect(errors()).toEqual([ 'Error of the host' ]));
-    [ ...entry().querySelectorAll('button') ].find(({ textContent }) => textContent.trim() === 'Load package').click();
+    button('Load package').click();
     await vi.waitFor(() => expect(errors()[0]).toMatch(/^Enter a package name/));
     expect(errors()).toHaveLength(1);
     expect(diagnostics.getBySource('host')).toHaveLength(1);

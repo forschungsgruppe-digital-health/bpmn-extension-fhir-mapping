@@ -32,7 +32,7 @@ npm test --workspace=demo        # the demo's own tests
 | **Export for** | The FHIR version the export writes: one of the active versions. One export writes one version |
 | **Export FHIR XML** | Runs `exportFhirXml()` with the current catalog and shows the warnings and the XML before you download it. A warning names its BPMN element; click the id to select it. The warnings stay in the diagram and in the findings list until the diagram changes, see [Findings](#findings-trial-of-bpm-plus-diagnostics) |
 | **Export ConceptMap (experimental)** | Runs `exportConceptMap()`: all mappings of the diagram, for every FHIR version, in one `ConceptMap`. The selection under **Export for** has no influence |
-| **Findings** below the diagram | The findings of three sources in one list with filters. Click a row to go to its element. Click the title to open or close the list; it opens by itself after an export with warnings and after opening a file with import warnings |
+| **Findings** below the diagram | The findings of four sources in one list with filters. Click a row to go to its element. Click the title to open or close the list; it opens by itself after an export with warnings and after opening a file with import warnings |
 | Properties panel → **FHIR mapping** | The mapping list with search and filters, the mapping editor, the FHIR versions and the FHIR package list |
 
 ### One element mapped for R4 and R5
@@ -94,17 +94,17 @@ in the documentation.
 The demo tries out
 [bpm-plus-diagnostics](https://github.com/forschungsgruppe-digital-health/bpm-plus-diagnostics),
 a layer of the same research group that shows findings of several sources in one
-place. **Only the demo uses it.** The extension has no dependency on it and works
-the same without it.
+place. **Only the demo installs it.** The extension has no dependency on it: it
+looks up the service by name and works without it.
 
 | Source in the list | What it reports |
 |---|---|
 | `fhir-export` | The warnings of **Export FHIR XML**. A marker on the shape leads to those with an element. They describe the diagram as it was exported: any change, an undo or another file removes them, and the next export brings the current ones |
 | `import` | What bpmn-js could not read in a file |
-| `external` | Errors of the group **FHIR mapping** in the properties panel: of the package form and of adding or changing a mapping, for the selected element |
+| `fhir-mapping` | Reported by the extension: a FHIR package that could not be loaded, and problems of the package form. They belong to no element and stay whatever is selected, until they are solved. **Retry** loads the package again, **Dismiss** removes a problem of the form |
+| `external` | Errors of the group **FHIR mapping** that belong to the selected element: of the search and of adding or changing a mapping |
 
-"No findings" is no all-clear. Errors inside an open mapping and a core package
-that did not load are shown only where they occur.
+"No findings" is no all-clear. Errors inside an open mapping are shown only there.
 
 The export has no severities, so all of its warnings are shown as warnings. The
 warnings of **Export ConceptMap** are only in its dialog.
@@ -125,12 +125,8 @@ npm install --save-exact @forschungsgruppe-digital-health/bpm-plus-diagnostics@0
 What the trial has shown so far:
 
 - **An error of the package form belongs to no element**, but the panel knows only
-  errors of the selected one. The list therefore shows "Could not load …" at the
-  element that happens to be selected. After another element is selected, the
-  message is still in the form, while the finding and the red dot of the group are
-  gone. Without the diagnostics layer the dot stays.
-- **A click on an `external` row does not open the group.** The entries of the
-  extension do not listen to `propertiesPanel.showEntry`, the event the list sends.
+  errors of the selected one. The extension therefore reports it as a finding of
+  the application instead. The group has no red dot for it.
 - **On a connection the marker covers part of the FM badge.** The badge sits just
   before the middle of the line and the marker on the middle. On a shape they have
   different corners.

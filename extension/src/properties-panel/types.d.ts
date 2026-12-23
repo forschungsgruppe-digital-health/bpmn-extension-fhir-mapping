@@ -23,6 +23,8 @@ export interface FhirMappingPropertiesPanelModuleDefinition {
   __depends__: object[];
   __init__: string[];
   fhirMappingPropertiesProvider: [string, Function];
+  /** Reports package problems to a findings layer, when the editor has one. */
+  fhirMappingFindings: [string, Function];
   fhirMappingPropertiesConfig: [string, FhirMappingPropertiesConfig];
 }
 
