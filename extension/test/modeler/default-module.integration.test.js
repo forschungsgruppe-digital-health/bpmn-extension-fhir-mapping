@@ -460,7 +460,8 @@ describe('createDefaultFhirMappingModule', () => {
     expect(status()).toBe('');
     expect(packages().querySelector('.fm-load-problem [role="alert"]').textContent)
       .toMatch(/^Could not load example\.synthetic\.ig@1\.2\.3: .+/);
-    expect(search()).toBe('No matching FHIR definitions found in the loaded packages.');
+    // The open search runs again when the packages change.
+    await vi.waitFor(() => expect(search()).toBe('No matching FHIR definitions found in the loaded packages.'));
     expect(getMappings(modeler.get('elementRegistry').get('A'))).toHaveLength(1);
 
     // Recovered: the search finds the new content by itself, the focus is not lost.

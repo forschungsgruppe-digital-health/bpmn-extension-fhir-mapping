@@ -630,6 +630,60 @@ describe('exportFhir – mappings', () => {
     expect(codes(warnings)).toEqual(['element-mapping-not-exported']);
   });
 
+  describe('an annotation and a value in one statement', () => {
+    const both = 'ServiceRequest.code has both annotationRef and value; the value "stated" is not exported';
+    const noCoding = 'mt:Annotation "ann-empty" has no coding with a code (path ServiceRequest.code)';
+    const notFound = 'no mt:Annotation with id "missing" on the same BPMN element (path ServiceRequest.code)';
+
+    async function runStatement(role, statement) {
+      const { plan, resources, warnings } = await run(task({
+        id: 'm1', resourceType: 'ServiceRequest', role, elements: [{ path: 'ServiceRequest.code', ...statement }]
+      }, terminology));
+      return { plan, definition: resources[1], warnings };
+    }
+
+    it.each([
+      ['a value next to an annotation with codings', { annotationRef: 'ann-1', value: 'stated' },
+        [['element-value-not-exported', both]]],
+      ['an annotation without coding', { annotationRef: 'ann-empty' },
+        [['annotation-without-coding', noCoding]]],
+      ['a value next to an annotation without coding', { annotationRef: 'ann-empty', value: 'stated' },
+        [['annotation-without-coding', noCoding], ['element-value-not-exported', both]]],
+      ['a value next to an annotation that does not exist', { annotationRef: 'missing', value: 'stated' },
+        [['annotation-not-found', notFound], ['element-value-not-exported', both]]]
+    ])('an ActivityDefinition reports %s, as a DataRequirement does', async (_, statement, expected) => {
+      const { definition, warnings } = await runStatement('output', statement);
+      expect(definition.resourceType).toBe('ActivityDefinition');
+      expect(definition.code).toEqual(
+        statement.annotationRef === 'ann-1' ? { coding: expectedCodings, text: 'Synthetic sign' } : undefined
+      );
+      expect(definition.dynamicValue).toBeUndefined();
+      expect(warnings).toEqual(expected.map(([code, message]) => (
+        { code, elementId: 'T', message: expect.stringContaining(message) }
+      )));
+
+      const asInput = await runStatement('input', statement);
+      expect(asInput.plan.action[0].input[0].type).toBe('ServiceRequest');
+      expect(asInput.warnings).toEqual(warnings);
+    });
+
+    it('reports the value and the annotation when an ActivityDefinition has a place for neither', async () => {
+      const { definition, warnings } = await runStatement('output', {
+        path: 'ServiceRequest.category', annotationRef: 'ann-1', value: 'stated'
+      });
+      expect(definition.code).toBeUndefined();
+      expect(definition.dynamicValue).toBeUndefined();
+      expect(codes(warnings)).toEqual(['element-value-not-exported', 'element-mapping-not-exported']);
+    });
+
+    it('names the missing coding, not the place, as the reason for every path', async () => {
+      const { warnings } = await runStatement('output', {
+        path: 'ServiceRequest.category', annotationRef: 'ann-empty', value: 'stated'
+      });
+      expect(codes(warnings)).toEqual(['annotation-without-coding', 'element-value-not-exported']);
+    });
+  });
+
   it('exports mapped data objects and stores through data associations', async () => {
     const { plan, warnings } = await run(processXml(`
       <bpmn:task id="A">

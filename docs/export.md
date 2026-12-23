@@ -242,6 +242,10 @@ Defaults and limits:
 A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
 `2`, `@2024-01-01`.
 
+- **Annotation and value**: when a statement has both, a `DataRequirement` and an
+  `ActivityDefinition` get the annotation only. The value is reported
+  (`element-value-not-exported`), also when the annotation is missing or has no
+  coding (`annotation-not-found`, `annotation-without-coding`).
 - **Data type**: the FHIR packages of the release written say which type an
   element has. A mapping states the type (`valueType`) only for an element with a
   choice of types, for example `dateTime` for `Observation.effective`. If it does
@@ -364,7 +368,7 @@ Every warning is `{ code, elementId?, message }`.
 | `mapping-without-type` | Mapping without `resourceType` whose profile the catalog does not know |
 | `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
-| `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target |
+| `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target, or a value next to an `annotationRef` |
 | `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
@@ -438,7 +442,7 @@ const { conceptMap, xml, warnings } = await exportConceptMap(modeler.getDefiniti
   the `product` refers to the `mt:Annotation`, which only the file has. If the
   annotation is missing or has no code, that is reported
   (`annotation-not-found`, `annotation-without-coding`) and the element is
-  exported without value.
+  exported with the value the mapping states, or without value if it states none.
 - The relationship is always `relatedto`: a BPMN element is never equivalent to
   a resource type.
 
