@@ -59,7 +59,8 @@ BPMN-core XSD validation (`check:xsd`) is informational, because the standard
 schema does not validate foreign extension content; BPMN linting, the negative
 fixtures, moddle roundtrip stability, the generated-XSD drift guard and
 extension XSD validation are blocking. `npm run lint:invalid` is expected to
-exit non-zero; `npm run check:invalid` is the passing form of the same check.
+exit non-zero; `npm run check:invalid` passes when each negative fixture is
+rejected by exactly the rule it names.
 
 `npm run verify` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
@@ -186,8 +187,9 @@ namespace, which holds the marker of generated comments. After changing it, run
 The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
 live in `extension/src/config/mapping-config.json`; consumers override them
 with `createMappingConfig()`. A new lint rule needs a fixture under
-`examples/invalid/` with an `expect-lint:` comment naming the rule, or tests in
-`extension/test/lint/` where a fixture would not add anything.
+`examples/invalid/` with an `expect-lint:` comment naming the rule and no other
+lint problem, or tests in `extension/test/lint/` where a fixture would not add
+anything.
 
 The extension contains no FHIR content and no list of FHIR resource types
 ([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). When the code needs

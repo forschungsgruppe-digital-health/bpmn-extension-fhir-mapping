@@ -18,8 +18,9 @@ Run `npm run verify` before proposing a commit or pull request
   of `tools/check-fhir-resource-names.mjs` (ADR-0007)
 - `npm run check:conformance` — BPMN linting of `examples/valid/` and the
   demo's own examples (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
-  `examples/invalid/` must each fail lint (`check:invalid`), moddle roundtrip of
-  the extension data (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
+  `examples/invalid/` must each be rejected by exactly the rule they name
+  (`check:invalid`), moddle roundtrip of the extension data
+  (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
   validation against BPMN core plus the extension XSD (`xsd:ext`),
   informational BPMN-core XSD validation (`check:xsd`), generated
   documentation pages and the published FHIR resources are current
