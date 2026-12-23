@@ -484,7 +484,7 @@ export async function exportFhirXml(definitions, options) {
  * @param {string} bpmnXml - BPMN 2.0 XML.
  * @param {FhirExportOptions & { moddle: { fromXML: (xml: string) => Promise<{ rootElement: ModdleElement, warnings?: Array<{ message?: string }> }> } }} options
  *   Export options (`catalog` is required) plus `moddle`, a `BpmnModdle`
- *   instance created with `{ fm: fhirMappingModdle }`.
+ *   instance created with `{ fm: FhirMappingModdleDescriptor }`.
  * @returns {Promise<{ xml: string, warnings: ExportWarning[], fhirVersion: string }>}
  *   The XML document, the warnings (parse warnings first, code
  *   `bpmn-parse-warning`) and the FHIR version written.
@@ -495,10 +495,10 @@ export async function exportFhirXml(definitions, options) {
  * ```js
  * import { readFileSync } from 'node:fs';
  * import { BpmnModdle } from 'bpmn-moddle';
- * import { createFhirCatalog, fhirMappingModdle } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+ * import { createFhirCatalog, FhirMappingModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  * import { exportFhirXmlFromBpmnXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
  *
- * const moddle = new BpmnModdle({ fm: fhirMappingModdle });
+ * const moddle = new BpmnModdle({ fm: FhirMappingModdleDescriptor });
  * const catalog = createFhirCatalog({ config: { fhirVersion: 'R4' } }); // loads the core package
  * const { xml } = await exportFhirXmlFromBpmnXml(readFileSync('diagram.bpmn', 'utf8'), { moddle, catalog });
  * ```
@@ -508,7 +508,7 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
   const { moddle, ...exportOptions } = options || {};
   if (!moddle || typeof moddle.fromXML !== 'function') {
     throw new TypeError(
-      'exportFhirXmlFromBpmnXml() needs options.moddle: a BpmnModdle instance created with { fm: fhirMappingModdle }.'
+      'exportFhirXmlFromBpmnXml() needs options.moddle: a BpmnModdle instance created with { fm: FhirMappingModdleDescriptor }.'
     );
   }
   const { rootElement, warnings: parseWarnings = [] } = await moddle.fromXML(bpmnXml);

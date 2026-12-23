@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_DIAGRAM } from '../helpers/bpmn-js-dom.js';
 import BpmnModeler from 'bpmn-js/lib/Modeler.js';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
-import { createDefaultFhirMappingModule, fhirMappingModdle } from '../../src/modeler/index.js';
+import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../../src/modeler/index.js';
 import { isGeneratedComment } from '../../src/diagram/index.js';
 import { exportFhir, exportFhirXml } from '../../src/export/index.js';
 import { clearFhirPackageCache, createFhirCatalog } from '../../src/fhir/index.js';
@@ -32,7 +32,7 @@ async function createModeler(module) {
     container,
     propertiesPanel: { parent: panel },
     additionalModules: [ BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, module ],
-    moddleExtensions: { fm: fhirMappingModdle }
+    moddleExtensions: { fm: FhirMappingModdleDescriptor }
   });
   await modeler.importXML(PROCESS_DIAGRAM);
   return modeler;
@@ -103,7 +103,7 @@ describe('createDefaultFhirMappingModule', () => {
     const module = createDefaultFhirMappingModule();
     expect(module.__depends__).toHaveLength(2);
     expect(module.fhirMappingServices[0]).toBe('factory');
-    expect(fhirMappingModdle.prefix).toBe('fm');
+    expect(FhirMappingModdleDescriptor.prefix).toBe('fm');
   });
 
   it('hands every catalog option to the default catalog', async () => {

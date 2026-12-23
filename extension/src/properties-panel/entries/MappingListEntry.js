@@ -214,15 +214,6 @@ export function MappingListEntry(props) {
     return h('li', { class: `fm-mapping ${isExpanded ? 'fm-mapping--expanded' : ''}` },
       h('div', { class: 'fm-mapping__header' },
         h('code', { class: 'fm-code fm-mapping__type' }, name),
-        version && h('span', { class: 'fm-tag' }, version),
-        mapping.profile && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
-        mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
-        dangling && h('span', {
-          class: 'fm-warning',
-          role: 'img',
-          'aria-label': translate('Warning: an element mapping refers to a missing terminology annotation'),
-          title: translate('An element mapping refers to a missing terminology annotation')
-        }, '⚠'),
         h('button', {
           type: 'button',
           class: 'fm-mapping__edit',
@@ -241,11 +232,22 @@ export function MappingListEntry(props) {
       ),
       mapping.label && mapping.label !== name && h('div', { class: 'fm-mapping__label' }, mapping.label),
       mapping.profile && h('div', { class: 'fm-mapping__profile', title: mapping.profile }, mapping.profile),
-      !isExpanded && (extensionCount > 0 || elementCount > 0) && h('div', { class: 'fm-mapping__counts' },
-        [
-          extensionCount > 0 && translate('{count} extension(s)', { count: extensionCount }),
-          elementCount > 0 && translate('{count} element mapping(s)', { count: elementCount })
-        ].filter(Boolean).join(' · ')
+      h('div', { class: 'fm-mapping__meta' },
+        version && h('span', { class: 'fm-tag' }, version),
+        mapping.profile && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
+        mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
+        dangling && h('span', {
+          class: 'fm-warning',
+          role: 'img',
+          'aria-label': translate('Warning: an element mapping refers to a missing terminology annotation'),
+          title: translate('An element mapping refers to a missing terminology annotation')
+        }, '⚠'),
+        !isExpanded && (extensionCount > 0 || elementCount > 0) && h('span', { class: 'fm-mapping__counts' },
+          [
+            extensionCount > 0 && translate('{count} extension(s)', { count: extensionCount }),
+            elementCount > 0 && translate('{count} element mapping(s)', { count: elementCount })
+          ].filter(Boolean).join(' · ')
+        )
       ),
       h('div', { id: detailsId, hidden: !isExpanded },
         isExpanded && h(MappingDetails, {
@@ -267,7 +269,8 @@ export function MappingListEntry(props) {
   }
 
   return h('div', { class: 'fhir-mapping', 'data-entry-id': id, ref: rootRef },
-    mappings.length > 0 && h('ul', { class: 'fm-mapping-list', 'aria-label': translate('FHIR mappings') },
+    h('div', { class: 'fm-section__title', id: `${id}-list-label` }, translate('FHIR mappings')),
+    mappings.length > 0 && h('ul', { class: 'fm-mapping-list', 'aria-labelledby': `${id}-list-label` },
       mappings.map(renderMapping)
     ),
 

@@ -72,7 +72,7 @@ graph TB
 
 | Block | Responsibility | Interface | State |
 |---|---|---|---|
-| `moddle/` | The `fm:` descriptor. Its only type is `GeneratedComment` | `fhirMappingModdle`; subpath `./moddle` | available (ADR-0002, ADR-0009) |
+| `moddle/` | The `fm:` descriptor. Its only type is `GeneratedComment` | `FhirMappingModdleDescriptor`; subpath `./moddle` | available (ADR-0002, ADR-0009) |
 | `core/` | Shared type contracts (mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration), the roles of a mapping, detection of `mt:` annotations, XML escaping | JSDoc typedefs, `types.d.ts`; `hasMappingRole` | available |
 | `concept-map/` | The storage format: the `ConceptMap` of a BPMN element, read, written and copied | `FhirMappingCopyModule`; otherwise internal | available (ADR-0009) |
 | `services/MappingHelper` | Read access: find the `ConceptMap`s of an element, return the mappings as plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `createMappingId`, … | available |

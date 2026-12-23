@@ -8,7 +8,7 @@
  * The public surface of this entry point has three core layers, plus the most
  * used names of the FHIR catalog and the FHIR export:
  *
- * 1. **XML schema** — {@link fhirMappingModdle}, the moddle descriptor of the
+ * 1. **XML schema** — {@link FhirMappingModdleDescriptor}, the moddle descriptor of the
  *    `fm:` namespace, which marks generated comments. The ConceptMap needs no
  *    descriptor.
  * 2. **Model access** — {@link getMappings}, {@link addMapping},
@@ -57,7 +57,7 @@
  * Shared data shapes and contracts, including the FHIR catalog contract.
  */
 
-import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'json' };
+import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { type: 'json' };
 
 /**
  * A moddle element as produced by bpmn-moddle.
@@ -176,7 +176,7 @@ import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'jso
 /**
  * bpmn-moddle extension descriptor of the `fm:` XML namespace. Its only type,
  * `fm:GeneratedComment`, marks the comments that the extension generates.
- * Register it under `moddleExtensions: { fm: fhirMappingModdle }`.
+ * Register it under `moddleExtensions: { fm: FhirMappingModdleDescriptor }`.
  *
  * Do not register a descriptor for the FHIR namespace: the mappings are read
  * and written as generic elements.
@@ -184,7 +184,7 @@ import fhirMappingModdleJson from './moddle/fhir-mapping.json' with { type: 'jso
  * @type {object}
  * @category XML schema
  */
-export const fhirMappingModdle = fhirMappingModdleJson;
+export const FhirMappingModdleDescriptor = fhirMappingModdleDescriptorJson;
 
 /**
  * Package version. Release Please keeps the descriptor's `version` field in
@@ -193,7 +193,7 @@ export const fhirMappingModdle = fhirMappingModdleJson;
  * @type {string}
  * @category XML schema
  */
-export const version = fhirMappingModdleJson.version;
+export const version = fhirMappingModdleDescriptorJson.version;
 
 /** @category Mappings */
 export {

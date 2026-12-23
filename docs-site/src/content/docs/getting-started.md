@@ -31,7 +31,7 @@ import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
 import {
   createDefaultFhirMappingModule,
-  fhirMappingModdle
+  FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
@@ -43,7 +43,7 @@ const modeler = new BpmnModeler({
     BpmnPropertiesProviderModule,
     createDefaultFhirMappingModule()
   ],
-  moddleExtensions: { fm: fhirMappingModdle }
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
 ```
 
@@ -190,7 +190,7 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | Import | Content | Loads in plain Node.js |
 | --- | --- | --- |
 | `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, `FhirMappingCopyModule`, configuration, and the most used names of the catalog and the export | yes |
-| `…/modeler` | `createDefaultFhirMappingModule`, `fhirMappingModdle` — the one-call setup | no (bundler) |
+| `…/modeler` | `createDefaultFhirMappingModule`, `FhirMappingModdleDescriptor` — the one-call setup | no (bundler) |
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, the properties-panel module, entry ids and event names — see [Properties panel](/properties-panel/) | no (bundler) |
 | `…/diagram` | Badge and generated-comment module — see [Diagram](/diagram/) | yes, as a bpmn-js module |
 | `…/fhir` | FHIR catalog, package loading, classification, extensions — see [FHIR packages](/fhir-packages/) | yes |

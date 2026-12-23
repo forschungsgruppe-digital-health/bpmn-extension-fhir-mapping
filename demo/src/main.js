@@ -17,7 +17,7 @@ import {
 // FM badges and the generated comments.
 import {
   createDefaultFhirMappingModule,
-  fhirMappingModdle
+  FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import {
   exportConceptMap,
@@ -86,7 +86,7 @@ const modeler = new BpmnModeler({
     })
   ],
   moddleExtensions: {
-    fm: fhirMappingModdle,
+    fm: FhirMappingModdleDescriptor,
     mt: medicalTerminologyModdle
   }
 });

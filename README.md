@@ -3,6 +3,8 @@
 [![CI](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml/badge.svg)](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Project: MiHUB](https://img.shields.io/badge/Project-MiHUB-blue)](https://mihubx.de/mihub/)
+[![Project: MII](https://img.shields.io/badge/Project-MII-blue)](https://www.medizininformatik-initiative.de/)
 
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` is a
 [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
@@ -13,6 +15,10 @@ targets*: this task produces an `Observation`, this data object is a
 The mappings are stored in the BPMN file as a FHIR `ConceptMap`, in standard BPMN 2.0
 `extensionElements`. BPMN tools that do not know the extension keep the model
 intact, and FHIR tools can read the mappings.
+
+The extension is developed in the research project **MiHUB – Medical Informatics
+Hub**, funded by the German Federal Ministry of Research, Technology and Space
+(BMFTR). See [Project context](#project-context) and [Funding](#funding).
 
 > **Not for production use — AI-generated working basis.** This extension was
 > created by *vibe coding* with an AI coding agent, not by *augmented coding*:
@@ -52,6 +58,40 @@ intact, and FHIR tools can read the mappings.
 | Demo modeler with all of the above | available ([`demo/`](demo/README.md)) |
 | Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
 
+## Project context
+
+[MiHUB](https://mihubx.de/mihub/) is a Digital Progress Hub (*Digitaler
+FortschrittsHub Gesundheit*) of the German
+[Medical Informatics Initiative (MII)](https://www.medizininformatik-initiative.de/).
+It builds a service-oriented infrastructure for cancer care and research across
+the sectors of the health system. The overarching scenario is the care of people
+with lung cancer, from early detection through diagnosis and treatment to
+aftercare and long-term follow-up.
+
+TU Dresden leads the consortium. The partners are the Medical University
+Lausitz – Carl Thiem in Cottbus, Klinikum Chemnitz and Hochschule Mittweida.
+
+**Where this extension fits.** The research group
+[Digital Health](https://tu-dresden.de/bu/wirtschaft/winf/digital-health) at TU
+Dresden leads work package 3 (AP3), which models the lung cancer pathway in BPMN
+2.0 and turns it into a computer-interpretable specification with HL7 FHIR
+(task 3.2). The planned result is a FHIR Implementation Guide of the pathway
+(deliverable D3.2). The extension is meant to support that step: a modeller
+states on the BPMN element which FHIR resource type or profile it maps to, and
+the export derives a FHIR `PlanDefinition` bundle from the diagram
+([rules and limits](docs/export.md)). The published pathway models do not contain
+such mappings yet.
+
+| Repository | What it holds |
+|---|---|
+| [mihub-lung-cancer-pathway](https://github.com/forschungsgruppe-digital-health/mihub-lung-cancer-pathway) ([DOI](https://doi.org/10.5281/zenodo.20943916)) | The pathway as BPMN models: what happens, when and by whom |
+| [mihub-lung-cancer-pathway-data-elements](https://github.com/forschungsgruppe-digital-health/mihub-lung-cancer-pathway-data-elements) | The clinical data elements that are recorded and exchanged along the pathway |
+| [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology) | BPMN extension for the medical meaning of an element: codes such as SNOMED CT or LOINC |
+| **bpmn-extension-fhir-mapping** (this repository) | BPMN extension for the FHIR resource type or profile of an element |
+
+This repository contains no models and no data of the project. The extension is
+not specific to lung cancer: it works with every BPMN 2.0 model.
+
 ## Install
 
 The package will be published to GitHub Packages. Once a release exists:
@@ -82,7 +122,7 @@ import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
 import {
   createDefaultFhirMappingModule,
-  fhirMappingModdle
+  FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
@@ -94,7 +134,7 @@ const modeler = new BpmnModeler({
     BpmnPropertiesProviderModule,
     createDefaultFhirMappingModule()
   ],
-  moddleExtensions: { fm: fhirMappingModdle }
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
 ```
 
@@ -231,12 +271,12 @@ const config = createMappingConfig({
 
 | Entry point | Names |
 |---|---|
-| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `fhirMappingModdle`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
+| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
 | `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
 | `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |
-| main entry point | `fhirMappingModdle`, the mapping helpers above, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
+| main entry point | `FhirMappingModdleDescriptor`, the mapping helpers above, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
 
 The parts can be composed without the default module:
 `createFhirMappingModule({ catalog: createFhirCatalog({ config }), config })`.
@@ -381,28 +421,36 @@ In the repository:
 
 ## Funding
 
-This work is part of **MiHUB – Medical Informatics Hub**, a Digital Progress Hub
-(Digitaler FortschrittsHub Gesundheit) of the German Medical Informatics
-Initiative (MII).
+This work is part of the joint project **MiHUB – Medical Informatics Hub** in the
+German Medical Informatics Initiative (MII). It is funded by the German Federal
+Ministry of Research, Technology and Space (Bundesministerium für Forschung,
+Technologie und Raumfahrt, BMFTR) under grant number **01ZZ2506A**
+(01/2026 – 12/2029). The responsibility for the content of this publication lies
+with the authors.
 
-MiHUB is funded by the German Federal Ministry of Research, Technology and Space
-(Bundesministerium für Forschung, Technologie und Raumfahrt, BMFTR) under grant
-number **01ZZ2506A** (01/2026 – 12/2029). The responsibility for the content of
-this publication lies with the authors.
+**Förderhinweis:** Dieses Artefakt ist im Rahmen des Verbundprojekts **MiHUB –
+Medical Informatics Hub** als Teil der **Medizininformatik-Initiative (MII)**
+entstanden. Das diesem Repository zugrunde liegende Vorhaben wurde mit Mitteln des
+Bundesministeriums für Forschung, Technologie und Raumfahrt (BMFTR) unter dem
+Förderkennzeichen 01ZZ2506A gefördert. Die Verantwortung für den Inhalt dieser
+Veröffentlichung liegt bei den Autor:innen.
+
+<p>
+  <img src="https://mihubx.de/wp-content/uploads/2025/06/BMFTR.png" width="260" alt="Gefördert durch: Bundesministerium für Forschung, Technologie und Raumfahrt">
+  <img src="https://mihubx.de/wp-content/uploads/2026/01/FortschrittsHubs_rgb_mihub.png" width="200" alt="Digitale FortschrittsHubs Gesundheit – MiHUB">
+</p>
 
 - Project: <https://mihubx.de/mihub/>
 - Funding record: [Förderkatalog des Bundes, FKZ 01ZZ2506A](https://foerderportal.bund.de/foekat/jsp/SucheAction.do?actionMode=view&fkz=01ZZ2506A)
 - Funder: BMFTR ([ROR 04pz7b180](https://ror.org/04pz7b180))
 
-<details>
-<summary>Förderhinweis (deutsch)</summary>
+## Contact
 
-Das diesem Repository zugrunde liegende Vorhaben wurde mit Mitteln des
-Bundesministeriums für Forschung, Technologie und Raumfahrt (BMFTR) unter dem
-Förderkennzeichen 01ZZ2506A gefördert. Die Verantwortung für den Inhalt dieser
-Veröffentlichung liegt bei den Autor:innen.
-
-</details>
+Technische Universität Dresden, Faculty of Business and Economics, research group
+[Digital Health](https://tu-dresden.de/bu/wirtschaft/winf/digital-health):
+[digital-health@tu-dresden.de](mailto:digital-health@tu-dresden.de). Please report
+bugs and requests as an
+[issue](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues).
 
 ## License
 

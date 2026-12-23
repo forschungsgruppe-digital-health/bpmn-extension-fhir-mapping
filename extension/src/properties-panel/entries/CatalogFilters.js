@@ -41,7 +41,7 @@ export function CatalogFilters({ facets, kinds, filters, onFilter, groupBy, onGr
   function chipRow({ name, label }) {
     return h('div', { key: name, class: 'fm-filter-row', role: 'group', 'aria-label': translate(label) },
       h('span', { class: 'fm-filter-row__label', 'aria-hidden': 'true' }, translate(label)),
-      valuesOf(name).map(({ value, count }) => {
+      h('div', { class: 'fm-chips' }, valuesOf(name).map(({ value, count }) => {
         const pressed = chosen(name).includes(value);
         const text = getValueText(name, value, translate);
         return h('button', {
@@ -54,7 +54,7 @@ export function CatalogFilters({ facets, kinds, filters, onFilter, groupBy, onGr
             ? chosen(name).filter(other => other !== value)
             : [ ...chosen(name), value ])
         }, `${text} (${count})`);
-      })
+      }))
     );
   }
 

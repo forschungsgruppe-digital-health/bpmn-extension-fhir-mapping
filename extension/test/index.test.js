@@ -12,9 +12,9 @@ const packageJson = JSON.parse(
 describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry points', () => {
   it('exports the moddle descriptor and the package version', async () => {
     const mod = await import('../src/index.js');
-    expect(mod.fhirMappingModdle.name).toBe('FhirMapping');
-    expect(mod.fhirMappingModdle.prefix).toBe('fm');
-    expect(mod.fhirMappingModdle.uri).toBe(
+    expect(mod.FhirMappingModdleDescriptor.name).toBe('FhirMapping');
+    expect(mod.FhirMappingModdleDescriptor.prefix).toBe('fm');
+    expect(mod.FhirMappingModdleDescriptor.uri).toBe(
       'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1'
     );
     expect(mod.version).toBe(packageJson.version);
@@ -27,6 +27,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'FHIR_CORE_PACKAGES',
       'FM_TYPES',
       'FhirMappingCopyModule',
+      'FhirMappingModdleDescriptor',
       'SUPPORTED_FHIR_VERSIONS',
       'addMapping',
       'createFhirCatalog',
@@ -36,7 +37,6 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       'exportFhir',
       'exportFhirXml',
       'exportFhirXmlFromBpmnXml',
-      'fhirMappingModdle',
       'getConceptMaps',
       'getMapping',
       'getMappings',
@@ -176,7 +176,7 @@ export const used = [failed, one, several, createDefaultFhirMappingModule({ fhir
     expect(panel.default.__init__).toEqual([ 'fhirMappingPropertiesProvider' ]);
 
     const modelerEntry = await import('../src/modeler/index.js');
-    expect(Object.keys(modelerEntry).sort()).toEqual([ 'createDefaultFhirMappingModule', 'fhirMappingModdle' ]);
+    expect(Object.keys(modelerEntry).sort()).toEqual([ 'FhirMappingModdleDescriptor', 'createDefaultFhirMappingModule' ]);
     const main = await import('../src/index.js');
     // The composition root needs a bundler; the main entry point must not pull it in.
     expect(main.createDefaultFhirMappingModule).toBeUndefined();

@@ -44,5 +44,5 @@ export declare function createDefaultFhirMappingModule(
   options?: DefaultFhirMappingModuleOptions
 ): object;
 
-/** The `fm:` moddle descriptor. Register as `moddleExtensions: { fm: fhirMappingModdle }`. */
-export declare const fhirMappingModdle: ModdleDescriptor;
+/** The `fm:` moddle descriptor. Register as `moddleExtensions: { fm: FhirMappingModdleDescriptor }`. */
+export declare const FhirMappingModdleDescriptor: ModdleDescriptor;

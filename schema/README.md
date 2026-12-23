@@ -44,7 +44,7 @@ schema, as [`tools/validate-xsd-ext.mjs`](../tools/validate-xsd-ext.mjs) does.
 
 ```javascript
 import { BpmnModdle } from 'bpmn-moddle';
-import fhirMappingModdle from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle' with { type: 'json' };
+import FhirMappingModdleDescriptor from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle' with { type: 'json' };
 
-const moddle = new BpmnModdle({ fm: fhirMappingModdle });
+const moddle = new BpmnModdle({ fm: FhirMappingModdleDescriptor });
 ```
