@@ -135,6 +135,30 @@ blocks editing of existing mappings. The same error is fired on the bpmn-js even
 The event names and the entry ids are exported from `…/properties-panel`
 (`FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `FHIR_MAPPING_GROUP_ID`, …).
 
+The group answers to the event `propertiesPanel.showEntry` of the properties panel, like the
+standard entries: `eventBus.fire('propertiesPanel.showEntry', { id })` with the id of the package
+list, the mapping list or the search opens the group and moves the focus there.
+
+### With bpm-plus-diagnostics
+
+[bpm-plus-diagnostics](https://github.com/forschungsgruppe-digital-health/bpm-plus-diagnostics)
+collects findings of several extensions in one place. It is optional and no dependency: the
+extension looks up its service `bpmPlusDiagnostics` by name, and nothing changes in an editor
+without it.
+
+A package that could not be loaded belongs to no BPMN element. With the service, it is reported as a
+finding of the source `fhir-mapping` with the scope `application`:
+
+| Finding | It goes away |
+| --- | --- |
+| A package of the catalog failed to load; the button **Retry** loads it again | When the package is loaded, or its FHIR version is switched off |
+| A problem of the package form or of switching a FHIR version | With the next attempt, when the package arrives in another way, or with the button **Dismiss** |
+
+Such a finding does not depend on the selection, and the form keeps its message as long as the
+finding exists. Without the service the message is an error of the entry in the properties panel and
+ends with it. Errors that do belong to an element, such as an edit the model rejects, are errors of
+the entry in both cases.
+
 ## Using your own catalog
 
 The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(query)`,

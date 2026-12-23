@@ -163,6 +163,12 @@ never block editing of existing mappings. The export reports what it could
 not represent as warnings and does not fail on an unsupported construct
 (requirement EXP-06).
 
+A problem with a package belongs to the application, not to the selected
+element. When the editor has the service `bpmPlusDiagnostics` of
+bpm-plus-diagnostics, `FhirMappingFindings` reports such problems there. The
+service is looked up by name, so the package stays without runtime
+dependencies, and without the service the panel shows its errors as before.
+
 ## Internationalisation and accessibility
 
 Repository language and default texts are English. User-visible texts go

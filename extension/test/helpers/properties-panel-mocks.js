@@ -1,4 +1,5 @@
 import { h } from 'preact';
+import { useRef } from 'preact/hooks';
 
 /**
  * Mock implementations for the properties-panel libraries, shared by the UI
@@ -50,6 +51,10 @@ export function mockPropertiesPanel(serviceState) {
     },
     useErrors() {
       return serviceState.current.panelErrors || {};
+    },
+    // Tested with the real panel in FhirMappingModule.integration.test.js.
+    useShowEntryEvent() {
+      return useRef();
     }
   };
 }

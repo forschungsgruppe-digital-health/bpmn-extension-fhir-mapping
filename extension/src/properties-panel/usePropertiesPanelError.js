@@ -15,12 +15,18 @@ import { useEffect, useRef } from '@bpmn-io/properties-panel/preact/hooks';
 export function usePropertiesPanelErrors(localErrors, eventBus) {
   const panelErrors = useErrors();
   const panelErrorsRef = useRef(panelErrors);
+  const renderedErrorsRef = useRef(panelErrors);
   const publishedErrorsRef = useRef({});
   const displacedErrorsRef = useRef({});
   const normalizedLocalErrors = normalizeErrors(localErrors);
   const localErrorsSignature = JSON.stringify(normalizedLocalErrors);
 
-  panelErrorsRef.current = panelErrors;
+  // Until the panel has rendered what was published last, its map is the old one:
+  // an own error in there would be taken for an error of the host.
+  if (renderedErrorsRef.current !== panelErrors) {
+    renderedErrorsRef.current = panelErrors;
+    panelErrorsRef.current = panelErrors;
+  }
 
   useEffect(() => {
     if (!eventBus?.on || !eventBus?.off) {

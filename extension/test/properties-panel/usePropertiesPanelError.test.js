@@ -126,6 +126,22 @@ describe('properties panel error integration', () => {
       errors: hostErrors
     });
   });
+
+  it('does not take its own earlier error for one of the host', async () => {
+    const eventBus = createEventBus();
+    const container = createContainer();
+    // The panel still renders the first error while the entry is two steps further.
+    const errors = { [FHIR_MAPPING_ENTRY_ID]: 'First synthetic error.' };
+    for (const localError of [ 'First synthetic error.', '', 'Second synthetic error.', '' ]) {
+      await renderHarness(container, { errors, eventBus, localError });
+    }
+
+    expect(eventBus.fire.mock.calls.map(([ , event ]) => event.errors)).toEqual([
+      {},
+      { [FHIR_MAPPING_ENTRY_ID]: 'Second synthetic error.' },
+      {}
+    ]);
+  });
 });
 
 function ErrorHarness({ errors, eventBus, localError }) {
