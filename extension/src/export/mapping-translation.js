@@ -139,6 +139,38 @@ function annotationCodings(annotation) {
 }
 
 /**
+ * Find the terminology annotation an element statement refers to. The
+ * annotation says what the value is, so a value next to the reference is
+ * reported. Returns `undefined`, with a warning, when there is no such
+ * annotation or it has no coding.
+ */
+function resolveAnnotation({ annotationRef, path }, value, { annotations, label, elementId, warn }) {
+  const annotation = annotations.find(candidate => candidate.id === annotationRef);
+  const isCoded = Boolean(annotation?.codings.length);
+  if (!annotation) {
+    warn({
+      code: 'annotation-not-found',
+      elementId,
+      message: `Mapping ${label}: no mt:Annotation with id "${annotationRef}" on the same BPMN element (path ${path}).`
+    });
+  } else if (!isCoded) {
+    warn({
+      code: 'annotation-without-coding',
+      elementId,
+      message: `Mapping ${label}: mt:Annotation "${annotationRef}" has no coding with a code (path ${path}).`
+    });
+  }
+  if (value) {
+    warn({
+      code: 'element-value-not-exported',
+      elementId,
+      message: `Mapping ${label}: ${path} has both annotationRef and value; the value "${value}" is not exported.`
+    });
+  }
+  return isCoded ? annotation : undefined;
+}
+
+/**
  * Build a `DataRequirement` from a mapping.
  *
  * Element mappings are translated as follows:
@@ -177,30 +209,11 @@ export function buildDataRequirement({ mapping, type, typeFacts, annotations, el
     const codePath = valueType === 'CodeableReference' ? `${path}.concept` : path;
 
     if (element.annotationRef) {
-      const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
-      if (!annotation) {
-        warn({
-          code: 'annotation-not-found',
-          elementId,
-          message: `Mapping ${label}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
-        });
-        mustSupport.push(path);
-      } else if (!annotation.codings.length) {
-        warn({
-          code: 'annotation-without-coding',
-          elementId,
-          message: `Mapping ${label}: mt:Annotation "${element.annotationRef}" has no coding with a code (path ${element.path}).`
-        });
-        mustSupport.push(path);
-      } else {
+      const annotation = resolveAnnotation(element, value, { annotations, label, elementId, warn });
+      if (annotation) {
         codeFilter.push({ path: codePath, code: annotationCodings(annotation) });
-      }
-      if (value) {
-        warn({
-          code: 'element-value-not-exported',
-          elementId,
-          message: `Mapping ${label}: ${element.path} has both annotationRef and value; the value "${value}" is not exported.`
-        });
+      } else {
+        mustSupport.push(path);
       }
     } else if (!value) {
       mustSupport.push(path);
@@ -302,16 +315,10 @@ export function buildActivityDefinition({
     if (!path) continue;
 
     if (element.annotationRef) {
-      const annotation = annotations.find(candidate => candidate.id === element.annotationRef);
-      if (!annotation) {
-        warn({
-          code: 'annotation-not-found',
-          elementId,
-          message: `Mapping ${label}: no mt:Annotation with id "${element.annotationRef}" on the same BPMN element (path ${element.path}).`
-        });
-      } else if (path === 'code' && annotation.codings.length) {
+      const annotation = resolveAnnotation(element, value, { annotations, label, elementId, warn });
+      if (annotation && path === 'code') {
         setCode({ coding: annotationCodings(annotation), text: annotation.text }, element);
-      } else {
+      } else if (annotation) {
         warn({
           code: 'element-mapping-not-exported',
           elementId,
