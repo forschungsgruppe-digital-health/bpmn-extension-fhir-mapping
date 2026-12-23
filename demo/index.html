@@ -62,12 +62,15 @@
 
     <main class="content">
       <div class="diagram">
-        <div id="canvas" aria-label="BPMN diagram"></div>
-        <div id="packages" class="packages" role="status" hidden>
-          <progress id="packages-progress" class="packages__progress" aria-label="Loading FHIR packages"></progress>
-          <span id="packages-text"></span>
-          <button id="packages-retry" type="button">Retry</button>
+        <div class="diagram__canvas">
+          <div id="canvas" aria-label="BPMN diagram"></div>
+          <div id="packages" class="packages" role="status" hidden>
+            <progress id="packages-progress" class="packages__progress" aria-label="Loading FHIR packages"></progress>
+            <span id="packages-text"></span>
+            <button id="packages-retry" type="button">Retry</button>
+          </div>
         </div>
+        <div id="findings" class="findings"></div>
       </div>
       <div id="properties" aria-label="Properties panel"></div>
     </main>
