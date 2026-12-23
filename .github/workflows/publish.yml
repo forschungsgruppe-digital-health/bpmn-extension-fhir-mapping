@@ -42,7 +42,6 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write # publish to GitHub Packages
 
 jobs:
   publish:
@@ -51,12 +50,16 @@ jobs:
     # release-please.yml runs under that workflow's `push` event on main.
     if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # publish to GitHub Packages
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: https://npm.pkg.github.com

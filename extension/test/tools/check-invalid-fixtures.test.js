@@ -51,6 +51,33 @@ describe('negative fixture gate', () => {
       .toEqual(Object.keys(plugin.configs.recommended.rules).map(name => `fhir-mapping/${name}`).sort());
   });
 
+  describe('a second problem', () => {
+    const rule = 'fhir-mapping/mapping-requires-id';
+    const row = (id, category, message, name = '') => `  ${id.padEnd(8)}  ${category}  ${message.padEnd(40)}  ${name}`;
+    const judge = (...rows) => judgeFixture({
+      xml: annotated,
+      status: 1,
+      output: ['', '/x/a.bpmn', row('Task_1', 'error', 'some message', rule), ...rows, '', '✖ 2 problems (1 error, 1 warning)', ''].join('\n')
+    });
+
+    it('is an error or a warning of another rule', () => {
+      expect(judge(row('Task_1', 'error', 'Element is missing label/name', 'label-required')).reason)
+        .toBe(`has a problem besides ${rule}: Task_1  error  Element is missing label/name  label-required`);
+      expect(judge(row('Task_1', 'warning', 'Label is superfluous', 'superfluous-label')).reason)
+        .toContain('superfluous-label');
+      expect(judge(row('Task_1', 'error', 'some message', `${rule}-too`)).ok).toBe(false);
+    });
+
+    it('is an import warning, which names neither an element nor a rule', () => {
+      expect(judge(row('', 'error', 'Import warning: unparsable content <bpmn:foo/> detected')).reason)
+        .toContain('error  Import warning: unparsable content');
+    });
+
+    it('is not a second report of the same rule', () => {
+      expect(judge(row('Task_2', 'error', 'an error of the same rule', rule))).toEqual({ ok: true, rules: [rule] });
+    });
+  });
+
   describe('command line', () => {
     let dir;
     beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'fhir-mapping-invalid-')); });
@@ -74,6 +101,16 @@ describe('negative fixture gate', () => {
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('annotated.bpmn rejected (fhir-mapping/mapping-requires-id)');
       expect(result.stderr).toMatch(/unannotated\.bpmn has no "expect-lint/);
+    });
+
+    it('fails a fixture with a problem besides the one it names', () => {
+      const fixture = readFileSync(join(invalidDir, 'missing-id.bpmn'), 'utf8');
+      const named = fixture.replace(/(<bpmn:task id="Task_1") name="[^"]*"/, '$1');
+      expect(named).not.toBe(fixture);
+      writeFileSync(join(dir, 'unnamed-task.bpmn'), named);
+      const result = spawnSync(process.execPath, [tool, dir], { encoding: 'utf8' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/unnamed-task\.bpmn has a problem besides fhir-mapping\/mapping-requires-id: .*label-required/);
     });
   });
 });

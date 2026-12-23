@@ -59,7 +59,8 @@ BPMN-core XSD validation (`check:xsd`) is informational, because the standard
 schema does not validate foreign extension content; BPMN linting, the negative
 fixtures, moddle roundtrip stability, the generated-XSD drift guard and
 extension XSD validation are blocking. `npm run lint:invalid` is expected to
-exit non-zero; `npm run check:invalid` is the passing form of the same check.
+exit non-zero; `npm run check:invalid` passes when each negative fixture is
+rejected by exactly the rule it names.
 
 `npm run verify` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
@@ -67,7 +68,9 @@ not download FHIR packages. The demo does so in the browser when it is opened.
 ## Documentation site and GitHub Pages
 
 The documentation site lives in `docs-site/` (Astro + Starlight). It is not an
-npm workspace and has its own lockfile.
+npm workspace and has its own lockfile. Its build needs Node.js 22.23.4 or
+later; Astro stops on an older version. If the Docker preview stops for that
+reason, renew its base image with `docker compose build --pull`.
 
 ```bash
 npm run docs:install        # once: install the site's dependencies
@@ -184,8 +187,9 @@ namespace, which holds the marker of generated comments. After changing it, run
 The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
 live in `extension/src/config/mapping-config.json`; consumers override them
 with `createMappingConfig()`. A new lint rule needs a fixture under
-`examples/invalid/` with an `expect-lint:` comment naming the rule, or tests in
-`extension/test/lint/` where a fixture would not add anything.
+`examples/invalid/` with an `expect-lint:` comment naming the rule and no other
+lint problem, or tests in `extension/test/lint/` where a fixture would not add
+anything.
 
 The extension contains no FHIR content and no list of FHIR resource types
 ([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). When the code needs
@@ -212,7 +216,8 @@ Ask a maintainer before you
   request, branch from that branch, open the pull request against it and say
   so in the description ("Stacked on #123"). Retarget to `dev` once the parent
   is merged. The `validate` workflow runs for every pull request whatever its
-  base branch, and runs again when a pull request is retargeted.
+  base branch, and runs again when a pull request is retargeted or its title or
+  description is edited.
 - `main` holds released states. Promote a release through a separate `dev` to
   `main` pull request. Do not push directly to `main`.
 
@@ -227,6 +232,76 @@ the version and the changelog:
 | `feat:` | minor release |
 | `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major release (minor while the version is below 1.0.0) |
 | `docs:`, `chore:`, `test:`, `refactor:`, `ci:` | no release on their own |
+
+## Dependency updates and pinned actions
+
+Dependabot opens weekly pull requests into `dev` for the root lockfile, the
+lockfile of `docs-site/` and the actions of the workflows
+(`.github/dependabot.yml`). Their titles start with `chore(deps…):` or
+`ci(deps):`, which cause no release. Review them like any other pull request; an
+update that leaves a peer range of `extension/package.json` needs a decision
+about that range.
+
+Change a dependency by hand with `npm install --legacy-peer-deps <package>@<range>`
+and commit `package.json` and `package-lock.json` together. Use npm 11 (it comes
+with Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the
+`libc` fields that npm 11 writes into the lockfile.
+
+After `npm run verify`, CI runs `npm audit --audit-level=high` for the root
+lockfile, development dependencies included. It can fail without a change in the
+repository, when a new advisory is published. Fix that with an update in a pull
+request of its own, not by lowering the level.
+
+Every action is pinned to a full commit SHA, with the release it belongs to in a
+comment:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+```
+
+`extension/test/tools/action-pins.test.js` fails on an action that is not pinned
+like this, or that is pinned to two different commits. To change one by hand,
+look up the commit of the full release tag and update every use of the action:
+
+```bash
+gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
+```
+
+A checkout sets `persist-credentials: false`, and a workflow has
+`permissions: contents: read`; a job that needs more states it itself.
+
+## Later changes of the template
+
+This repository was created from
+[bpmn-extension-template](https://github.com/forschungsgruppe-digital-health/bpmn-extension-template)
+and has moved on in its own way since. `.template.json` records the commit of the
+template up to which its changes have been reviewed here. Two commands compare
+the two; both need the network:
+
+```bash
+npm run template:status     # what the template has changed since; changes nothing
+npm run template:update     # merge that on a new branch, without committing
+```
+
+The workflow `template-status.yml` runs the first one every week and keeps one
+issue about it. Close the issue when the changes do not fit: it stays closed until
+the template changes again.
+
+1. Read the report. For each entry decide whether it is needed here, already
+   solved in another way, or not applicable.
+2. Run `npm run template:update` on an up-to-date `dev` without uncommitted
+   changes, and undo what is not needed. For a few files it is easier to take
+   them by hand; `npm run template:update -- --record` then records that
+   everything up to now has been reviewed.
+3. Run `npm run verify` and open a pull request into `dev` that includes
+   `.template.json`. Do not edit that file by hand.
+
+The commands (`tools/template-*.mjs`) and the files of `tools/lib/` they use are
+unchanged copies; change them in the template, not here. Their messages name
+`docs/using-the-template.md`, a page of the template. With `-- --settings`,
+`template:status` also compares the settings on GitHub with those the template
+recommends; it lists merge commits as a difference, which this repository uses on
+purpose (see *Releases and publishing*).
 
 ## Releases and publishing
 

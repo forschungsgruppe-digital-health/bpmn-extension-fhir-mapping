@@ -4,18 +4,65 @@ description: Multi-axis review of code and architecture quality — correctness,
 ---
 
 <!--
-Vendored from addyosmani/agent-skills (skill: code-review-and-quality).
-MIT License, Copyright (c) 2025 Addy Osmani. Full text in ./LICENSE.
-Adapted for this template: named "architecture-review" (this slot/dir); three
-cross-references to companion skills not vendored here are annotated inline.
+Vendored from addyosmani/agent-skills, file skills/code-review-and-quality/SKILL.md.
+MIT License, Copyright (c) 2025 Addy Osmani. Full text in ./LICENSE (identical
+to upstream LICENSE at the base revision).
+
+Upstream base revision: a4ae7518674ccfe6c5cd91353eef49046030e930
+  committed 2026-06-21, "docs(code-review): disambiguate file-size signal from
+  diff-size threshold"; reached upstream main via PR #304 on 2026-06-22.
+  Copied 2026-06-27 (scaffold of the template). Upstream main was then at
+  54c5adfc6b3b494b834d7c61a8feb41c9b5db083 (2026-06-25), and the file there is
+  identical to the base revision (blob 5efda7afb5d0e4a5393c5a7da84e15b197f7b5b6).
+
+Local adaptations. The body from "# Code Review and Quality" on is verbatim
+upstream at the base revision, except where listed here:
+  - frontmatter: renamed "architecture-review" (this slot/dir); description
+    rewritten for this repo.
+  - this comment and the two notes below are added.
+  - the three cross-references to companion skills that are not vendored here
+    are annotated inline (Security, Performance, See Also). See Also also points
+    to docs/adr/.
+  - the "Tests pass" / "Build succeeds" checklist items name this repo's gates
+    (see "Verification in this repo" below).
+
+Re-sync policy: change content from upstream only on purpose, in its own
+reviewed change, never mixed into other work. To re-sync:
+  1. List upstream changes to the file; everything newer than the base
+     revision is drift:
+       gh api 'repos/addyosmani/agent-skills/commits?path=skills/code-review-and-quality/SKILL.md&sha=main&per_page=100'
+  2. Diff this file against upstream at the base revision (from the repo root).
+     Only the local adaptations above may show up; anything else is an
+     unrecorded local edit:
+       gh api -H 'Accept: application/vnd.github.raw' 'repos/addyosmani/agent-skills/contents/skills/code-review-and-quality/SKILL.md?ref=<base revision SHA>' | diff - skills/architecture-review/SKILL.md
+  3. Take the upstream changes, re-apply the adaptations, and update the base
+     revision SHA, dates and blob here (and the LICENSE if upstream changed it).
 -->
 
-> **Vendored skill.** Faithful copy of the `code-review-and-quality` skill from
-> [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), MIT
-> (Copyright (c) 2025 Addy Osmani — see [`LICENSE`](LICENSE)). It fills this
-> template's `architecture-review` slot. The companion `security-and-hardening`
-> and `performance-optimization` skills it references are **not** vendored here.
-> Record non-obvious architectural decisions as an ADR under `docs/adr/`.
+> **Vendored skill.** Copy of the `code-review-and-quality` skill from
+> [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at
+> upstream revision `a4ae751` (2026-06-21), MIT (Copyright (c) 2025 Addy
+> Osmani, see [`LICENSE`](LICENSE)). It fills this repository's
+> `architecture-review` slot. The only changes are the small local adaptations
+> listed in the comment at the top of this file. The companion
+> `security-and-hardening` and `performance-optimization` skills it references
+> are **not** vendored here. Record non-obvious architectural decisions as an
+> ADR under `docs/adr/`.
+
+> **Verification in this repo.** Read the generic verification items as follows:
+>
+> - **"Tests pass"** (and "What tests were run?") means `npm run verify` exits 0.
+>   It is the full gate CI runs: package conventions, versions, conformance of
+>   the BPMN fixtures and `npm test`. The `bpmn-conformance` skill describes the
+>   conformance checks. The raw `npm run lint:invalid` exits non-zero by design
+>   (negative fixtures), so a non-zero exit from it is not a test failure.
+> - **"Build succeeds"** (and "Did the build pass?") means `npm run build` exits
+>   0. The package ships source and has no build step of its own; this builds
+>   the demo, which bundles `extension/src/` against bpmn-js. It is not part of
+>   `verify`; CI runs it separately.
+>
+> The pass/fail decision is the exit code of these commands, never a reading of
+> the code.
 
 
 # Code Review and Quality
@@ -343,8 +390,8 @@ Part of code review is dependency review:
 - [ ] Pagination on list endpoints
 
 ### Verification
-- [ ] Tests pass
-- [ ] Build succeeds
+- [ ] Tests pass (here: `npm run verify`)
+- [ ] Build succeeds (here: `npm run build`)
 - [ ] Manual verification done (if applicable)
 
 ### Verdict
@@ -393,8 +440,8 @@ After review is complete:
 
 - [ ] All Critical issues are resolved
 - [ ] All Required (no-prefix) changes are resolved or explicitly deferred with justification
-- [ ] Tests pass
-- [ ] Build succeeds
+- [ ] Tests pass (here: `npm run verify`)
+- [ ] Build succeeds (here: `npm run build`)
 - [ ] The verification story is documented (what changed, how it was verified)
 
 **Presumptive blockers:** surface and propose the simpler design for each of these; escalate to Required only when the change actively makes structure worse: a refactor that relocates complexity instead of reducing it; a change that pushes a file past the size boundary with no decomposition; feature logic added to a shared module; a near-duplicate of an existing canonical helper; a silent fallback that hides an unclear invariant.

@@ -44,7 +44,7 @@ the marker of generated comments.
 |---|---|---|---|
 | Structure and extension rules | `bpmnlint` | disconnected nodes, start/end events, implicit splits, dangling refs, and the `fhir-mapping/*` rules for the ConceptMap | **yes** |
 | Extension data | moddle roundtrip | FHIR, `fm:` and foreign content survives parse+serialize, stable output | **yes** on instability and on any dropped element or attribute; parse warnings that drop nothing are non-fatal (use `--strict`) |
-| Negative fixtures | `check:invalid` | each `examples/invalid/**/*.bpmn` is rejected by the rule named in its mandatory `expect-lint:` comment | **yes** |
+| Negative fixtures | `check:invalid` | each `examples/invalid/**/*.bpmn` is rejected by exactly the rule named in its mandatory `expect-lint:` comment | **yes** |
 | `fm:` structure | generated XSD (`xsd:gen:check`, `xsd:ext`) | XSD is current; `fm:` elements are structurally valid. Says nothing about the mappings | **yes** |
 | FHIR structure | FHIR R4 XSD (`check:fhir-xml`) | the stored ConceptMaps and the exported resources are schema-valid | run separately |
 | Standard core | XSD (`xmllint`) | BPMN core matches OMG BPMN20.xsd | **no** (informational) |

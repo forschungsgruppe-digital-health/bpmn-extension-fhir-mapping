@@ -55,6 +55,8 @@
     "preview:docker:down": "docker compose down",
     "verify": "npm run check:packages && npm run check:versions && npm run check:fhir-names && npm run check:conformance && npm test",
     "validate": "npm run verify",
+    "template:status": "node tools/template-status.mjs",
+    "template:update": "node tools/template-update.mjs",
     "hooks:install": "node tools/setup-hooks.mjs",
     "prepare": "node tools/setup-hooks.mjs"
   },
@@ -67,15 +69,15 @@
     "@testing-library/preact": "^3.2.4",
     "@types/fhir": "^0.0.41",
     "@types/node": "^22.10.0",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "bpmn-moddle": "^10.0.0",
-    "bpmnlint": "^11.12.1",
-    "jsdom": "^26.1.0",
+    "bpmnlint": "^12.2.0",
+    "jsdom": "^27.4.0",
     "typedoc": "^0.28.20",
     "typedoc-plugin-coverage": "^4.0.3",
     "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "~5.9",
-    "vitest": "^3.1.1"
+    "vitest": "^4.1.12"
   },
   "license": "MIT",
   "engines": {

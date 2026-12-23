@@ -44,10 +44,10 @@ commit or transmit real patient data or realistic clinical identifiers. See the 
 
 ## Supply chain
 
-The validation, release and publish workflows (`validate.yml`, `release-please.yml`, `publish.yml`)
-pin GitHub Actions to commit SHAs and install from the lockfile; any other workflow is expected to
-follow the same rule, and a workflow that does not is a defect to report. Production-dependency
-advisories are gated at `high` in CI (`npm audit --omit=dev --audit-level=high`) and monitored
-through GitHub dependency advisories.
+Every workflow pins GitHub Actions to commit SHAs (a test in the quality gate checks this) and
+installs from the lockfile; a workflow that does not is a defect to report. Advisories for the root
+lockfile, development dependencies included, are gated at `high` in CI
+(`npm audit --audit-level=high`). Dependabot proposes updates of the dependencies and the actions
+(`.github/dependabot.yml`).
 Release tags and changelogs are managed by `release-please.yml`; releases publish to GitHub
 Packages via `publish.yml`.

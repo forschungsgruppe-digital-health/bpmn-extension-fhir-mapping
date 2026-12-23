@@ -5,7 +5,7 @@ _Defines the quality properties that are enforced or explicitly supported by the
 | ID | Goal | Evidence | Blocking behavior |
 |---|---|---|---|
 | Q1 | BPMN structural and FHIR mapping conformance | `npm run lint:bpmn`, `.bpmnlintrc` | Fails on lint errors |
-| Q2 | Negative fixtures stay rejected | `npm run check:invalid` | Fails when a fixture under `examples/invalid/` passes lint |
+| Q2 | Negative fixtures stay rejected | `npm run check:invalid` | Fails when a fixture under `examples/invalid/` is not rejected by exactly the rule its `expect-lint:` comment names |
 | Q3 | Lossless, stable serialization of the extension data | `npm run check:roundtrip` | Fails on non-idempotence or dropped extension elements |
 | Q4 | Generated schema consistency | `npm run xsd:gen:check`, `npm run xsd:ext` | Fails when the XSD is stale or an example is structurally invalid |
 | Q5 | Namespace consistency | `npm run check:namespace` | Fails when examples, schema or documentation disagree with the descriptor |
