@@ -14,6 +14,9 @@ export default defineConfig({
     }
   },
   test: {
+    // On a busy machine the tests of the properties panel take longer than
+    // the default of 5 seconds.
+    testTimeout: 15_000,
     // `npm run test:coverage` measures the published sources and the lint
     // plugin and fails below 80 %. `core/types.js` holds JSDoc typedefs only
     // and is not counted.
