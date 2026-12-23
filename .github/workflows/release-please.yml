@@ -20,8 +20,26 @@ on:
 permissions:
   contents: read
 
+# One run at a time, so that two pushes in a row do not race for the release
+# PR or the tag. A run in progress is never cancelled: that could leave a tag
+# without its package.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 jobs:
+  # The full check of validate.yml on the commit that was pushed. validate.yml
+  # also runs on its own for this push, but a job cannot wait for another
+  # workflow. Every job below starts only after this one has passed. The call
+  # passes no secrets.
+  # Release Please does not know which commit was checked: it tags the merge
+  # commit of the release PR, which can be an earlier or a later one. The job
+  # `pack` of publish.yml therefore runs `npm run verify` again on the tag.
+  verify:
+    uses: ./.github/workflows/validate.yml
+
   release-please:
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write # create tags + GitHub Releases, commit version bumps
