@@ -32,7 +32,9 @@ import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-exten
 // element with `annotationRef`. The terminology editor itself is not here.
 import medicalTerminologyModdle from '../../extension/test/fixtures/medical-terminology.moddle.json';
 
+import { DIAGNOSTICS_CONFIG, diagnosticsModules, mountFindingsList } from './diagnostics.js';
 import { showExport } from './export-dialog.js';
+import { connectExportFindings } from './export-findings.js';
 import { connectFhirVersions, describeVersion } from './fhir-versions.js';
 import { connectDiagramFit } from './fit-diagram.js';
 import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
@@ -83,8 +85,10 @@ const modeler = new BpmnModeler({
       // Offer profiles and extensions as well as resource types. Profiles come
       // from the packages you load; the core packages contribute a few.
       kinds: [ 'resource', 'profile', 'extension' ]
-    })
+    }),
+    ...diagnosticsModules
   ],
+  bpmPlusDiagnostics: DIAGNOSTICS_CONFIG,
   moddleExtensions: {
     fm: FhirMappingModdleDescriptor,
     mt: medicalTerminologyModdle
@@ -98,6 +102,8 @@ const comments = modeler.get('fhirMappingCommentVisibility');
 
 const fitDiagram = connectDiagramFit(modeler);
 const versionControls = connectFhirVersions({ services: fhirMapping, eventBus, setStatus });
+const findingsList = mountFindingsList(modeler, $('#findings'));
+const exportFindings = connectExportFindings(modeler);
 
 let fileName = 'diagram.bpmn';
 
@@ -109,9 +115,12 @@ async function openDiagram(xml, name) {
     fitDiagram();
     fileName = name;
     setStatus(warnings.length
-      ? `Opened ${name} with ${warnings.length} import warning(s); see the browser console.`
+      ? `Opened ${name} with ${warnings.length} import warning(s); see the findings below the diagram.`
       : `Opened ${name}.`);
-    if (warnings.length) console.warn('BPMN import warnings', warnings);
+    if (warnings.length) {
+      console.warn('BPMN import warnings', warnings);
+      findingsList.expand();
+    }
   } catch (error) {
     console.error('Failed to open the diagram', error);
     setStatus(`Could not open ${name}: ${error.message}`, { error: true });
@@ -195,9 +204,14 @@ function exportName(...suffixes) {
 $('#btn-export-fhir').addEventListener('click', () => {
   const version = versionControls.getExportVersion();
   return runExport(`FHIR XML for FHIR ${describeVersion(version)}`, async () => {
+    // The export reads the diagram once the package is there. Wait for it here, so that
+    // an edit made meanwhile is part of the export and does not outdate its warnings.
+    await fhirMapping.catalog.getReleaseFacts(version);
+    const reportWarnings = exportFindings.begin();
     const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinitions(), {
       fhirVersion: version, catalog: fhirMapping.catalog, includeTerminology: true
     });
+    if (reportWarnings(warnings, describeVersion(fhirVersion)) && warnings.length) findingsList.expand();
     showExport({
       title: `Export FHIR XML — ${describeVersion(fhirVersion)}`,
       summary: 'Bundle with PlanDefinition and ActivityDefinition resources. One export writes one FHIR version; '

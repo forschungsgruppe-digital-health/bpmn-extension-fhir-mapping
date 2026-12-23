@@ -26,11 +26,11 @@ Run `npm run verify` before proposing a commit or pull request
   documentation pages and the published FHIR resources are current
   (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
   namespace consistency (`check:namespace`)
-- `npm test` — Vitest suite
+- `npm test` — Vitest suites of `extension/` and `demo/`
 
-`npm run test:coverage` runs the same suite with the coverage gate: statements,
-branches, functions and lines of `extension/src/` and the lint plugin must each
-stay at 80 % or above. It runs in CI and is not part of `verify`.
+`npm run test:coverage` runs the suite of `extension/` with the coverage gate:
+statements, branches, functions and lines of `extension/src/` and the lint
+plugin must each stay at 80 % or above. It runs in CI and is not part of `verify`.
 
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
@@ -130,7 +130,7 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts
 - `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
-- `demo/` — private bpmn-js example (npm workspace; not a pass/fail gate); loads its FHIR packages at run time
+- `demo/` — private bpmn-js example (npm workspace; not a conformance gate, but its tests in `demo/test/` are part of `npm test`); loads its FHIR packages at run time; the only place that uses `bpm-plus-diagnostics`
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures
 - `tools/` — deterministic conformance and package checks; their exit code is the source of truth
 - `docs/` — architecture (arc42), ADRs, requirements, research notes and the bpmn.io primer

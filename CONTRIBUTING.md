@@ -40,8 +40,8 @@ resolves as well.
 
 ```bash
 npm run verify              # the quality gate (alias: npm run validate)
-npm test                    # Vitest suite (extension/test/)
-npm run test:coverage       # same suite with the 80 % coverage gate (runs in CI)
+npm test                    # Vitest suites (extension/test/ and demo/test/)
+npm run test:coverage       # the suite of extension/ with the 80 % coverage gate (runs in CI)
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version

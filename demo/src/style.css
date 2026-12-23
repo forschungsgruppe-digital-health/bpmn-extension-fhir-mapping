@@ -341,13 +341,33 @@ body {
 }
 
 .diagram {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.diagram__canvas {
   position: relative;
   flex: 1;
-  min-width: 0;
+  min-height: 0;
 }
 
 #canvas {
   height: 100%;
+}
+
+/* The findings list scrolls inside. Collapsed, only its header is left. On a low
+   screen it gives way: the palette needs 360 pixels and does not scroll. */
+.findings {
+  flex: none;
+  height: 200px;
+  max-height: max(100% - 360px, 120px);
+  border-top: 1px solid var(--divider);
+}
+
+.findings--collapsed {
+  height: auto;
 }
 
 #properties {
@@ -506,7 +526,17 @@ body {
      a drag on the canvas moves the diagram. */
   .diagram {
     flex: none;
+  }
+
+  .diagram__canvas {
+    flex: none;
     height: clamp(260px, 60vh, 600px);
+  }
+
+  /* The header of the list wraps here and takes a third of it. */
+  .findings:not(.findings--collapsed) {
+    height: 280px;
+    max-height: none;
   }
 
   #properties {
