@@ -85,7 +85,7 @@ returns a `FhirCatalog` with package management on top:
   before profile before extension, then by name.
 
 `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to
-the plain-data form of `fm:Mapping` and `fm:FhirExtension`.
+the plain data that `addMapping()` takes: a mapping and an item of its `extensions`.
 
 ### Several FHIR versions
 
@@ -390,7 +390,7 @@ asynchronous: a `Map`, `createIndexedDbPackageCache()` in a browser,
 
 Extension definitions are catalog entries of kind `extension`. Their
 `contexts` say where they may be used; `extensionAppliesTo(entry, 'PlanDefinition')`
-tests that. A mapping stores them as `fm:FhirExtension`.
+tests that. A mapping holds them in `extensions`.
 
 To use R5 content in an R4 (or R4B) model:
 

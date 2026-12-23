@@ -2,9 +2,9 @@
  * Properties-panel entry point (`…/properties-panel`).
  *
  * The bpmn-js properties-panel provider that lists, adds, edits and removes
- * the `fm:Mapping` annotations of the selected BPMN element, with a filtered
- * search over the FHIR catalog and the switches for `FM` badges and generated
- * BPMN comments.
+ * the FHIR mappings of the selected BPMN element, with a filtered search over
+ * the FHIR catalog and the switches for `FM` badges and generated BPMN
+ * comments.
  *
  * `createFhirMappingModule({ catalog, config })` is the usual way in: it
  * provides the `fhirMappingServices` service (FHIR catalog and mapping

@@ -24,7 +24,7 @@ repository's demo is built with.
 `createDefaultFhirMappingModule()` returns one bpmn-js module with everything wired: the
 FHIR catalog (FHIR R4 by default), the **FHIR mapping**
 group of the properties panel, the "FM" badge and the generated comments. Register the
-moddle descriptor next to it so that bpmn-js reads and writes `fm:` data as typed objects.
+moddle descriptor of the `fm:` namespace next to it: the generated comments need it.
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -81,8 +81,8 @@ and `…/export` have no such imports and also load in plain Node.js. That is wh
 `createDefaultFhirMappingModule` is **not** exported from the main entry point.
 :::
 
-Without the descriptor, bpmn-js still loads and saves a diagram that contains `fm:`
-elements; it just treats them as unknown extension content.
+The mappings themselves are elements of the FHIR namespace and need no descriptor. Do not
+register one for that namespace; [XML format](/schema/#bpmn-moddle-without-bpmn-js) says why.
 
 ## Compose the parts yourself
 
@@ -101,6 +101,18 @@ createFhirMappingModule({ catalog, config });    // panel group + badge + commen
 `…/diagram` exports the badge and comment module alone, for a viewer or a modeler without a
 properties panel.
 
+An application that uses neither of them and only [edits mappings in code](#read-and-edit-mappings-in-code)
+needs one more module. Without it, bpmn-js drops the mappings when a user copies an element
+or changes its type:
+
+```js
+import { FhirMappingCopyModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const modeler = new BpmnModeler({ additionalModules: [FhirMappingCopyModule], /* … */ });
+```
+
+The panel module and the diagram module include it.
+
 ## Read and edit mappings in code
 
 Edits go through the bpmn-js command stack, one step per call, so they can be undone and
@@ -108,7 +120,7 @@ redone:
 
 ```js
 import {
-  addMapping, updateMapping, removeMapping, getMappings, toMappingData
+  addMapping, updateMapping, removeMapping, getMappings
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
@@ -120,13 +132,31 @@ const mapping = addMapping(element, {
   packageName: 'hl7.fhir.r4.core',
   packageVersion: '4.0.1',
   role: 'output',
-  elements: [{ path: 'Observation.status', value: 'final', valueType: 'code' }]
+  elements: [
+    { path: 'Observation.status', value: 'final' },
+    { path: 'Observation.value', valueType: 'Quantity' },
+    { path: 'Observation.code', system: 'https://example.invalid/fhir/CodeSystem/synthetic-codes', value: 'SYN-001' }
+  ]
 }, ctx);
 
-updateMapping(element, mapping, { label: 'Blood pressure' }, ctx);
-getMappings(element).map(toMappingData);
+const changed = updateMapping(element, mapping.id, { label: 'Blood pressure' }, ctx);
+getMappings(element);
 removeMapping(element, mapping.id, ctx);
 ```
+
+- **Mappings are plain objects.** `getMappings` and `getMapping` return new ones on every
+  call, and the edit functions return the mapping as it is stored. Changing such an object
+  changes nothing in the diagram. Compare mappings by `id`.
+- **A target is a `resourceType`, a `profile`, or both.** A mapping with a `profile` is a
+  mapping to that profile.
+- **`role`** is `'input'` or `'output'`. Only mappings of activities and events have one;
+  `hasMappingRole(element)` tells you whether an element is one. The edit functions reject a
+  role anywhere else.
+- **`valueType`** is only needed for an element with a choice of data types, which FHIR writes
+  as `Observation.value[x]`. The path has no `[x]`.
+- **`system`** is the code system of a coded `value`.
+
+[`FhirMappingData`](/api/interfaces/fhirmappingdata/) lists all fields.
 
 `addMapping` also takes an array. All its mappings are added in one undo step, for example one
 for each FHIR version:
@@ -140,8 +170,8 @@ addMapping(element, [
 
 Always edit through [`addMapping`](/api/functions/addmapping/),
 [`updateMapping`](/api/functions/updatemapping/) and
-[`removeMapping`](/api/functions/removemapping/). Mutating `fm:` moddle objects or their
-arrays directly bypasses the command stack and breaks undo.
+[`removeMapping`](/api/functions/removemapping/). Changing the `ConceptMap` in the model
+directly bypasses the command stack and breaks undo.
 
 ## Export FHIR XML
 
@@ -159,7 +189,7 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 
 | Import | Content | Loads in plain Node.js |
 | --- | --- | --- |
-| `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, configuration, and the most used names of the catalog and the export | yes |
+| `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, `FhirMappingCopyModule`, configuration, and the most used names of the catalog and the export | yes |
 | `…/modeler` | `createDefaultFhirMappingModule`, `fhirMappingModdle` — the one-call setup | no (bundler) |
 | `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, the properties-panel module, entry ids and event names — see [Properties panel](/properties-panel/) | no (bundler) |
 | `…/diagram` | Badge and generated-comment module — see [Diagram](/diagram/) | yes, as a bpmn-js module |
@@ -178,16 +208,17 @@ described on the pages linked above.
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with six rules for what the XML Schema cannot express:
+The repository ships a bpmnlint plugin with six rules for the stored mappings. It looks only at
+the `ConceptMap` of this extension, not at those of other tools:
 
 | Rule | Checks |
 | --- | --- |
-| `mapping-requires-target` | every `fm:mapping` has a `resourceType` or a `profile`, and kind `profile` has a `profile` |
+| `mapping-structure` | the `ConceptMap` has the form of FHIR R4 — elements, order, number, URIs — states role, label and package once at most, and names the type of the BPMN element it is stored in |
+| `mapping-requires-target` | every mapping has a resource type or a profile, no more than one profile, and the code system of its group fits the FHIR version |
 | `mapping-requires-id` | every mapping has a valid `id`, unique among the mappings of its BPMN element |
-| `mapping-role-known` | a `role` is one of `input`, `output`, `performs`, `creates`, `updates`, `reads` and `subject`; the XML format takes any text |
-| `element-mapping-requires-path` | every `fm:elementMapping` has a `path` |
-| `fhir-extension-requires-url` | every `fm:fhirExtension` has a `url` |
-| `mapping-in-container` | `fm:mapping` is nested in `fm:mappings`, and `fm:fhirExtension` and `fm:elementMapping` in an `fm:mapping`; placed directly in `bpmn:extensionElements` they would be ignored |
+| `mapping-role-known` | a role is `in` or `out`, and only activities and events have one |
+| `element-mapping-requires-path` | every statement about an element has a path, without `[x]`, spaces, square brackets or `%`, and with a colon only before the name of a slice |
+| `fhir-extension-requires-url` | every FHIR extension of a mapping has a URL without spaces and is listed once, and a package is stated for one of them |
 
 The plugin is a private workspace of the repository
 (`extension/lint/bpmnlint-plugin-fhir-mapping/`) and is not published separately yet.

@@ -5,6 +5,8 @@ import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MissingBpmnFileError, namedBpmnFiles, resolveBpmnFiles } from '../../../tools/bpmn-files.mjs';
+import { readExample } from '../helpers/moddle.js';
+import { withGeneratedComment } from './helpers/generated-comment.js';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const tool = name => join(repoRoot, 'tools', name);
@@ -99,19 +101,19 @@ describe('bpmn file discovery', () => {
   });
 
   it.skipIf(!hasXmllint)('validate-xsd-ext.mjs validates the named files and nothing else', () => {
-    const valid = readFileSync(join(repoRoot, 'examples/valid/minimal-valid.bpmn'), 'utf8');
+    const valid = withGeneratedComment(readExample('minimal-valid.bpmn'));
     writeFileSync(join(dir, 'named.bpmn'), valid);
     const passed = run('validate-xsd-ext.mjs', ['named.bpmn'], dir);
     expect(passed.status).toBe(0);
-    expect(passed.stdout.match(/^OK {3}.*$/gm)).toEqual([expect.stringContaining('named.bpmn')]);
+    expect(passed.stdout).toContain('self-check OK: <fm:generatedComment> is accepted');
+    expect(passed.stdout.match(/^OK {3}.*$/gm)).toEqual(['OK   named.bpmn (BPMN core + 1 fm: element(s))']);
 
     // a structural error in the named file is found, so the file was read
-    const broken = valid.replace(/<fm:mapping /, '<fm:mapping undeclared="1" ');
-    expect(broken).not.toBe(valid);
-    writeFileSync(join(dir, 'broken.bpmn'), broken);
+    writeFileSync(join(dir, 'broken.bpmn'), valid.replace('<fm:generatedComment ', '<fm:generatedComment undeclared="1" '));
     const failed = run('validate-xsd-ext.mjs', ['named.bpmn', 'broken.bpmn'], dir);
     expect(failed.status).toBe(1);
     expect(failed.stderr).toContain('FAIL broken.bpmn');
+    expect(failed.stderr).toContain('undeclared');
     expect(failed.stdout).toContain('named.bpmn');
   });
 

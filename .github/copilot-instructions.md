@@ -37,8 +37,11 @@ command before proposing a commit or PR.
 
 ## Hard rules (see `AGENTS.md`)
 
-- FHIR mapping data goes only in `<extensionElements>` under the custom `fm:` prefix,
-  never in the `bpmn:` / `bpmndi:` namespace, and never by changing the BPMN core structure.
+- FHIR mapping data goes only in `<extensionElements>`, as a FHIR `ConceptMap` in the form of R4
+  (`docs/adr/0009-store-mappings-as-conceptmap.md`), never in the `bpmn:` / `bpmndi:` namespace,
+  and never by changing the BPMN core structure. Changing that form needs human sign-off.
+- The `fm:` namespace holds only the marker `fm:GeneratedComment`. Never register a moddle
+  descriptor for the FHIR namespace.
 - Generated `bpmn:TextAnnotation` / `bpmn:Association` comments carry an `fm:GeneratedComment`
   marker and are removed completely when comments are hidden.
 - Changing the moddle `uri` or `prefix` breaks diagrams in the wild and needs human sign-off.

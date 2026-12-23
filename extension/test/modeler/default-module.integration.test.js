@@ -13,7 +13,7 @@ import { isGeneratedComment } from '../../src/diagram/index.js';
 import { exportFhir, exportFhirXml } from '../../src/export/index.js';
 import { clearFhirPackageCache, createFhirCatalog } from '../../src/fhir/index.js';
 import { DEFAULT_MAPPING_CONFIG, createMappingConfig } from '../../src/config/mapping-config.js';
-import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
 import { fakeIndexedDb } from '../fhir/helpers/indexed-db.js';
 import { fakeRegistry, syntheticIgTarball } from '../fhir/helpers/packages.js';
 import { noNetwork, readCoreIndexes } from '../helpers/fhir-fixtures.js';
@@ -198,10 +198,9 @@ describe('createDefaultFhirMappingModule', () => {
     results()[0].click();
     const task = modeler.get('elementRegistry').get('A');
     await vi.waitFor(() => expect(getMappings(task)).toHaveLength(1));
-    expect(toMappingData(getMappings(task)[0])).toEqual({
+    expect(getMappings(task)[0]).toEqual({
       id: 'fm-map-1',
       resourceType: 'ServiceRequest',
-      kind: 'resource',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
       packageVersion: '4.0.1',
@@ -247,9 +246,8 @@ describe('createDefaultFhirMappingModule', () => {
 
     const task = modeler.get('elementRegistry').get('A');
     await vi.waitFor(() => expect(getMappings(task)).toHaveLength(1));
-    expect(toMappingData(getMappings(task)[0])).toMatchObject({
+    expect(getMappings(task)[0]).toMatchObject({
       resourceType: 'Observation',
-      kind: 'profile',
       profile: 'http://hl7.org/fhir/StructureDefinition/vitalsigns',
       fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core',
@@ -266,8 +264,8 @@ describe('createDefaultFhirMappingModule', () => {
     const extension = await services.catalog.get('http://hl7.org/fhir/StructureDefinition/observation-bodyPosition');
     expect(extension.kind).toBe('extension');
     results()[0].click();
-    await vi.waitFor(() => expect(toMappingData(getMappings(task)[0]).extensions).toHaveLength(1));
-    expect(toMappingData(getMappings(task)[0]).extensions[0]).toEqual({
+    await vi.waitFor(() => expect(getMappings(task)[0].extensions).toHaveLength(1));
+    expect(getMappings(task)[0].extensions[0]).toEqual({
       url: 'http://hl7.org/fhir/StructureDefinition/observation-bodyPosition',
       label: extension.title || extension.name,
       packageName: 'hl7.fhir.r4.core',
@@ -302,9 +300,9 @@ describe('createDefaultFhirMappingModule', () => {
 
     await addMappingFor('SyntheticLabObservation', 'SyntheticLab');
     const task = modeler.get('elementRegistry').get('A');
-    expect(toMappingData(getMappings(task)[0])).toMatchObject({
+    expect(getMappings(task)[0]).toMatchObject({
       resourceType: 'Observation',
-      kind: 'profile',
+      profile: 'http://example.org/fhir/StructureDefinition/synthetic-lab-observation',
       packageName: 'example.synthetic.ig',
       packageVersion: '1.2.3'
     });
@@ -316,7 +314,7 @@ describe('createDefaultFhirMappingModule', () => {
     await type('Synthetic Priority');
     await vi.waitFor(() => expect(resultNames()).toEqual([ 'syntheticpriority' ]));
     results()[0].click();
-    await vi.waitFor(() => expect(toMappingData(getMappings(task)[0]).extensions).toMatchObject([
+    await vi.waitFor(() => expect(getMappings(task)[0].extensions).toMatchObject([
       { label: 'Synthetic Priority', packageName: 'example.synthetic.ig', packageVersion: '1.2.3' }
     ]));
   });
@@ -363,13 +361,15 @@ describe('createDefaultFhirMappingModule', () => {
     results()[0].click();
 
     await vi.waitFor(() => expect(getMappings(task)).toHaveLength(2));
-    expect(getMappings(task).map(toMappingData)).toMatchObject([
+    expect(getMappings(task)).toMatchObject([
       { id: 'fm-map-1', resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1' },
       { id: 'fm-map-2', resourceType: 'Observation', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core', packageVersion: '5.0.0' }
     ]);
     const { xml } = await modeler.saveXML();
-    expect(xml.match(/<fm:mapping /g)).toHaveLength(2);
-    expect(xml.match(/<fm:mappings>/g)).toHaveLength(1);
+    // One ConceptMap with a group per FHIR version.
+    expect(xml.match(/<ConceptMap /g)).toHaveLength(1);
+    expect(xml.match(/<targetVersion value="[^"]*"/g)).toEqual([ '<targetVersion value="4.0.1"', '<targetVersion value="5.0.0"' ]);
+    expect(xml.match(/<target id="[^"]*"/g)).toEqual([ '<target id="fm-map-1"', '<target id="fm-map-2"' ]);
 
     await vi.waitFor(() => expect(button('Edit mapping Observation (R5)')).toBeDefined());
     expect(button('Remove mapping Observation (R4)')).toBeDefined();
@@ -410,7 +410,7 @@ describe('createDefaultFhirMappingModule', () => {
     expect(entry('fhir-mapping-packages').querySelector('.fm-packages__item').textContent).toContain('version not active');
     results()[0].click();
     await vi.waitFor(() => expect(getMappings(task)).toHaveLength(2));
-    expect(getMappings(task).map(toMappingData)).toMatchObject([
+    expect(getMappings(task)).toMatchObject([
       { resourceType: 'ServiceRequest', fhirVersion: '4.0.1' },
       { resourceType: 'Transport', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core', packageVersion: '5.0.0' }
     ]);

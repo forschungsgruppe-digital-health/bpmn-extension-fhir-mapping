@@ -1,6 +1,6 @@
 # FHIR export
 
-The export applies the `fm:` mappings of a BPMN model and writes FHIR
+The export applies the FHIR mappings of a BPMN model and writes FHIR
 definition-level resources: a `Bundle` of type `collection` with one
 `PlanDefinition` (type `workflow-definition`) per BPMN process and one
 `ActivityDefinition` per Request-pattern mapping. The output is available as
@@ -9,8 +9,13 @@ plain objects (FHIR JSON form) or as FHIR XML.
 The export is **one-way and lossy by design**. `PlanDefinition` is a tree of
 actions with ordering constraints, not a graph, so some BPMN constructs have no
 counterpart. The export reports each of them as a structured warning and never
-drops one silently. The `fm:` data in the BPMN file stays the only stored form
-of the mappings; nothing is read back from FHIR.
+drops one silently. The mappings in the BPMN file
+([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)) stay the only source;
+nothing is read back from an exported file.
+
+`exportConceptMap()` is separate: it writes the mappings themselves, see
+[ConceptMap](#conceptmap-experimental). The rest of this page is about the
+`Bundle`.
 
 One call writes one FHIR release: R4 (4.0.1), R4B (4.3.0) or, **experimentally**,
 R5 (5.0.0) and any other release whose core package the catalog holds. What the
@@ -28,7 +33,7 @@ The five functions marked ● are also exported from the package root.
 | ● `exportFhir(definitions, options)` | `Promise<{ fhirVersion, bundle, resources, warnings }>` — resources as objects |
 | ● `exportFhirXml(definitions, options)` | `Promise<{ xml, warnings, fhirVersion }>` — the bundle as FHIR XML |
 | ● `exportFhirXmlFromBpmnXml(bpmnXml, { moddle, ...options })` | Same, from BPMN XML; for Node.js and command-line use. The caller passes a `BpmnModdle` instance, so the package needs no runtime dependency |
-| ● `exportConceptMap(definitions, options)` | Experimental, see [ConceptMap](#conceptmap-experimental) |
+| ● `exportConceptMap(definitions, options?)` | `Promise<{ conceptMap, xml, warnings, fhirVersion }>` — experimental, needs no catalog, see [ConceptMap](#conceptmap-experimental) |
 | ● `toFhirXml(resource, { facts })` | FHIR XML serialiser for any resource of a release; `facts` is `await catalog.getReleaseFacts(version)` |
 | `toFhirId(text)` | The id rewrite described under [Ids](#ids-and-traceability) |
 | `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes, see [Ids and traceability](#ids-and-traceability) |
@@ -141,7 +146,7 @@ literature does not settle.
 |---|---|---|
 | `bpmn:Process` | `PlanDefinition`, `type` = `workflow-definition`; `title` from the process name (or the participant name), `description` from the documentation | Helm, MSBPMN, Beckmann, CPG IG, WHO |
 | Flow node (task, sub-process, call activity, intermediate event, gateway with several outgoing flows) | One `action`; `title` from the name, `description` from the documentation | Helm, MSBPMN, Beckmann, CPG IG |
-| None start event, none end event | Implicit: no action. A start or end event that carries `fm:` mappings is kept as an action | Beckmann, CPG IG ("PlanDefinition does not offer a specific action for either start or end") |
+| None start event, none end event | Implicit: no action. A start or end event that carries mappings is kept as an action | Beckmann, CPG IG ("PlanDefinition does not offer a specific action for either start or end") |
 | Sequence flow | `relatedAction` on the **source** action, `relationship` = `before-start`, pointing at the target action | Helm, MSBPMN, CPG IG, WHO |
 | Diverging exclusive gateway | Group action: `groupingBehavior` = `logical-group`, `selectionBehavior` = `exactly-one`; the branches are nested actions | MSBPMN, CPG IG (nested form); value agreed by Helm, Beckmann |
 | Diverging parallel gateway | Same, `selectionBehavior` = `all` | MSBPMN, CPG IG; value agreed by Helm, Beckmann |
@@ -181,7 +186,7 @@ that has none (a cycle and nothing else).
 ### Mappings
 
 The translation depends on the workflow pattern of the target and on the
-mapping's `role`. This goes beyond the literature, which transforms only the
+direction, which is the `role` of the mapping: `input` or `output`. This goes beyond the literature, which transforms only the
 Definition level; it combines the typed data requirements of Beckmann et al.
 with the Definition / Request / Event patterns of the FHIR Workflow module.
 
@@ -191,35 +196,26 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 | Definition pattern, any other type (`EventDefinition`, `Measure`, `OperationDefinition`, …) | not `input` | `action.output` as `DataRequirement`, with the warning `definition-not-referenceable`: `action.definitionCanonical` does not allow the type |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
-| any | `input`, `reads`, `subject` | `action.input` as `DataRequirement` |
-| Mapped data object or data store reference | — | `DataRequirement` on every activity connected by a data association: `input` for a data input association, `output` for a data output association. The mapping's `role` is ignored; the direction comes from the association |
+| any | `input` | `action.input` as `DataRequirement` |
+| any, mapped on a gateway | — | `action.input` as `DataRequirement`: a gateway only reads what it decides on |
+| Mapped data object or data store reference | — | `DataRequirement` on every activity connected by a data association: `input` for a data input association, `output` for a data output association |
 
 Defaults and limits:
 
-- **Roles**: the role tokens the export knows are the ones the properties panel
-  offers and the lint rule `mapping-role-known` accepts (one table, `extension/src/core/roles.js`). `input`, `reads` and
-  `subject` mean that the activity consumes the resource ("`input`" in the
-  table above). `output`, `performs`, `creates` and `updates` mean that the
-  activity produces, records or changes it ("not `input`"). A mapping of a flow
-  node without `role` is treated as `output` with the warning `role-defaulted`,
-  because the model does not say which direction is meant. Any other token is
-  treated as `output` with the warning `unknown-role`.
+- **Roles**: `input` means that the activity or event uses the resource,
+  `output` that it creates, records or changes it. A mapping of an activity or
+  event without `role` is treated as `output` with the warning `role-defaulted`,
+  because the model does not say which direction is meant. A role from a file
+  that is neither of the two is treated as `output` with the warning
+  `unknown-role`. At every other element the direction does not come from the
+  mapping, and a role there is ignored.
 - **One definition per action**: `action.definition[x]` occurs once. The first
   candidate wins (call activity target, then mappings in document order);
   further ones become output requirements with a warning.
-- **`fm:ElementMapping` in a `DataRequirement`**: `annotationRef` → `codeFilter`
-  with the codings of the `mt:Annotation`; `value` of type `code`, `Coding`,
-  `CodeableConcept` or without type → `codeFilter` with one code (`system|code`
-  is split for `Coding` and `CodeableConcept`); `value` of type `date`,
-  `dateTime`, `instant` → `dateFilter.valueDateTime`; a path without value →
-  `mustSupport`; a value of any other type → `mustSupport` and a warning. Paths
-  are written relative to the type (`Observation.status` → `status`).
-- **`fm:ElementMapping` in an `ActivityDefinition`**: a primitive `value` →
-  `dynamicValue` with a constant `text/fhirpath` expression (`'order'`, `true`,
-  `2`, `@2024-01-01`); a coding for `<Type>.code` (by `annotationRef` or
-  `system|code`) → `ActivityDefinition.code`; everything else is reported.
-- **`fm:FhirExtension`** names an extension definition that applies to the
-  target; it has no value. A FHIR `Extension` without a value is invalid
+- **Element mappings** say something about one element of the target. They are
+  written as described [below](#element-mappings).
+- **FHIR extensions** of a mapping name an extension definition that applies to
+  the target; they have no value. A FHIR `Extension` without a value is invalid
   (invariant `ext-1`), so each entry is written as
   `extension[url = …/StructureDefinition/mapping-target-extension].valueCanonical`
   = the named extension's URL, on the `DataRequirement` or `ActivityDefinition`
@@ -231,6 +227,37 @@ Defaults and limits:
   cross-version extension (R4, R4B).
 - **Process mappings**: a `PlanDefinition` profile on the process becomes
   `PlanDefinition.meta.profile`. Other process mappings are reported.
+
+### Element mappings
+
+| Statement | In a `DataRequirement` | In an `ActivityDefinition` |
+|---|---|---|
+| Path only | `mustSupport` | Reported |
+| `annotationRef` | `codeFilter` with the codings of the `mt:Annotation` | `ActivityDefinition.code` for the path `<Type>.code`, otherwise reported |
+| Value of an element that holds a code: `code`, `Coding`, `CodeableConcept`, `CodeableReference` | `codeFilter` with one code and its code system | `ActivityDefinition.code` for `<Type>.code`; `dynamicValue` for a `code`; otherwise reported |
+| Value of type `date`, `dateTime`, `instant` | `dateFilter.valueDateTime` | `dynamicValue` |
+| Value of another primitive type | `mustSupport`, and the value is reported | `dynamicValue` |
+| Value of another data type | `mustSupport`, and the value is reported | Reported |
+
+A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
+`2`, `@2024-01-01`.
+
+- **Data type**: the FHIR packages of the release written say which type an
+  element has. A mapping states the type (`valueType`) only for an element with a
+  choice of types, for example `dateTime` for `Observation.effective`. If it does
+  not, the value is exported as a plain code (`DataRequirement`) or text
+  (`ActivityDefinition`) and reported (`value-type-ambiguous`), unless it has a
+  code system. The value of an element no loaded package knows is
+  exported in the same way, without a warning.
+- **Code system**: `system` and `value` become a coding. The system can carry a
+  version, `https://example.org/cs|1.0`. Without `system`, a value of the form
+  `system|code` is split where the element holds a coding. For an
+  `ActivityDefinition`, a value with a code system that is neither its `code` nor
+  of type `code` is reported: a FHIRPath literal has no code system.
+- **Path**: relative to the type and without the choice of a type, as FHIR
+  requires it here: `Observation.status` → `status`,
+  `Observation.value.ofType(Quantity).unit` → `value.unit`. A code filter on a
+  `CodeableReference` (since R4B) points to its `concept`.
 
 ### Lanes
 
@@ -261,7 +288,7 @@ in order of first use. The original BPMN id is kept:
 | `Bundle`, `PlanDefinition` | `identifier.value` (system = `identifierSystem`) |
 | `ActivityDefinition` | `identifier.value` = `<process id>/<element id>/<mapping id>` |
 | `action` | R5: `linkId`. R4, R4B: HL7 cross-version extension `http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.linkId` |
-| `DataRequirement` from a data object or store | extension `…/StructureDefinition/bpmn-element-id` (`valueString`) |
+| `DataRequirement` from a data object or store, `ConceptMap.group.element` | extension `…/StructureDefinition/bpmn-element-id` (`valueString`) |
 
 Each action also carries `…/StructureDefinition/bpmn-element-type`
 (`valueCode`, for example `bpmn:UserTask`).
@@ -273,11 +300,11 @@ and XML beside it (`<url>.json`, `<url>.xml`). `…` stands for
 
 | Canonical URL | Written on | Value |
 |---|---|---|
-| `…/StructureDefinition/bpmn-element-id` | `DataRequirement` | `valueString` |
+| `…/StructureDefinition/bpmn-element-id` | `DataRequirement`, `ConceptMap.group.element` | `valueString` |
 | `…/StructureDefinition/bpmn-element-type` | `PlanDefinition.action` | `valueCode` from the code system below |
 | `…/StructureDefinition/mapping-target-extension` | `DataRequirement`, `ActivityDefinition` | `valueCanonical` |
 | `…/StructureDefinition/expression-language` | `Expression.language` | `valueCode`, a media type |
-| `…/CodeSystem/bpmn-element-types` | — | element types of BPMN 2.0 |
+| `…/CodeSystem/bpmn-element-types` | source of every ConceptMap, in the BPMN file and exported | element types of BPMN 2.0 |
 
 The files are in `docs-site/public/`, generated by `npm run docs:fhir` from the
 URLs the export writes. `npm run verify` fails when they are out of date, and the
@@ -308,7 +335,6 @@ The differences below are not written down in the code:
 | Types `action.definitionCanonical` may reference | `ActivityDefinition`, `PlanDefinition`, `Questionnaire` | also `MessageDefinition`, `ObservationDefinition`, `SpecimenDefinition` |
 | `ActivityDefinition.kind` | 15 codes, with `Contract`, without `CoverageEligibilityRequest` | 17 codes, without `Contract`, with `CoverageEligibilityRequest`, `RequestOrchestration`, `Transport` |
 | `Expression.language` | R4: three codes, R4B: five; others as extension | any media type |
-| ConceptMap | `equivalence` = `relatedto`, target systems `http://hl7.org/fhir/resource-types` and `http://hl7.org/fhir/data-types` | `relationship` = `related-to`, target system `http://hl7.org/fhir/fhir-types` |
 
 ## Warnings
 
@@ -339,9 +365,10 @@ Every warning is `{ code, elementId?, message }`.
 | `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping without a slot in the target |
+| `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
-| `role-defaulted` | Mapping of a flow node without role: exported as output |
-| `unknown-role` | Role token other than `input`, `output`, `performs`, `creates`, `updates`, `reads`, `subject` |
+| `role-defaulted` | Mapping of an activity or event without role: exported as output |
+| `unknown-role` | Mapping of an activity or event whose role is neither `input` nor `output`: exported as output |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
 | `other-version-not-exported` | Mapping of another FHIR release, left out because the element has others for this one, or because one with the same type and role, but other content, is exported |
 | `type-not-in-release` | Mapping of another FHIR release to a type this one does not define, left out |
@@ -369,22 +396,56 @@ Every warning is `{ code, elementId?, message }`.
   transformations cover only basic patterns and still lose information.
 - No execution semantics and no Request or Event instances for patients.
 - No interpretation of condition or timer expressions (no DMN, CQL, FEEL).
-- No `StructureMap` / FHIR Mapping Language. FML transforms instances between
+- No `StructureMap` / FHIR Mapping Language
+  ([ADR-0004](adr/0004-structuremap-fml-not-core-conceptmap-optional.md)). FML transforms instances between
   structures defined by StructureDefinitions; BPMN has no published logical
   model, and the mappings are annotation data, not transformation logic.
 
 ## ConceptMap (experimental)
 
-`exportConceptMap()` returns a `ConceptMap` that lists, for one diagram, which
-BPMN element types are mapped to which FHIR resource types. Source codes are
-moddle type names (`bpmn:UserTask`) in the code system
-`https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types`;
-no HL7 or OMG code system for BPMN element types exists, so this project
-[publishes one](#ids-and-traceability). The relationship is always
-"related to": a BPMN element type is never equivalent to a resource type.
-ConceptMap targets are codes, so profiles appear only in the target's
-`comment`, together with the BPMN element ids. The map is documentation; the
-function may change in a minor release.
+`exportConceptMap()` writes all mappings of a diagram as one `ConceptMap` that
+stands on its own. A BPMN file holds one `ConceptMap` per mapped element
+([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)); the export puts them
+together with the same code, so each target has the same content as in the file.
+
+```js
+const { conceptMap, xml, warnings } = await exportConceptMap(modeler.getDefinitions());
+```
+
+- **Always FHIR R4** (`fhirVersion` of the result is `4.0.1`), whatever versions
+  the mappings point to. It needs no FHIR package and no catalog. Of the
+  [options](#options) it reads `canonicalBase`, `identifierSystem`, `status` and
+  `date`.
+- **All mappings are in it**, of every element and every FHIR version. There is
+  one group per FHIR version of the targets (`targetVersion`), and one without
+  it for mappings that state no version. A diagram without mappings gives a
+  `ConceptMap` without group.
+- **One `group.element` per BPMN element** and version: `code` is the BPMN type
+  in the code system
+  `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types`,
+  and the extension `…/StructureDefinition/bpmn-element-id` holds the id of the
+  element. Its name is not in the resource: the `display` of a code belongs to
+  the code, here "User Task". No HL7 or OMG code system
+  for BPMN element types exists, so this project
+  [publishes one](#ids-and-traceability).
+- **Ids of the targets** are the ids of the mappings. FHIR wants them unique in a
+  resource, so an id that occurs twice gets the id of the BPMN element in front
+  of it.
+- **Codes from terminology annotations are written out**: one `product` per
+  coding with `system` (and `|version`), `value` and `display`. A version with a
+  space is left out and reported (`element-value-not-exported`), because FHIR does
+  not allow it there. In the BPMN file
+  the `product` refers to the `mt:Annotation`, which only the file has. If the
+  annotation is missing or has no code, that is reported
+  (`annotation-not-found`, `annotation-without-coding`) and the element is
+  exported without value.
+- The relationship is always `relatedto`: a BPMN element is never equivalent to
+  a resource type.
+
+The export contains what `getMappings()` returns. Content that this extension
+only preserves in a stored `ConceptMap`, such as a comment, `dependsOn` or
+another `equivalence`, is not exported. The function may change in a minor
+release.
 
 ## XML and validation
 
@@ -400,12 +461,14 @@ the release does not define; it does not write XHTML narrative.
 Checks:
 
 - `npm test` compares the export of every diagram in `examples/valid/` with
-  the golden files in `examples/export/` (R4) and `examples/export/r5/`.
-  Regenerate after an intended change with `UPDATE_FHIR_EXAMPLES=1 npm test`
-  and review the diff.
-- `npm run check:fhir-xml` validates the golden files and the published
-  StructureDefinitions and CodeSystem against the official FHIR XML schema (`fhir-single.xsd` from `fhir-all-xsd.zip` of the release)
-  with `xmllint`. It downloads the schema on first use into a cache directory
+  the golden files in `examples/export/` (R4) and `examples/export/r5/`, and one
+  exported ConceptMap. It also compares the XML of the ConceptMap, which is
+  written without a FHIR package, with that of `toFhirXml()`. Regenerate after an
+  intended change with `UPDATE_FHIR_EXAMPLES=1 npm test` and review the diff.
+- `npm run check:fhir-xml` validates the golden files, the ConceptMaps in the
+  example diagrams and the published StructureDefinitions and CodeSystem with
+  `xmllint` against the official FHIR XML schema (`fhir-single.xsd` from
+  `fhir-all-xsd.zip` of the release). It downloads the schema on first use into a cache directory
   outside the repository, so it is not part of `npm run verify`.
 
 Schema-valid is not the same as valid FHIR: the schema does not check

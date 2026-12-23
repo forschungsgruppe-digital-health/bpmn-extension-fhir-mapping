@@ -9,11 +9,9 @@
  * @module export/bpmn-reader
  */
 
-import { FM_TYPES, getMappings, toMappingData } from '../services/MappingHelper.js';
 import { getTerminologyAnnotationElements, localName, terminologyChildren } from '../core/terminology.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
-/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 
 /**
  * Test a moddle element against a BPMN type, honouring inheritance.
@@ -64,19 +62,6 @@ export function clean(value) {
   if (typeof value !== 'string') return undefined;
   const text = value.trim();
   return text || undefined;
-}
-
-/**
- * Plain-data mappings of a BPMN element.
- *
- * @param {ModdleElement} element - BPMN element.
- * @returns {FhirMappingData[]} Mappings in document order.
- * @internal
- */
-export function readMappings(element) {
-  return getMappings(element)
-    .filter(mapping => mapping?.$type === FM_TYPES.MAPPING)
-    .map(toMappingData);
 }
 
 /**

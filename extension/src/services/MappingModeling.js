@@ -1,26 +1,28 @@
 /**
- * Editing `fm:Mappings` on BPMN elements through the bpmn-js command stack.
+ * Editing the FHIR mappings of BPMN elements through the bpmn-js command stack.
  *
  * Every function performs exactly one `modeling.updateModdleProperties` call,
- * so one edit is one undo step. Existing arrays are never mutated — the
- * command stack keeps them for undo — and foreign extension elements (for
- * example `mt:Annotations`) are never touched.
+ * so one edit is one undo step. A ConceptMap in the model is never changed: an
+ * edit puts a changed copy in its place, and the command stack keeps the
+ * original for undo. Foreign extension elements (for example `mt:Annotations`)
+ * and foreign content of the ConceptMap are never touched.
  *
  * @module MappingModeling
  */
 
+import { addMappings, createConceptMap, dropMapping, replaceMapping } from '../concept-map/concept-map.js';
+import { changeMappingData } from '../concept-map/mapping-target.js';
+import { MAPPING_ROLES, hasMappingRole, isMappingRole } from '../core/roles.js';
 import {
-  ELEMENT_MAPPING_ATTRIBUTES,
-  FHIR_EXTENSION_ATTRIBUTES,
-  FM_TYPES,
-  MAPPING_ATTRIBUTES,
   collectModelMappingIds,
   createMappingId,
   getBusinessObject,
-  getMappingsContainer,
-  getMappingsContainers,
+  getConceptMaps,
+  getMappingAt,
+  getMappings,
   getUsedMappingIds,
-  isValidMappingId
+  isValidMappingId,
+  locateMapping
 } from './MappingHelper.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
@@ -28,19 +30,11 @@ import {
 /** @typedef {import('../core/types.js').MappingContext} MappingContext */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 
-const KINDS = ['resource', 'profile'];
-
-function clean(value) {
-  if (value === undefined || value === null) return undefined;
-  const text = String(value).trim();
-  return text === '' ? undefined : text;
-}
-
-function requireContext(ctx, needsModdle) {
+function requireContext(ctx) {
   if (typeof ctx?.modeling?.updateModdleProperties !== 'function') {
     throw new TypeError('ctx.modeling (the bpmn-js "modeling" service) is required.');
   }
-  if (needsModdle && typeof ctx?.moddle?.create !== 'function') {
+  if (typeof ctx?.moddle?.create !== 'function' || typeof ctx.moddle.createAny !== 'function') {
     throw new TypeError('ctx.moddle (the bpmn-js "moddle" service) is required.');
   }
 }
@@ -53,89 +47,34 @@ function requireElement(element) {
   return bo;
 }
 
-/** Find a mapping and the `fm:Mappings` container that owns it. */
-function resolveMapping(element, mappingOrId) {
-  for (const container of getMappingsContainers(element)) {
-    const mapping = (container.values || []).find(value =>
-      typeof mappingOrId === 'string' ? value.id === mappingOrId : value === mappingOrId
-    );
-    if (mapping) return { container, mapping };
-  }
-  return { container: undefined, mapping: undefined };
-}
-
 /**
- * @param {object} properties - The attributes the mapping will have.
- * @param {string} [storedKind] - The `kind` already stored on the mapping. A
- *   stored value that the edit leaves unchanged is tolerated even when it is
- *   not a known kind, so that a diagram loaded with such a value stays
- *   editable; the lint rule `mapping-requires-target` reports it.
+ * @param {ModdleElement} bo - Business object that carries the mapping.
+ * @param {FhirMappingData} data - The complete mapping, normalised.
+ * @param {string} [storedRole] - The role already stored on the mapping. One
+ *   that is not allowed is tolerated while an edit leaves it unchanged, so that
+ *   a diagram loaded with such a value stays editable; the lint rule
+ *   `mapping-role-known` reports it.
+ * @returns {FhirMappingData} The data.
  */
-function validateTarget(properties, storedKind) {
-  if (!properties.resourceType && !properties.profile) {
+function validate(bo, data, storedRole) {
+  if (!data.resourceType && !data.profile) {
     throw new TypeError('A mapping needs a resourceType or a profile.');
   }
-  if (properties.kind !== undefined && !KINDS.includes(properties.kind)
-    && properties.kind !== storedKind) {
-    throw new TypeError(`kind must be one of ${KINDS.join(', ')}.`);
-  }
-  if (properties.kind === 'profile' && !properties.profile) {
-    throw new TypeError('A mapping of kind "profile" needs a profile URL.');
-  }
-}
-
-/**
- * Build child moddle elements from plain data. An existing child whose
- * attributes are all equal is reused, so that unchanged children keep their
- * identity (and any foreign attributes they carry).
- */
-function buildChildren(moddle, type, attributes, requiredKey, items, existing, parent) {
-  if (!Array.isArray(items)) {
-    throw new TypeError(`${type} data must be an array.`);
-  }
-  const reusable = [...(existing || [])];
-  return items.map(item => {
-    const properties = {};
-    for (const key of attributes) properties[key] = clean(item?.[key]);
-    if (!properties[requiredKey]) {
-      throw new TypeError(`${type} needs a "${requiredKey}".`);
+  if (data.role !== undefined && data.role !== storedRole) {
+    if (!isMappingRole(data.role)) {
+      throw new TypeError(`The role of a mapping must be one of ${MAPPING_ROLES.join(', ')}.`);
     }
-    const index = reusable.findIndex(candidate =>
-      attributes.every(key => (candidate[key] ?? undefined) === properties[key])
-    );
-    if (index >= 0) return reusable.splice(index, 1)[0];
-
-    const child = moddle.create(type, properties);
-    child.$parent = parent;
-    return child;
-  });
-}
-
-function buildProperties(moddle, data, target, existing) {
-  const properties = {};
-  for (const key of MAPPING_ATTRIBUTES) {
-    if (Object.hasOwn(data, key)) properties[key] = clean(data[key]);
+    if (!hasMappingRole(bo)) {
+      throw new TypeError(`A mapping of ${bo.$type} has no role; only those of activities and events have one.`);
+    }
   }
-  if (Object.hasOwn(data, 'extensions')) {
-    properties.extensions = buildChildren(
-      moddle, FM_TYPES.FHIR_EXTENSION, FHIR_EXTENSION_ATTRIBUTES, 'url',
-      data.extensions ?? [], existing?.extensions, target
-    );
-  }
-  if (Object.hasOwn(data, 'elements')) {
-    properties.elements = buildChildren(
-      moddle, FM_TYPES.ELEMENT_MAPPING, ELEMENT_MAPPING_ATTRIBUTES, 'path',
-      data.elements ?? [], existing?.elements, target
-    );
-  }
-  return properties;
+  return data;
 }
 
 /** The ids of new mappings: as given, otherwise unused in the whole model and in the list itself. */
-function resolveMappingIds(bo, items) {
+function assignIds(bo, items) {
   const onElement = new Set(getUsedMappingIds(bo));
-  const given = items.map(item => clean(item.id));
-  for (const id of given) {
+  for (const { id } of items) {
     if (id === undefined) continue;
     if (!isValidMappingId(id)) {
       throw new TypeError(`Invalid mapping id "${id}": use letters, digits, ".", "_" and "-".`);
@@ -145,25 +84,39 @@ function resolveMappingIds(bo, items) {
     }
     onElement.add(id);
   }
-  if (!given.includes(undefined)) return given;
+  if (items.every(({ id }) => id !== undefined)) return items;
 
   const taken = new Set([...collectModelMappingIds(bo), ...onElement]);
-  return given.map(id => {
-    if (id !== undefined) return id;
-    const minted = createMappingId(taken);
-    taken.add(minted);
-    return minted;
+  return items.map(item => {
+    if (item.id !== undefined) return item;
+    const id = createMappingId(taken);
+    taken.add(id);
+    return { ...item, id };
   });
 }
 
-function createMapping(moddle, id, data) {
-  const mapping = moddle.create(FM_TYPES.MAPPING);
-  const properties = { id, ...buildProperties(moddle, data, mapping, null) };
-  validateTarget(properties);
-  for (const [key, value] of Object.entries(properties)) {
-    if (value !== undefined) mapping.set(key, value);
+/**
+ * Put a ConceptMap in the place of another one, add it, or take one away — in
+ * one step, together with `bpmn:extensionElements` when that is new or empty.
+ */
+function exchange(element, { moddle, modeling }, before, after) {
+  const bo = element.businessObject;
+  const { extensionElements } = bo;
+  if (!extensionElements) {
+    const created = moddle.create('bpmn:ExtensionElements', { values: [after] });
+    created.$parent = bo;
+    after.$parent = created;
+    modeling.updateModdleProperties(element, bo, { extensionElements: created });
+    return;
   }
-  return mapping;
+
+  if (after) after.$parent = extensionElements;
+  const present = extensionElements.values || [];
+  const values = before
+    ? present.flatMap(value => (value !== before ? [value] : after ? [after] : []))
+    : [...present, after];
+  if (values.length) modeling.updateModdleProperties(element, extensionElements, { values });
+  else modeling.updateModdleProperties(element, bo, { extensionElements: undefined });
 }
 
 /**
@@ -173,23 +126,24 @@ function createMapping(moddle, id, data) {
  * mappings is invalid, nothing is added. Use it to map an element for several
  * FHIR versions — every version is a mapping of its own.
  *
- * Creates the `fm:Mappings` container and the `bpmn:extensionElements` when
- * they are missing; existing extension elements stay in place. A mapping
- * without `id` gets one that is unused in the whole model.
+ * Creates the ConceptMap and the `bpmn:extensionElements` when they are
+ * missing; existing extension elements stay in place. A mapping without `id`
+ * gets one that is unused in the whole model.
  *
  * @template {FhirMappingData | ReadonlyArray<FhirMappingData>} Data
  * @param {DiagramElement} element - bpmn-js diagram element to annotate.
  * @param {Data} data - The mapping, or a list with at least one. Each needs a `resourceType` or a `profile`.
  * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
- * @returns {Data extends ReadonlyArray<FhirMappingData> ? ModdleElement[] : ModdleElement} The
- *   created `fm:Mapping` element; for a list the created elements in its order.
- * @throws {TypeError} When the data is incomplete, an id is malformed or an
- *   id is already used on the element.
+ * @returns {Data extends ReadonlyArray<FhirMappingData> ? FhirMappingData[] : FhirMappingData} The
+ *   mapping as it is stored, with its id; for a list the mappings in its order.
+ * @throws {TypeError} When the data is incomplete, a value cannot be stored,
+ *   the element cannot have a role, an id is malformed or already used on the
+ *   element.
  * @example
  * ```js
  * import { addMapping } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
  *
- * addMapping(element, {
+ * const { id } = addMapping(element, {
  *   resourceType: 'Observation',
  *   fhirVersion: '4.0.1',
  *   packageName: 'hl7.fhir.r4.core',
@@ -205,127 +159,87 @@ function createMapping(moddle, id, data) {
  */
 export function addMapping(element, data, ctx) {
   const bo = requireElement(element);
-  requireContext(ctx, true);
+  requireContext(ctx);
   const items = Array.isArray(data) ? data : [data];
   if (!items.length || items.some(item => !item || typeof item !== 'object')) {
     throw new TypeError('Mapping data is required.');
   }
-  const { moddle, modeling } = ctx;
 
-  const ids = resolveMappingIds(bo, items);
-  const mappings = items.map((item, position) => createMapping(moddle, ids[position], item));
-  const result = /** @type {any} */ (Array.isArray(data) ? mappings : mappings[0]);
+  const mappings = assignIds(bo, items.map(item => validate(bo, changeMappingData(item))));
+  const conceptMap = getConceptMaps(bo).at(-1);
+  exchange(element, ctx, conceptMap, conceptMap
+    ? addMappings(ctx.moddle, conceptMap, bo.$type, mappings)
+    : createConceptMap(ctx.moddle, bo.$type, mappings));
 
-  const container = getMappingsContainer(bo);
-  if (container) {
-    for (const mapping of mappings) mapping.$parent = container;
-    modeling.updateModdleProperties(element, container, {
-      values: [...(container.values || []), ...mappings]
-    });
-    return result;
-  }
-
-  const extensionElements = bo.extensionElements || moddle.create('bpmn:ExtensionElements');
-  const newContainer = moddle.create(FM_TYPES.MAPPINGS, { values: [...mappings] });
-  newContainer.$parent = extensionElements;
-  for (const mapping of mappings) mapping.$parent = newContainer;
-
-  if (bo.extensionElements) {
-    modeling.updateModdleProperties(element, extensionElements, {
-      values: [...(extensionElements.values || []), newContainer]
-    });
-  } else {
-    extensionElements.$parent = bo;
-    extensionElements.set('values', [newContainer]);
-    modeling.updateModdleProperties(element, bo, { extensionElements });
-  }
-  return result;
+  const added = getMappings(bo).slice(-mappings.length);
+  return /** @type {any} */ (Array.isArray(data) ? added : added[0]);
 }
 
 /**
  * Change a FHIR mapping of a BPMN element.
  *
  * `data` is a patch: only the keys it contains are changed. A key set to
- * `undefined`, `null` or an empty string removes that attribute; `extensions`
- * and `elements` replace the whole list when present.
+ * `undefined`, `null` or an empty string removes that value; `extensions` and
+ * `elements` replace the whole list when present. A mapping that gets another
+ * `fhirVersion` can move to the end of the list.
  *
  * @param {DiagramElement} element - bpmn-js diagram element that carries the mapping.
- * @param {ModdleElement | string} mappingOrId - The `fm:Mapping` element or its id.
- * @param {Partial<FhirMappingData>} data - The attributes to change.
+ * @param {FhirMappingData | string} mappingOrId - The mapping as {@link getMappings} returned it, or its id.
+ * @param {Partial<FhirMappingData>} data - The values to change.
  * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
- * @returns {ModdleElement} The updated `fm:Mapping` element.
- * @throws {TypeError} When the mapping is not attached to the element or the
- *   result would be invalid. A `kind` loaded from XML that is not a known
- *   kind does not block patches that leave it unchanged.
+ * @returns {FhirMappingData} The mapping after the change.
+ * @throws {TypeError} When the element does not carry the mapping or the
+ *   result would be invalid. Values loaded from XML that could not be added —
+ *   a role, an extension or an element statement — do not block patches that
+ *   leave them unchanged.
  * @category Mappings
  */
 export function updateMapping(element, mappingOrId, data, ctx) {
   const bo = requireElement(element);
-  requireContext(ctx, true);
+  requireContext(ctx);
   if (!data || typeof data !== 'object') {
     throw new TypeError('Mapping data is required.');
   }
-  const { mapping } = resolveMapping(bo, mappingOrId);
-  if (!mapping) {
+  const located = locateMapping(bo, mappingOrId);
+  if (!located) {
     throw new TypeError('The mapping is not attached to this element.');
   }
+  const { conceptMap, index, mapping } = located;
 
-  const properties = buildProperties(ctx.moddle, data, mapping, mapping);
+  const changed = validate(bo, changeMappingData(data, mapping), mapping.role);
   if (Object.hasOwn(data, 'id')) {
-    const id = clean(data.id);
-    if (!isValidMappingId(id)) {
-      throw new TypeError(`Invalid mapping id "${id ?? ''}": use letters, digits, ".", "_" and "-".`);
+    if (!isValidMappingId(changed.id)) {
+      throw new TypeError(`Invalid mapping id "${changed.id ?? ''}": use letters, digits, ".", "_" and "-".`);
     }
-    if (id !== mapping.id && getUsedMappingIds(bo).includes(id)) {
-      throw new TypeError(`Mapping id "${id}" is already used on this element.`);
+    if (changed.id !== mapping.id && getUsedMappingIds(bo).includes(/** @type {string} */ (changed.id))) {
+      throw new TypeError(`Mapping id "${changed.id}" is already used on this element.`);
     }
-    properties.id = id;
   }
 
-  const merged = {};
-  for (const key of MAPPING_ATTRIBUTES) {
-    merged[key] = Object.hasOwn(properties, key) ? properties[key] : mapping[key];
-  }
-  validateTarget(merged, mapping.kind);
-
-  ctx.modeling.updateModdleProperties(element, mapping, properties);
-  return mapping;
+  const next = replaceMapping(ctx.moddle, conceptMap, bo.$type, index, changed);
+  exchange(element, ctx, conceptMap, next.conceptMap);
+  return /** @type {FhirMappingData} */ (getMappingAt(bo, next));
 }
 
 /**
  * Remove a FHIR mapping from a BPMN element.
  *
- * Removing the last mapping of an `fm:Mappings` container also removes that
- * then-empty container, and the `bpmn:extensionElements` if nothing else is
- * left in it. Other extension elements, including further `fm:Mappings`
- * containers, are kept.
+ * Removing the last mapping of a ConceptMap also removes the ConceptMap, and
+ * the `bpmn:extensionElements` if nothing else is left in it. Other extension
+ * elements, including further ConceptMaps, are kept.
  *
  * @param {DiagramElement} element - bpmn-js diagram element that carries the mapping.
- * @param {ModdleElement | string} mappingOrId - The `fm:Mapping` element or its id.
- * @param {Pick<MappingContext, 'modeling'>} ctx - The bpmn-js `modeling` service.
- * @returns {boolean} `true` when a mapping was removed, `false` when it was
- *   not attached to the element.
+ * @param {FhirMappingData | string} mappingOrId - The mapping as {@link getMappings} returned it, or its id.
+ * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
+ * @returns {boolean} `true` when a mapping was removed, `false` when the
+ *   element does not carry it.
  * @category Mappings
  */
 export function removeMapping(element, mappingOrId, ctx) {
   const bo = requireElement(element);
-  requireContext(ctx, false);
-  const { container, mapping } = resolveMapping(bo, mappingOrId);
-  if (!mapping) return false;
-
-  const { modeling } = ctx;
-  const remaining = container.values.filter(value => value !== mapping);
-  if (remaining.length) {
-    modeling.updateModdleProperties(element, container, { values: remaining });
-    return true;
-  }
-
-  const extensionElements = bo.extensionElements;
-  const others = (extensionElements.values || []).filter(value => value !== container);
-  if (others.length) {
-    modeling.updateModdleProperties(element, extensionElements, { values: others });
-  } else {
-    modeling.updateModdleProperties(element, bo, { extensionElements: undefined });
-  }
+  requireContext(ctx);
+  const located = locateMapping(bo, mappingOrId);
+  if (!located) return false;
+  exchange(element, ctx, located.conceptMap, dropMapping(ctx.moddle, located.conceptMap, located.index));
   return true;
 }

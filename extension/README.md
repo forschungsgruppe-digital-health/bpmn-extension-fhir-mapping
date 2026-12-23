@@ -2,8 +2,8 @@
 
 A [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
 [HL7 FHIR](https://hl7.org/fhir/) resource types and profiles as mapping
-targets. Mappings are stored as standard BPMN `extensionElements` in the `fm:`
-namespace.
+targets. The mappings of an element are stored as a FHIR `ConceptMap` in its standard
+BPMN `extensionElements`.
 
 > **Not for production use — AI-generated working basis.** This extension was
 > created by *vibe coding* with an AI coding agent, not by *augmented coding*:
@@ -94,13 +94,20 @@ writes the same as files. See the
 Edits are undoable:
 
 ```js
-import { addMapping, getMappings, toMappingData } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+import { addMapping, getMappings, updateMapping } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
 const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
-addMapping(element, { resourceType: 'Observation', role: 'output' }, ctx);
+const mapping = addMapping(element, { resourceType: 'Observation', role: 'output' }, ctx);
 addMapping(element, [{ resourceType: 'Task' }, { resourceType: 'Patient' }], ctx); // one undo step
-getMappings(element).map(toMappingData);
+updateMapping(element, mapping.id, { label: 'Synthetic finding' }, ctx);
+getMappings(element); // plain objects, new on every call: compare them by id
 ```
+
+`role` is `'input'` or `'output'`. Set it only at activities and events. Mappings are
+elements of the FHIR namespace: do not register a moddle descriptor for it. An
+application without the properties panel and the diagram module adds
+`FhirMappingCopyModule` to `additionalModules`, so that mappings survive copy, paste
+and a change of the element type.
 
 Export FHIR XML (one-way; reports what it cannot represent):
 
@@ -116,9 +123,9 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 
 | Group | Names |
 |---|---|
-| XML schema | `fhirMappingModdle`, `version` |
-| Reading | `getMappings`, `getMapping`, `hasMappings`, `getMappingsContainer`, `getMappingsContainers`, `getUsedMappingIds`, `toMappingData`, `FM_TYPES` |
-| Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId` |
+| `fm:` namespace | `fhirMappingModdle`, `version`, `FM_TYPES` |
+| Reading | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `getUsedMappingIds`, `hasMappingRole` |
+| Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId`, `FhirMappingCopyModule` |
 | Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
 | FHIR catalog | `createFhirCatalog`, `loadFhirPackage`, `isFhirPackageError`, `SUPPORTED_FHIR_VERSIONS` |
 | FHIR export | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml` |
@@ -132,7 +139,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./moddle` | Raw JSON moddle descriptor |
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
-| `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, ConceptMap (experimental). Loads in plain Node.js |
+| `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
 | `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
 | `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
 | `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |

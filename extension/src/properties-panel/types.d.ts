@@ -19,6 +19,8 @@ export type {
 
 /** bpmn-js module for the "FHIR mapping" properties group. */
 export interface FhirMappingPropertiesPanelModuleDefinition {
+  /** Modules it needs: the one that keeps mappings on copy and paste. */
+  __depends__: object[];
   __init__: string[];
   fhirMappingPropertiesProvider: [string, Function];
   fhirMappingPropertiesConfig: [string, FhirMappingPropertiesConfig];

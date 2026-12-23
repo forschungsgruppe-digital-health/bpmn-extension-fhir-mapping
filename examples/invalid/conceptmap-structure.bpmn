@@ -3,19 +3,32 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
-                  id="Definitions_mapping_outside_container"
-                  targetNamespace="https://example.invalid/bpmn/Definitions_mapping_outside_container">
+                  id="Definitions_conceptmap_structure"
+                  targetNamespace="https://example.invalid/bpmn/Definitions_conceptmap_structure">
   <bpmn:process id="Process_1" isExecutable="false">
     <bpmn:startEvent id="Start_1" name="Start">
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:task id="Task_1" name="Mapping outside its container">
+    <bpmn:task id="Task_1" name="ConceptMap in the form of FHIR R5">
       <bpmn:extensionElements>
-        <!-- NEGATIVE TEST: fm:mapping must be nested in fm:mappings. Placed
-             directly in extensionElements it would be ignored by every reader.
-             expect-lint: fhir-mapping/mapping-in-container -->
-        <fm:mapping id="fm-map-1" resourceType="Observation" />
+        <!-- NEGATIVE TEST: the ConceptMap must have the form of FHIR R4, whatever version it
+             points to. "relationship" is the R5 name; R4 requires "equivalence".
+             expect-lint: fhir-mapping/mapping-structure -->
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/fhir-types" />
+            <targetVersion value="5.0.0" />
+            <element>
+              <code value="bpmn:Task" />
+              <target id="fm-map-1">
+                <code value="Observation" />
+                <relationship value="related-to" />
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

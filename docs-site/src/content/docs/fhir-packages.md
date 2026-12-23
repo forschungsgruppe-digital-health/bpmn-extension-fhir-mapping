@@ -78,7 +78,7 @@ URL, kind, the package it came from and its classification. A
 [`FhirCatalogQuery`](/api/interfaces/fhircatalogquery/) filters by free text, kind,
 category, workflow pattern, maturity, standards status, resource type, package and FHIR
 version. `toFhirMappingData(entry)` and `toFhirExtensionData(entry)` convert an entry to the
-data of an `fm:mapping` or an `fm:fhirExtension`; the properties panel uses them.
+data of a mapping or of a FHIR extension of a mapping; the properties panel uses them.
 
 The properties panel and the export do not read packages. They talk to the catalog, so any
 object with the same contract can take its place.
@@ -224,16 +224,22 @@ types. The catalog follows the package; see the reference linked above, and
 
 ## FHIR extensions and backports
 
-A mapping can list FHIR extensions that apply to its target (`fm:fhirExtension`). This
-covers ordinary extensions and HL7's cross-version extensions, whose URL is derived from the
-element they carry, for example an R5 element used in an R4 resource:
+A mapping can list FHIR extensions that apply to its target. This covers ordinary extensions
+and HL7's cross-version extensions, whose URL is derived from the element they carry, for
+example an R5 element used in an R4 resource:
 
-```xml
-<fm:mapping id="fm-map-4" resourceType="DocumentReference" fhirVersion="4.0.1">
-  <fm:fhirExtension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version"
-                    label="DocumentReference.version (R5 element used in R4)" />
-</fm:mapping>
+```js
+addMapping(element, {
+  resourceType: 'DocumentReference',
+  fhirVersion: '4.0.1',
+  extensions: [{
+    url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version',
+    label: 'DocumentReference.version (R5 element used in R4)'
+  }]
+}, ctx);
 ```
+
+[XML format](/schema/#content-model) says how it is stored.
 
 Extension definitions are catalog entries of kind `extension`. The core packages of R4 and
 R4B contain some; the extension packs and the cross-version packages are loaded on demand
@@ -250,7 +256,7 @@ await catalog.loadPackage(pack);
 ```
 
 An R5 resource type that R4 lacks is available as a profile on `Basic` from the
-cross-version package; the mapping then stores `resourceType="Basic"` and the profile URL.
+cross-version package; the mapping then has the `resourceType` `Basic` and the profile URL.
 
 ## Licences of FHIR content
 

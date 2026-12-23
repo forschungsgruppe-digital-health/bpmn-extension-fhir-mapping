@@ -101,7 +101,7 @@ export function createTargetLookup({ catalog, getWorkflowPattern, release, warn 
 function contentOf({ label, profile, extensions = [], elements = [] }) {
   return JSON.stringify([
     clean(label), clean(profile), extensions.map(({ url }) => clean(url)),
-    elements.map(({ path, value, valueType, annotationRef }) => [path, value, valueType, annotationRef].map(clean))
+    elements.map(({ path, system, value, valueType, annotationRef }) => [path, system, value, valueType, annotationRef].map(clean))
   ]);
 }
 
@@ -124,17 +124,18 @@ function contentOf({ label, profile, extensions = [], elements = [] }) {
  * @param {object} options - Collaborators.
  * @param {(mapping: FhirMappingData) => string | undefined} options.typeOf - Type of a mapping target.
  * @param {(type: string) => boolean} options.isDefined - Whether any loaded package of the release defines a type.
+ * @param {boolean} options.hasRole - Whether the mappings of the element have a role.
  * @param {Readonly<ReleaseProfile>} options.release - The release written.
  * @param {string} [options.elementId] - Id of the element, for the warnings.
  * @param {Warn} options.warn - Warning sink.
  * @returns {FhirMappingData[]} The mappings to export, in document order.
  * @internal
  */
-export function selectMappings(mappings, { typeOf, isDefined, release, elementId, warn }) {
+export function selectMappings(mappings, { typeOf, isDefined, hasRole, release, elementId, warn }) {
   const label = mapping => `Mapping ${mapping.id || '(no id)'}`;
   const versionOf = ({ fhirVersion = '' }) => getFhirReleaseLabel(fhirVersion) || fhirVersion;
-  // A mapping without role is exported as output, so the two are the same.
-  const targetOf = mapping => JSON.stringify([typeOf(mapping), clean(mapping.role) || 'output']);
+  // An activity or event without role is exported as output, so the two are the same.
+  const targetOf = mapping => JSON.stringify([typeOf(mapping), hasRole && (clean(mapping.role) || 'output')]);
   const own = mappings.filter(mapping => isForRelease(mapping, release));
 
   /** The first mapping exported for a target. @type {Map<string, FhirMappingData>} */

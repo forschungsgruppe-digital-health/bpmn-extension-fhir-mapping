@@ -18,8 +18,7 @@ describe('release profile', () => {
       hasLinkId: false,
       hasActors: false,
       actionCodeRepeats: true,
-      definitionTargets: ['ActivityDefinition', 'PlanDefinition', 'Questionnaire'],
-      conceptMap: { relationKey: 'equivalence', relatedTo: 'relatedto', identifierRepeats: false }
+      definitionTargets: ['ActivityDefinition', 'PlanDefinition', 'Questionnaire']
     });
     expect([...actual.participantTypes]).toEqual([
       ['Patient', 'patient'], ['Practitioner', 'practitioner'], ['RelatedPerson', 'related-person'], ['Device', 'device']
@@ -27,7 +26,6 @@ describe('release profile', () => {
     expect(actual.activityKinds).toHaveLength(15);
     expect(actual.activityKinds).toContain('Contract');
     expect(actual.activityKinds).not.toContain('CoverageEligibilityRequest');
-    expect(actual.conceptMap.systemOf('Observation')).toBe('http://hl7.org/fhir/resource-types');
     expect(['text/cql', 'text/fhirpath', 'application/x-fhir-query'].every(actual.acceptsExpressionLanguage)).toBe(true);
     expect(actual.acceptsExpressionLanguage('text/plain')).toBe(false);
   });
@@ -44,8 +42,7 @@ describe('release profile', () => {
       actionCodeRepeats: false,
       definitionTargets: [
         'ActivityDefinition', 'MessageDefinition', 'ObservationDefinition', 'PlanDefinition', 'Questionnaire', 'SpecimenDefinition'
-      ],
-      conceptMap: { relationKey: 'relationship', relatedTo: 'related-to', identifierRepeats: true }
+      ]
     });
     expect([...actual.participantTypes.keys()]).toEqual([
       'CareTeam', 'Device', 'Group', 'HealthcareService', 'Location', 'Organization', 'Patient', 'Practitioner',
@@ -55,7 +52,6 @@ describe('release profile', () => {
     expect(actual.activityKinds).toHaveLength(17);
     expect(actual.activityKinds).toEqual(expect.arrayContaining(['CoverageEligibilityRequest', 'RequestOrchestration', 'Transport']));
     expect(actual.activityKinds).not.toContain('Contract');
-    expect(actual.conceptMap.systemOf('Observation')).toBe('http://hl7.org/fhir/fhir-types');
     // the binding draws from all media types
     expect(actual.acceptsExpressionLanguage('text/plain')).toBe(true);
   });

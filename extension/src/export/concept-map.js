@@ -1,95 +1,131 @@
 /**
- * Experimental: a FHIR `ConceptMap` that documents which BPMN element types
- * of a diagram are mapped to which FHIR resource types.
+ * Experimental: one FHIR `ConceptMap` with the mappings of a whole diagram.
  *
- * The map is documentation of the correspondences found in one diagram. It is
- * one-way output: the extension never reads it back, and the `fm:` data in the
- * BPMN file stays the only stored form of the mappings.
+ * The mappings of each BPMN element are stored as a ConceptMap in the BPMN file
+ * (ADR-0009). This module puts them together in one resource that stands on its
+ * own: every BPMN element is named by its id, and codes that the file only
+ * refers to are written out. It uses the functions that write the BPMN file.
+ *
+ * The extension does not read the resource back.
  *
  * @module export/concept-map
  */
 
-/** @typedef {import('./release-profile.js').ReleaseProfile} ReleaseProfile */
+import { describeGroup, toDeclaration } from '../concept-map/concept-map.js';
+import { toTarget } from '../concept-map/mapping-target.js';
+import { TARGET_PROPERTIES } from '../concept-map/vocabulary.js';
+import { normalizeFhirVersion } from '../fhir/versions.js';
+import { readTerminologyAnnotations } from './bpmn-reader.js';
+import { EXPORT_EXTENSION_URLS } from './mapping-translation.js';
+
+/** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
+/** @typedef {(warning: { code: string, elementId?: string, message: string }) => void} Warn */
 
 /**
- * Code system URI used for BPMN element types (codes are moddle type names
- * such as `bpmn:UserTask`). No HL7 or OMG code system for BPMN element types
- * exists; this project publishes one under this URL
- * (`docs-site/public/CodeSystem/`).
+ * Build the ConceptMap of a diagram.
  *
- * @type {string}
- * @category FHIR export
- */
-export const BPMN_ELEMENT_TYPE_SYSTEM =
-  'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types';
-
-/**
- * Build the ConceptMap from the collected correspondences.
- *
- * @param {object} input - Input.
- * @param {Array<{ elementType: string, elementId: string, resourceType: string, profile?: string }>} input.rows
- *   One row per mapping found in the diagram.
- * @param {ReleaseProfile} input.release - Release profile.
- * @param {string} input.id - FHIR id of the ConceptMap.
- * @param {string} input.url - Canonical URL of the ConceptMap.
- * @param {object} [input.identifier] - Identifier recording the BPMN origin.
- * @param {string} [input.title] - Title.
- * @param {string} input.status - Publication status.
- * @param {string} [input.date] - Value for `date`.
- * @returns {object} FHIR `ConceptMap` in the shape of the release.
+ * @param {Array<{ element: ModdleElement, mappings: FhirMappingData[] }>} annotated - The mapped
+ *   BPMN elements in document order.
+ * @param {object} head - `id`, `url`, `identifier`, `title`, `status` and `date` of the resource.
+ * @param {Warn} warn - Warning sink.
+ * @returns {{ resourceType: string }} FHIR `ConceptMap` of R4 in JSON form, keys in FHIR order.
  * @internal
  */
-export function buildConceptMap({ rows, release, id, url, identifier, title, status, date }) {
-  const { relationKey, relatedTo, identifierRepeats, systemOf } = release.conceptMap;
+export function buildConceptMap(annotated, head, warn) {
+  const usedIds = new Set();
+  /** One group per FHIR version of the targets. @type {Map<string | undefined, object[]>} */
+  const elementsByVersion = new Map();
 
-  // One group per code system of the targets: a release can keep resource
-  // types and data types in different systems.
-  /** @type {Map<string | undefined, Map<string, Map<string, { ids: Set<string>, profiles: Set<string> }>>>} */
-  const bySystem = new Map();
-  const getOrAdd = (map, key, create) => {
-    if (!map.has(key)) map.set(key, create());
-    return map.get(key);
-  };
-  for (const row of rows) {
-    const bySource = getOrAdd(bySystem, systemOf(row.resourceType), () => new Map());
-    const targets = getOrAdd(bySource, row.elementType, () => new Map());
-    const target = getOrAdd(targets, row.resourceType, () => ({ ids: new Set(), profiles: new Set() }));
-    target.ids.add(row.elementId);
-    if (row.profile) target.profiles.add(row.profile);
+  for (const { element, mappings } of annotated) {
+    const annotations = readTerminologyAnnotations(element);
+    /** @type {Map<string | undefined, object[]>} */
+    const targets = new Map();
+    for (const mapping of mappings) {
+      const target = toTarget({
+        ...mapping,
+        id: uniqueId(mapping.id, element.id, usedIds),
+        elements: (mapping.elements || []).flatMap(statement => resolveAnnotation(statement, { annotations, mapping, element, warn }))
+      });
+      // A file can spell one version in several ways.
+      const fhirVersion = normalizeFhirVersion(mapping.fhirVersion) ?? mapping.fhirVersion;
+      targets.set(fhirVersion, [...(targets.get(fhirVersion) || []), target]);
+    }
+    for (const [fhirVersion, target] of targets) {
+      const source = {
+        extension: element.id ? [{ url: EXPORT_EXTENSION_URLS.elementId, valueString: element.id }] : undefined,
+        code: element.$type,
+        target
+      };
+      elementsByVersion.set(fhirVersion, [...(elementsByVersion.get(fhirVersion) || []), source]);
+    }
   }
 
-  const toElement = ([elementType, targets]) => ({
-    code: elementType,
-    target: sorted(targets).map(([resourceType, { ids, profiles }]) => ({
-      code: resourceType,
-      [relationKey]: relatedTo,
-      comment: `BPMN elements: ${[...ids].join(', ')}`
-        + (profiles.size ? `; profiles: ${[...profiles].sort().join(', ')}` : '')
-    }))
-  });
-
+  const { id, url, identifier, title, status, date } = head;
   return {
     resourceType: 'ConceptMap',
     id,
+    extension: declarationsFor([...elementsByVersion.values()].flat().flatMap(({ target }) => target)),
     url,
-    identifier: identifier && identifierRepeats ? [identifier] : identifier,
+    identifier,
     title,
     status,
     experimental: true,
     date,
-    description:
-      'Correspondences between BPMN element types and FHIR resource types found in one BPMN diagram. '
-      + 'Generated by bpmn-extension-fhir-mapping; experimental. A BPMN element type is related to, '
-      + 'never equivalent to, a FHIR resource type.',
-    group: sorted(bySystem).map(([system, bySource]) => ({
-      source: BPMN_ELEMENT_TYPE_SYSTEM,
-      target: system,
-      element: sorted(bySource).map(toElement)
-    }))
+    description: 'Mappings of the elements of one BPMN diagram to FHIR resource types and profiles. '
+      + 'Generated by bpmn-extension-fhir-mapping; experimental. A BPMN element is related to, never equivalent to, a FHIR resource type.',
+    group: [...elementsByVersion].map(([fhirVersion, element]) => ({ ...describeGroup(fhirVersion), element }))
   };
 }
 
-/** Entries of a map, by key. */
-function sorted(map) {
-  return [...map.entries()].sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
+/** Ids are unique in a resource; in a diagram two elements can have a mapping with the same id. */
+function uniqueId(id, elementId, used) {
+  if (!id) return undefined;
+  const base = used.has(id) && elementId ? `${elementId}.${id}` : id;
+  let candidate = base;
+  for (let count = 2; used.has(candidate); count += 1) candidate = `${base}-${count}`;
+  used.add(candidate);
+  return candidate;
+}
+
+/** Write out the codes of the terminology annotation a statement refers to: one statement per coding. */
+function resolveAnnotation(statement, { annotations, mapping, element, warn }) {
+  const { annotationRef, ...rest } = statement;
+  if (!annotationRef) return [statement];
+  const label = `Mapping ${mapping.id || '(no id)'}`;
+  const codings = annotations.find(({ id }) => id === annotationRef)?.codings;
+  if (codings?.length) {
+    if (statement.value) {
+      warn({
+        code: 'element-value-not-exported',
+        elementId: element.id,
+        message: `${label}: ${statement.path} has both annotationRef and value; the value "${statement.value}" is not exported.`
+      });
+    }
+    return codings.map(({ system, version, code, display }) => {
+      const isStorable = !/\s/.test(version || '');
+      if (system && !isStorable) {
+        warn({
+          code: 'element-value-not-exported',
+          elementId: element.id,
+          message: `${label}: the version "${version}" of the code system ${system} contains a space, which FHIR does not allow here; the code of ${statement.path} is exported without it.`
+        });
+      }
+      return { ...rest, system: system && version && isStorable ? `${system}|${version}` : system, value: code, display };
+    });
+  }
+  warn({
+    code: codings ? 'annotation-without-coding' : 'annotation-not-found',
+    elementId: element.id,
+    message: `${label}: ${codings
+      ? `mt:Annotation "${annotationRef}" has no coding with a code`
+      : `no mt:Annotation with id "${annotationRef}" on the same BPMN element`} (path ${statement.path}).`
+  });
+  return [rest];
+}
+
+/** FHIR requires a declaration of every property the targets have. */
+function declarationsFor(targets) {
+  const used = new Set(targets.flatMap(({ extension }) => extension).map(({ extension: [code] }) => code.valueCode));
+  return Object.keys(TARGET_PROPERTIES).filter(code => used.has(code)).map(toDeclaration);
 }

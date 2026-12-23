@@ -8,10 +8,10 @@ import GeneratedCommentState from './GeneratedCommentState.js';
 export const COMMENTS_CHANGED_EVENT = 'fhirMapping.comments.changed';
 
 /**
- * Global switch for the BPMN comments generated from `fm:` data.
+ * Global switch for the BPMN comments generated from FHIR mappings.
  *
  * When comments are visible, every shape or connection with at least one
- * `fm:Mapping` gets a `bpmn:TextAnnotation` that summarises its mappings and a
+ * mapping gets a `bpmn:TextAnnotation` that summarises its mappings and a
  * `bpmn:Association` to it. The annotation carries an `fm:GeneratedComment`
  * marker. Hiding the comments removes annotation, association and their
  * BPMN-DI completely; user-authored annotations and the comments of other
@@ -124,7 +124,7 @@ FhirMappingCommentVisibility.prototype.isVisible = function() {
 };
 
 /**
- * Generate the comments from the current `fm:` data, or remove them
+ * Generate the comments from the current mappings, or remove them
  * completely. One command-stack step.
  *
  * @param {boolean} visible - Whether generated comments are part of the diagram.

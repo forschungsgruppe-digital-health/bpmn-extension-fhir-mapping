@@ -9,8 +9,11 @@ This page is the working guide for changing the repository. It expands the repos
 :::danger[Non-negotiable]
 - **Only obviously synthetic clinical data** may appear anywhere — in the repository, in a
   test fixture, in an issue, or in a pull request.
-- **Mapping data lives only in `fm:` elements** under `bpmn:extensionElements`. BPMN core
-  and BPMN-DI structures are never changed to carry mapping meaning.
+- **Mappings are stored only as a FHIR `ConceptMap`** under `bpmn:extensionElements`; see
+  [XML format](/schema/). BPMN core and BPMN-DI structures are never changed to carry mapping
+  meaning.
+- **Foreign content is preserved**: extension elements of others, a `ConceptMap` of another
+  tool, and what this extension does not write in its own.
 :::
 
 ## Getting the repository running
@@ -36,10 +39,10 @@ staged file types; pre-push: `npm run verify`).
 | --- | --- | --- |
 | Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
 | Version consistency | `check:versions` | one version across all release artefacts |
-| BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN and `fm:` rules |
+| BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN rules and those for the mappings |
 | Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` still fails |
-| Roundtrip | `check:roundtrip` | `fm:` data survives load and save, alongside foreign data |
-| Schema drift | `xsd:gen:check` | the committed XSD matches the descriptor |
+| Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
+| Schema drift | `xsd:gen:check` | the committed XSD of the `fm:` namespace matches the descriptor |
 | Schema validation | `xsd:ext` | fixtures are valid against BPMN core plus the extension XSD |
 | BPMN core XSD | `check:xsd` | informational |
 | Generated pages | `docs:defaults:check`, `docs:namespace:check` | the generated documentation pages match the code |
@@ -53,17 +56,21 @@ semantics.
 
 ## Changing the format
 
-The moddle descriptor `extension/src/moddle/fhir-mapping.json` is the source of truth. After
-changing it:
+`extension/src/concept-map/` reads and writes the `ConceptMap`. Its form is a data contract
+([ADR-0009](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0009-store-mappings-as-conceptmap.md)):
+a change breaks existing diagrams and needs a maintainer decision.
+
+For the `fm:` namespace, the moddle descriptor `extension/src/moddle/fhir-mapping.json` is the
+source of truth. After changing it:
 
 ```bash
 npm run xsd:gen          # regenerate schema/fhir-mapping.xsd
 npm run docs:namespace   # regenerate the namespace page
 ```
 
-Commit both results, and keep `extension/src/core/types.js` and `extension/src/types.d.ts`
-in step. Renaming or removing a type or property, or changing the URI or prefix, breaks
-existing diagrams and needs a maintainer decision.
+Commit both results. Renaming or removing a type or property, or changing the URI or prefix, breaks
+existing diagrams and needs a maintainer decision as well. When the mapping data changes, keep
+`extension/src/core/types.js` and `extension/src/types.d.ts` in step.
 
 After changing `extension/src/config/mapping-config.json`, run `npm run docs:defaults`.
 

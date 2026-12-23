@@ -6,7 +6,7 @@ _Defines the quality properties that are enforced or explicitly supported by the
 |---|---|---|---|
 | Q1 | BPMN structural and FHIR mapping conformance | `npm run lint:bpmn`, `.bpmnlintrc` | Fails on lint errors |
 | Q2 | Negative fixtures stay rejected | `npm run check:invalid` | Fails when a fixture under `examples/invalid/` passes lint |
-| Q3 | Lossless, stable `fm:` serialization | `npm run check:roundtrip` | Fails on non-idempotence or dropped extension elements |
+| Q3 | Lossless, stable serialization of the extension data | `npm run check:roundtrip` | Fails on non-idempotence or dropped extension elements |
 | Q4 | Generated schema consistency | `npm run xsd:gen:check`, `npm run xsd:ext` | Fails when the XSD is stale or an example is structurally invalid |
 | Q5 | Namespace consistency | `npm run check:namespace` | Fails when examples, schema or documentation disagree with the descriptor |
 | Q6 | Publishing conventions | `npm run check:packages` | Fails on convention errors |
@@ -30,9 +30,9 @@ The requirement ids refer to
 
 | Quality | Scenario | Requirement | State |
 |---|---|---|---|
-| Interoperability | A diagram with `fm:` data is opened and saved in a BPMN tool that does not know the extension; the `fm:` elements are unchanged | MOD-02 | checked for bpmn-moddle by the roundtrip gate |
+| Interoperability | A diagram with mappings is opened and saved in a BPMN tool that does not know the extension; the mappings are unchanged | MOD-02 | checked for bpmn-moddle by the roundtrip gate |
 | Portability | One element is mapped for R4 and R5; the export for each version writes the mapping of that version and reports what it leaves out | UI-07, EXP-14 | checked by tests with the demo's example |
-| Compatibility | A diagram with `mt:` and `fm:` data on the same element is edited through the `fm:` API; the `mt:` data is byte-for-byte the same afterwards | MOD-10, INT-02 | checked by tests and the roundtrip gate |
+| Compatibility | A diagram with `mt:` data and mappings on the same element is edited through the API of this package; the `mt:` data is byte-for-byte the same afterwards | MOD-10, INT-02 | checked by tests and the roundtrip gate |
 | Reliability | A modeller adds, edits and removes a mapping, then undoes each step; the model returns to each earlier state | MOD-08 | checked by tests |
 | Robustness | The registry is unreachable; annotating works with the packages in the cache or supplied by the application, and existing mappings stay editable | FHIR-09, FHIR-10 | checked by tests (supplied indexes, failing cache and registry; load errors in the panel) |
 | Security | A package contains markup in a `StructureDefinition` title; the panel shows it as text | NFR-02 | implemented (the panel renders text nodes only); no dedicated test |
@@ -40,4 +40,4 @@ The requirement ids refer to
 | Reproducibility | The same model exported twice yields identical bytes | EXP-03 | checked by tests (golden files) |
 | Transparency | A model with a loop is exported; the result names the loop as not represented | EXP-06 | checked by tests |
 | Performance | The R4 core catalog answers a search without a noticeable pause while typing | NFR-03 | implemented (in-memory index, debounced search); not measured, no budget set |
-| Maintainability | A property is added to the descriptor; the build fails until the XSD and the namespace page are regenerated | MOD-04 | checked by drift guards |
+| Maintainability | A property is added to the `fm:` descriptor; the build fails until the XSD and the namespace page are regenerated | MOD-04 | checked by drift guards |

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from '@bpmn-io/properties-panel/preact/hooks';
+import { useLayoutEffect, useRef } from '@bpmn-io/properties-panel/preact/hooks';
 
 /**
  * Keep the keyboard focus inside a component when the focused control
@@ -16,7 +16,9 @@ import { useEffect, useRef } from '@bpmn-io/properties-panel/preact/hooks';
 export function useFocusRestore(rootRef) {
   const pending = useRef(null);
 
-  useEffect(() => {
+  // Right after the DOM changed: a late effect of an earlier render would find
+  // the control still there and drop the request.
+  useLayoutEffect(() => {
     const request = pending.current;
     const root = rootRef.current;
     if (!request || !root) return;

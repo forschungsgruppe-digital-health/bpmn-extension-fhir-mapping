@@ -32,8 +32,8 @@
  * also carry the extensions that were current at their publication
  * (`kinds: ['extension']`).
  *
- * In a diagram, extensions are stored as `fm:FhirExtension` children of an
- * `fm:Mapping`; {@link toFhirExtensionData} converts a catalog entry.
+ * {@link toFhirExtensionData} converts a catalog entry for the `extensions` of
+ * a mapping.
  *
  * @module fhir/extensions
  */
@@ -204,8 +204,8 @@ export function extensionAppliesTo(entry, resourceType) {
 }
 
 /**
- * Convert a catalog entry of kind `extension` to the plain-data form of an
- * `fm:FhirExtension`, ready for the `extensions` of a mapping.
+ * Convert a catalog entry of kind `extension` to an item for the `extensions`
+ * of a mapping.
  *
  * @param {FhirCatalogEntry} entry - Catalog entry of kind `extension`.
  * @returns {FhirExtensionData} URL, label and package of the extension.

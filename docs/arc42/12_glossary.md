@@ -5,16 +5,18 @@ _Defines technical and domain terms as they are used in this repository._
 | Term | Definition |
 |---|---|
 | **BPMN 2.0** | OMG Business Process Model and Notation; the process-model format this package extends without changing its core. |
-| **`extensionElements`** | The standard BPMN container for foreign application data. FHIR mapping data is stored here under `fm:`. |
+| **`extensionElements`** | The standard BPMN container for foreign application data. The mappings are stored here as a FHIR `ConceptMap`. |
 | **bpmn-js** | The bpmn.io modeler/viewer that hosts the extension. |
 | **bpmn-moddle / moddle** | The metamodel layer that parses BPMN XML into typed objects and serializes them back. |
-| **Moddle descriptor** | The JSON file declaring the `fm:` namespace, prefix and types. |
+| **Moddle descriptor** | The JSON file declaring an XML namespace, its prefix and its types for moddle. This package has one for `fm:` and none for FHIR. |
+| **Generic element** | How moddle represents XML of a namespace without a descriptor: element name, attributes, text and children, without types. It is written back, except for the order of mixed text and elements. |
 | **FHIR** | HL7 Fast Healthcare Interoperability Resources. |
 | **Resource type** | A FHIR resource definition such as `Observation` or `ServiceRequest`. |
 | **Profile** | A FHIR `StructureDefinition` that constrains a resource type, usually published in an implementation guide. |
 | **FHIR extension** | A `StructureDefinition` that adds an element to a resource; cross-version extensions make elements of another FHIR version available (for example R5 elements in R4). |
 | **FHIR package** | An npm-format archive of FHIR conformance resources, such as `hl7.fhir.r4.core`. |
-| **Mapping target** | The FHIR resource type or profile a BPMN element is mapped to (`fm:Mapping`). |
+| **Mapping target** | The FHIR resource type or profile a BPMN element is mapped to. One mapping has one target. |
+| **Element statement** | Part of a mapping that says something about one element of the target: a path with a fixed value, a data type or a reference to a terminology annotation. |
 | **Generated comment** | A `bpmn:TextAnnotation` with association, derived from mappings and marked with `fm:GeneratedComment`. |
 | **`mt:`** | Namespace prefix of bpmn-extension-medical-terminology. |
 | **`StructureDefinition`** | The FHIR resource that defines a resource type, a profile, an extension or a data type. The catalog is built from these. |
@@ -34,7 +36,8 @@ _Defines technical and domain terms as they are used in this repository._
 | **Cross-version extension** | An extension with a derived URL that carries an element of another FHIR version, for example an R5 element in an R4 resource. |
 | **Backport** | Making content of a later FHIR version usable in an earlier one, through cross-version extensions or purpose-built implementation guides. |
 | **`StructureMap` / FML** | FHIR resource and text language for executable transformations between structures; not used by this extension (ADR-0004). |
-| **`ConceptMap`** | FHIR resource that maps codes to codes; proposed as an optional export of type-level defaults (ADR-0004). |
+| **`ConceptMap`** | FHIR resource that relates concepts of one system to concepts of another. The storage format of the mappings (ADR-0009); the export can collect those of a diagram in one. |
+| **`elementSource`** | FHIR extension that says where a value comes from. It links an element statement to an `mt:Annotation` on the same BPMN element. |
 | **"FM" badge** | Overlay that marks an element carrying FHIR mappings; not persisted. |
-| **Role** | Optional token on a mapping that says how the BPMN element relates to the resource, for example `input` or `output`. |
-| **Namespace version** | The `/v1` segment of the namespace URI; versions the XML format, independently of the package version. |
+| **Role** | Optional statement of a mapping at an activity or event: `input` when the step uses the resource, `output` when it creates or changes it. |
+| **Namespace version** | The `/v1` segment of the namespace URI; versions the `fm:` namespace, independently of the package version. |

@@ -5,6 +5,7 @@
  * @module properties-panel-module
  */
 
+import { FhirMappingCopyModule } from '../concept-map/copy-module.js';
 import FhirMappingPropertiesProvider from './FhirMappingPropertiesProvider.js';
 import { resolveFhirMappingPropertiesConfig } from './config.js';
 
@@ -12,6 +13,7 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
 
 /**
  * @typedef {object} FhirMappingPropertiesPanelModuleDefinition - bpmn-js module for the "FHIR mapping" properties group.
+ * @property {object[]} __depends__ - Modules it needs: the one that keeps mappings on copy and paste.
  * @property {string[]} __init__ - Services initialized when the modeler starts.
  * @property {[string, Function]} fhirMappingPropertiesProvider - Provider registration.
  * @property {[string, FhirMappingPropertiesConfig]} fhirMappingPropertiesConfig - Resolved display options.
@@ -39,6 +41,7 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
  */
 export function createFhirMappingPropertiesPanelModule(config = {}) {
   return {
+    __depends__: [ FhirMappingCopyModule ],
     __init__: [ 'fhirMappingPropertiesProvider' ],
     fhirMappingPropertiesProvider: [ 'type', FhirMappingPropertiesProvider ],
     fhirMappingPropertiesConfig: [ 'value', resolveFhirMappingPropertiesConfig(config) ]

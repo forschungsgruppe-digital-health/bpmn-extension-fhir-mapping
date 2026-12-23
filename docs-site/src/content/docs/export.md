@@ -3,7 +3,7 @@ title: FHIR export
 description: The export of FHIR XML derived from the mappings — target structure, options, warnings and known limits.
 ---
 
-The export applies the `fm:` mappings of a BPMN model and writes FHIR **definitions**: a
+The export applies the FHIR mappings of a BPMN model and writes FHIR **definitions**: a
 `Bundle` with one `PlanDefinition` per process and one `ActivityDefinition` per
 Request-pattern mapping. It never produces patient data: it describes what a process does in
 FHIR terms; it does not create resources for a patient.
@@ -18,8 +18,8 @@ Try it in the [demo](/demo/): **Export FHIR XML** shows the warnings and the XML
 :::caution[One-way and lossy by design]
 A `PlanDefinition` is a tree of actions with ordering constraints, not a graph. Some BPMN
 constructs have no counterpart. The export reports each of them as a warning and never drops
-one silently. Nothing is read back from FHIR; the `fm:` data in the BPMN file stays the only
-stored form of the mappings.
+one silently. Nothing is read back from an exported file; the
+[mappings in the BPMN file](/schema/) stay the only source.
 :::
 
 ## Use it
@@ -38,7 +38,7 @@ const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinition
 | [`exportFhirXml(definitions, options)`](/api/functions/exportfhirxml/) | `{ xml, warnings, fhirVersion }` — the bundle as FHIR XML |
 | [`exportFhir(definitions, options)`](/api/functions/exportfhir/) | `{ bundle, resources, warnings, fhirVersion }` — plain objects in FHIR JSON form |
 | [`exportFhirXmlFromBpmnXml(bpmnXml, { moddle, ...options })`](/api/functions/exportfhirxmlfrombpmnxml/) | The same from BPMN XML, for Node.js and command-line use; you pass a `BpmnModdle` instance |
-| [`exportConceptMap(definitions, options)`](/api/functions/exportconceptmap/) | Experimental, see [below](#conceptmap-experimental) |
+| [`exportConceptMap(definitions, options?)`](/api/functions/exportconceptmap/) | `{ conceptMap, xml, warnings, fhirVersion }` — experimental, needs no catalog, see [below](#conceptmap-experimental) |
 | [`toFhirXml(resource, { facts })`](/api/functions/tofhirxml/) | FHIR XML serialiser; `facts` is `await catalog.getReleaseFacts(version)` |
 
 `definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in bpmn-js. The
@@ -96,7 +96,8 @@ This follows the correspondence on which the published work agrees. The
 
 ### Mappings
 
-How a mapping is written depends on the workflow pattern of its target and on its `role`:
+How a mapping is written depends on the workflow pattern of its target and on its `role`,
+`input` or `output`:
 
 | Target | Role | FHIR |
 | --- | --- | --- |
@@ -104,14 +105,18 @@ How a mapping is written depends on the workflow pattern of its target and on it
 | Definition pattern, any other type (`EventDefinition`, `Measure`, …) | not `input` | `action.output`, with a warning |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | a new `ActivityDefinition` with `kind` and `profile`, referenced by the action |
 | Event pattern (`Observation`, `Procedure`, …) or none | not `input` | `action.output` as `DataRequirement` with type and profile |
-| any | `input`, `reads`, `subject` | `action.input` as `DataRequirement` |
+| any | `input` | `action.input` as `DataRequirement` |
+| any, mapped on a gateway | — | `action.input` as `DataRequirement`: a gateway only reads what it decides on |
 | Mapped data object or data store | — | `DataRequirement` on every activity it is connected to; the direction of the data association decides input or output |
 
-A mapping without role is written like `output`, with a warning.
+A mapping of an activity or event without role is written like `output`, with a warning.
 
 An element mapping becomes a code filter, a date filter or `mustSupport` of a
-`DataRequirement`, or a `dynamicValue` or the `code` of an `ActivityDefinition`. A binding to
-a [terminology annotation](/compatibility/) contributes its codings.
+`DataRequirement`, or a `dynamicValue` or the `code` of an `ActivityDefinition`. Which one
+depends on the data type of the element. The FHIR package of the release says it; only for an
+element with a choice of types, such as `Observation.value`, the mapping has to. A coded
+value keeps its code system, with version if it has one. A binding to a
+[terminology annotation](/compatibility/) contributes its codings.
 
 ### Workflow pattern of a target
 
@@ -135,7 +140,8 @@ warning names the BPMN element it is about. Examples:
 | `message-flow-not-exported` | Collaboration content without counterpart |
 | `lane-not-exported` | Lane that cannot be a participant in R4 / R4B |
 | `mapping-not-exported` | Mapping on an element the export has no rule for |
-| `role-defaulted` | Mapping without role: exported as output |
+| `role-defaulted` | Mapping of an activity or event without role: exported as output |
+| `value-type-ambiguous` | Value of an element with a choice of types, without a stated type: exported as a plain code or text |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
 | `other-version-not-exported` | Mapping of another FHIR release, left out in favour of another mapping of the element |
 | `type-not-in-release` | Mapping of another FHIR release to a type this one does not define, left out |
@@ -147,11 +153,22 @@ objects without mappings are not exported and not reported.
 
 ## ConceptMap (experimental)
 
-`exportConceptMap()` returns a `ConceptMap` that lists, for one diagram, which BPMN element
-types are mapped to which FHIR resource types. The relationship is always "related to": a
-BPMN element type is never equivalent to a resource type. The map is documentation, and the
-function may change in a minor release
-([ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md)).
+A BPMN file holds [one `ConceptMap` per mapped element](/schema/). `exportConceptMap()` puts
+the mappings of the whole diagram into one `ConceptMap` that stands on its own:
+
+```js
+const { conceptMap, xml, warnings } = await exportConceptMap(modeler.getDefinitions());
+```
+
+- It always has the form of FHIR R4 and needs no FHIR package. Mappings to other FHIR
+  versions are in it as well, in one group per version.
+- Every BPMN element is named by its type and its id
+  ([`bpmn-element-id`](/StructureDefinition/bpmn-element-id/)).
+- The codes of [terminology annotations](/compatibility/) are written out; in the BPMN file a
+  mapping only refers to them.
+
+The relationship is always "related to": a BPMN element is never equivalent to a resource
+type. The function may change in a minor release.
 
 ## Validity
 
@@ -164,12 +181,13 @@ schema checks structure; profiles, invariants and terminology bindings need a FH
 validator.
 :::
 
-The export writes four extensions of its own and uses a code system for BPMN element types.
+The export writes four extensions of its own and uses a code system for BPMN element types,
+which is also the source of the mappings in a BPMN file.
 They are published at their canonical URLs, each with the resource as JSON and XML:
 
 | Resource | Meaning |
 | --- | --- |
-| [`bpmn-element-id`](/StructureDefinition/bpmn-element-id/) | Id of the data object or data store behind a data requirement |
+| [`bpmn-element-id`](/StructureDefinition/bpmn-element-id/) | Id of the data object or data store behind a data requirement, or of the element behind a ConceptMap entry |
 | [`bpmn-element-type`](/StructureDefinition/bpmn-element-type/) | Type of the BPMN element behind an action |
 | [`mapping-target-extension`](/StructureDefinition/mapping-target-extension/) | A FHIR extension that applies to the mapping target |
 | [`expression-language`](/StructureDefinition/expression-language/) | Media type of an expression that the FHIR release does not list |

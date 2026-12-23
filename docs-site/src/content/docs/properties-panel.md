@@ -27,8 +27,8 @@ the host has a properties panel; without one the diagram features still work.
 
 ## Adding a mapping
 
-**+ Add mapping** opens a type-ahead search over the catalog. Choosing an entry adds an
-`fm:mapping` in one undoable step and records where the target comes from: resource type,
+**+ Add mapping** opens a type-ahead search over the catalog. Choosing an entry adds a
+mapping in one undoable step and records where the target comes from: resource type,
 profile URL, FHIR version, package name and package version.
 
 - The search matches name, title, type and canonical URL. It waits 200 ms after the last
@@ -41,8 +41,8 @@ profile URL, FHIR version, package name and package version.
 
 When several FHIR versions are active, a resource type that exists in more than one of them
 is **one** result that shows its versions. Under **Map for** you choose the versions a result
-is mapped for; the tags with a check mark show which ones a click adds. The mapping adds one
-`fm:mapping` per version — each with its own id, FHIR version and package — in a single undo
+is mapped for; the tags with a check mark show which ones a click adds. A click adds one
+mapping per version — each with its own id, FHIR version and package — in a single undo
 step. A result that none of the chosen versions defines is mapped for the first version it
 exists in.
 
@@ -65,17 +65,21 @@ Filters and grouping are state of the panel; nothing of it is stored in the diag
 **Edit** opens a mapping. Every change is one undoable step; a text is applied when you leave
 its field or press Enter.
 
-- **Label**, **role** (`input`, `output`, `performs`, `creates`, `updates`, `reads` or
-  `subject`, which the [export](/export/#mappings) reads as input or output), **kind** and
-  **profile** (canonical URL). A role from elsewhere stays until you change it.
+- **Label** and **profile** (canonical URL).
+- **Role**: `input` when the step uses the resource, `output` when it creates or changes it.
+  Only activities and events have a role: at a data object the arrow gives the direction, and
+  a gateway only reads. A role from a file that is unknown or does not belong there is shown
+  and stays until you change it.
 - **FHIR extensions** that apply to the target: chosen from the catalog (when the
   configuration includes the kind `extension`) or entered as a URL, for example a
   cross-version extension. See [FHIR packages](/fhir-packages/#fhir-extensions-and-backports).
-- **Element mappings**: a FHIR element path with a fixed value and its datatype, or a
-  binding to a terminology annotation of the same BPMN element (`annotationRef`). Paths and
-  datatypes are suggested from the loaded package that defines the type for the mapping's FHIR
-  version. The annotations of [bpmn-extension-medical-terminology](/compatibility/) on the element are
-  offered when there are any; a binding whose annotation no longer exists is marked.
+- **Element mappings**: a FHIR element path with a fixed value, or a binding to a terminology
+  annotation of the same BPMN element (`annotationRef`). Paths are suggested from the loaded
+  package that defines the type for the mapping's FHIR version. The panel asks for the data
+  type only when the element allows several or the package does not say. For a `Coding`,
+  `CodeableConcept` or `CodeableReference`, enter the value as `system|code`. The annotations of
+  [bpmn-extension-medical-terminology](/compatibility/) on the element are offered when there
+  are any; a binding whose annotation no longer exists is marked.
 
 A mapping does not depend on the catalog. Its FHIR version, package or resource type may be
 in no loaded package: it is listed and can be edited all the same, and the editor says that
@@ -144,7 +148,7 @@ The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(quer
 | `getLoadState()`, `subscribe(listener)` | The load state is shown and followed; without them the catalog counts as ready |
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
 | `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them |
-| `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths and datatypes |
+| `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
 
 ## Properties the panel keeps
 

@@ -15,7 +15,7 @@ import FhirMappingPropertiesPanelModule, {
 } from '../../src/properties-panel/index.js';
 import FhirMappingDiagramModule, { isGeneratedComment } from '../../src/diagram/index.js';
 import { DEFAULT_MAPPING_CONFIG } from '../../src/config/mapping-config.js';
-import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
 import fhirMappingModdle from '../../src/moddle/fhir-mapping.json' with { type: 'json' };
 import { createStubCatalog } from '../helpers/stub-catalog.js';
 
@@ -117,8 +117,8 @@ describe('createFhirMappingModule', () => {
 
     const task = modeler.get('elementRegistry').get('A');
     await vi.waitFor(() => expect(group().querySelectorAll('.fm-mapping')).toHaveLength(1));
-    expect(getMappings(task).map(toMappingData)).toMatchObject([ {
-      id: 'fm-map-1', resourceType: 'ServiceRequest', kind: 'resource', fhirVersion: '4.0.1',
+    expect(getMappings(task)).toMatchObject([ {
+      id: 'fm-map-1', resourceType: 'ServiceRequest', fhirVersion: '4.0.1',
       packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1'
     } ]);
     expect(modeler.get('elementRegistry').getGraphics(task).querySelector('.fm-badge')).not.toBeNull();
@@ -126,12 +126,13 @@ describe('createFhirMappingModule', () => {
     await vi.waitFor(() => expect(group().querySelector('.bio-properties-panel-dot')).not.toBeNull());
 
     const { xml } = await modeler.saveXML({ format: true });
-    expect(xml).toContain('<fm:mapping id="fm-map-1" resourceType="ServiceRequest"');
+    expect(xml).toContain('<ConceptMap xmlns="http://hl7.org/fhir">');
+    expect(xml).toMatch(/<target id="fm-map-1">[\s\S]*<code value="ServiceRequest" \/>[\s\S]*<\/target>/);
 
     modeler.get('commandStack').undo();
     await vi.waitFor(() => expect(group().querySelectorAll('.fm-mapping')).toHaveLength(0));
     expect(modeler.get('elementRegistry').getGraphics(task).querySelector('.fm-badge')).toBeNull();
-    expect((await modeler.saveXML({ format: true })).xml).not.toContain('fm:');
+    expect((await modeler.saveXML({ format: true })).xml).not.toMatch(/ConceptMap|fm:/);
   });
 
   it('switches badges and generated comments from the panel', async () => {

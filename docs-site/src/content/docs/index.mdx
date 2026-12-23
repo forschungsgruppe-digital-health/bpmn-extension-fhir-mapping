@@ -19,8 +19,8 @@ of the research group. Do not use it in production or in any clinical setting.
 :::
 
 :::caution[Early development]
-No version has been published. The namespace and the XML format are
-[decided](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0002-namespace-prefix-and-moddle-shape.md);
+No version has been published. The XML format is
+[decided](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0009-store-mappings-as-conceptmap.md);
 the API and the FHIR export may still change.
 :::
 
@@ -33,29 +33,39 @@ the API and the FHIR export may still change.
 
 A task labelled "Analyse specimen" is readable by a person. It does not say that the task
 consumes a FHIR `ServiceRequest` and yields an `Observation`, or which profile that
-`Observation` has to conform to. A FHIR mapping adds that statement next to the element:
+`Observation` has to conform to. A FHIR mapping adds that statement to the element, as a FHIR
+`ConceptMap` (shortened):
 
 ```xml
 <bpmn:serviceTask id="Task_Analyse" name="Analyse specimen">
   <bpmn:extensionElements>
-    <fm:mappings>
-      <fm:mapping id="fm-map-1" resourceType="ServiceRequest" kind="resource"
-                  fhirVersion="4.0.1" packageName="hl7.fhir.r4.core" packageVersion="4.0.1"
-                  role="input" />
-      <fm:mapping id="fm-map-2" resourceType="Observation" kind="profile"
-                  profile="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation"
-                  fhirVersion="4.0.1" packageName="example.synthetic.lab" packageVersion="0.0.1"
-                  label="Synthetic laboratory observation" role="output">
-        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
-      </fm:mapping>
-    </fm:mappings>
+    <ConceptMap xmlns="http://hl7.org/fhir">
+      <status value="draft" />
+      <group>
+        <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+        <target value="http://hl7.org/fhir/resource-types" />
+        <targetVersion value="4.0.1" />
+        <element>
+          <code value="bpmn:ServiceTask" />
+          <target id="fm-map-3">
+            <!-- left out: role, label and package -->
+            <code value="Observation" />
+            <equivalence value="relatedto" />
+            <product>
+              <property value="Observation.meta.profile" />
+              <value value="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation" />
+            </product>
+          </target>
+        </element>
+      </group>
+    </ConceptMap>
   </bpmn:extensionElements>
 </bpmn:serviceTask>
 ```
 
-The diagram and the BPMN process semantics stay unchanged. All mapping data lives inside
-standard `bpmn:extensionElements` under the versioned `fm:` namespace, so a BPMN tool that
-does not know the extension keeps the model intact.
+Nobody has to write this by hand: the properties panel does. The diagram and the BPMN process
+semantics stay unchanged. The mappings are in standard `bpmn:extensionElements`, so a BPMN
+tool that does not know the extension keeps the model intact, and a FHIR tool can read them.
 
 ## Is it a good fit?
 
@@ -76,7 +86,7 @@ does not know the extension keeps the model intact.
 
 | Capability | State |
 | --- | --- |
-| `fm:` moddle descriptor and generated XML Schema | available ([format](/schema/)) |
+| Mappings stored as a FHIR `ConceptMap` in the BPMN file | available ([format](/schema/)) |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
 | Programmatic read and write helpers with undo and redo | available |
 | Configuration: FHIR versions, packages, annotatable BPMN element types | available |
@@ -89,7 +99,7 @@ does not know the extension keeps the model intact.
 | Several FHIR versions at the same time, also on one BPMN element | available |
 | "FM" badge and generated BPMN comments | available |
 | FHIR XML export (R4, R4B; R5 experimental) | available |
-| ConceptMap export | experimental |
+| Export of all mappings of a diagram as one `ConceptMap` | experimental |
 
 ## What you need before adopting
 
@@ -106,5 +116,5 @@ does not know the extension keeps the model intact.
 
 - [Getting started](/getting-started/) — set up a modeler with one call, edit and export mappings.
 - [Configuration](/configuration/) — FHIR versions, packages and annotatable element types.
-- [XML schema](/schema/) — the serialized format for tools other than bpmn-js.
+- [XML format](/schema/) — how mappings are stored, for tools other than bpmn-js.
 - [API reference](/api/) — generated from the source.

@@ -8,47 +8,7 @@
             elementFormDefault="qualified"
             attributeFormDefault="unqualified">
 
-  <xsd:element name="mappings" type="fm:tMappings"/>
-  <xsd:complexType name="tMappings">
-    <xsd:sequence>
-      <xsd:element ref="fm:mapping" minOccurs="0" maxOccurs="unbounded"/>
-    </xsd:sequence>
-  </xsd:complexType>
-
   <xsd:element name="generatedComment" type="fm:tGeneratedComment"/>
   <xsd:complexType name="tGeneratedComment"/>
-
-  <xsd:element name="mapping" type="fm:tMapping"/>
-  <xsd:complexType name="tMapping">
-    <xsd:choice minOccurs="0" maxOccurs="unbounded">
-      <xsd:element ref="fm:fhirExtension"/>
-      <xsd:element ref="fm:elementMapping"/>
-    </xsd:choice>
-    <xsd:attribute name="id" type="xsd:string"/>
-    <xsd:attribute name="resourceType" type="xsd:string"/>
-    <xsd:attribute name="profile" type="xsd:string"/>
-    <xsd:attribute name="kind" type="xsd:string"/>
-    <xsd:attribute name="fhirVersion" type="xsd:string"/>
-    <xsd:attribute name="packageName" type="xsd:string"/>
-    <xsd:attribute name="packageVersion" type="xsd:string"/>
-    <xsd:attribute name="label" type="xsd:string"/>
-    <xsd:attribute name="role" type="xsd:string"/>
-  </xsd:complexType>
-
-  <xsd:element name="fhirExtension" type="fm:tFhirExtension"/>
-  <xsd:complexType name="tFhirExtension">
-    <xsd:attribute name="url" type="xsd:string"/>
-    <xsd:attribute name="label" type="xsd:string"/>
-    <xsd:attribute name="packageName" type="xsd:string"/>
-    <xsd:attribute name="packageVersion" type="xsd:string"/>
-  </xsd:complexType>
-
-  <xsd:element name="elementMapping" type="fm:tElementMapping"/>
-  <xsd:complexType name="tElementMapping">
-    <xsd:attribute name="path" type="xsd:string"/>
-    <xsd:attribute name="value" type="xsd:string"/>
-    <xsd:attribute name="valueType" type="xsd:string"/>
-    <xsd:attribute name="annotationRef" type="xsd:string"/>
-  </xsd:complexType>
 
 </xsd:schema>

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Validate exported FHIR XML against the official FHIR XML schema.
+ * Validate FHIR XML against the official FHIR XML schema: exported and
+ * published resources, and the ConceptMaps that hold the mappings in BPMN files.
  *
  * SCOPE: the W3C schema checks structure, element order, cardinality and the
  * lexical form of primitives. It does NOT check FHIR invariants, terminology
@@ -15,28 +16,36 @@
  * `npm run verify`; run it with `npm run check:fhir-xml`.
  *
  * Usage:
- *   node tools/validate-fhir-xml.mjs [--release r4|r4b|r5] [--offline] [file.xml ...]
+ *   node tools/validate-fhir-xml.mjs [--release r4|r4b|r5] [--offline] [file.xml|file.bpmn ...]
  *
  * Without files, validates the golden files, `examples/export/*.xml` against
- * R4 and `examples/export/r5/*.xml` against R5, and the FHIR resources
- * published on the documentation site against R4. With files, validates them
- * against `--release` (default r4).
+ * R4 and `examples/export/r5/*.xml` against R5, and against R4 the FHIR
+ * resources published on the documentation site and the ConceptMaps in
+ * `examples/valid/*.bpmn` and `demo/src/examples/*.bpmn`. With files, validates
+ * them against `--release` (default r4).
+ *
+ * A stored ConceptMap has the form of R4 whatever FHIR version it points to
+ * (ADR-0009). A BPMN file without one fails: it is an example of a mapping, so
+ * finding none means that the mapping is not where it should be.
  *
  * Environment:
  *   FHIR_XSD_CACHE  cache directory (default: $XDG_CACHE_HOME or ~/.cache,
  *                   then bpmn-extension-fhir-mapping/fhir-xsd)
  *
- * Exit codes: 0 all files schema-valid; 1 at least one file invalid;
- * 2 the check could not run (xmllint or unzip missing, download failed).
+ * Exit codes: 0 everything schema-valid; 1 at least one document invalid or a
+ * BPMN file without ConceptMap; 2 the check could not run (xmllint or unzip
+ * missing, download failed, no files).
  *
  * Requires: xmllint (libxml2) and unzip on PATH; network access on first use.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FHIR_NAMESPACE } from '../extension/src/concept-map/vocabulary.js';
+import { extractElement, readElements } from './lib/xml-elements.mjs';
 
 const RELEASES = {
   r4: 'https://hl7.org/fhir/R4/fhir-all-xsd.zip',
@@ -123,12 +132,25 @@ async function ensureSchema(release, offline) {
   return findSchema(schemaDir);
 }
 
-function listXml(directory) {
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory)
-    .filter(name => name.endsWith('.xml'))
-    .sort()
-    .map(name => join(directory, name));
+/** The files of a directory of this repository. An empty list would be a check of nothing. */
+function listFiles(directory, extension) {
+  const path = join(repoRoot, directory);
+  const names = existsSync(path) ? readdirSync(path).filter(name => name.endsWith(extension)).sort() : [];
+  if (!names.length) abort(`no ${extension} files in ${directory}.`);
+  return names.map(name => join(path, name));
+}
+
+/** The FHIR documents of a file: an XML file is one, a BPMN file has one for each ConceptMap. */
+function readDocuments(file) {
+  const label = relative(repoRoot, file);
+  if (!file.endsWith('.bpmn')) return [{ label, xml: readFileSync(file) }];
+  const xml = readFileSync(file, 'utf8');
+  return readElements(xml)
+    .filter(({ name, namespace }) => name === 'ConceptMap' && namespace === FHIR_NAMESPACE)
+    .map(element => ({
+      label: `${label}, ConceptMap in line ${xml.slice(0, element.start).split('\n').length}`,
+      xml: extractElement(xml, element)
+    }));
 }
 
 const args = process.argv.slice(2);
@@ -144,6 +166,7 @@ for (let index = 0; index < args.length; index += 1) {
   } else if (arg.startsWith('--')) {
     abort(`unknown option ${arg}`);
   } else {
+    if (!existsSync(arg)) abort(`file not found: ${arg}`);
     files.push(resolve(arg));
   }
 }
@@ -154,20 +177,21 @@ if (!hasCommand('xmllint', ['--version'])) {
 }
 if (!hasCommand('unzip', ['-v'])) abort('unzip not found.');
 
-const exportDir = join(repoRoot, 'examples', 'export');
-const publicDir = join(repoRoot, 'docs-site', 'public');
-const published = ['StructureDefinition', 'CodeSystem'].flatMap(type => listXml(join(publicDir, type)));
 const jobs = files.length
   ? [{ release, files }]
   : [
-    { release: 'r4', files: [...listXml(exportDir), ...published] },
-    { release: 'r5', files: listXml(join(exportDir, 'r5')) }
-  ].filter(job => job.files.length);
-
-if (!jobs.length) {
-  console.log('validate-fhir-xml: no XML files found — nothing to validate.');
-  process.exit(0);
-}
+    {
+      release: 'r4',
+      files: [
+        ...listFiles('examples/export', '.xml'),
+        ...listFiles('docs-site/public/StructureDefinition', '.xml'),
+        ...listFiles('docs-site/public/CodeSystem', '.xml'),
+        ...listFiles('examples/valid', '.bpmn'),
+        ...listFiles('demo/src/examples', '.bpmn')
+      ]
+    },
+    { release: 'r5', files: listFiles('examples/export/r5', '.xml') }
+  ];
 
 let failed = 0;
 let total = 0;
@@ -175,22 +199,28 @@ for (const job of jobs) {
   const schema = await ensureSchema(job.release, offline);
   console.log(`validate-fhir-xml: validating ${job.files.length} file(s) against FHIR ${job.release.toUpperCase()} ${SCHEMA_FILE}`);
   for (const file of job.files) {
-    total += 1;
-    const result = spawnSync('xmllint', ['--noout', '--nonet', '--schema', schema, file], { encoding: 'utf8' });
-    const label = relative(repoRoot, file);
-    if (result.status === 0) {
-      console.log(`✓ ${label}`);
-    } else {
+    const documents = readDocuments(file);
+    if (!documents.length) {
       failed += 1;
-      console.log(`✖ ${label}`);
-      console.log(String(result.stderr || '').split('\n').filter(Boolean).slice(0, 12).map(line => `    ${line}`).join('\n'));
+      console.log(`✖ ${relative(repoRoot, file)}\n    no ConceptMap in the namespace ${FHIR_NAMESPACE} found`);
+    }
+    for (const { label, xml } of documents) {
+      total += 1;
+      const result = spawnSync('xmllint', ['--noout', '--nonet', '--schema', schema, '-'], { input: xml, encoding: 'utf8' });
+      if (result.status === 0) {
+        console.log(`✓ ${label}`);
+      } else {
+        failed += 1;
+        console.log(`✖ ${label}`);
+        console.log(String(result.stderr || '').split('\n').filter(Boolean).slice(0, 12).map(line => `    ${line}`).join('\n'));
+      }
     }
   }
 }
 
 console.log();
 if (failed) {
-  console.log(`validate-fhir-xml: ${failed} of ${total} file(s) are not schema-valid.`);
+  console.log(`validate-fhir-xml: ${failed} problem(s) in ${total} document(s).`);
   process.exit(1);
 }
-console.log(`validate-fhir-xml: OK — ${total} file(s) are schema-valid (structure only; not a full FHIR validation).`);
+console.log(`validate-fhir-xml: OK — ${total} document(s) are schema-valid (structure only; not a full FHIR validation).`);

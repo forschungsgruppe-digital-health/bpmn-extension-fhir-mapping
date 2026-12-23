@@ -1,36 +1,38 @@
 #!/usr/bin/env node
 /**
- * Lossless / stability roundtrip check for BPMN files carrying the FHIR mapping
- * `fm:` extensions (BLOCKING on instability).
+ * Lossless / stability roundtrip check for BPMN files with FHIR mappings
+ * (BLOCKING on instability).
  *
  * The standard BPMN20.xsd cannot validate extension content (it passes via the
- * schema's `processContents="lax"` rule), so the *extension* correctness is
- * checked here instead, with the real moddle metamodel registered.
+ * schema's `processContents="lax"` rule). This check proves that the content of
+ * `bpmn:extensionElements` survives loading and saving: the FHIR XML of the
+ * mappings, which bpmn-moddle keeps as generic elements, the `fm:` elements of
+ * the registered descriptor, and foreign data such as `mt:`.
  *
  * For each file:
  *   1. parse (fromXML) with the `fm:` moddle extension registered
  *   2. serialize (toXML, formatted)        -> A
  *   3. re-parse A and re-serialize          -> B
  *   4. assert A === B                        (stable / idempotent serialization)
- *   5. compare extension-element count input vs A (detect dropped elements),
- *      for `fm:` and for foreign namespaces such as `mt:`
+ *   5. compare the number of extension elements and their attributes in the
+ *      input and in A, for every namespace   (detect dropped data)
  *   6. surface bpmn-moddle parse warnings    (unknown/unparsable extension content)
  *
  * Severity:
  *   FAIL (exit 1) always : serialization is not stable (A !== B)
- *   FAIL (exit 1) always : a registered extension element was dropped on parse
- *   FAIL (exit 1) always : a foreign extension element was dropped
+ *   FAIL (exit 1) always : an extension element or attribute was dropped, of whatever namespace
  *   FAIL (exit 1) always : parsing or serializing throws (reported per file)
  *   FAIL (exit 1) always : a named file does not exist, or no files were found
- *   WARN (exit 0) default : bpmn-moddle parse warnings that drop no element
+ *   WARN (exit 0) default : bpmn-moddle parse warnings that drop nothing
  *                           (for example an unknown attribute) -> with `--strict`, these FAIL
  *
  * A parse warning `unparsable content <fm:…>` always comes with a dropped
  * element and therefore always fails, with or without `--strict`.
  *
- * Element counts are taken from the markup with comments, CDATA sections and
- * processing instructions removed: those are not elements, and comments are
- * not re-serialized.
+ * They are counted by namespace, whatever prefix the file uses. Attributes
+ * count because FHIR XML has its values in them. Markup in comments, CDATA
+ * sections and processing instructions does not: it is no element, and comments
+ * are not re-serialized.
  *
  * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
  */
@@ -38,8 +40,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/is-main.mjs';
+import { readElements } from './lib/xml-elements.mjs';
 import { BpmnModdle } from 'bpmn-moddle';
 import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
+import { FHIR_NAMESPACE } from '../extension/src/concept-map/vocabulary.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -47,22 +51,27 @@ const here = dirname(fileURLToPath(import.meta.url));
 // avoids JSON import-attribute syntax differences).
 const fm = JSON.parse(readFileSync(join(here, '../extension/src/moddle/fhir-mapping.json'), 'utf8'));
 
-/** Remove comments, CDATA sections and processing instructions. */
-export const stripNonElementMarkup = (xml) =>
-  xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g, '');
+/** BPMN with its diagram interchange: everything else in a file is extension data. */
+const BPMN_NAMESPACES = /^http:\/\/www\.omg\.org\/spec\/(BPMN|DD)\//;
 
-/** Count `<fm:*>` element openings in a serialized document. */
-export const extCount = (xml) => (stripNonElementMarkup(xml).match(/<fm:[A-Za-z]/g) || []).length;
+/** Names of the namespaces for the report. */
+const LABELS = new Map([[fm.uri, 'fm:'], [FHIR_NAMESPACE, 'FHIR']]);
 
 /**
- * Count element openings of foreign namespaces (anything that is neither BPMN
- * core nor `fm:`), for example `<mt:…>` of bpmn-extension-medical-terminology.
- * Their descriptors are not registered here, which is the situation of a tool
- * that knows only `fm:` — the content still has to survive.
+ * Number of extension elements and their attributes in a document, by namespace.
+ *
+ * @param {string} xml BPMN 2.0 XML
+ * @returns {Map<string, number>} namespace URI -> number of elements and attributes
  */
-export const foreignCount = (xml) =>
-  (stripNonElementMarkup(xml)
-    .match(/<(?!(?:bpmn|bpmn2|bpmndi|dc|di|fm|xsi):)[A-Za-z_][\w.-]*:[A-Za-z]/g) || []).length;
+export function countExtensionData(xml) {
+  const counts = new Map();
+  for (const { tag, namespace = `undeclared prefix of <${tag}>`, attributes } of readElements(xml)) {
+    if (BPMN_NAMESPACES.test(namespace)) continue;
+    const data = Object.keys(attributes).filter((name) => !/^xmlns(:|$)/.test(name));
+    counts.set(namespace, (counts.get(namespace) || 0) + 1 + data.length);
+  }
+  return counts;
+}
 
 /**
  * Round-trip one document.
@@ -70,8 +79,8 @@ export const foreignCount = (xml) =>
  * @param {string} xml BPMN 2.0 XML
  * @returns {Promise<{
  *   error?: string, stable?: boolean, warnings: string[],
- *   inCount?: number, outCount?: number, foreignIn?: number, foreignOut?: number,
- *   droppedKnown?: boolean, droppedForeign?: boolean, hardFail: boolean
+ *   counts?: Array<{ namespace: string, before: number, after: number }>,
+ *   dropped?: boolean, hardFail: boolean
  * }>} `error` is set when parsing or serializing threw; the file then counts
  *   as failed and the other fields are absent.
  */
@@ -88,22 +97,16 @@ export async function roundtrip(xml) {
     const { xml: b } = await moddle.toXML(reparsed.rootElement, { format: true });
 
     const stable = a === b;
-    const inCount = extCount(xml);
-    const outCount = extCount(a);
-    const droppedKnown = inCount > outCount; // an extension element vanished on parse
-    const foreignIn = foreignCount(xml);
-    const foreignOut = foreignCount(a);
-    const droppedForeign = foreignIn > foreignOut; // foreign extension data was lost
+    const written = countExtensionData(a);
+    const counts = [...countExtensionData(xml)]
+      .map(([namespace, before]) => ({ namespace, before, after: written.get(namespace) || 0 }));
+    const dropped = counts.some(({ before, after }) => after < before);
     return {
       stable,
       warnings: warnings.map((w) => String(w.message || w).split('\n')[0]),
-      inCount,
-      outCount,
-      foreignIn,
-      foreignOut,
-      droppedKnown,
-      droppedForeign,
-      hardFail: !stable || droppedKnown || droppedForeign
+      counts,
+      dropped,
+      hardFail: !stable || dropped
     };
   } catch (err) {
     return { error: `${stage} error: ${err.message}`, warnings: [], hardFail: true };
@@ -130,32 +133,28 @@ async function main(args) {
     if (result.error) {
       console.log(`✖ ${file}\n    ${result.error}`);
       if (/no namespace uri given for prefix/.test(result.error)) {
-        console.log(`    hint: is the fm: prefix bound to a namespace other than ${fm.uri}?`);
+        console.log(`    hint: is the fm: prefix bound to a namespace other than ${fm.uri},`);
+        console.log(`          or ${FHIR_NAMESPACE} declared with several prefixes? Declare it once, on bpmn:definitions.`);
       }
       console.log('');
       failures++;
       continue;
     }
 
-    const { stable, warnings, inCount, outCount, foreignIn, foreignOut, droppedKnown, droppedForeign, hardFail } = result;
+    const { stable, warnings, counts, dropped, hardFail } = result;
     const lossy = warnings.length > 0;
     if (!hardFail) softWarnings += warnings.length;
 
     const status = hardFail || (strict && lossy) ? '✖' : lossy ? '⚠' : '✓';
+    const kept = counts.map(({ namespace, before, after }) => `${LABELS.get(namespace) || namespace} ${before} -> ${after}`);
     console.log(`${status} ${file}`);
-    console.log(
-      `    stable=${stable}  extension-elements ${inCount} -> ${outCount}` +
-        (foreignIn ? `  foreign-elements ${foreignIn} -> ${foreignOut}` : '')
-    );
+    console.log(`    stable=${stable}  extension elements and attributes: ${kept.join(', ') || 'none'}`);
 
     if (!stable) {
       console.log('    serialization is NOT idempotent (re-serializing changed the output)');
     }
-    if (droppedKnown) {
-      console.log(`    registered extension element(s) were dropped on parse (${inCount} -> ${outCount})`);
-    }
-    if (droppedForeign) {
-      console.log(`    foreign extension element(s) were dropped (${foreignIn} -> ${foreignOut})`);
+    if (dropped) {
+      console.log('    extension data was dropped');
     }
     for (const msg of warnings) console.log(`    warning: ${msg}`);
     console.log('');
@@ -165,7 +164,7 @@ async function main(args) {
 
   if (softWarnings && !strict) {
     console.log(
-      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (no element was dropped).`
+      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (nothing was dropped).`
     );
     console.log('roundtrip: run with --strict to treat these as failures.');
   }

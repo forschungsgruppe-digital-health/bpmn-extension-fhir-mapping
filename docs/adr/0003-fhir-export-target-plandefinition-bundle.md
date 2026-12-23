@@ -121,7 +121,9 @@ Decided by the maintainer on 2026-12-22:
 3. **The role vocabulary is closed:** `input`, `reads`, `subject`, `output`,
    `performs`, `creates`, `updates`. The lint rule `mapping-role-known` reports any
    other value. The XML format does not change: `role` stays free text there.
-   This also settles open point 1 of ADR-0002.
+   This also settles open point 1 of ADR-0002. *Replaced on 2026-12-23 by
+   [ADR-0009](0009-store-mappings-as-conceptmap.md): the roles are `input` and
+   `output`, only at activities and events.*
 4. **`Bundle.type` is `collection`,** as proposed.
 
 ## Alternatives considered

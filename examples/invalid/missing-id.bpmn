@@ -3,7 +3,6 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:fm="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1"
                   id="Definitions_missing_id"
                   targetNamespace="https://example.invalid/bpmn/Definitions_missing_id">
   <bpmn:process id="Process_1" isExecutable="false">
@@ -12,11 +11,22 @@
     </bpmn:startEvent>
     <bpmn:task id="Task_1" name="Mapping without identifier">
       <bpmn:extensionElements>
-        <!-- NEGATIVE TEST: every fm:Mapping must have a valid id.
+        <!-- NEGATIVE TEST: every mapping (target of the ConceptMap) must have a valid id.
              expect-lint: fhir-mapping/mapping-requires-id -->
-        <fm:mappings>
-          <fm:mapping resourceType="Observation" />
-        </fm:mappings>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <element>
+              <code value="bpmn:Task" />
+              <target>
+                <code value="Observation" />
+                <equivalence value="relatedto" />
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>

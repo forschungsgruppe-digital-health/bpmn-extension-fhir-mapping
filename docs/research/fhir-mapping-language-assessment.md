@@ -8,6 +8,8 @@ extension elements?
 **Short answer: Option B, ConceptMap part only, as a one-way export.** Keep the BPMN extension elements as the single
 source of truth. Do not build on StructureMap/FML execution (Option C). Details and rationale in section 7.
 
+**Outcome (2026-12-23):** the maintainer decided to store the mappings themselves as a ConceptMap in the BPMN file, see [ADR-0009](../adr/0009-store-mappings-as-conceptmap.md).
+
 How claims were checked: spec pages were downloaded and read on 2026-12-21; maturity levels and element
 definitions were read from the official packages `hl7.fhir.r4.core#4.0.1`, `hl7.fhir.r4b.core#4.3.0`,
 `hl7.fhir.r5.core#5.0.0`. Items I could not verify against a primary source are listed in section 8.

@@ -21,8 +21,7 @@ import {
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import {
   exportConceptMap,
-  exportFhirXml,
-  toFhirXml
+  exportFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
 import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
 
@@ -175,17 +174,11 @@ eventBus.on([ 'fhirMapping.badges.changed', 'fhirMapping.comments.changed', 'imp
 
 // ─── Export ──────────────────────────────────────────────────
 
-/**
- * Export one FHIR version: the one chosen beside the buttons. The export reads
- * the structure of the release from its core package; while that is loading,
- * the export waits for it.
- */
 async function runExport(what, action) {
-  const version = versionControls.getExportVersion();
-  setStatus(`Exporting ${what} for FHIR ${describeVersion(version)}…`);
+  setStatus(`Exporting ${what}…`);
   try {
-    const warnings = await action({ fhirVersion: version, catalog: fhirMapping.catalog, includeTerminology: true });
-    setStatus(`Exported ${what} for FHIR ${describeVersion(version)} with ${warnings.length} warning(s).`);
+    const warnings = await action();
+    setStatus(`Exported ${what} with ${warnings.length} warning(s).`);
   } catch (error) {
     console.error(`The export of ${what} failed`, error);
     setStatus(`The export of ${what} failed: ${error.message}`, { error: true });
@@ -193,34 +186,41 @@ async function runExport(what, action) {
 }
 
 /** For example `lab-order.r4.fhir.xml`. */
-function exportName(version, suffix) {
-  const release = (getFhirReleaseLabel(version) || version).toLowerCase();
-  return `${fileName.replace(/\.(bpmn|xml)$/i, '') || 'diagram'}.${release}.${suffix}.xml`;
+function exportName(...suffixes) {
+  return [ fileName.replace(/\.(bpmn|xml)$/i, '') || 'diagram', ...suffixes, 'xml' ].join('.');
 }
 
-$('#btn-export-fhir').addEventListener('click', () => runExport('FHIR XML', async (options) => {
-  const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinitions(), options);
+// One FHIR version: the one chosen beside the button. The export reads the
+// structure of the release from its core package and waits while that is loading.
+$('#btn-export-fhir').addEventListener('click', () => {
+  const version = versionControls.getExportVersion();
+  return runExport(`FHIR XML for FHIR ${describeVersion(version)}`, async () => {
+    const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinitions(), {
+      fhirVersion: version, catalog: fhirMapping.catalog, includeTerminology: true
+    });
+    showExport({
+      title: `Export FHIR XML — ${describeVersion(fhirVersion)}`,
+      summary: 'Bundle with PlanDefinition and ActivityDefinition resources. One export writes one FHIR version; '
+        + 'mappings for other versions are left out or reported.',
+      xml,
+      warnings,
+      fileName: exportName((getFhirReleaseLabel(fhirVersion) || fhirVersion).toLowerCase(), 'fhir'),
+      download,
+      onSelectElement: selectElement
+    });
+    return warnings;
+  });
+});
+
+$('#btn-export-conceptmap').addEventListener('click', () => runExport('the ConceptMap', async () => {
+  const { xml, warnings } = await exportConceptMap(modeler.getDefinitions());
   showExport({
-    title: `Export FHIR XML — ${describeVersion(fhirVersion)}`,
-    summary: 'Bundle with PlanDefinition and ActivityDefinition resources. One export writes one FHIR version; '
-      + 'mappings for other versions are left out or reported.',
+    title: 'Export ConceptMap (experimental)',
+    summary: 'All mappings of the diagram, for every FHIR version, as one ConceptMap in the form of FHIR R4. '
+      + 'The diagram stores them in the same form, element by element.',
     xml,
     warnings,
-    fileName: exportName(fhirVersion, 'fhir'),
-    download,
-    onSelectElement: selectElement
-  });
-  return warnings;
-}));
-
-$('#btn-export-conceptmap').addEventListener('click', () => runExport('the ConceptMap', async (options) => {
-  const { conceptMap, warnings, fhirVersion } = await exportConceptMap(modeler.getDefinitions(), options);
-  showExport({
-    title: `Export ConceptMap (experimental) — ${describeVersion(fhirVersion)}`,
-    summary: 'ConceptMap from BPMN element types to FHIR resource types. Documentation only; the extension does not read it back.',
-    xml: toFhirXml(conceptMap, { facts: await options.catalog.getReleaseFacts(fhirVersion) }),
-    warnings,
-    fileName: exportName(fhirVersion, 'conceptmap'),
+    fileName: exportName('conceptmap'),
     download,
     onSelectElement: selectElement
   });

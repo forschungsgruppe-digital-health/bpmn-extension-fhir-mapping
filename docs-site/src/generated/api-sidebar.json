@@ -24,6 +24,10 @@
             "link": "/api/functions/createmappingconfig/"
           },
           {
+            "label": "hasMappingRole",
+            "link": "/api/functions/hasmappingrole/"
+          },
+          {
             "label": "isMappingTarget",
             "link": "/api/functions/ismappingtarget/"
           }
@@ -34,6 +38,10 @@
         "collapsed": true,
         "items": [
           {
+            "label": "FhirMappingCopyModule",
+            "link": "/api/variables/fhirmappingcopymodule/"
+          },
+          {
             "label": "addMapping",
             "link": "/api/functions/addmapping/"
           },
@@ -42,20 +50,16 @@
             "link": "/api/functions/createmappingid/"
           },
           {
+            "label": "getConceptMaps",
+            "link": "/api/functions/getconceptmaps/"
+          },
+          {
             "label": "getMapping",
             "link": "/api/functions/getmapping/"
           },
           {
             "label": "getMappings",
             "link": "/api/functions/getmappings/"
-          },
-          {
-            "label": "getMappingsContainer",
-            "link": "/api/functions/getmappingscontainer/"
-          },
-          {
-            "label": "getMappingsContainers",
-            "link": "/api/functions/getmappingscontainers/"
           },
           {
             "label": "getUsedMappingIds",
@@ -72,10 +76,6 @@
           {
             "label": "removeMapping",
             "link": "/api/functions/removemapping/"
-          },
-          {
-            "label": "toMappingData",
-            "link": "/api/functions/tomappingdata/"
           },
           {
             "label": "updateMapping",

@@ -56,8 +56,6 @@ const MEDIA_TYPES = 'urn:ietf:bcp:13';
  * @property {(language: string) => boolean} acceptsExpressionLanguage - Whether
  *   `Expression.language` can hold a code.
  * @property {typeof XVER_EXTENSIONS} xver - Cross-version extension URLs.
- * @property {{ relationKey: string, relatedTo: string, identifierRepeats: boolean, systemOf: (type: string) => string | undefined }} conceptMap
- *   The element and code for "related to", and the code system of a type.
  */
 
 /** Names are compared without case and hyphens: `related-person` and `RelatedPerson` are the same. */
@@ -119,10 +117,10 @@ export function createReleaseProfile(facts) {
   }
 
   /** The codes an element may hold, by code system. */
-  function needBinding(...paths) {
-    const { path, binding } = need(...paths);
+  function needBinding(path) {
+    const { binding } = need(path);
     if (!binding?.codes || !binding.systems) throw incomplete(`the codes of ${path}`);
-    return { path, codes: binding.codes, systems: binding.systems };
+    return { codes: binding.codes, systems: binding.systems };
   }
 
   function incomplete(what) {
@@ -133,7 +131,7 @@ export function createReleaseProfile(facts) {
     );
   }
 
-  const nameOf = path => path.slice(path.lastIndexOf('.') + 1);
+  const relatedAction = need('PlanDefinition.action.relatedAction.targetId', 'PlanDefinition.action.relatedAction.actionId').path;
 
   const participantTypes = new Map();
   for (const code of needBinding('PlanDefinition.action.participant.type').codes) {
@@ -144,17 +142,12 @@ export function createReleaseProfile(facts) {
   const languages = needBinding('Expression.language');
   const anyMediaType = languages.systems.some(({ system }) => system === MEDIA_TYPES);
 
-  const relation = needBinding('ConceptMap.group.element.target.relationship', 'ConceptMap.group.element.target.equivalence');
-  const relatedTo = relation.codes.find(code => simplify(code) === 'relatedto');
-  if (!relatedTo) throw incomplete(`a code for "related to" in ${relation.path}`);
-  const typeSystems = needBinding('DataRequirement.type').systems;
-
   return Object.freeze({
     release,
     fhirVersion: facts.fhirVersion,
     experimental: !STABLE_RELEASES.includes(release),
     getType: facts.getType,
-    relatedActionKey: nameOf(need('PlanDefinition.action.relatedAction.targetId', 'PlanDefinition.action.relatedAction.actionId').path),
+    relatedActionKey: relatedAction.slice(relatedAction.lastIndexOf('.') + 1),
     wrapsDataRequirement: has('PlanDefinition.action.input.requirement'),
     hasLinkId: has('PlanDefinition.action.linkId'),
     hasActors: has('PlanDefinition.actor'),
@@ -163,12 +156,6 @@ export function createReleaseProfile(facts) {
     participantTypes,
     definitionTargets: need('PlanDefinition.action.definition[x]').types.flatMap(({ targets }) => targets),
     acceptsExpressionLanguage: language => anyMediaType || languages.codes.includes(language),
-    xver: XVER_EXTENSIONS,
-    conceptMap: Object.freeze({
-      relationKey: nameOf(relation.path),
-      relatedTo,
-      identifierRepeats: need('ConceptMap.identifier').repeats,
-      systemOf: type => typeSystems.find(({ codes }) => codes.includes(type))?.system
-    })
+    xver: XVER_EXTENSIONS
   });
 }

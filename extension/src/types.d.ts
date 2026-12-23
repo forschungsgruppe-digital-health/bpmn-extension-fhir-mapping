@@ -19,6 +19,7 @@ export interface ModdleElement {
 /** The moddle factory injected by bpmn-js as the `moddle` service. */
 export interface Moddle {
   create(type: string, properties?: Record<string, unknown>): ModdleElement;
+  createAny(name: string, nsUri: string, properties?: Record<string, unknown>): ModdleElement;
 }
 
 /** A bpmn-js diagram element (shape, connection or root). */
@@ -54,9 +55,10 @@ export interface ModdleDescriptor {
 
 // ─── Mapping data ───────────────────────────────────────────
 
-export type FhirMappingKind = 'resource' | 'profile';
+/** Whether a BPMN activity or event uses the FHIR resource, or creates or changes it. */
+export type MappingRole = 'input' | 'output';
 
-/** Plain-data form of `fm:FhirExtension`. */
+/** A FHIR extension that applies to the mapping target. */
 export interface FhirExtensionData {
   /** Canonical URL of the extension's StructureDefinition. */
   url: string;
@@ -65,31 +67,33 @@ export interface FhirExtensionData {
   packageVersion?: string;
 }
 
-/** Plain-data form of `fm:ElementMapping`. */
+/** A statement about one element of the mapping target. */
 export interface ElementMappingData {
-  /** FHIR element path, for example `Observation.code`. */
+  /** FHIR element path without `[x]`, for example `Observation.code`. */
   path: string;
+  /** Canonical URL of the code system of `value`, with `|version` where one is meant. */
+  system?: string;
   value?: string;
-  /** FHIR datatype name of `value`. */
+  /** FHIR datatype of `value`; only needed for an element with a choice of types. */
   valueType?: string;
   /** Id of an `mt:Annotation` on the same BPMN element whose codings bind this path. */
   annotationRef?: string;
 }
 
-/** Plain-data form of `fm:Mapping`. At least one of `resourceType` and `profile` must be set. */
+/** One FHIR mapping of a BPMN element. At least one of `resourceType` and `profile` must be set. */
 export interface FhirMappingData {
   id?: string;
   /** FHIR type name, for example `Observation`. Optional when `profile` is set. */
   resourceType?: string;
   /** Canonical URL of a StructureDefinition. Optional when `resourceType` is set. */
   profile?: string;
-  kind?: FhirMappingKind;
+  /** FHIR version of the target, for example `4.0.1` or `5.0.0`. */
   fhirVersion?: string;
   packageName?: string;
   packageVersion?: string;
   label?: string;
-  /** How the BPMN element relates to the resource, for example `input`, `output`, `performs`. */
-  role?: string;
+  /** Only for activities and events; a role read from a file can have another value. */
+  role?: MappingRole | (string & {});
   extensions?: FhirExtensionData[];
   elements?: ElementMappingData[];
 }
@@ -443,45 +447,47 @@ export declare const fhirMappingModdle: ModdleDescriptor;
 export declare const version: string;
 
 export declare const FM_TYPES: Readonly<{
-  MAPPINGS: 'fm:Mappings';
-  MAPPING: 'fm:Mapping';
-  FHIR_EXTENSION: 'fm:FhirExtension';
-  ELEMENT_MAPPING: 'fm:ElementMapping';
   GENERATED_COMMENT: 'fm:GeneratedComment';
 }>;
 
-export declare function getMappingsContainer(element: DiagramElement | ModdleElement): ModdleElement | undefined;
-export declare function getMappingsContainers(element: DiagramElement | ModdleElement): ModdleElement[];
-export declare function getMappings(element: DiagramElement | ModdleElement): ModdleElement[];
-export declare function getMapping(element: DiagramElement | ModdleElement, id: string): ModdleElement | undefined;
+/** The FHIR ConceptMaps of an element that hold its mappings. */
+export declare function getConceptMaps(element: DiagramElement | ModdleElement): ModdleElement[];
+export declare function getMappings(element: DiagramElement | ModdleElement): FhirMappingData[];
+export declare function getMapping(element: DiagramElement | ModdleElement, id: string): FhirMappingData | undefined;
 export declare function hasMappings(element: DiagramElement | ModdleElement): boolean;
 export declare function getUsedMappingIds(element: DiagramElement | ModdleElement): string[];
 export declare function isValidMappingId(id: unknown): boolean;
 export declare function createMappingId(existingIds?: Iterable<string>): string;
-export declare function toMappingData(mapping: ModdleElement): FhirMappingData;
+/** Whether the mappings of an element have a role: activities and events. */
+export declare function hasMappingRole(element: DiagramElement | ModdleElement): boolean;
 
+/** Adds a mapping and returns it as stored, with its id. */
 export declare function addMapping(
   element: DiagramElement,
   data: FhirMappingData,
   ctx: MappingContext
-): ModdleElement;
+): FhirMappingData;
 /** Adds a list of mappings, at least one, in one undo step. */
 export declare function addMapping(
   element: DiagramElement,
   data: ReadonlyArray<FhirMappingData>,
   ctx: MappingContext
-): ModdleElement[];
+): FhirMappingData[];
+/** Changes the given fields and returns the mapping as stored. */
 export declare function updateMapping(
   element: DiagramElement,
-  mappingOrId: ModdleElement | string,
+  mappingOrId: FhirMappingData | string,
   data: Partial<FhirMappingData>,
   ctx: MappingContext
-): ModdleElement;
+): FhirMappingData;
 export declare function removeMapping(
   element: DiagramElement,
-  mappingOrId: ModdleElement | string,
-  ctx: Pick<MappingContext, 'modeling'>
+  mappingOrId: FhirMappingData | string,
+  ctx: MappingContext
 ): boolean;
+
+/** bpmn-js module that keeps the mappings when an element is copied or changes its type. */
+export declare const FhirMappingCopyModule: Record<string, unknown>;
 
 export declare const DEFAULT_MAPPING_CONFIG: Readonly<FhirMappingConfig>;
 export declare const FHIR_CORE_PACKAGES: Readonly<Record<string, string>>;
@@ -569,11 +575,11 @@ export declare function exportFhirXmlFromBpmnXml(
   bpmnXml: string,
   options: FhirExportOptions & { moddle: BpmnXmlReader }
 ): Promise<FhirXmlExportResult>;
-/** Experimental. */
+/** Experimental. All mappings of a diagram, for every FHIR version, as one ConceptMap of FHIR R4. */
 export declare function exportConceptMap(
   definitions: ModdleElement,
-  options: FhirExportOptions
-): Promise<{ conceptMap: FhirResource; warnings: ExportWarning[]; fhirVersion: string }>;
+  options?: Pick<FhirExportOptions, 'canonicalBase' | 'identifierSystem' | 'status' | 'date'>
+): Promise<{ conceptMap: FhirResource; xml: string; warnings: ExportWarning[]; fhirVersion: string }>;
 /** `facts`: `await catalog.getReleaseFacts(version)`. */
 export declare function toFhirXml(
   resource: FhirResource,

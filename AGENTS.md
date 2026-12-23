@@ -18,8 +18,8 @@ Run `npm run verify` before proposing a commit or pull request
   of `tools/check-fhir-resource-names.mjs` (ADR-0007)
 - `npm run check:conformance` — BPMN linting of `examples/valid/` and the
   demo's own examples (`lint:bpmn`, alias `lint:valid`), the negative fixtures in
-  `examples/invalid/` must each fail lint (`check:invalid`), `fm:` moddle
-  roundtrip (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
+  `examples/invalid/` must each fail lint (`check:invalid`), moddle roundtrip of
+  the extension data (`check:roundtrip`), generated-XSD drift guard (`xsd:gen:check`),
   validation against BPMN core plus the extension XSD (`xsd:ext`),
   informational BPMN-core XSD validation (`check:xsd`), generated
   documentation pages and the published FHIR resources are current
@@ -51,8 +51,8 @@ Install dependencies with `npm install --legacy-peer-deps`.
 ## Always do
 
 - Run `npm run verify` before proposing a commit or PR.
-- Keep extension data in its own `fm:` namespace; never reuse the `bpmn:`
-  prefix for extension data.
+- Store mappings as a FHIR `ConceptMap`, and nothing but the comment marker in
+  the `fm:` namespace; never reuse the `bpmn:` prefix for extension data.
 - Treat `tools/` output as the decision. Do not declare conformance from your
   own reading of a diagram.
 
@@ -68,7 +68,8 @@ Install dependencies with `npm install --legacy-peer-deps`.
 
 - Never report "XSD passed" as "extension valid". BPMN20.xsd does not cover
   `<extensionElements>`, and the generated extension XSD checks structure
-  only; semantics are the lint plugin's job.
+  only; semantics are the lint plugin's job. The extension XSD describes the
+  comment marker, not the `ConceptMap`.
 - Never hand-edit a released version in `extension/package.json`,
   `.release-please-manifest.json`, the moddle descriptor, the XSD,
   `CITATION.cff`, `codemeta.json` or the lockfile; Release Please owns them.
@@ -77,13 +78,21 @@ Install dependencies with `npm install --legacy-peer-deps`.
 
 ## Hard rules
 
-- Store FHIR mapping data only in `fm:` elements under
+- Store the FHIR mappings of a BPMN element only as a FHIR `ConceptMap` (R4
+  form, [ADR-0009](docs/adr/0009-store-mappings-as-conceptmap.md)) under
   `bpmn:extensionElements`. Do not alter BPMN process semantics and never
-  store mapping meaning in BPMN-DI.
+  store mapping meaning in BPMN-DI. The form is a data contract: changing it
+  breaks existing diagrams and requires human sign-off.
+- The `fm:` namespace holds one type, `fm:GeneratedComment`. Never register a
+  moddle descriptor for the FHIR namespace: bpmn-moddle would drop everything
+  the descriptor does not declare.
+- Only a `ConceptMap` with a group whose `source` is the code system of the BPMN
+  element types is ours. Preserve every other one, and in ours all content this
+  extension does not write.
 - The extension may generate `bpmn:TextAnnotation` and `bpmn:Association`
   artifacts as comments that make mappings visible and printable. Every
   generated comment is marked with `fm:GeneratedComment`, is derived from the
-  `fm:` data (which stays the single source of truth), and is removed
+  mappings (which stay the single source of truth), and is removed
   completely — annotation, association and their BPMN-DI — when comments are
   hidden. Generated-comment layout may set BPMN-DI bounds; that is layout, not
   meaning.
@@ -96,24 +105,26 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - Edit mappings only through `addMapping`, `updateMapping` and
   `removeMapping` (one command-stack step each, so undo and redo work;
   `addMapping` with an array of mappings is one step as well). Do not
-  mutate `fm:` moddle objects or their arrays directly.
+  mutate the `ConceptMap` in the model directly.
 - Keep the package ESM-only and preserve the
   `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` package name.
 - Commit only obviously synthetic clinical data. Do not copy licensed
   terminology content into the repository.
 - Compatibility with
   [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
-  is a contract: `fm:` and `mt:` data coexist on one BPMN element, and
-  `fm:ElementMapping.annotationRef` refers to an `mt:Annotation` id. Never
+  is a contract: mappings and `mt:` data coexist on one BPMN element, and
+  `annotationRef` of an element statement refers to an `mt:Annotation` id. It is
+  stored as `#<id>` in the extension `elementSource` on `product.value`. Never
   modify or remove foreign extension elements. That package is not a
   dependency.
 
 ## Repository layout
 
 - `extension/` — published package (`src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/`)
-- `extension/src/moddle/fhir-mapping.json` — moddle descriptor, the source of truth for the XML format
-- `extension/src/core/types.js` — shared contracts (`FhirMappingData`, `FhirCatalog`, configuration)
-- `extension/src/services/` — `MappingHelper` (read) and `MappingModeling` (edits through the command stack)
+- `extension/src/concept-map/` — the storage format: reads, writes and copies the `ConceptMap` of a BPMN element; the export uses the same code
+- `extension/src/moddle/fhir-mapping.json` — moddle descriptor of the `fm:` namespace (the comment marker)
+- `extension/src/core/` — `types.js` with the shared contracts (`FhirMappingData`, `FhirCatalog`, configuration), `roles.js` with the roles of a mapping
+- `extension/src/services/` — `MappingHelper` (reads mappings as plain data) and `MappingModeling` (edits through the command stack)
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts
 - `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)

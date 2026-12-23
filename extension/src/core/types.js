@@ -16,7 +16,7 @@
  * `any`, so the package declares its own minimal shape.
  *
  * @typedef {object} ModdleElement - Minimal shape shared by BPMN and FHIR mapping moddle elements.
- * @property {string} $type - Namespaced type name, for example `fm:Mapping`.
+ * @property {string} $type - Namespaced type name, for example `bpmn:Task`.
  * @property {ModdleElement} [$parent] - Owning element, maintained by the model.
  * @category Core types
  */
@@ -27,6 +27,8 @@
  * @typedef {object} Moddle - Factory used to create BPMN and FHIR mapping moddle elements.
  * @property {(type: string, properties?: object) => ModdleElement} create
  *   Creates a new element of the given namespaced type.
+ * @property {(name: string, namespace: string, properties?: object) => ModdleElement} createAny
+ *   Creates a generic element of a namespace without descriptor; FHIR XML is stored this way.
  * @category Core types
  */
 
@@ -65,8 +67,9 @@
  * A FHIR extension that applies to a mapping target, including cross-version
  * extensions (for example an R5 element made available in R4).
  *
- * @typedef {object} FhirExtensionData - Plain-data form of `fm:FhirExtension`.
- * @property {string} url - Canonical URL of the extension's StructureDefinition.
+ * @typedef {object} FhirExtensionData - FHIR extension of a mapping target.
+ * @property {string} url - Canonical URL of the extension's StructureDefinition,
+ *   once per mapping.
  * @property {string} [label] - Display text.
  * @property {string} [packageName] - FHIR package the extension comes from.
  * @property {string} [packageVersion] - Version of that package.
@@ -74,38 +77,45 @@
  */
 
 /**
- * A statement about one element of a mapping target.
+ * A statement about one element of a mapping target: its value, or where the
+ * value comes from. Without both it says that the element matters.
  *
- * @typedef {object} ElementMappingData - Plain-data form of `fm:ElementMapping`.
+ * @typedef {object} ElementMappingData - Statement about one FHIR element.
  * @property {string} path - FHIR element path, for example `Observation.code`.
+ *   An element with a choice of types has its name without `[x]`: `Observation.value`.
+ *   Spaces, square brackets and `%` are not possible, and a colon only before the name
+ *   of a slice: it has no index and no URL.
+ * @property {string} [system] - Code system of `value`, for an element that holds a coding.
  * @property {string} [value] - Fixed value, as text.
- * @property {string} [valueType] - FHIR datatype name of `value`, for example `code`.
+ * @property {string} [valueType] - FHIR data type of the value. Needed only for an
+ *   element with a choice of types; for every other one the FHIR package states it.
  * @property {string} [annotationRef] - Id of an `mt:Annotation` (from
  *   bpmn-extension-medical-terminology) on the same BPMN element whose codings
- *   bind this path.
+ *   are the value.
  * @category Core types
  */
 
 /**
  * One FHIR mapping target of a BPMN element.
  *
- * At least one of `resourceType` and `profile` must be set.
+ * At least one of `resourceType` and `profile` must be set. In the BPMN file a
+ * mapping is a target of a FHIR ConceptMap; this is its plain-data form.
  *
- * @typedef {object} FhirMappingData - Plain-data form of `fm:Mapping`.
+ * @typedef {object} FhirMappingData - Mapping of a BPMN element to a FHIR resource type or profile.
  * @property {string} [id] - Identifier, unique among the mappings of one BPMN element.
  * @property {string} [resourceType] - FHIR type name, for example `Observation`.
  *   Optional when `profile` is set.
  * @property {string} [profile] - Canonical URL of a StructureDefinition.
  *   Optional when `resourceType` is set.
- * @property {'resource'|'profile'} [kind] - Whether the target is a base resource type or a profile.
  * @property {string} [fhirVersion] - FHIR version of the target, for example `4.0.1`.
  * @property {string} [packageName] - FHIR package the target was selected from.
  * @property {string} [packageVersion] - Version of that package.
  * @property {string} [label] - Display text.
- * @property {string} [role] - How the BPMN element relates to the resource,
- *   for example `input`, `output` or `performs`. Free token.
+ * @property {'input'|'output'} [role] - Whether the BPMN element uses the resource
+ *   (`input`) or creates, records or changes it (`output`). Only for activities
+ *   and events. A code from a file that stands for neither is returned as it is.
  * @property {FhirExtensionData[]} [extensions] - FHIR extensions that apply to the target.
- * @property {ElementMappingData[]} [elements] - Element-level statements.
+ * @property {ElementMappingData[]} [elements] - Statements about elements of the target.
  * @category Core types
  */
 

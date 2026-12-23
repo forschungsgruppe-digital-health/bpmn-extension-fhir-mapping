@@ -1,3 +1,6 @@
+import { describeGroup } from '../../src/concept-map/concept-map.js';
+import { writeOrderedFhirXml } from '../../src/concept-map/fhir-nodes.js';
+import { normalizeMappingData, toTarget } from '../../src/concept-map/mapping-target.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createModdle, FM_NS, MT_NS } from '../helpers/moddle.js';
 
@@ -25,9 +28,16 @@ export function processXml(content, attributes = 'id="Process_1"') {
   return `<bpmn:process ${attributes}>${content}</bpmn:process>`;
 }
 
-/** `fm:mappings` extension elements from mapping XML. */
-export function mappings(content, extra = '') {
-  return `<bpmn:extensionElements>${extra}<fm:mappings>${content}</fm:mappings></bpmn:extensionElements>`;
+/**
+ * Extension elements with a ConceptMap that holds the given mapping, or list of
+ * mappings, in the form in which the package stores them.
+ */
+export function mappings(data, extra = '') {
+  const group = [].concat(data).map(normalizeMappingData).map(mapping => ({
+    ...describeGroup(mapping.fhirVersion), element: { code: 'bpmn:Task', target: toTarget(mapping) }
+  }));
+  const conceptMap = writeOrderedFhirXml({ resourceType: 'ConceptMap', status: 'draft', group }).replace(/^<\?xml.*\n/, '');
+  return `<bpmn:extensionElements>${extra}${conceptMap}</bpmn:extensionElements>`;
 }
 
 /** Parse BPMN XML into `bpmn:Definitions`. */

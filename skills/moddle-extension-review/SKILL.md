@@ -5,8 +5,10 @@ description: Review the FHIR mapping bpmn-moddle extension descriptor (extension
 
 # Moddle extension review
 
-Reviews the JSON moddle descriptor that defines how FHIR mapping data serializes into
-BPMN `<extensionElements>`. Pair this with `bpmn-conformance` (the roundtrip tool
+Reviews the JSON moddle descriptor of the elements this extension adds to BPMN
+`<extensionElements>`. The FHIR mappings are not among them: they are stored as a FHIR
+`ConceptMap` of generic elements (`docs/adr/0009-store-mappings-as-conceptmap.md`).
+Pair this with `bpmn-conformance` (the roundtrip tool
 proves the descriptor actually round-trips the example files losslessly).
 
 ## Inputs
@@ -22,8 +24,9 @@ proves the descriptor actually round-trips the example files losslessly).
    attribute to an existing BPMN element use `"extends": ["bpmn:FlowNode", …]`.
 3. **Property kinds** — attributes use `"isAttr": true`; repeating children use
    `"isMany": true`. A repeating child must reference its own declared type.
-4. **Namespace separation** — mapping data carries the custom prefix, never
-   `bpmn:`. Visual data belongs in `bpmndi`, not in these extensions.
+4. **Namespace separation** — extension data carries the custom prefix, never
+   `bpmn:`. Visual data belongs in `bpmndi`, not in these extensions. A mapping
+   belongs in the `ConceptMap`: flag a new type that states what FHIR can say.
 5. **No structural changes to the BPMN core** — extensions only add attributes/
    nested elements; they never redefine standard elements.
 6. **Top-level extension risk** — flag any attempt to extend `bpmn:definitions`
@@ -34,10 +37,13 @@ proves the descriptor actually round-trips the example files losslessly).
    `unparsable content <fm:…>` for undefined-but-used elements and fails,
    because such an element is dropped on save.)
 
+8. **No descriptor for the FHIR namespace** — neither here nor in an application.
+   bpmn-moddle would drop all FHIR content such a descriptor does not declare.
+
 ## Prove it round-trips
 
 ```bash
-npm run check:roundtrip                       # all files; a dropped fm:/foreign element always fails
+npm run check:roundtrip                       # all files; dropped FHIR, fm: or foreign data always fails
 node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop nothing
 ```
 

@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import plugin from '../../lint/bpmnlint-plugin-fhir-mapping/index.js';
 import {
   expectedRules,
   findFixtures,
@@ -40,14 +41,14 @@ describe('negative fixture gate', () => {
     expect(judgeFixture({ xml: annotated, status: 2, output: 'error: crash' }).ok).toBe(false);
   });
 
-  it('every repository fixture names a rule of the plugin', () => {
-    const files = readdirSync(invalidDir).filter(name => name.endsWith('.bpmn'));
-    expect(files).toContain('mapping-outside-container.bpmn');
-    for (const name of files) {
-      const rules = expectedRules(readFileSync(join(invalidDir, name), 'utf8'));
-      expect(rules.length, name).toBeGreaterThan(0);
-      for (const rule of rules) expect(rule, name).toMatch(/^fhir-mapping\/[a-z-]+$/);
-    }
+  it('has a repository fixture for every rule of the plugin', () => {
+    const rules = findFixtures(invalidDir).map(file => {
+      const names = expectedRules(readFileSync(file, 'utf8'));
+      expect(names.length, file).toBeGreaterThan(0);
+      return names;
+    });
+    expect([...new Set(rules.flat())].sort())
+      .toEqual(Object.keys(plugin.configs.recommended.rules).map(name => `fhir-mapping/${name}`).sort());
   });
 
   describe('command line', () => {

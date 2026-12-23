@@ -7,12 +7,13 @@ import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-libra
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMappingConfig } from '../../src/config/mapping-config.js';
 import { MAPPING_ROLES } from '../../src/core/roles.js';
-import { getMappings, toMappingData } from '../../src/services/MappingHelper.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import { createFhirPackageIndex } from '../../src/fhir/index.js';
 import { SYNTHETIC_IG, structureDefinition, syntheticIgResources, typeDefinition } from '../fhir/helpers/packages.js';
+import { conceptMapXml } from '../helpers/bpmn-js-dom.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
-import { FM_NS, MT_NS, createModdle, setup } from '../helpers/moddle.js';
+import { MT_NS, setup } from '../helpers/moddle.js';
 import { mockPropertiesPanel, mockUseService, translate } from '../helpers/properties-panel-mocks.js';
 import { createStubCatalog } from '../helpers/stub-catalog.js';
 
@@ -70,19 +71,18 @@ function createContext({ withTerminology = false, config = ALL_KINDS, catalog = 
   return { ...context, catalog, errors };
 }
 
-async function importTask(context, extensionXml) {
+async function importElement(context, extensionXml, name = 'task', type = 'bpmn:Task') {
   const { rootElement } = await context.moddle.fromXML(`
-    <bpmn:task xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-      xmlns:mt="${MT_NS}" xmlns:fm="${FM_NS}" id="Task_Synthetic">
+    <bpmn:${name} xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mt="${MT_NS}" id="Element_Synthetic">
       <bpmn:extensionElements>${extensionXml}</bpmn:extensionElements>
-    </bpmn:task>`, 'bpmn:Task');
+    </bpmn:${name}>`, type);
   context.element.businessObject = rootElement;
   context.bo = rootElement;
   return rootElement;
 }
 
 const xmlOf = async (context) => (await context.moddle.toXML(context.element.businessObject, { format: true })).xml;
-const mappingsOf = (context) => getMappings(context.element).map(toMappingData);
+const mappingsOf = (context) => getMappings(context.element);
 const options = () => [ ...document.querySelectorAll('.fm-result[role="option"]') ];
 const optionNames = () => options().map(option => option.querySelector('.fm-code').textContent);
 const searchInput = () => document.querySelector('input[role="combobox"]');
@@ -470,7 +470,6 @@ describe('FHIR mapping properties panel', () => {
       expect(mappingsOf(context)).toEqual([ {
         id: 'fm-map-1',
         resourceType: chosen,
-        kind: 'resource',
         fhirVersion: '4.0.1',
         packageName: 'hl7.fhir.r4.core',
         packageVersion: '4.0.1',
@@ -507,18 +506,19 @@ describe('FHIR mapping properties panel', () => {
         {
           id: 'fm-map-1',
           resourceType: 'Observation',
-          kind: 'profile',
           profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign',
           packageName: 'synthetic.example.ig',
           packageVersion: '0.1.0',
           label: 'Synthetic vital sign profile'
         },
-        { id: 'fm-map-2', resourceType: 'ServiceRequest', kind: 'resource' }
+        { id: 'fm-map-2', resourceType: 'ServiceRequest' }
       ]);
-      const first = view.container.querySelector('.fm-mapping');
+      expect(mappingsOf(context)[1]).not.toHaveProperty('profile');
+      const [ first, second ] = view.container.querySelectorAll('.fm-mapping__header');
       expect(first.textContent).toContain('R4');
-      expect(first.textContent).toContain('Profile');
-      expect(first.textContent).toContain('Synthetic vital sign profile');
+      expect(first.querySelector('.fm-tag--kind').textContent).toBe('Profile');
+      expect(first.parentElement.textContent).toContain('Synthetic vital sign profile');
+      expect(second.querySelector('.fm-tag--kind')).toBeNull();
     });
 
     it('debounces typing, aborts the superseded search and ignores its late result', async () => {
@@ -609,7 +609,7 @@ describe('FHIR mapping properties panel', () => {
     async function renderWithMapping(data = {}, contextOptions = {}) {
       const context = createContext(contextOptions);
       addMapping(context.element, {
-        resourceType: 'Observation', kind: 'resource', fhirVersion: '4.0.1',
+        resourceType: 'Observation', fhirVersion: '4.0.1',
         packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1', label: 'Observation', ...data
       }, context.ctx);
       const view = render(h(MappingListEntry, { element: context.element }));
@@ -628,7 +628,7 @@ describe('FHIR mapping properties panel', () => {
     const openEditor = (name = 'Observation') =>
       fireEvent.click(screen.getByRole('button', { name: `Edit mapping ${name}` }));
 
-    it('edits label, role, kind and profile, each as one undo step', async () => {
+    it('edits label, role and profile, each as one undo step', async () => {
       const { context } = await renderWithMapping();
       const before = await xmlOf(context);
       openEditor();
@@ -647,24 +647,24 @@ describe('FHIR mapping properties panel', () => {
       fireEvent.focusOut(screen.getByLabelText('Label')); // nothing new
       fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
       edit('Profile (canonical URL)', 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign');
-      fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'profile' } });
 
       expect(mappingsOf(context)[0]).toMatchObject({
         label: 'Synthetic vital sign',
         role: 'output',
-        kind: 'profile',
         profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign'
       });
       await waitFor(() => expect(screen.getByText('Synthetic vital sign')).not.toBeNull());
+      // The profile alone says that this is a mapping to one.
+      expect(screen.getByText('Profile', { selector: '.fm-mapping__header .fm-tag' })).not.toBeNull();
 
-      for (let step = 0; step < 4; step++) {
+      for (let step = 0; step < 3; step++) {
         expect(context.commandStack.canUndo()).toBe(true);
         context.commandStack.undo();
       }
       expect(context.commandStack._stackIdx).toBe(0); // only the mapping itself is left
       expect(await xmlOf(context)).toBe(before);
       await waitFor(() => expect(screen.getByLabelText('Label').value).toBe('Observation'));
-      // Clearing a field removes the attribute.
+      // Clearing a field removes the value.
       edit('Label', '');
       expect(mappingsOf(context)[0].label).toBeUndefined();
     });
@@ -672,9 +672,9 @@ describe('FHIR mapping properties panel', () => {
     it('does not carry an unfinished text over to another element', async () => {
       const context = createContext();
       // Without ids nothing but the element tells the two mappings apart.
-      const xml = '<fm:mappings><fm:mapping resourceType="Observation" fhirVersion="4.0.1" /></fm:mappings>';
-      const other = { ...context.element, id: 'Task_Other', businessObject: await importTask(context, xml) };
-      const first = { ...context.element, businessObject: await importTask(context, xml) };
+      const xml = conceptMapXml('<target><code value="Observation" /><equivalence value="relatedto" /></target>');
+      const other = { ...context.element, id: 'Task_Other', businessObject: await importElement(context, xml) };
+      const first = { ...context.element, businessObject: await importElement(context, xml) };
       const view = render(h(MappingListEntry, { element: first }));
       openEditor();
       const input = screen.getByLabelText('Label');
@@ -688,15 +688,16 @@ describe('FHIR mapping properties panel', () => {
     });
 
     it('rejects an invalid edit with a message and leaves the model unchanged', async () => {
-      const { context } = await renderWithMapping();
+      const profile = 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign';
+      const { context } = await renderWithMapping({ resourceType: undefined, profile });
       const before = await xmlOf(context);
-      openEditor();
+      openEditor('synthetic-vital-sign');
 
-      fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'profile' } });
+      edit('Profile (canonical URL)', '');
 
-      expect((await screen.findByRole('alert')).textContent).toBe('A mapping of kind "profile" needs a profile URL.');
+      expect((await screen.findByRole('alert')).textContent).toBe('A mapping needs a resourceType or a profile.');
       expect(await xmlOf(context)).toBe(before);
-      expect(screen.getByLabelText('Kind').value).toBe('resource');
+      expect(screen.getByLabelText('Profile (canonical URL)').value).toBe(profile);
       expect(context.errors).toHaveLength(1);
       expect(context.errors[0].operation).toBe('update');
 
@@ -712,7 +713,7 @@ describe('FHIR mapping properties panel', () => {
       expect(view.container.querySelectorAll('.fm-mapping')).toHaveLength(0);
       const removed = await xmlOf(context);
       expect(removed).not.toContain('extensionElements');
-      expect(removed).not.toContain('fm:');
+      expect(removed).not.toContain('ConceptMap');
 
       context.commandStack.undo();
       await waitFor(() => expect(view.container.querySelectorAll('.fm-mapping')).toHaveLength(1));
@@ -845,42 +846,290 @@ describe('FHIR mapping properties panel', () => {
       expect(focused()).not.toBe(document.body);
     });
 
-    it('offers the roles of the vocabulary and keeps an unknown one until it is changed', async () => {
-      const { context } = await renderWithMapping({ role: 'writes' });
+    /** Stored mapping with a role, as another tool can have written it. */
+    const mappingWithRole = (code) => conceptMapXml(`
+      <target id="fm-map-1">
+        <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-ConceptMap.group.element.target.property">
+          <extension url="code"><valueCode value="role" /></extension>
+          <extension url="value"><valueCoding>
+            <system value="http://hl7.org/fhir/operation-parameter-use" /><code value="${code}" />
+          </valueCoding></extension>
+        </extension>
+        <code value="Observation" />
+        <equivalence value="relatedto" />
+      </target>`);
+    const roleValues = () => [ ...screen.getByLabelText('Role').options ].map(option => option.value);
+
+    it('offers the known roles and keeps an unknown one until it is changed', async () => {
+      const context = createContext();
+      await importElement(context, mappingWithRole('writes'));
+      render(h(MappingListEntry, { element: context.element }));
       openEditor();
       const role = screen.getByLabelText('Role');
-      expect([ ...role.options ].map(option => option.value)).toEqual([ '', ...MAPPING_ROLES, 'writes' ]);
+      expect(roleValues()).toEqual([ '', ...MAPPING_ROLES, 'writes' ]);
       expect(role.value).toBe('writes');
       expect(role.selectedOptions[0].textContent).toBe('writes (unknown role)');
 
-      fireEvent.change(role, { target: { value: 'performs' } });
-      expect(mappingsOf(context)[0].role).toBe('performs');
-      await waitFor(() => expect([ ...role.options ].map(option => option.value)).toEqual([ '', ...MAPPING_ROLES ]));
+      // It does not stand in the way of another edit.
+      edit('Label', 'Synthetic');
+      expect(mappingsOf(context)[0]).toMatchObject({ label: 'Synthetic', role: 'writes' });
+      expect(context.errors).toEqual([]);
+
+      fireEvent.change(role, { target: { value: 'output' } });
+      expect(mappingsOf(context)[0].role).toBe('output');
+      await waitFor(() => expect(roleValues()).toEqual([ '', ...MAPPING_ROLES ]));
       fireEvent.change(role, { target: { value: '' } });
       expect(mappingsOf(context)[0].role).toBeUndefined();
     });
 
-    it('suggests paths and value types from the core package of the mapping', async () => {
-      const suggestions = (label) => [ ...screen.getByLabelText(label).list.options ].map(option => option.value);
-      const openForm = async (data, name) => {
-        const catalog = createFixtureCatalog();
-        await renderWithMapping(data, { catalog });
-        openEditor(name);
-        await act(() => catalog.getTypeFacts('Observation'));
-        fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
-      };
-      await openForm();
-      await waitFor(() => expect(suggestions('Element path')).toContain('Observation.effective[x]'));
+    it.each([ [ 'dataObjectReference', 'bpmn:DataObjectReference' ], [ 'exclusiveGateway', 'bpmn:ExclusiveGateway' ] ])(
+      'asks for no role at a %s, but lets the user clear a stored one', async (name, type) => {
+        const context = createContext();
+        await importElement(context, conceptMapXml('<target id="fm-map-1"><code value="Observation" /></target>', type), name, type);
+        render(h(MappingListEntry, { element: context.element }));
+        openEditor();
+        expect(screen.getByLabelText('Label')).not.toBeNull();
+        expect(screen.queryByLabelText('Role')).toBeNull();
+        cleanup();
+
+        await importElement(context, mappingWithRole('in'), name, type);
+        render(h(MappingListEntry, { element: context.element }));
+        openEditor();
+        const role = screen.getByLabelText('Role');
+        expect(roleValues()).toEqual([ '', 'input' ]);
+        expect(role.value).toBe('input');
+        role.focus();
+        fireEvent.change(role, { target: { value: '' } });
+        expect(mappingsOf(context)[0].role).toBeUndefined();
+        await waitFor(() => expect(screen.queryByLabelText('Role')).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Profile (canonical URL)')));
+      }
+    );
+
+    it('stays open and keeps the focus while the mapping behind it is replaced', async () => {
+      const { context, view } = await renderWithMapping();
+      addMapping(context.element, { resourceType: 'Task', fhirVersion: '4.0.1' }, context.ctx);
+      const [ first ] = mappingsOf(context);
+      openEditor();
+      const input = screen.getByLabelText('Label');
+      const details = view.container.querySelector('.fm-details');
+      input.focus();
+
+      for (const label of [ 'First', 'Second' ]) {
+        fireEvent.input(input, { target: { value: label } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        await waitFor(() => expect(view.container.querySelector('.fm-mapping__label').textContent).toBe(label));
+        expect(mappingsOf(context)[0]).not.toBe(first);
+        expect(screen.getByRole('button', { name: 'Close mapping Observation' })).not.toBeNull();
+      }
+      await act(() => context.commandStack.undo());
+      expect(input.value).toBe('First');
+
+      expect(view.container.querySelector('.fm-details')).toBe(details);
+      expect(document.activeElement).toBe(input);
+      expect(mappingsOf(context).map(({ id }) => id)).toEqual([ 'fm-map-1', 'fm-map-2' ]);
+    });
+
+    const suggestions = (label) => [ ...screen.getByLabelText(label).list.options ].map(option => option.value);
+    const enter = (label, value) => act(() => { fireEvent.input(screen.getByLabelText(label), { target: { value } }); });
+    const pick = (label, value) => act(() => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); });
+    const submitElement = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Add element mapping' })); });
+
+    /** The form for an element statement, with what the core packages say. */
+    async function openElementForm({ data, name, catalog = createFixtureCatalog() } = {}) {
+      const { context, view } = await renderWithMapping(data, { catalog });
+      openEditor(name);
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      await waitFor(() => expect(suggestions('Element path')).not.toEqual([]));
+      return { context, view, catalog };
+    }
+
+    it('suggests the paths of the core package of the mapping', async () => {
+      await openElementForm();
+      expect(suggestions('Element path')).toContain('Observation.effective');
+      expect(suggestions('Element path').filter(path => path.includes('['))).toEqual([]);
       expect(screen.getByLabelText('Element path').value).toBe('Observation.code');
-      expect(suggestions('Value type')).toEqual([ 'CodeableConcept' ]);
-      fireEvent.input(screen.getByLabelText('Element path'), { target: { value: 'Observation.value[x]' } });
-      await waitFor(() => expect(suggestions('Value type')).toContain('Quantity'));
+      // The proposal does not come back over what the user does.
+      await enter('Element path', '');
+      expect(screen.getByLabelText('Element path').value).toBe('');
+      await submitElement();
+      expect(screen.getByRole('alert').textContent).toBe('Enter a FHIR element path, for example Observation.code.');
       cleanup();
 
       // A type without `code`: no wrong path is proposed.
-      await openForm({ resourceType: 'Patient', label: 'Patient' }, 'Patient');
+      await openElementForm({ data: { resourceType: 'Patient', label: 'Patient' }, name: 'Patient' });
       expect(screen.getByLabelText('Element path').value).toBe('');
       expect(screen.getByLabelText('Element path').placeholder).toMatch(/^Patient\./);
+    });
+
+    it('asks for the value type only where the element leaves it open', async () => {
+      const { context } = await openElementForm();
+      // One type: there is nothing to ask, also in a data type.
+      for (const path of [ 'Observation.code', 'Observation.status', 'Observation.code.coding.code' ]) {
+        await enter('Element path', path);
+        expect(screen.queryByLabelText('Value type'), path).toBeNull();
+      }
+
+      // Several types: a choice of those, however the path is written.
+      for (const path of [ 'Observation.value', 'Observation.value[x]' ]) {
+        await enter('Element path', path);
+        const type = screen.getByLabelText('Value type');
+        expect(type.tagName).toBe('SELECT');
+        expect([ ...type.options ].map(option => option.value)).toEqual(expect.arrayContaining([ '', 'Quantity', 'string' ]));
+        expect(type.value).toBe('');
+      }
+
+      // Nobody knows the path: a text, with the types of the resource as suggestions.
+      await enter('Element path', 'Observation.unheardOf');
+      expect(screen.getByLabelText('Value type').tagName).toBe('INPUT');
+      expect(suggestions('Value type')).toEqual(expect.arrayContaining([ 'CodeableConcept', 'Quantity' ]));
+
+      await enter('Element path', 'Observation.value[x]');
+      await pick('Value type', 'string');
+      await enter('Value', 'a|b');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements).toEqual([ { path: 'Observation.value', value: 'a|b', valueType: 'string' } ]);
+    });
+
+    it('does not keep a value type the element does not have', async () => {
+      const { context } = await openElementForm();
+      await enter('Element path', 'Observation.value');
+      await pick('Value type', 'Quantity');
+      await enter('Element path', 'Observation.effective');
+      expect(screen.getByLabelText('Value type').value).toBe('');
+      await enter('Value', '2020-01-01');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements.at(-1)).toEqual({ path: 'Observation.effective', value: '2020-01-01' });
+
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      await enter('Element path', 'Observation.unheardOf');
+      await enter('Value type', 'Quantity');
+      await enter('Element path', 'Observation.status');
+      await enter('Value', 'final');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements.at(-1)).toEqual({ path: 'Observation.status', value: 'final' });
+    });
+
+    it('enters and shows a coded value as system|code', async () => {
+      const { context, view } = await openElementForm();
+      const lastRow = () => [ ...view.container.querySelectorAll('.fm-row--element .fm-row__content') ].at(-1).textContent;
+      expect(screen.getByLabelText('Value').placeholder).toBe('system|code');
+      await enter('Value', 'https://example.invalid/cs|1.0|');
+      await submitElement();
+      expect(screen.getByRole('alert').textContent).toBe('Enter a value.');
+      await enter('Value', 'https://example.invalid/cs|1.0|SYN-001');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements).toEqual([
+        { path: 'Observation.code', system: 'https://example.invalid/cs|1.0', value: 'SYN-001' }
+      ]);
+      expect(lastRow()).toBe('Observation.code= https://example.invalid/cs|1.0|SYN-001');
+
+      // The type can be part of the path.
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      await enter('Element path', 'Observation.value.ofType(CodeableConcept)');
+      expect(screen.getByLabelText('Value type').value).toBe('CodeableConcept');
+      await enter('Value', 'https://example.invalid/cs|SYN-002');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements.at(-1)).toEqual({
+        path: 'Observation.value', valueType: 'CodeableConcept', system: 'https://example.invalid/cs', value: 'SYN-002'
+      });
+      expect(lastRow()).toBe('Observation.value= https://example.invalid/cs|SYN-002 CodeableConcept');
+    });
+
+    it('takes the value of a CodeableReference as system|code too', async () => {
+      const { context } = await openElementForm({
+        data: { resourceType: 'ServiceRequest', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core', packageVersion: '5.0.0', label: 'ServiceRequest' },
+        name: 'ServiceRequest',
+        catalog: createFixtureCatalog({ config: { fhirVersion: '5.0.0' } })
+      });
+      expect(screen.getByLabelText('Element path').value).toBe('ServiceRequest.code');
+      expect(screen.getByLabelText('Value').placeholder).toBe('system|code');
+      await enter('Value', 'https://example.invalid/cs|SYN-001');
+      await submitElement();
+      expect(mappingsOf(context)[0].elements).toEqual([
+        { path: 'ServiceRequest.code', system: 'https://example.invalid/cs', value: 'SYN-001' }
+      ]);
+    });
+
+    it.each([
+      [ 'Observation.value', 'Value type', 'SELECT' ],
+      [ 'Observation.status', 'Value', 'INPUT' ]
+    ])('keeps the focus when a package says what type %s has', async (path, label, tagName) => {
+      const catalog = createFixtureCatalog();
+      const { fhirVersion, packageName } = { fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core' };
+      await renderWithMapping({ fhirVersion, packageName, packageVersion: fhirVersion }, { catalog });
+      openEditor();
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      await enter('Element path', path);
+      screen.getByLabelText('Value type').focus();
+      await enter('Value type', 'Codeable');
+      expect(document.activeElement.tagName).toBe('INPUT');
+
+      await act(() => catalog.loadPackage({ name: packageName }));
+      await waitFor(() => expect(screen.queryByLabelText('Value type')?.tagName).not.toBe('INPUT'));
+      expect(document.activeElement).toBe(screen.getByLabelText(label));
+      expect(document.activeElement.tagName).toBe(tagName);
+    });
+
+    it('adds and removes rows of a mapping with rows that cannot be added', async () => {
+      const { context, view } = await openElementForm({ data: { elements: [ { path: 'Observation.status', value: 'final' } ] } });
+      // As another tool may have written it: two rows with an index, which FHIR does not allow in a path.
+      const [ conceptMap ] = context.element.businessObject.extensionElements.values;
+      const target = conceptMap.$children.find(({ $type }) => $type.endsWith(':group')).$children.at(-1).$children.at(-1);
+      const [ row ] = target.$children.slice(-1);
+      for (const path of [ 'Observation.component[0].code', 'Observation.component[1].code' ]) {
+        const copy = context.moddle.createAny(row.$type, 'http://hl7.org/fhir', {});
+        copy.$children = [ [ 'property', path ], [ 'value', 'x' ] ]
+          .map(([ name, value ]) => context.moddle.createAny(`fhir:${name}`, 'http://hl7.org/fhir', { value }));
+        target.$children.push(copy);
+      }
+      view.rerender(h(MappingListEntry, { element: context.element }));
+      const paths = () => mappingsOf(context)[0].elements.map(({ path }) => path);
+      await enter('Element path', 'Observation.code');
+      await enter('Value', 'https://example.invalid/cs|SYN-001');
+      await submitElement();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(paths()).toHaveLength(4);
+      for (const path of [ 'Observation.component[0].code', 'Observation.status', 'Observation.component[1].code' ]) {
+        await act(() => { fireEvent.click(screen.getByRole('button', { name: `Remove element mapping ${path}` })); });
+      }
+      expect(paths()).toEqual([ 'Observation.code' ]);
+    });
+
+    it('says why a path or a type cannot be stored', async () => {
+      const { context } = await openElementForm();
+      const before = await xmlOf(context);
+      await enter('Value', 'SYN-001');
+      await enter('Element path', 'Observation. code');
+      await submitElement();
+      expect(screen.getByRole('alert').textContent).toBe('The element path "Observation. code" must not contain spaces, square brackets, "%", or ":" other than before a slice name.');
+      await enter('Element path', '[x]');
+      await submitElement();
+      expect(screen.getByRole('alert').textContent).toBe('An element mapping needs a "path".');
+      await enter('Element path', 'Observation.unheardOf');
+      await enter('Value type', 'no type');
+      await submitElement();
+      expect(screen.getByRole('alert').textContent).toBe('"no type" is not the name of a FHIR data type.');
+      expect(await xmlOf(context)).toBe(before);
+    });
+
+    it('asks a catalog once per change, and never for another FHIR version', async () => {
+      const catalog = createFixtureCatalog();
+      const getTypeFacts = vi.spyOn(catalog, 'getTypeFacts');
+      const getReleaseFacts = vi.spyOn(catalog, 'getReleaseFacts');
+      const { context } = await renderWithMapping({ fhirVersion: '9.9.9' }, { catalog });
+      openEditor();
+      await waitFor(() => expect(getReleaseFacts).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      await enter('Element path', 'Observation.status');
+      expect(screen.getByLabelText('Value type').tagName).toBe('INPUT'); // the catalog holds no package of this version
+      expect([ getTypeFacts, getReleaseFacts ].map(spy => spy.mock.calls.length)).toEqual([ 1, 1 ]);
+      expect(getReleaseFacts.mock.calls[0][0]).toBe('9.9.9');
+      expect(catalog.fhirVersions).toEqual([ '4.0.1' ]);
+      expect(context.errors).toEqual([]);
+
+      await act(() => catalog.loadPackage({ name: 'hl7.fhir.r5.core' }));
+      await waitFor(() => expect(getReleaseFacts).toHaveBeenCalledTimes(2));
     });
 
     it('suggests what another loaded package says about a type of its own', async () => {
@@ -888,9 +1137,8 @@ describe('FHIR mapping properties panel', () => {
         typeDefinition('VetVisit', [ { path: 'code', type: [ { code: 'CodeableConcept' } ] }, { path: 'note', type: [ { code: 'Annotation' } ] } ]),
         typeDefinition('VetRitual', [ { path: 'steps', type: [ { code: 'string' } ] } ])
       ]);
-      const suggestions = (label) => [ ...screen.getByLabelText(label).list.options ].map(option => option.value);
       for (const [ type, value, paths, valueTypes ] of [
-        [ 'VetVisit', 'VetVisit.code', [ 'VetVisit.code', 'VetVisit.note' ], [ 'CodeableConcept' ] ],
+        [ 'VetVisit', 'VetVisit.code', [ 'VetVisit.code', 'VetVisit.note' ], [ 'Annotation', 'CodeableConcept' ] ],
         [ 'VetRitual', '', [ 'VetRitual.steps' ], [ 'string' ] ]
       ]) {
         const catalog = createFixtureCatalog({ config: { packages: [ 'example.vet@1.0.0' ] }, indexes: [ vet ] });
@@ -900,6 +1148,12 @@ describe('FHIR mapping properties panel', () => {
         fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
         await waitFor(() => expect(suggestions('Element path')).toEqual(paths));
         expect(screen.getByLabelText('Element path').value).toBe(value);
+        // The data types come from the core package.
+        await enter('Element path', type === 'VetVisit' ? 'VetVisit.note.author' : 'VetRitual.unheardOf');
+        if (type === 'VetVisit') {
+          expect([ ...screen.getByLabelText('Value type').options ].map(option => option.value)).toEqual([ '', 'Reference', 'string' ]);
+          await enter('Element path', 'VetVisit.unheardOf');
+        }
         expect(suggestions('Value type')).toEqual(valueTypes);
         cleanup();
       }
@@ -973,14 +1227,14 @@ describe('FHIR mapping properties panel', () => {
       'binds a terminology annotation to a path when the mt: descriptor is %s',
       async (_, withTerminology) => {
         const context = createContext({ withTerminology });
-        const bo = await importTask(context, `
+        const bo = await importElement(context, `
           <mt:annotations>
             <mt:annotation id="mt-ann-1" text="Synthetic vital sign">
               <mt:coding system="https://example.invalid/cs" code="SYN-001" display="Synthetic vital sign" />
             </mt:annotation>
             <mt:annotation id="mt-ann-2" text="Synthetic second" />
           </mt:annotations>
-          <fm:mappings><fm:mapping id="fm-map-1" resourceType="Observation" kind="resource" /></fm:mappings>`);
+          ${conceptMapXml('<target id="fm-map-1"><code value="Observation" /><equivalence value="relatedto" /></target>')}`);
         const foreign = bo.extensionElements.values[0];
         const view = render(h(MappingListEntry, { element: context.element }));
         openEditor();
@@ -1001,20 +1255,23 @@ describe('FHIR mapping properties panel', () => {
         expect(bo.extensionElements.values[0]).toBe(foreign);
         const xml = await xmlOf(context);
         expect(xml).toContain('<mt:annotation id="mt-ann-1" text="Synthetic vital sign">');
-        expect(xml).toContain('<fm:elementMapping path="Observation.code" annotationRef="mt-ann-2" />');
+        expect(xml).toMatch(/<property value="Observation\.code" \/>\s*<value>\s*<extension url="http:\/\/hl7\.org\/fhir\/StructureDefinition\/elementSource">\s*<valueUri value="#mt-ann-2" \/>/);
       }
     );
 
     it('warns about an annotationRef that does not resolve', async () => {
       const context = createContext({ withTerminology: true });
-      await importTask(context, `
+      const boundTo = (path, id) => `<product><property value="${path}" /><value>
+        <extension url="http://hl7.org/fhir/StructureDefinition/elementSource"><valueUri value="#${id}" /></extension>
+      </value></product>`;
+      await importElement(context, `
         <mt:annotations><mt:annotation id="mt-ann-1" text="Synthetic" /></mt:annotations>
-        <fm:mappings>
-          <fm:mapping id="fm-map-1" resourceType="Observation">
-            <fm:elementMapping path="Observation.code" annotationRef="mt-ann-1" />
-            <fm:elementMapping path="Observation.category" annotationRef="mt-missing" />
-          </fm:mapping>
-        </fm:mappings>`);
+        ${conceptMapXml(`<target id="fm-map-1">
+          <code value="Observation" />
+          <equivalence value="relatedto" />
+          ${boundTo('Observation.code', 'mt-ann-1')}
+          ${boundTo('Observation.category', 'mt-missing')}
+        </target>`)}`);
       const view = render(h(MappingListEntry, { element: context.element }));
 
       expect(screen.getByRole('img', {

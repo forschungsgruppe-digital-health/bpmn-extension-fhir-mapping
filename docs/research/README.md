@@ -100,11 +100,11 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | # | Recommendation | Issue | Status |
 |---|---|---|---|
-| 1 | Dedicated, schema-backed annotation element in an own namespace, with typed fields | #5, #6 | adopted — implemented; format in [ADR-0002](../adr/0002-namespace-prefix-and-moddle-shape.md) |
+| 1 | Dedicated, schema-backed annotation element in an own namespace, with typed fields | #5, #6 | adopted with a change — the fields are typed and checked by lint rules, but stored as a FHIR `ConceptMap` instead of elements in an own namespace ([ADR-0009](../adr/0009-store-mappings-as-conceptmap.md)) |
 | 2 | Keep the annotation declarative and independent of any export | #5, #17 | adopted |
 | 3 | Never store patient data or patient-specific values in the model | #4 | adopted — hard rule in `AGENTS.md` and `SECURITY.md`; requirement NFR-01 |
 | 4 | Record the workflow pattern of the target, derived from the resource type | #11 | adopted with a change — the pattern is derived in the catalog and not persisted in the XML, so it cannot go stale |
-| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role` with a closed vocabulary, checked by a lint rule (issue #45) |
+| 5 | Several annotations per element, each with a stated role | #5 | adopted — `role`, which is `input` or `output` and only at activities and events (ADR-0009), checked by a lint rule |
 | 6 | Make annotations composable with the terminology extension | #20 | adopted — implemented: `annotationRef`; the panel offers the annotations of the element for binding, the export writes the bound coding |
 | 7 | Export at Definition level: one `PlanDefinition` per process, one `action` per flow node | #17 | adopted — [ADR-0003](../adr/0003-fhir-export-target-plandefinition-bundle.md) |
 | 8 | Translate annotations by workflow pattern (*extrapolation*) | #17 | adopted as a first version — ADR-0003 |
@@ -120,7 +120,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 18 | Pin package and version in every annotation | #5 | adopted — implemented (`fhirVersion`, `packageName`, `packageVersion`) |
 | 19 | No bidirectional or "lossless" BPMN ↔ `PlanDefinition` round trip | #17 | rejected as a feature — non-goal in ADR-0003 |
 | 20 | No execution semantics, no Request or Event instances for real patients | #17 | rejected as a feature — non-goal in ADR-0003 |
-| 21 | No `StructureMap` / FML as primary storage or export; `ConceptMap` as optional export (*extrapolation*) | #3, #18 | adopted (proposed) — [ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) |
+| 21 | No `StructureMap` / FML as primary storage or export; `ConceptMap` as optional export (*extrapolation*) | #3, #18 | adopted with a change — no `StructureMap` / FML ([ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md), proposed); the `ConceptMap` is the storage format and not only an export (ADR-0009) |
 | 22 | No attempt to encode clinical semantics that BPMN lacks | — | rejected as a feature — non-goal |
 | 23 | State the gap in the documentation, in the vocabulary of the FHIR Workflow module | #2, #22 | adopted — this document and the documentation site |
 | 24 | Choose the default annotatable elements from the recurring correspondences | #8 | adopted — implemented; the default list is a superset |
@@ -131,9 +131,9 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | Recommendation | Issue | Status |
 |---|---|---|
-| BPMN extension elements remain the only persisted mapping | #5 | adopted |
+| BPMN extension elements remain the only persisted mapping | #5 | adopted with a change — the mapping is persisted only there, but as a FHIR `ConceptMap` instead of elements of our own (ADR-0009) |
 | FHIR XML export implemented directly in JavaScript, driven by `StructureDefinition`s | #17 | adopted — ADR-0003, ADR-0007 |
-| Option B1: one-way export of a `ConceptMap` plus a small `CodeSystem` of BPMN element types, in the shape of the configured FHIR version | #18 | adopted — implemented as `exportConceptMap`, optional and experimental; ADR-0004 (proposed) |
+| Option B1: one-way export of a `ConceptMap` plus a small `CodeSystem` of BPMN element types, in the shape of the configured FHIR version | #18 | adopted with a change — the export has the form of FHIR R4 for every FHIR version and collects the mappings as they are stored; `exportConceptMap`, experimental (ADR-0009). The `CodeSystem` is published |
 | Option B2: generated FML text or `StructureMap` per diagram | #18 | rejected — documented non-goal; ADR-0004 |
 | Option C: `StructureMap`-driven transformation | #3 | rejected — ADR-0004 |
 
@@ -161,7 +161,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 Decisions that follow from the research are recorded as ADRs in
 [`../adr/`](../adr/): ADR-0003 (export target), ADR-0004 (FHIR mapping
 artefacts), ADR-0005 (meaning of Level 1–5, superseded), ADR-0006 (package
-loading), ADR-0007 (no FHIR content in the extension) and ADR-0008 (several FHIR
-versions at once).
+loading), ADR-0007 (no FHIR content in the extension), ADR-0008 (several FHIR
+versions at once) and ADR-0009 (mappings stored as a FHIR `ConceptMap`).
 The complete requirements catalogue, including the requirements derived from
 this research, is [`../requirements.md`](../requirements.md).

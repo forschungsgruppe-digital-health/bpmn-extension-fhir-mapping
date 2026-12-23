@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   EXPORT_EXTENSION_URLS,
-  exportConceptMap,
   exportFhir,
   exportFhirXml,
   exportFhirXmlFromBpmnXml
 } from '../../src/export/index.js';
+import { getElementTypes } from '../../src/fhir/element-types.js';
 import { createFhirCatalog } from '../../src/fhir/index.js';
 import { createFixtureCatalog, noNetwork, readCoreIndex, readReleaseFacts } from '../helpers/fhir-fixtures.js';
 import { createModdle, readExample } from '../helpers/moddle.js';
@@ -429,21 +429,25 @@ describe('exportFhir – control flow', () => {
 });
 
 describe('exportFhir – mappings', () => {
-  const task = (content, extra = '') => processXml(`<bpmn:task id="T" name="Do">${mappings(content, extra)}</bpmn:task>`);
+  const task = (data, extra = '') => processXml(`<bpmn:task id="T" name="Do">${mappings(data, extra)}</bpmn:task>`);
 
   it('exports an Event-pattern target as output or input DataRequirement, depending on the role', async () => {
-    const { plan, warnings } = await run(task(`
-      <fm:mapping id="m1" resourceType="Observation" profile="https://example.invalid/fhir/StructureDefinition/p" label="Obs" role="output">
-        <fm:elementMapping path="Observation.status" value="final" valueType="code" />
-        <fm:elementMapping path="Observation.category" value="https://example.invalid/cs|lab" valueType="CodeableConcept" />
-        <fm:elementMapping path="Observation.effectiveDateTime" value="2024-02-29" valueType="dateTime" />
-        <fm:elementMapping path="Observation.basedOn" valueType="Reference" />
-        <fm:elementMapping path="Observation.valueString" value="text" valueType="string" />
-        <fm:elementMapping path="Observation.method" value="m" />
-      </fm:mapping>
-      <fm:mapping id="m2" resourceType="Procedure" role="input" />
-      <fm:mapping id="m3" resourceType="Encounter" role="performs" />
-      <fm:mapping id="m4" resourceType="Patient" role="context" />`));
+    const { plan, warnings } = await run(task([
+      {
+        id: 'm1', resourceType: 'Observation', profile: 'https://example.invalid/fhir/StructureDefinition/p', label: 'Obs', role: 'output',
+        elements: [
+          { path: 'Observation.status', value: 'final' },
+          { path: 'Observation.category', system: 'https://example.invalid/cs', value: 'lab' },
+          { path: 'Observation.effective', value: '2024-02-29', valueType: 'dateTime' },
+          { path: 'Observation.basedOn' },
+          { path: 'Observation.value', value: 'text', valueType: 'string' },
+          { path: 'Observation.method', value: 'm' }
+        ]
+      },
+      { id: 'm2', resourceType: 'Procedure', role: 'input' },
+      { id: 'm3', resourceType: 'Encounter', role: 'output' },
+      { id: 'm4', resourceType: 'Patient', role: 'context' }
+    ]));
     const action = plan.action[0];
     expect(action.definitionCanonical).toBeUndefined();
     expect(action.input).toEqual([{ type: 'Procedure' }]);
@@ -455,13 +459,13 @@ describe('exportFhir – mappings', () => {
       }],
       type: 'Observation',
       profile: ['https://example.invalid/fhir/StructureDefinition/p'],
-      mustSupport: ['basedOn', 'valueString'],
+      mustSupport: ['basedOn', 'value'],
       codeFilter: [
         { path: 'status', code: [{ code: 'final' }] },
         { path: 'category', code: [{ system: 'https://example.invalid/cs', code: 'lab' }] },
         { path: 'method', code: [{ code: 'm' }] }
       ],
-      dateFilter: [{ path: 'effectiveDateTime', valueDateTime: '2024-02-29' }]
+      dateFilter: [{ path: 'effective', valueDateTime: '2024-02-29' }]
     });
     expect(action.output.map(output => output.type)).toEqual(['Observation', 'Encounter', 'Patient']);
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([
@@ -471,18 +475,21 @@ describe('exportFhir – mappings', () => {
   });
 
   it('exports a Request-pattern target as ActivityDefinition referenced by definitionCanonical', async () => {
-    const { plan, resources, bundle, warnings } = await run(task(`
-      <fm:mapping id="m1" resourceType="MedicationRequest" profile="https://example.invalid/fhir/StructureDefinition/mr" label="Synthetic prescription" role="output">
-        <fm:fhirExtension url="https://example.invalid/fhir/StructureDefinition/ext-a" />
-        <fm:elementMapping path="MedicationRequest.intent" value="order" valueType="code" />
-        <fm:elementMapping path="MedicationRequest.doNotPerform" value="true" valueType="boolean" />
-        <fm:elementMapping path="MedicationRequest.note.text" value="it's \\ fine" valueType="string" />
-        <fm:elementMapping path="MedicationRequest.authoredOn" value="2024-01-01" valueType="dateTime" />
-        <fm:elementMapping path="MedicationRequest.dispenseRequest.numberOfRepeatsAllowed" value="2" valueType="unsignedInt" />
-        <fm:elementMapping path="MedicationRequest.dispenseRequest.numberOfRepeatsAllowed" value="two" valueType="unsignedInt" />
-        <fm:elementMapping path="MedicationRequest.subject" value="Patient/x" valueType="Reference" />
-        <fm:elementMapping path="MedicationRequest.priority" />
-      </fm:mapping>`));
+    const { plan, resources, bundle, warnings } = await run(task({
+      id: 'm1', resourceType: 'MedicationRequest', profile: 'https://example.invalid/fhir/StructureDefinition/mr',
+      label: 'Synthetic prescription', role: 'output',
+      extensions: [{ url: 'https://example.invalid/fhir/StructureDefinition/ext-a' }],
+      elements: [
+        { path: 'MedicationRequest.intent', value: 'order' },
+        { path: 'MedicationRequest.doNotPerform', value: 'true' },
+        { path: 'MedicationRequest.note.text', value: "it's \\ fine" },
+        { path: 'MedicationRequest.authoredOn', value: '2024-01-01' },
+        { path: 'MedicationRequest.dispenseRequest.numberOfRepeatsAllowed', value: '2' },
+        { path: 'MedicationRequest.dispenseRequest.numberOfRepeatsAllowed', value: 'two' },
+        { path: 'MedicationRequest.subject', value: 'Patient/x' },
+        { path: 'MedicationRequest.priority' }
+      ]
+    }));
     const definition = resources[1];
     expect(plan.action[0].definitionCanonical).toBe(definition.url);
     expect(plan.action[0].output).toBeUndefined();
@@ -513,13 +520,16 @@ describe('exportFhir – mappings', () => {
   });
 
   it('treats a Request-pattern target with role input as a consumed resource', async () => {
-    const { plan, resources } = await run(task('<fm:mapping id="m1" resourceType="ServiceRequest" role="input" />'));
+    const { plan, resources } = await run(task({ id: 'm1', resourceType: 'ServiceRequest', role: 'input' }));
     expect(resources).toHaveLength(1);
     expect(plan.action[0].input).toEqual([{ type: 'ServiceRequest' }]);
   });
 
   it('omits ActivityDefinition.kind when the value set of the release lacks the type', async () => {
-    const body = task('<fm:mapping id="m1" resourceType="CoverageEligibilityRequest" role="output" /><fm:mapping id="m2" resourceType="Contract" role="output" />');
+    const body = task([
+      { id: 'm1', resourceType: 'CoverageEligibilityRequest', role: 'output' },
+      { id: 'm2', resourceType: 'Contract', role: 'output' }
+    ]);
     const r4 = await run(body);
     expect(r4.resources[1].kind).toBeUndefined();
     expect(r4.warnings.map(warning => warning.code)).toEqual(['activity-kind-not-allowed', 'multiple-definitions']);
@@ -533,15 +543,18 @@ describe('exportFhir – mappings', () => {
 
   it('references a Definition-pattern target when its canonical URL is given, else falls back to a requirement', async () => {
     const { plan, warnings } = await run(processXml(`
-      <bpmn:task id="A">${mappings(`
-        <fm:mapping id="m1" resourceType="Questionnaire" role="performs">
-          <fm:elementMapping path="Questionnaire.url" value="https://example.invalid/fhir/Questionnaire/q" valueType="uri" />
-        </fm:mapping>
-        <fm:mapping id="m2" resourceType="ServiceRequest" role="output" />`)}</bpmn:task>
-      <bpmn:task id="B">${mappings('<fm:mapping id="m1" resourceType="PlanDefinition" role="performs" />')}</bpmn:task>
-      <bpmn:task id="C">${mappings(`<fm:mapping id="m1" resourceType="Measure" role="performs">
-          <fm:elementMapping path="Measure.url" value="https://example.invalid/fhir/Measure/m" />
-        </fm:mapping>`)}</bpmn:task>`));
+      <bpmn:task id="A">${mappings([
+        {
+          id: 'm1', resourceType: 'Questionnaire', role: 'output',
+          elements: [{ path: 'Questionnaire.url', value: 'https://example.invalid/fhir/Questionnaire/q' }]
+        },
+        { id: 'm2', resourceType: 'ServiceRequest', role: 'output' }
+      ])}</bpmn:task>
+      <bpmn:task id="B">${mappings({ id: 'm1', resourceType: 'PlanDefinition', role: 'output' })}</bpmn:task>
+      <bpmn:task id="C">${mappings({
+        id: 'm1', resourceType: 'Measure', role: 'output',
+        elements: [{ path: 'Measure.url', value: 'https://example.invalid/fhir/Measure/m' }]
+      })}</bpmn:task>`));
     expect(findAction(plan, 'A').definitionCanonical).toBe('https://example.invalid/fhir/Questionnaire/q');
     expect(findAction(plan, 'A').output).toEqual([{ type: 'ServiceRequest' }]);
     expect(findAction(plan, 'B').output).toEqual([{ type: 'PlanDefinition' }]);
@@ -550,15 +563,16 @@ describe('exportFhir – mappings', () => {
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([
       ['multiple-definitions', 'A'],
       ['definition-without-canonical', 'B'],
-      ['definition-not-referenceable', 'C']
+      ['definition-not-referenceable', 'C'],
+      ['element-value-not-exported', 'C'] // the URL has no place in a DataRequirement
     ]);
   });
 
-  it('wraps fm:FhirExtension entries as extensions with a value', async () => {
-    const { plan } = await run(task(`
-      <fm:mapping id="m1" resourceType="DocumentReference">
-        <fm:fhirExtension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version" label="x" />
-      </fm:mapping>`));
+  it('writes the FHIR extensions of a mapping as extensions with a value', async () => {
+    const { plan } = await run(task({
+      id: 'm1', resourceType: 'DocumentReference',
+      extensions: [{ url: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version', label: 'x' }]
+    }));
     expect(plan.action[0].output[0].extension).toEqual([{
       url: EXPORT_EXTENSION_URLS.targetExtension,
       valueCanonical: 'http://hl7.org/fhir/5.0/StructureDefinition/extension-DocumentReference.version'
@@ -581,13 +595,15 @@ describe('exportFhir – mappings', () => {
     ['without the mt moddle (generic elements)', { withTerminology: false }],
     ['with the mt moddle registered', { withTerminology: true }]
   ])('resolves annotationRef to the codings of the mt:Annotation %s', async (_, parseOptions) => {
-    const { plan, warnings } = await run(task(`
-      <fm:mapping id="m1" resourceType="Observation" role="output">
-        <fm:elementMapping path="Observation.code" valueType="CodeableConcept" annotationRef="ann-1" />
-        <fm:elementMapping path="Observation.category" annotationRef="missing" />
-        <fm:elementMapping path="Observation.method" annotationRef="ann-empty" />
-        <fm:elementMapping path="Observation.interpretation" annotationRef="ann-1" value="ignored" />
-      </fm:mapping>`, terminology), {}, parseOptions);
+    const { plan, warnings } = await run(task({
+      id: 'm1', resourceType: 'Observation', role: 'output',
+      elements: [
+        { path: 'Observation.code', annotationRef: 'ann-1' },
+        { path: 'Observation.category', annotationRef: 'missing' },
+        { path: 'Observation.method', annotationRef: 'ann-empty' },
+        { path: 'Observation.interpretation', annotationRef: 'ann-1', value: 'ignored' }
+      ]
+    }, terminology), {}, parseOptions);
     const output = plan.action[0].output[0];
     expect(output.codeFilter).toEqual([
       { path: 'code', code: expectedCodings },
@@ -602,11 +618,13 @@ describe('exportFhir – mappings', () => {
     ['without the mt moddle', { withTerminology: false }],
     ['with the mt moddle', { withTerminology: true }]
   ])('binds a coding to ActivityDefinition.code and, on request, to action.code %s', async (_, parseOptions) => {
-    const { plan, resources, warnings } = await run(task(`
-      <fm:mapping id="m1" resourceType="ServiceRequest" role="output">
-        <fm:elementMapping path="ServiceRequest.code" annotationRef="ann-1" />
-        <fm:elementMapping path="ServiceRequest.category" annotationRef="ann-1" />
-      </fm:mapping>`, terminology), { includeTerminology: true }, parseOptions);
+    const { plan, resources, warnings } = await run(task({
+      id: 'm1', resourceType: 'ServiceRequest', role: 'output',
+      elements: [
+        { path: 'ServiceRequest.code', annotationRef: 'ann-1' },
+        { path: 'ServiceRequest.category', annotationRef: 'ann-1' }
+      ]
+    }, terminology), { includeTerminology: true }, parseOptions);
     expect(resources[1].code).toEqual({ coding: expectedCodings, text: 'Synthetic sign' });
     expect(plan.action[0].code).toEqual([{ coding: expectedCodings, text: 'Synthetic sign' }]);
     expect(codes(warnings)).toEqual(['element-mapping-not-exported']);
@@ -620,10 +638,10 @@ describe('exportFhir – mappings', () => {
         <bpmn:dataOutputAssociation id="out1"><bpmn:targetRef>Doc</bpmn:targetRef></bpmn:dataOutputAssociation>
         <bpmn:dataOutputAssociation id="out2"><bpmn:targetRef>Plain</bpmn:targetRef></bpmn:dataOutputAssociation>
       </bpmn:task>
-      <bpmn:dataStoreReference id="Store" name="Record">${mappings('<fm:mapping id="m1" resourceType="Condition" role="output" />')}</bpmn:dataStoreReference>
-      <bpmn:dataObjectReference id="Doc" name="Report" dataObjectRef="DO1">${mappings('<fm:mapping id="m1" resourceType="DocumentReference" label="The report" />')}</bpmn:dataObjectReference>
+      <bpmn:dataStoreReference id="Store" name="Record">${mappings({ id: 'm1', resourceType: 'Condition', role: 'output' })}</bpmn:dataStoreReference>
+      <bpmn:dataObjectReference id="Doc" name="Report" dataObjectRef="DO1">${mappings({ id: 'm1', resourceType: 'DocumentReference', label: 'The report' })}</bpmn:dataObjectReference>
       <bpmn:dataObjectReference id="Plain" dataObjectRef="DO1" />
-      <bpmn:dataObjectReference id="Lonely" dataObjectRef="DO1">${mappings('<fm:mapping id="m1" resourceType="Media" />')}</bpmn:dataObjectReference>
+      <bpmn:dataObjectReference id="Lonely" dataObjectRef="DO1">${mappings({ id: 'm1', resourceType: 'Media' })}</bpmn:dataObjectReference>
       <bpmn:dataObject id="DO1" />`));
     const action = plan.action[0];
     const title = direction => `http://hl7.org/fhir/5.0/StructureDefinition/extension-PlanDefinition.action.${direction}.title`;
@@ -647,7 +665,7 @@ describe('exportFhir – mappings', () => {
   it('exports mapped lanes as participants in R4 and reports the others', async () => {
     const lanes = processXml(`
       <bpmn:laneSet id="LS">
-        <bpmn:lane id="L1" name="Nurse">${mappings('<fm:mapping id="m1" resourceType="Practitioner" /><fm:mapping id="m2" resourceType="Organization" />')}<bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
+        <bpmn:lane id="L1" name="Nurse">${mappings([{ id: 'm1', resourceType: 'Practitioner' }, { id: 'm2', resourceType: 'Organization' }])}<bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
         <bpmn:lane id="L2" name="Office"><bpmn:flowNodeRef>B</bpmn:flowNodeRef></bpmn:lane>
       </bpmn:laneSet>
       <bpmn:task id="A" /><bpmn:task id="B" />`);
@@ -672,11 +690,11 @@ describe('exportFhir – mappings', () => {
 
   it('applies a PlanDefinition profile on the process and reports mappings it has no rule for', async () => {
     const { plan, warnings } = await run(processXml(`
-      ${mappings('<fm:mapping id="m1" resourceType="PlanDefinition" profile="https://example.invalid/fhir/StructureDefinition/pd" /><fm:mapping id="m2" resourceType="Encounter" />')}
+      ${mappings([{ id: 'm1', resourceType: 'PlanDefinition', profile: 'https://example.invalid/fhir/StructureDefinition/pd' }, { id: 'm2', resourceType: 'Encounter' }])}
       <bpmn:task id="A" /><bpmn:task id="B" />
-      <bpmn:sequenceFlow id="F" sourceRef="A" targetRef="B">${mappings('<fm:mapping id="m1" resourceType="Task" />')}</bpmn:sequenceFlow>
-      <bpmn:boundaryEvent id="Bd" attachedToRef="A">${mappings('<fm:mapping id="m1" resourceType="AdverseEvent" />')}</bpmn:boundaryEvent>
-      <bpmn:task id="NoType">${mappings('<fm:mapping id="m1" profile="https://example.invalid/fhir/StructureDefinition/unknown" />')}</bpmn:task>`));
+      <bpmn:sequenceFlow id="F" sourceRef="A" targetRef="B">${mappings({ id: 'm1', resourceType: 'Task' })}</bpmn:sequenceFlow>
+      <bpmn:boundaryEvent id="Bd" attachedToRef="A">${mappings({ id: 'm1', resourceType: 'AdverseEvent' })}</bpmn:boundaryEvent>
+      <bpmn:task id="NoType">${mappings({ id: 'm1', profile: 'https://example.invalid/fhir/StructureDefinition/unknown' })}</bpmn:task>`));
     expect(plan.meta).toEqual({ profile: ['https://example.invalid/fhir/StructureDefinition/pd'] });
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([
       ['boundary-event-not-exported', 'Bd'],
@@ -689,7 +707,7 @@ describe('exportFhir – mappings', () => {
 
   it('keeps mapped start and end events as actions', async () => {
     const { plan } = await run(processXml(`
-      <bpmn:startEvent id="S">${mappings('<fm:mapping id="m1" resourceType="Encounter" />')}</bpmn:startEvent>
+      <bpmn:startEvent id="S">${mappings({ id: 'm1', resourceType: 'Encounter' })}</bpmn:startEvent>
       <bpmn:task id="A" />
       <bpmn:sequenceFlow id="f" sourceRef="S" targetRef="A" />`));
     expect(plan.action.map(action => action.id)).toEqual(['S', 'A']);
@@ -708,11 +726,175 @@ describe('exportFhir – mappings', () => {
   });
 });
 
+describe('exportFhir – values of element mappings', () => {
+  const CS = 'https://example.invalid/cs';
+  /** The first output requirement of a task mapped to a type, with what else the tests look at. */
+  async function runElements(resourceType, elements, fhirVersion = 'R4') {
+    const { plan, resources, warnings } = await run(processXml(
+      `<bpmn:task id="T">${mappings({ id: 'm1', resourceType, role: 'output', elements })}</bpmn:task>`
+    ), { fhirVersion });
+    const [output] = plan.action[0].output || [];
+    return {
+      requirement: output?.requirement || output,
+      definition: resources.find(resource => resource.resourceType === 'ActivityDefinition'),
+      warnings: warnings.filter(({ code }) => code !== 'experimental-fhir-release')
+    };
+  }
+
+  it('takes the data type of a value from the core package when the mapping states none', async () => {
+    const { requirement, warnings } = await runElements('Observation', [
+      { path: 'Observation.status', value: 'final' },
+      { path: 'Observation.issued', value: '2024-01-01T08:00:00Z' },
+      { path: 'Observation.component.code.coding.code', value: 'x' },
+      { path: 'Observation.code.text', value: 'free text' }
+    ]);
+    expect(requirement).toEqual({
+      type: 'Observation',
+      mustSupport: ['code.text'],
+      codeFilter: [
+        { path: 'status', code: [{ code: 'final' }] },
+        { path: 'component.code.coding.code', code: [{ code: 'x' }] }
+      ],
+      dateFilter: [{ path: 'issued', valueDateTime: '2024-01-01T08:00:00Z' }]
+    });
+    expect(warnings).toEqual([expect.objectContaining({
+      code: 'element-value-not-exported', message: expect.stringContaining('Observation.code.text (type string)')
+    })]);
+  });
+
+  it('reports a value whose element has a choice of types when the mapping does not choose', async () => {
+    const elements = [{ path: 'Observation.effective', value: '2024' }];
+    const { requirement, warnings } = await runElements('Observation', elements);
+    expect(requirement.codeFilter).toEqual([{ path: 'effective', code: [{ code: '2024' }] }]);
+    expect(warnings).toEqual([expect.objectContaining({
+      code: 'value-type-ambiguous', elementId: 'T', message: expect.stringContaining('dateTime, Period, Timing, instant')
+    })]);
+
+    for (const statement of [
+      { path: 'Observation.effective', value: '2024', valueType: 'dateTime' },
+      { path: 'Observation.effective.ofType(dateTime)', value: '2024' }
+    ]) {
+      const chosen = await runElements('Observation', [statement]);
+      expect(chosen.requirement).toEqual({ type: 'Observation', dateFilter: [{ path: 'effective', valueDateTime: '2024' }] });
+      expect(chosen.warnings).toEqual([]);
+    }
+    // it does not matter without a value, or when the code system says that the value is a code
+    const { requirement: coded, warnings: none } = await runElements('Observation', [
+      { path: 'Observation.effective' },
+      { path: 'Observation.value', system: CS, value: 'pos' }
+    ]);
+    expect(coded).toMatchObject({ mustSupport: ['effective'], codeFilter: [{ path: 'value', code: [{ system: CS, code: 'pos' }] }] });
+    expect(none).toEqual([]);
+  });
+
+  it('writes code system, version and code of a coded value', async () => {
+    const { requirement, warnings } = await runElements('Observation', [
+      { path: 'Observation.code', system: CS, value: 'a' },
+      { path: 'Observation.method', system: `${CS}|2.1`, value: 'b' },
+      { path: 'Observation.status', system: 'http://hl7.org/fhir/observation-status', value: 'final' },
+      // the FHIR token syntax in the value itself
+      { path: 'Observation.category', value: `${CS}|c` },
+      { path: 'Observation.bodySite', value: `${CS}|2.1|d` },
+      { path: 'Observation.interpretation', value: `${CS}|` },
+      { path: 'Observation.meta.tag', value: 'plain' }
+    ]);
+    expect(requirement.codeFilter).toEqual([
+      { path: 'code', code: [{ system: CS, code: 'a' }] },
+      { path: 'method', code: [{ system: CS, version: '2.1', code: 'b' }] },
+      { path: 'status', code: [{ system: 'http://hl7.org/fhir/observation-status', code: 'final' }] },
+      { path: 'category', code: [{ system: CS, code: 'c' }] },
+      { path: 'bodySite', code: [{ system: CS, version: '2.1', code: 'd' }] },
+      { path: 'interpretation', code: [{ code: `${CS}|` }] },
+      { path: 'meta.tag', code: [{ code: 'plain' }] }
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('exports a value as a code when no package knows the element', async () => {
+    const { requirement, warnings } = await runElements('Observation', [{ path: 'Observation.nope', value: 'x' }]);
+    expect(requirement.codeFilter).toEqual([{ path: 'nope', code: [{ code: 'x' }] }]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('gives an ActivityDefinition the code of its type and reports a code system it cannot keep', async () => {
+    const { definition, warnings } = await runElements('ServiceRequest', [
+      { path: 'ServiceRequest.code', system: `${CS}|1`, value: 'lab' },
+      { path: 'ServiceRequest.priority', system: 'http://hl7.org/fhir/request-priority', value: 'urgent' },
+      { path: 'ServiceRequest.occurrence', value: '2024-01-01', valueType: 'dateTime' },
+      { path: 'ServiceRequest.asNeeded', system: CS, value: 'pain' },
+      { path: 'ServiceRequest.category', system: CS, value: 'x' }
+    ]);
+    expect(definition.code).toEqual({ coding: [{ system: CS, version: '1', code: 'lab' }] });
+    expect(definition.dynamicValue).toEqual([
+      { path: 'priority', expression: { language: 'text/fhirpath', expression: "'urgent'" } },
+      { path: 'occurrence', expression: { language: 'text/fhirpath', expression: '@2024-01-01' } }
+    ]);
+    expect(warnings.map(({ code, message }) => [code, /of (\S+) \((.+?)\)/.exec(message).slice(1)])).toEqual([
+      ['element-value-not-exported', ['ServiceRequest.asNeeded', `code of ${CS}`]],
+      ['element-value-not-exported', ['ServiceRequest.category', 'type CodeableConcept']]
+    ]);
+    const token = await runElements('ServiceRequest', [{ path: 'ServiceRequest.code', value: `${CS}|lab` }]);
+    expect(token.definition.code).toEqual({ coding: [{ system: CS, code: 'lab' }] });
+  });
+
+  it('finds the code of a CodeableReference, which R5 uses in place of a CodeableConcept', async () => {
+    const order = await runElements('ServiceRequest', [{ path: 'ServiceRequest.code', value: `${CS}|lab` }], 'R5');
+    expect(order.definition.code).toEqual({ coding: [{ system: CS, code: 'lab' }] });
+    expect(order.warnings).toEqual([]);
+
+    const given = await runElements('MedicationAdministration', [
+      { path: 'MedicationAdministration.medication', system: CS, value: 'drug' }
+    ], 'R5');
+    expect(given.requirement.codeFilter).toEqual([{ path: 'medication.concept', code: [{ system: CS, code: 'drug' }] }]);
+    expect(given.warnings).toEqual([]);
+  });
+
+  it.each(['R4', 'R4B', 'R5'])('writes only paths FHIR %s allows', async fhirVersion => {
+    // DataRequirement: "SHALL consist only of identifiers, constant indexers, and .resolve()"; a code
+    // filter "must resolve to an element of type code, Coding, or CodeableConcept".
+    // ActivityDefinition.dynamicValue.path allows some functions as well; the export needs none.
+    const { getType } = readReleaseFacts(fhirVersion);
+    const elements = type => [
+      { path: `${type}.status`, value: 'x' },
+      { path: `${type}.code`, system: CS, value: 'x' },
+      { path: `${type}.reasonCode`, system: CS, value: 'x' },
+      { path: `${type}.reason`, system: CS, value: 'x' },
+      { path: `${type}.identifier.type.coding.code`, value: 'x' },
+      { path: `${type}.value`, system: CS, value: 'x', valueType: 'CodeableConcept' },
+      { path: `${type}.value.ofType(CodeableConcept).coding`, system: CS, value: 'x' },
+      { path: `${type}.value[x].ofType(Quantity).code`, value: 'mg' },
+      { path: `${type}.occurrence`, value: '2024', valueType: 'dateTime' },
+      { path: `${type}.occurrence[x]` }
+    ].filter(({ path }) => getElementTypes(getType, path).length);
+
+    const filters = [];
+    for (const type of ['Observation', 'Condition', 'Procedure']) {
+      const { requirement } = await runElements(type, elements(type), fhirVersion);
+      const { codeFilter = [], dateFilter = [], mustSupport = [] } = requirement;
+      for (const path of [...codeFilter, ...dateFilter].map(({ path }) => path).concat(mustSupport)) {
+        expect(path).toMatch(/^[a-zA-Z]+(\.[a-zA-Z]+)*$/);
+      }
+      filters.push(...codeFilter.map(({ path }) => [path, getElementTypes(getType, `${type}.${path}`)]));
+    }
+    expect(filters.length).toBeGreaterThan(5);
+    for (const [path, types] of filters.filter(([path]) => !path.startsWith('value'))) {
+      expect(['code', 'Coding', 'CodeableConcept'], path).toContain(types[0]);
+    }
+    expect(filters.map(([path]) => path)).toEqual(expect.arrayContaining(['value', 'value.coding', 'value.code']));
+
+    const { definition } = await runElements('ServiceRequest', [
+      { path: 'ServiceRequest.occurrence[x]', value: '2024', valueType: 'dateTime' },
+      { path: 'ServiceRequest.quantity.ofType(Quantity).unit', value: 'mg' }
+    ], fhirVersion);
+    expect(definition.dynamicValue.map(({ path }) => path)).toEqual(['occurrence', 'quantity.unit']);
+  });
+});
+
 describe('exportFhir – workflow pattern lookup', () => {
   const PROFILE = 'https://example.invalid/fhir/StructureDefinition/sr';
-  const body = processXml(`<bpmn:task id="T">${mappings(
-    `<fm:mapping id="m1" resourceType="Observation" role="output" /><fm:mapping id="m2" profile="${PROFILE}" role="output" />`
-  )}</bpmn:task>`);
+  const body = processXml(`<bpmn:task id="T">${mappings([
+    { id: 'm1', resourceType: 'Observation', role: 'output' }, { id: 'm2', profile: PROFILE, role: 'output' }
+  ])}</bpmn:task>`);
   /** The real release facts with a `get` of the test. */
   const withGet = get => ({ get, getReleaseFacts: catalog.getReleaseFacts });
 
@@ -732,7 +914,7 @@ describe('exportFhir – workflow pattern lookup', () => {
 
   it('prefers the pattern a profile states to that of its type, but not that of a profile of another type', async () => {
     const mapped = type => processXml(`<bpmn:task id="T">${mappings(
-      `<fm:mapping id="m1" resourceType="${type}" profile="${PROFILE}" role="output" />`
+      { id: 'm1', resourceType: type, profile: PROFILE, role: 'output' }
     )}</bpmn:task>`);
     const options = { catalog: withGet(async () => ({ type: 'Basic', workflowPattern: 'request' })) };
     expect((await run(mapped('Basic'), options)).resources[1]?.resourceType).toBe('ActivityDefinition');
@@ -762,7 +944,7 @@ describe('exportFhir – workflow pattern lookup', () => {
     const asked = [];
     const { plan, resources } = await run(processXml(`
       <bpmn:task id="A" name="A">${mappings(
-        '<fm:mapping id="m1" resourceType="Task" /><fm:mapping id="m2" resourceType="Task" role="output" />'
+        [{ id: 'm1', resourceType: 'Task' }, { id: 'm2', resourceType: 'Task', role: 'output' }]
       )}</bpmn:task>`), {
       getWorkflowPattern: (type, mapping) => {
         asked.push(mapping.id);
@@ -791,7 +973,7 @@ describe('exportFhir – core package of the release', () => {
   it('names the package that is missing when there is no catalog or it cannot serve the export', async () => {
     const definitions = await parse(bpmn(linear));
     for (const unusable of [undefined, { get: async () => undefined }]) {
-      for (const run of [exportFhir, exportFhirXml, exportConceptMap]) {
+      for (const run of [exportFhir, exportFhirXml]) {
         await expect(run(definitions, { catalog: unusable, fhirVersion: 'R5' })).rejects.toMatchObject(missing);
       }
     }
@@ -836,16 +1018,15 @@ describe('exportFhir – core package of the release', () => {
 });
 
 describe('exportFhir – mappings for several FHIR versions', () => {
-  const task = content => processXml(`<bpmn:task id="T">${mappings(content)}</bpmn:task>`);
-  const map = (id, type, fhirVersion, role = 'output') =>
-    `<fm:mapping id="${id}" resourceType="${type}"${fhirVersion ? ` fhirVersion="${fhirVersion}"` : ''}${role ? ` role="${role}"` : ''} />`;
+  const task = data => processXml(`<bpmn:task id="T">${mappings(data)}</bpmn:task>`);
+  const map = (id, resourceType, fhirVersion, role = 'output') => ({ id, resourceType, fhirVersion, role });
   /** Codes and mapping ids of the warnings, without the note about R5. */
   const notes = warnings => warnings.filter(({ code }) => code !== 'experimental-fhir-release')
     .map(({ code, message }) => `${code} ${/Mapping (\S+)/.exec(message)[1]}`);
   const types = (plan, slot = 'output') => (plan.action[0][slot] || []).map(entry => (entry.requirement || entry).type);
 
   it('writes the mapping of the release and says nothing about its counterparts', async () => {
-    const body = task(map('r4', 'Observation', '4.0.1') + map('r4b', 'Observation', '4.3.0') + map('r5', 'Observation', '5.0.0'));
+    const body = task([map('r4', 'Observation', '4.0.1'), map('r4b', 'Observation', '4.3.0'), map('r5', 'Observation', '5.0.0')]);
     for (const fhirVersion of ['R4', 'R4B', 'R5']) {
       const { plan, warnings } = await run(body, { fhirVersion });
       expect(types(plan), fhirVersion).toEqual(['Observation']);
@@ -856,15 +1037,15 @@ describe('exportFhir – mappings for several FHIR versions', () => {
   it('takes the profile of the release written', async () => {
     const profile = version => `https://example.invalid/fhir/StructureDefinition/obs-${version}`;
     const body = task(['4.0.1', '5.0.0'].map(version =>
-      `<fm:mapping id="m-${version}" resourceType="Observation" profile="${profile(version)}" fhirVersion="${version}" role="output" />`).join(''));
+      ({ ...map(`m-${version}`, 'Observation', version), profile: profile(version) })));
     expect((await run(body, { fhirVersion: 'R4' })).plan.action[0].output[0].profile).toEqual([profile('4.0.1')]);
     expect((await run(body, { fhirVersion: 'R5' })).plan.action[0].output[0].requirement.profile).toEqual([profile('5.0.0')]);
   });
 
   it('reports a mapping of another release without counterpart when the element has one for the release', async () => {
-    const { plan, warnings } = await run(task(
-      map('r4', 'Observation', '4.0.1') + map('r5', 'Observation', '5.0.0', 'input') + map('r5b', 'Procedure', 'R5')
-    ));
+    const { plan, warnings } = await run(task([
+      map('r4', 'Observation', '4.0.1'), map('r5', 'Observation', '5.0.0', 'input'), map('r5b', 'Procedure', 'R5')
+    ]));
     expect(types(plan)).toEqual(['Observation']);
     expect(types(plan, 'input')).toEqual([]);
     expect(notes(warnings)).toEqual(['other-version-not-exported r5', 'other-version-not-exported r5b']);
@@ -872,21 +1053,21 @@ describe('exportFhir – mappings for several FHIR versions', () => {
   });
 
   it('counts a mapping without fhirVersion as one for the release, and one without role as output', async () => {
-    const { plan, warnings } = await run(task(map('any', 'Observation', '', '') + map('r5', 'Observation', '5.0.0')));
+    const { plan, warnings } = await run(task([map('any', 'Observation', '', ''), map('r5', 'Observation', '5.0.0')]));
     expect(types(plan)).toEqual(['Observation']);
     expect(notes(warnings)).toEqual(['role-defaulted any']);
   });
 
   it('exports mappings of other releases when there are no others, each target once', async () => {
-    const { plan, warnings } = await run(task(
-      map('r4b', 'Observation', '4.3.0') + map('r5', 'Observation', '5.0.0') + map('r5b', 'Procedure', '5.0.0')
-    ));
+    const { plan, warnings } = await run(task([
+      map('r4b', 'Observation', '4.3.0'), map('r5', 'Observation', '5.0.0'), map('r5b', 'Procedure', '5.0.0')
+    ]));
     expect(types(plan)).toEqual(['Observation', 'Procedure']);
     expect(notes(warnings)).toEqual(['fhir-version-mismatch r4b', 'fhir-version-mismatch r5b']);
   });
 
   it('keeps two mappings of one release with the same type and role', async () => {
-    const two = version => task(map('a', 'Observation', version) + map('b', 'Observation', version));
+    const two = version => task([map('a', 'Observation', version), map('b', 'Observation', version)]);
     expect(types((await run(two('4.0.1'))).plan)).toEqual(['Observation', 'Observation']);
     expect(types((await run(two('5.0.0'))).plan)).toEqual(['Observation', 'Observation']);
   });
@@ -902,7 +1083,7 @@ describe('exportFhir – mappings for several FHIR versions', () => {
 
   it('keeps a mapping for the release whose type it does not define, and says so', async () => {
     for (const version of ['4.0.1', '']) {
-      const { plan, warnings } = await run(task(map('own', 'Transport', version) + map('r5', 'Transport', '5.0.0')));
+      const { plan, warnings } = await run(task([map('own', 'Transport', version), map('r5', 'Transport', '5.0.0')]));
       expect(types(plan)).toEqual(['Transport']); // a plain requirement: nobody states a pattern
       expect(codes(warnings)).toEqual(['type-not-in-core-package']);
       expect(warnings[0]).toMatchObject({ elementId: 'T', message: expect.stringContaining('no other loaded package does either') });
@@ -910,23 +1091,27 @@ describe('exportFhir – mappings for several FHIR versions', () => {
   });
 
   it('reports a second mapping of other releases that says something else', async () => {
-    const observation = (id, version, attributes = '', content = '') =>
-      `<fm:mapping id="${id}" resourceType="Observation" fhirVersion="${version}" role="output" ${attributes}>${content}</fm:mapping>`;
+    const observation = (id, version, data) => ({ ...map(id, 'Observation', version), profile: 'https://example.invalid/a', ...data });
     const reported = async second => {
-      const { plan, warnings } = await run(task(
-        observation('a', '4.0.1', 'profile="https://example.invalid/a"') + second
-      ), { fhirVersion: 'R4B' });
+      const { plan, warnings } = await run(task([observation('a', '4.0.1'), second]), { fhirVersion: 'R4B' });
       expect(plan.action[0].output).toEqual([{ type: 'Observation', profile: ['https://example.invalid/a'] }]);
       return notes(warnings);
     };
-    expect(await reported(observation('b', '5.0.0', 'profile="https://example.invalid/a"'))).toEqual(['fhir-version-mismatch a']);
-    for (const second of [
-      observation('b', '5.0.0', 'profile="https://example.invalid/b"'),
-      observation('b', '5.0.0', 'profile="https://example.invalid/a"', '<fm:elementMapping path="Observation.status" value="final" />'),
-      observation('b', '5.0.0', 'profile="https://example.invalid/a"', '<fm:fhirExtension url="https://example.invalid/x" />')
+    expect(await reported(observation('b', '5.0.0'))).toEqual(['fhir-version-mismatch a']);
+    for (const difference of [
+      { profile: 'https://example.invalid/b' },
+      { elements: [{ path: 'Observation.status', value: 'final' }] },
+      { extensions: [{ url: 'https://example.invalid/x' }] }
     ]) {
-      expect(await reported(second)).toEqual(['other-version-not-exported b', 'fhir-version-mismatch a']);
+      expect(await reported(observation('b', '5.0.0', difference))).toEqual(['other-version-not-exported b', 'fhir-version-mismatch a']);
     }
+  });
+
+  it('compares the roles of activities and events only', async () => {
+    const both = [map('r4', 'Observation', '4.0.1', 'input'), map('r5', 'Observation', '5.0.0', '')];
+    const gateway = `<bpmn:exclusiveGateway id="G">${mappings(both)}</bpmn:exclusiveGateway><bpmn:task id="A" /><bpmn:sequenceFlow id="f" sourceRef="G" targetRef="A" />`;
+    expect(notes((await run(processXml(gateway))).warnings)).toEqual([]);
+    expect(notes((await run(task(both))).warnings)).toEqual(['other-version-not-exported r5']);
   });
 
   it('does not keep a start event as an action for a mapping it leaves out', async () => {
@@ -941,7 +1126,7 @@ describe('exportFhir – mappings for several FHIR versions', () => {
     const url = 'http://hl7.org/fhir/StructureDefinition/synthetic';
     const asked = [];
     const { plan, warnings } = await run(
-      task(`<fm:mapping id="p" profile="${url}" fhirVersion="R5" role="output" />`),
+      task({ id: 'p', profile: url, fhirVersion: 'R5', role: 'output' }),
       {
         catalog: {
           getReleaseFacts: catalog.getReleaseFacts,
@@ -958,16 +1143,16 @@ describe('exportFhir – mappings for several FHIR versions', () => {
   });
 
   it('applies the same choice to lanes, data objects and the process', async () => {
-    const lane = versions => versions.map((version, i) => map(`l${i}`, 'Practitioner', version, '')).join('');
     const body = versions => processXml(`
       ${mappings(versions.map((version, i) =>
-        `<fm:mapping id="p${i}" resourceType="PlanDefinition" profile="https://example.invalid/pd-${version}" fhirVersion="${version}" />`).join(''))}
-      <bpmn:laneSet id="LS"><bpmn:lane id="L" name="Nurse">${mappings(lane(versions))}<bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+        ({ ...map(`p${i}`, 'PlanDefinition', version, ''), profile: `https://example.invalid/pd-${version}` })))}
+      <bpmn:laneSet id="LS"><bpmn:lane id="L" name="Nurse">${mappings(versions.map((version, i) =>
+        map(`l${i}`, 'Practitioner', version, '')))}<bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
       <bpmn:task id="A"><bpmn:property id="In" />
         <bpmn:dataInputAssociation id="DI"><bpmn:sourceRef>D</bpmn:sourceRef><bpmn:targetRef>In</bpmn:targetRef></bpmn:dataInputAssociation>
       </bpmn:task>
       <bpmn:dataObject id="DO" />
-      <bpmn:dataObjectReference id="D" dataObjectRef="DO">${mappings(versions.map((version, i) => map(`d${i}`, 'Observation', version)).join(''))}</bpmn:dataObjectReference>`);
+      <bpmn:dataObjectReference id="D" dataObjectRef="DO">${mappings(versions.map((version, i) => map(`d${i}`, 'Observation', version, '')))}</bpmn:dataObjectReference>`);
 
     const both = await run(body(['4.0.1', '5.0.0']));
     expect(both.plan.meta.profile).toEqual(['https://example.invalid/pd-4.0.1']);
@@ -979,18 +1164,11 @@ describe('exportFhir – mappings for several FHIR versions', () => {
     expect(other.plan.action[0].participant).toEqual([{ type: 'practitioner', role: { text: 'Nurse' } }]);
     expect(notes(other.warnings).sort()).toEqual(['fhir-version-mismatch d0', 'fhir-version-mismatch l0', 'fhir-version-mismatch p0']);
   });
-
-  it('applies the same choice to the ConceptMap', async () => {
-    const definitions = await parse(bpmn(task(map('r4', 'Observation', '4.0.1') + map('r5', 'Transport', '5.0.0'))));
-    const { conceptMap, warnings } = await exportConceptMap(definitions, { catalog });
-    expect(conceptMap.group[0].element[0].target.map(target => target.code)).toEqual(['Observation']);
-    expect(notes(warnings)).toEqual(['other-version-not-exported r5']);
-  });
 });
 
 describe('exportFhir – FHIR versions', () => {
   const body = processXml(`
-    <bpmn:task id="A" name="A">${mappings('<fm:mapping id="m1" resourceType="Observation" fhirVersion="5.0.0" label="Obs" role="output" />')}</bpmn:task>
+    <bpmn:task id="A" name="A">${mappings({ id: 'm1', resourceType: 'Observation', fhirVersion: '5.0.0', label: 'Obs', role: 'output' })}</bpmn:task>
     <bpmn:task id="B" />
     <bpmn:sequenceFlow id="f" sourceRef="A" targetRef="B" />`);
 
@@ -1146,7 +1324,7 @@ describe('exportFhir – review regressions', () => {
       <bpmn:boundaryEvent id="BE" attachedToRef="A">
         <bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition>
       </bpmn:boundaryEvent>
-      <bpmn:task id="H">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" role="output" />')}</bpmn:task>
+      <bpmn:task id="H">${mappings({ id: 'm1', resourceType: 'ServiceRequest', role: 'output' })}</bpmn:task>
       <bpmn:task id="H2" />
       <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="A" />
       <bpmn:sequenceFlow id="f2" sourceRef="A" targetRef="B" />
@@ -1169,7 +1347,7 @@ describe('exportFhir – review regressions', () => {
     const { resources, bundle, warnings } = await run(`
       <bpmn:process>
         <bpmn:laneSet><bpmn:lane name="x" /><bpmn:lane name="y" /></bpmn:laneSet>
-        <bpmn:task name="one" /><bpmn:task name="two">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" />')}</bpmn:task>
+        <bpmn:task name="one" /><bpmn:task name="two">${mappings({ id: 'm1', resourceType: 'ServiceRequest' })}</bpmn:task>
       </bpmn:process>
       <bpmn:process><bpmn:task name="three" /></bpmn:process>`, { fhirVersion });
     const plans = resources.filter(resource => resource.resourceType === 'PlanDefinition');
@@ -1201,10 +1379,10 @@ describe('exportFhir – review regressions', () => {
   it('gives the nodes of a nested lane the participant of the enclosing lane in R4', async () => {
     const nested = flowNodeRefs => processXml(`
       <bpmn:laneSet id="LS">
-        <bpmn:lane id="L1" name="Nurse">${mappings('<fm:mapping id="m1" resourceType="Practitioner" />')}${flowNodeRefs}
+        <bpmn:lane id="L1" name="Nurse">${mappings({ id: 'm1', resourceType: 'Practitioner' })}${flowNodeRefs}
           <bpmn:childLaneSet id="CLS">
             <bpmn:lane id="L1a" name="Sub"><bpmn:flowNodeRef>T1</bpmn:flowNodeRef></bpmn:lane>
-            <bpmn:lane id="L1b" name="Device">${mappings('<fm:mapping id="m2" resourceType="Device" />')}<bpmn:flowNodeRef>T2</bpmn:flowNodeRef></bpmn:lane>
+            <bpmn:lane id="L1b" name="Device">${mappings({ id: 'm2', resourceType: 'Device' })}<bpmn:flowNodeRef>T2</bpmn:flowNodeRef></bpmn:lane>
           </bpmn:childLaneSet>
         </bpmn:lane>
       </bpmn:laneSet>
@@ -1218,36 +1396,53 @@ describe('exportFhir – review regressions', () => {
     }
   });
 
-  it('reads the role tokens the properties panel suggests in their direction', async () => {
-    const task = role => processXml(`<bpmn:task id="T">${mappings(`<fm:mapping id="m1" resourceType="Observation" role="${role}" />`)}</bpmn:task>`);
-    for (const role of ['reads', 'subject', 'input']) {
-      const { plan, warnings } = await run(task(role));
-      expect(findAction(plan, 'T').input, role).toHaveLength(1);
-      expect(findAction(plan, 'T').output, role).toBeUndefined();
+  it('takes the direction from the role and treats an unknown one like output', async () => {
+    const mapped = (role, resourceType = 'Observation') =>
+      processXml(`<bpmn:task id="T">${mappings({ id: 'm1', resourceType, role })}</bpmn:task>`);
+    for (const [role, slot, other] of [['input', 'input', 'output'], ['output', 'output', 'input']]) {
+      const { plan, warnings } = await run(mapped(role));
+      expect(findAction(plan, 'T')[slot], role).toEqual([{ type: 'Observation' }]);
+      expect(findAction(plan, 'T')[other], role).toBeUndefined();
       expect(warnings, role).toEqual([]);
     }
-    for (const role of ['creates', 'updates', 'performs', 'output']) {
-      const { plan, warnings } = await run(task(role));
-      expect(findAction(plan, 'T').output, role).toHaveLength(1);
-      expect(warnings, role).toEqual([]);
-    }
-    const unknown = await run(task('weird'));
-    expect(findAction(unknown.plan, 'T').output).toHaveLength(1);
-    expect(codes(unknown.warnings)).toEqual(['unknown-role']);
 
-    const request = await run(processXml(`<bpmn:task id="T">${mappings('<fm:mapping id="m1" resourceType="ServiceRequest" role="reads" />')}</bpmn:task>`));
+    const unknown = await run(mapped('weird'));
+    expect(findAction(unknown.plan, 'T').output).toHaveLength(1);
+    expect(unknown.warnings).toEqual([expect.objectContaining({
+      code: 'unknown-role', elementId: 'T', message: expect.stringContaining('"weird"')
+    })]);
+
+    const request = await run(mapped('input', 'ServiceRequest'));
     expect(request.resources.some(resource => resource.resourceType === 'ActivityDefinition')).toBe(false);
     expect(findAction(request.plan, 'T').input).toHaveLength(1);
   });
 
   it('exports a mapping without role as output and says so', async () => {
-    const { plan, warnings } = await run(processXml(`<bpmn:task id="T">${mappings('<fm:mapping id="m1" resourceType="Observation" />')}</bpmn:task>`));
+    const { plan, warnings } = await run(processXml(`<bpmn:task id="T">${mappings({ id: 'm1', resourceType: 'Observation' })}</bpmn:task>`));
     expect(findAction(plan, 'T').output).toEqual([{ type: 'Observation' }]);
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['role-defaulted', 'T']]);
   });
 
+  it('exports the mapping of a gateway as input: a gateway only reads what it decides on', async () => {
+    const { plan, resources, warnings } = await run(processXml(`
+      <bpmn:exclusiveGateway id="G">${mappings([
+        { id: 'm1', resourceType: 'Observation' },
+        { id: 'm2', resourceType: 'ServiceRequest', role: 'output' },
+        { id: 'm3', resourceType: 'Questionnaire' }
+      ])}</bpmn:exclusiveGateway>
+      <bpmn:task id="A" /><bpmn:task id="B" />
+      <bpmn:sequenceFlow id="f1" sourceRef="G" targetRef="A" />
+      <bpmn:sequenceFlow id="f2" sourceRef="G" targetRef="B" />`));
+    const gateway = findAction(plan, 'G');
+    expect(gateway.input).toEqual([{ type: 'Observation' }, { type: 'ServiceRequest' }, { type: 'Questionnaire' }]);
+    expect(gateway.output).toBeUndefined();
+    expect(gateway.definitionCanonical).toBeUndefined();
+    expect(resources).toHaveLength(1);
+    expect(warnings).toEqual([]);
+  });
+
   it('reports a mapped bpmn:Property that no data association uses', async () => {
-    const { warnings } = await run(processXml(`<bpmn:task id="T"><bpmn:property id="P">${mappings('<fm:mapping id="m1" resourceType="Observation" />')}</bpmn:property></bpmn:task>`));
+    const { warnings } = await run(processXml(`<bpmn:task id="T"><bpmn:property id="P">${mappings({ id: 'm1', resourceType: 'Observation' })}</bpmn:property></bpmn:task>`));
     expect(warnings.map(warning => [warning.code, warning.elementId])).toEqual([['data-mapping-not-connected', 'P']]);
   });
 
