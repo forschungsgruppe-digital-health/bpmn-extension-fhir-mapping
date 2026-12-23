@@ -212,7 +212,8 @@ Ask a maintainer before you
   request, branch from that branch, open the pull request against it and say
   so in the description ("Stacked on #123"). Retarget to `dev` once the parent
   is merged. The `validate` workflow runs for every pull request whatever its
-  base branch, and runs again when a pull request is retargeted.
+  base branch, and runs again when a pull request is retargeted or its title or
+  description is edited.
 - `main` holds released states. Promote a release through a separate `dev` to
   `main` pull request. Do not push directly to `main`.
 
