@@ -176,7 +176,11 @@ dependencies, and without the service the panel shows its errors as before.
 
 Repository language and default texts are English. User-visible texts go
 through the bpmn-js `translate` service so that a host can localise them
-(NFR-05). The panel group, the toggles and the search are operable by keyboard
+(NFR-05). The package ships a German translation and a module that sets the
+service (`extension/src/i18n/`); `extension/test/i18n/i18n.test.js` fails when
+a text of the sources has no German translation. Content of FHIR packages,
+generated BPMN comments and the reason within an error message are not
+translated. The panel group, the toggles and the search are operable by keyboard
 and carry accessible names; the badge has a title and is not the only carrier
 of information (NFR-04). Contrast has not been measured.
 

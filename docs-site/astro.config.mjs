@@ -130,6 +130,7 @@ export default defineConfig({
           { label: 'FHIR packages', link: '/fhir-packages/' },
           { label: 'Network and privacy', link: '/privacy/' },
           { label: 'Properties panel', link: '/properties-panel/' },
+          { label: 'Translations', link: '/translations/' },
           { label: 'Diagram: badge and comments', link: '/diagram/' },
           { label: 'FHIR export', link: '/export/' }
         ] },

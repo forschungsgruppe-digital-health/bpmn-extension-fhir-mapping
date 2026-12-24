@@ -24,6 +24,10 @@ import {
   exportFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
 import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+import {
+  createTranslateModule,
+  FHIR_MAPPING_TRANSLATIONS
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n';
 
 // bpmn-extension-medical-terminology is published to GitHub Packages only and
 // is NOT a dependency of this demo. Its moddle descriptor (a copy kept with
@@ -70,12 +74,18 @@ function setStatus(message, { error = false } = {}) {
   statusOutput.classList.toggle('toolbar__status--error', error);
 }
 
+// `?lang=de` shows the group of the extension in German. The demo's own texts
+// and those of bpmn-js stay English: the demo has no dictionary for them.
+const language = new URLSearchParams(window.location.search).get('lang') || '';
+const translations = Object.hasOwn(FHIR_MAPPING_TRANSLATIONS, language) ? FHIR_MAPPING_TRANSLATIONS[language] : undefined;
+
 const modeler = new BpmnModeler({
   container: '#canvas',
   propertiesPanel: { parent: '#properties' },
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
+    ...(translations ? [ createTranslateModule(translations) ] : []),
     // The FHIR packages load when the page opens and are kept in the browser's
     // IndexedDB. The notice in index.html names this registry and the host it
     // redirects to; change both together.

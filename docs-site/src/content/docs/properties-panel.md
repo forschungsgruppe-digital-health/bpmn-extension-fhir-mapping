@@ -187,5 +187,6 @@ The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(quer
 - Every control is reachable and operable with the keyboard and has an accessible name.
 - Text that comes from a FHIR package (names, titles, descriptions, URLs) is rendered as
   text, never as HTML, and URLs are not turned into links.
-- All texts go through the bpmn-js `translate` service, so a host can localise them.
+- All texts go through the bpmn-js `translate` service, so a host can localise them. The
+  package ships a German translation; see [Translations](/translations/).
 - `mt:` data of bpmn-extension-medical-terminology on the same element is read, never changed.

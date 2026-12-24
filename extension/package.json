@@ -56,6 +56,10 @@
     "./vite/client": {
       "types": "./src/vite/client.d.ts"
     },
+    "./i18n": {
+      "types": "./src/i18n/index.d.ts",
+      "default": "./src/i18n/index.js"
+    },
     "./properties-panel.css": "./src/properties-panel/properties-panel.css",
     "./types": "./src/types.d.ts"
   },
