@@ -47,7 +47,7 @@ supplies bpmn-js and the properties panel. `.npmrc` sets it as well, so a plain
 npm run validate            # the quality gate (alias: npm run verify)
 npm test                    # Vitest suites (extension/test/ and demo/test/)
 npm run test:coverage       # the suite of extension/ with the 80 % coverage gate (runs in CI)
-npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, in a browser
+npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, and copying between two modelers through the system clipboard, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
 npm run versions            # release metadata agrees on one version

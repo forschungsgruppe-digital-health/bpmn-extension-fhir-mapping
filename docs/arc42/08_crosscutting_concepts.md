@@ -62,7 +62,10 @@ writes it back: elements, attributes and text, with the two limits named in
 - In the extension's own `ConceptMap`, content it does not write is kept in every edit.
 - bpmn-js leaves generic elements behind when an element is copied, pasted or
   changed into another type. `FhirMappingCopyModule` takes the mappings along; the
-  modules for the panel and the diagram include it.
+  modules for the panel and the diagram include it. On the clipboard the mappings
+  are plain data beside the element, so they also arrive in another modeler when
+  bpmn-js-native-copy-paste passes the clipboard on as JSON; both modelers need
+  the module.
 
 ## Undoable editing
 

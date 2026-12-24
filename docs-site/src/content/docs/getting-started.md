@@ -108,7 +108,9 @@ import { FhirMappingCopyModule } from '@forschungsgruppe-digital-health/bpmn-ext
 const modeler = new BpmnModeler({ additionalModules: [FhirMappingCopyModule], /* … */ });
 ```
 
-The panel module and the diagram module include it.
+The panel module and the diagram module include it. It also takes the mappings along when
+[bpmn-js-native-copy-paste](/schema/#copying-between-browser-windows) copies elements to
+another browser window.
 
 ## Read and edit mappings in code
 
