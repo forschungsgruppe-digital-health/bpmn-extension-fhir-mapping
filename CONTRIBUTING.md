@@ -56,6 +56,7 @@ npm run publish:check       # can the next release be published? (not part of va
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
 npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of validate, CI runs it)
+npm run check:fhir-hl7      # validate the same files with the HL7 FHIR validator (needs Java; downloads the pinned validator, 200 MB, and its FHIR packages once; not part of validate, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
 npm run dev                 # demo modeler
@@ -284,6 +285,7 @@ their [rules](docs/continuous-integration.md#rules-for-workflows), and says what
 to do with a [Dependabot](docs/continuous-integration.md#dependabot) pull
 request, a failed [`npm audit`](docs/continuous-integration.md#npm-audit), a
 warning of the [FHIR XML check](docs/continuous-integration.md#fhir-xml-schema),
+the [HL7 validator](docs/continuous-integration.md#hl7-validator),
 a [pinned action](docs/continuous-integration.md#pinned-actions) and a new
 [Node.js version](docs/continuous-integration.md#nodejs-versions).
 
