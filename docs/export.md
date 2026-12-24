@@ -499,7 +499,9 @@ Checks:
   example diagrams and the published StructureDefinitions and CodeSystem with
   `xmllint` against the official FHIR XML schema (`fhir-single.xsd` from
   `fhir-all-xsd.zip` of the release). It downloads the schema on first use into a cache directory
-  outside the repository, so it is not part of `npm run verify`.
+  outside the repository, so it is not part of `npm run verify`. CI runs it in the
+  `validate` workflow after `verify`, with the schema from a cache of the workflow; a
+  document that is not schema-valid fails the run.
 
 Schema-valid is not the same as valid FHIR: the schema does not check
 invariants, terminology bindings, profiles or extension definitions. Validate

@@ -13,7 +13,8 @@
  * outside the working tree and unpacks it into a new, empty directory. The
  * archive is treated as data: nothing in it is executed, and xmllint runs with
  * `--nonet`. Because of the download, this check is NOT part of
- * `npm run verify`; run it with `npm run check:fhir-xml`.
+ * `npm run verify`; run it with `npm run check:fhir-xml`. CI runs it after
+ * `verify` and keeps the schema in a cache (`.github/workflows/validate.yml`).
  *
  * Usage:
  *   node tools/validate-fhir-xml.mjs [--release r4|r4b|r5] [--offline] [file.xml|file.bpmn ...]
@@ -34,7 +35,10 @@
  *
  * Exit codes: 0 everything schema-valid; 1 at least one document invalid or a
  * BPMN file without ConceptMap; 2 the check could not run (xmllint or unzip
- * missing, download failed, no files).
+ * missing, no files, no cached schema with --offline, an archive that cannot
+ * be unpacked); 3 the schema is not in the cache and could not be downloaded.
+ * Nothing was checked then, for a reason outside the repository: CI reports 3
+ * as a warning and fails on 1 and 2.
  *
  * Requires: xmllint (libxml2) and unzip on PATH; network access on first use.
  */
@@ -57,9 +61,12 @@ const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024;
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-function abort(message) {
+/** Exit code when the schema is not in the cache and could not be downloaded. */
+const NO_SCHEMA = 3;
+
+function abort(message, code = 2) {
   console.error(`validate-fhir-xml: ${message}`);
-  process.exit(2);
+  process.exit(code);
 }
 
 function hasCommand(command, args) {
@@ -102,10 +109,10 @@ async function ensureSchema(release, offline) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     bytes = Buffer.from(await response.arrayBuffer());
   } catch (error) {
-    abort(`download failed (${error.message}). Network access is needed on first use.`);
+    abort(`download failed (${error.message}). Network access is needed on first use.`, NO_SCHEMA);
   }
   if (bytes.length > MAX_ARCHIVE_BYTES || bytes.subarray(0, 2).toString('latin1') !== 'PK') {
-    abort(`unexpected download (${bytes.length} bytes); not a zip archive of the expected size.`);
+    abort(`unexpected download (${bytes.length} bytes); not a zip archive of the expected size.`, NO_SCHEMA);
   }
 
   mkdirSync(releaseDir, { recursive: true });

@@ -19,6 +19,6 @@ npm run check:fhir-xml   # validates these files and the ConceptMaps in the exam
 ```
 
 `check:fhir-xml` downloads the schema on first use and is therefore not part
-of `npm run verify`. A schema-valid file is structurally correct FHIR XML; the
+of `npm run verify`; CI runs it after `verify`. A schema-valid file is structurally correct FHIR XML; the
 schema does not check invariants, terminology bindings or profiles. The rules
 of the export are described in [`docs/export.md`](../../docs/export.md).

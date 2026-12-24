@@ -27,7 +27,7 @@ npm run xsd:gen:check          # schema/fhir-mapping.xsd matches the moddle desc
 npm run xsd:ext                # examples vs BPMN core + generated fm: XSD (structure)
 npm run check:xsd              # BPMN-core XSD validation (informational)
 npm run check:namespace        # examples, schema and docs use the identifiers of the format
-npm run check:fhir-xml         # ConceptMaps in the examples vs the FHIR R4 schema (not in the gate: downloads the schema once)
+npm run check:fhir-xml         # ConceptMaps in the examples vs the FHIR R4 schema (not in `verify`: downloads the schema once; CI runs it)
 bash tools/validate-xsd.sh --strict        # fail on a schema-invalid core
 ```
 
@@ -46,7 +46,7 @@ the marker of generated comments.
 | Extension data | moddle roundtrip | FHIR, `fm:` and foreign content survives parse+serialize, stable output | **yes** on instability and on any dropped element or attribute; parse warnings that drop nothing are non-fatal (use `--strict`) |
 | Negative fixtures | `check:invalid` | each `examples/invalid/**/*.bpmn` is rejected by exactly the rule named in its mandatory `expect-lint:` comment | **yes** |
 | `fm:` structure | generated XSD (`xsd:gen:check`, `xsd:ext`) | XSD is current; `fm:` elements are structurally valid. Says nothing about the mappings | **yes** |
-| FHIR structure | FHIR R4 XSD (`check:fhir-xml`) | the stored ConceptMaps and the exported resources are schema-valid | run separately |
+| FHIR structure | FHIR R4 XSD (`check:fhir-xml`) | the stored ConceptMaps and the exported resources are schema-valid | in CI; locally run separately |
 | Standard core | XSD (`xmllint`) | BPMN core matches OMG BPMN20.xsd | **no** (informational) |
 
 ## Interpreting results

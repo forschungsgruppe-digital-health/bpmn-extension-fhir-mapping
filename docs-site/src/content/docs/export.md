@@ -177,7 +177,7 @@ type. The function may change in a minor release.
 ## Validity
 
 The golden files of the repository's examples are checked against the official FHIR XML
-schema (`npm run check:fhir-xml`).
+schema (`npm run check:fhir-xml`); the continuous integration runs this check.
 
 :::note
 "Valid against the FHIR XML Schema" is not the same as "a conformant FHIR instance". The

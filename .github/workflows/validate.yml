@@ -118,6 +118,35 @@ jobs:
       - name: Verify (packages + versions + conformance + tests)
         run: npm run verify
 
+      # Blocking gate: the exported golden files, the ConceptMaps in the example
+      # diagrams and the published FHIR resources are valid against the FHIR
+      # XML schema. The schema is not part of the repository; the tool
+      # downloads it from hl7.org into this directory on first use, so the
+      # cache keeps the check independent of that server. An older cache is
+      # restored as well: the tool downloads only what is missing in it.
+      - name: Restore the FHIR XML schema
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
+          key: fhir-xsd-${{ hashFiles('tools/validate-fhir-xml.mjs') }}
+          restore-keys: fhir-xsd-
+
+      # Exit code 3 means that the schema is not in the cache and could not be
+      # downloaded: nothing was checked, for a reason outside the change. That
+      # is a warning. An invalid document (1) and a check that cannot run (2)
+      # fail the job.
+      - name: Validate FHIR XML against the FHIR XML schema
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          status=0
+          node tools/validate-fhir-xml.mjs || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::warning::The FHIR XML schema could not be downloaded from hl7.org, so the FHIR XML was not validated in this run."
+            exit 0
+          fi
+          exit "$status"
+
       # Blocking gate: no high or critical advisory in any dependency of the
       # root lockfile, development dependencies included. The result depends
       # on the advisory database of the day and not only on the change, so it
