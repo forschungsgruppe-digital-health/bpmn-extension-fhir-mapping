@@ -25,10 +25,12 @@ platform features the code uses and the first browser version that has each of t
 | `DecompressionStream` | unpack the package archive in the browser | 80 | 113 | 16.4 |
 | `AbortSignal.timeout()` | time limit for loading a package | 103 | 100 | 16 |
 | IndexedDB | keep the indexes of loaded packages (optional) | 24 | 16 | 8 |
+| `crypto.subtle.digest()` | compare a downloaded package with the checksum the registry states; exists in secure contexts only (https, `localhost`) | 41 | 34 | 11 |
 | `structuredClone()` | FHIR export | 98 | 94 | 15.4 |
 | `Object.hasOwn()`, `Array.prototype.at()`, the `cause` of an `Error`, private methods | language features used throughout | 93 | 92 | 15.4 |
 | **All of the above** | | **103** | **113** | **16.4** |
 | Import attributes (`with { type: 'json' }`) | only when the package is loaded without a bundler | 123 | 138 | 17.2 |
+| `scheduler.postTask()` | optional: give the thread back while a package is scanned; a timer does it where it is missing | 94 | 142 | – |
 
 - The version numbers come from the browser compatibility data of MDN
   (`@mdn/browser-compat-data` 8.1.14, read in December 2026). They say where a feature
@@ -65,6 +67,11 @@ platform features the code uses and the first browser version that has each of t
   build your application instead: the indexes become part of it, and the browser neither
   downloads nor unpacks anything. See
   [Without a registry in the browser](/fhir-packages/#without-a-registry-in-the-browser).
+- **No `crypto.subtle`**, as in a page that is served over plain http from another host than
+  `localhost`. A package is loaded without being compared with the checksum of the registry;
+  the size limits apply as everywhere. See [Loading](/fhir-packages/#loading).
+- **No `scheduler.postTask()`.** Nothing is missing: while a package is scanned, the thread
+  is given back with a timer instead.
 - **No IndexedDB**, or one that may not be used, as in some private windows and sandboxed
   frames. The extension works; every page load requests the packages again.
 - **No network, or a registry that cannot be reached.** The panel says so and offers to

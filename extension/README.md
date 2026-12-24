@@ -163,6 +163,9 @@ runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
 - **Without `DecompressionStream`** a FHIR package cannot be unpacked in the
   browser. Scan the packages at build time (`./vite` or `fdh-fhir-index`); the
   browser then neither downloads nor unpacks anything.
+- **Without `crypto.subtle`** (a page served over plain http, except from
+  `localhost`) a downloaded FHIR package is not compared with the checksum of
+  the registry.
 
 The page
 [Supported environments](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/supported-environments/)
