@@ -549,3 +549,49 @@ relying on it:
 ```bash
 npm run check:fhir-hl7 -- --release r4 path/to/export.xml
 ```
+
+## Loading an export into a FHIR server
+
+The export writes files; it does not talk to a server. What a server does with
+them was tried with [HAPI FHIR](https://hapifhir.io/) 8.12.0
+(`hapiproject/hapi:v8.12.0-2`, default configuration, one container each for
+R4, R4B and R5) and the golden files in `examples/export/`, on 2026-12-24:
+
+| Question | Result |
+|---|---|
+| Does the server take the `Bundle` as it is? | Not at its base URL: the type is `collection`, and a server processes only a `transaction` or a `batch` there (HAPI: HTTP 400, `HAPI-0527`). `POST [base]/Bundle` stores the whole `Bundle` as one resource; the `PlanDefinition` in it is then not found by a search |
+| Does it take the resources? | Yes, each with `PUT [base]/<type>/<id>`, which keeps the id of the export. Or in one request: the same `Bundle` with the type `transaction` and in every entry a `request` with the method `PUT` and the URL `<type>/<id>` |
+| Does it keep the extensions? | Yes. Every `PlanDefinition` and `ActivityDefinition` of R4, R4B and R5 came back with every element and every extension, in the same order. The server adds `meta` |
+| Does it accept canonical URLs it cannot resolve? | Yes: the `url` of the resources, the `definitionCanonical` of an action and the profiles are stored as they are |
+| Is a resource found by its `url`? | Yes, also the `ActivityDefinition`s by `identifier` |
+| Is the `ConceptMap` kept and found? | By a server for R4 or R4B: yes, unchanged, and found by `url`, by `source-code` (the BPMN element type, for example `bpmn:UserTask`), `target-code` (the resource type), `source-system` and `target-system`; `ConceptMap/$translate` answers with the mapped types. The id of a BPMN element is in an extension and cannot be searched |
+| And by a server for R5? | **No.** The map has the form of R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)). The server for R5 answered with HTTP 201 and stored it without `targetVersion`, `equivalence` and `product`, which R5 does not have: the relationship and the element mappings were lost without a message. Load the `ConceptMap` only into a server for R4 or R4B |
+
+Three things to know before loading:
+
+- An id of the export is unique in one diagram, not on a server. Two diagrams
+  whose process has the same id (`Process_1`) both write
+  `PlanDefinition/Process-1`, and the second `PUT` replaces the first. Give the
+  processes ids of their own, or let the server assign ids (`POST`) and refer
+  to the resources by their canonical `url`.
+- The server did not validate what it stored. Whether it accepts a resource
+  says nothing about [validity](#xml-and-validation).
+- Other servers, and HAPI FHIR with validation of requests switched on, were
+  not tried.
+
+To repeat it, start a server that holds nothing of value and run the smoke test
+against it. **It writes to the server** and deletes nothing:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 -e hapi.fhir.fhir_version=R4 hapiproject/hapi:v8.12.0-2
+npm run fhir:server -- http://localhost:8080/fhir                 # one PUT per resource
+npm run fhir:server -- http://localhost:8080/fhir --transaction   # one transaction per Bundle
+npm run fhir:server -- http://localhost:8080/fhir path/to/export.xml
+```
+
+`tools/fhir-server-smoke.mjs` reads the FHIR version from the server and takes
+the golden files of that version (`R4B` or `R5` as `hapi.fhir.fhir_version` for
+the other two). It stores each resource, reads it back, compares every element
+and attribute with what was sent, and searches for it. It exits with 1 when a
+resource was refused, came back changed or was not found. It is not part of
+`npm run verify` and does not run in CI: it needs a running server.

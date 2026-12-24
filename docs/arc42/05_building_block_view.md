@@ -175,6 +175,7 @@ services of their own, so the diagram module keeps its two services.
 | `check-fhir-resource-names.mjs` | No FHIR resource type is named in the code or data of `extension/src` and `extension/lint`, except the few of ADR-0007; takes the names from the test fixtures |
 | `generate-fhir-fixtures.mjs` | The indexes of the three core packages for the offline tests; needs the registry. `--check` compares without writing |
 | `fhir-registry-smoke.mjs`, `validate-fhir-xml.mjs`, `validate-fhir-hl7.mjs` | Checks that need the network: the loader against the real registry (by hand), exported XML against the FHIR XML Schema and with the HL7 validator (in CI, with the schema and the validator from a cache) |
+| `fhir-server-smoke.mjs` | By hand, against a running FHIR server: stores the exported golden files, reads them back, compares them and searches for them ([export.md](../export.md#loading-an-export-into-a-fhir-server)) |
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
 | `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |
