@@ -125,27 +125,43 @@ jobs:
       # cache keeps the check independent of that server. An older cache is
       # restored as well: the tool downloads only what is missing in it.
       - name: Restore the FHIR XML schema
+        id: fhir-xsd
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
           key: fhir-xsd-${{ hashFiles('tools/validate-fhir-xml.mjs') }}
           restore-keys: fhir-xsd-
 
-      # Exit code 3 means that the schema is not in the cache and could not be
-      # downloaded: nothing was checked, for a reason outside the change. That
-      # is a warning. An invalid document (1) and a check that cannot run (2)
-      # fail the job.
+      # Exit code 3 means that a schema is not in the cache and could not be
+      # downloaded, and that every document of the other releases is valid:
+      # the documents of that release were not checked, for a reason outside
+      # the change. That is a warning. An invalid document (1), also next to a
+      # missing schema, and a check that cannot run (2) fail the job.
       - name: Validate FHIR XML against the FHIR XML schema
+        id: fhir-xml
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           status=0
           node tools/validate-fhir-xml.mjs || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "schemas=complete" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$status" -eq 3 ]; then
-            echo "::warning::The FHIR XML schema could not be downloaded from hl7.org, so the FHIR XML was not validated in this run."
+            echo "::warning::A FHIR XML schema could not be downloaded from hl7.org, so not all FHIR XML was validated in this run."
             exit 0
           fi
           exit "$status"
+
+      # Saved only after a run that had every schema and found nothing: a cache
+      # is never replaced under its key, so one without the schema of a release
+      # would make every later run depend on hl7.org for it.
+      - name: Save the FHIR XML schema
+        if: ${{ !cancelled() && steps.fhir-xml.outputs.schemas == 'complete' && steps.fhir-xsd.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
+          key: ${{ steps.fhir-xsd.outputs.cache-primary-key }}
 
       # Blocking gate: no high or critical advisory in any dependency of the
       # root lockfile, development dependencies included. The result depends

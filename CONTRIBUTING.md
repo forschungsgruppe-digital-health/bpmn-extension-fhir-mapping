@@ -275,10 +275,13 @@ request of its own, not by lowering the level.
 CI also runs `npm run check:fhir-xml` there. The FHIR XML schema is not part of
 the repository: the tool downloads it from hl7.org on first use, and the
 workflow keeps it in a cache, so a run normally needs no download. An invalid
-document fails the job. When the schema is not in the cache and cannot be
-downloaded, the tool exits with 3 and the job reports a warning instead of
-failing: nothing was checked then, for a reason outside the change. Look at the
-warnings of a run before a release.
+document fails the job. When the schema of a release is not in the cache and
+cannot be downloaded, the tool validates the documents of the other releases
+and, if they are valid, exits with 3; the job reports a warning instead of
+failing: the documents of that release were not checked, for a reason outside
+the change. An invalid document fails the job in that case as well. The cache
+is saved only after a run that had every schema. Look at the warnings of a run
+before a release.
 
 Every action is pinned to a full commit SHA, with the release it belongs to in a
 comment:

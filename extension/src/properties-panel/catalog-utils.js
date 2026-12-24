@@ -114,9 +114,13 @@ export function getEntryLabel(entry) {
  * valid and editable: the diagram is the record, the catalog only helps to
  * pick. The panel says so instead of dropping or changing it.
  *
- * Nothing is unresolved while packages are loading: the package may still
- * arrive. A mapping that names a package is judged by the name alone, as a
- * newer version of the package describes the same types.
+ * Nothing is unresolved while the load state is `loading`, that is while a
+ * package the catalog loads by itself is under way: the package may still
+ * arrive. A package that is loaded by name (`loadPackage()`) or that was not
+ * requested yet (`autoLoad: false`) is not part of that state; a mapping to it
+ * is unresolved until the package is there. A mapping that names a package is
+ * judged by the name alone, as a newer version of the package describes the
+ * same types.
  *
  * @param {{ packageName?: string, fhirVersion?: string }} mapping - Mapping of a BPMN element.
  * @param {ReadonlyArray<{ name: string, fhirVersion?: string }>} packages - The loaded packages

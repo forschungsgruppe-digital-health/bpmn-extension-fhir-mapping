@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG,
@@ -12,6 +13,7 @@ import {
   keepOfferedValues
 } from '../../src/properties-panel/catalog-utils.js';
 import { describeElement, splitCodedValue, toStatement } from '../../src/properties-panel/element-statement.js';
+import { createFhirCatalog } from '../../src/fhir/catalog.js';
 import { toFhirExtensionData } from '../../src/fhir/extensions.js';
 import { toFhirMappingData } from '../../src/fhir/mapping-data.js';
 import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
@@ -191,6 +193,31 @@ describe('what the loaded packages do not cover (FHIR-14)', () => {
     expect(getUnresolvedPart({ fhirVersion: '5.0.0' }, [ R4 ], { status: 'loading' })).toBeUndefined();
     expect(getUnresolvedPart({ packageName: 'example.other.ig' }, [ R4 ], { status: 'failed' })).toBe('package');
     expect(getUnresolvedPart({ fhirVersion: '5.0.0' }, [ R4, { name: 'example.silent', version: '1.0.0' } ])).toBeUndefined();
+  });
+
+  // "Loading" is what the catalog loads on its own. A package that is loaded by name, or one
+  // that was not requested yet, is not loaded, and the mark says so until it is there.
+  it('keeps the mark while a package is loaded by name and while nothing was requested', async () => {
+    const stop = new AbortController();
+    const catalog = createFhirCatalog({ autoLoad: false, fetch: () => new Promise(() => {}) });
+    const mark = mapping => getUnresolvedPart(mapping, catalog.listPackages(), catalog.getLoadState());
+    expect(catalog.getLoadState().status).toBe('idle');
+    expect(mark({ packageName: 'hl7.fhir.r4.core', fhirVersion: '4.0.1' })).toBe('package');
+
+    const loading = catalog.loadPackage('example.synthetic.ig@1.0.0', { signal: stop.signal });
+    expect(catalog.getLoadState().status).toBe('idle');
+    expect(mark({ packageName: 'example.synthetic.ig', fhirVersion: '4.0.1' })).toBe('package');
+    stop.abort();
+    await expect(loading).rejects.toThrow();
+  });
+
+  it('is described like that on the documentation site', () => {
+    const page = readFileSync(new URL('../../../docs-site/src/content/docs/properties-panel.md', import.meta.url), 'utf8')
+      .replace(/\s+/g, ' ');
+    expect(page).not.toContain('Nothing is marked while packages are still loading.');
+    expect(page).toContain('Nothing is marked while the packages that the catalog loads by itself are still loading');
+    expect(page).toContain('A package you load by name keeps the mark until it has arrived');
+    expect(page).toMatch(/`autoLoad: false`[^.]*marked until/);
   });
 });
 

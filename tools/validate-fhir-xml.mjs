@@ -20,10 +20,11 @@
  *   node tools/validate-fhir-xml.mjs [--release r4|r4b|r5] [--offline] [file.xml|file.bpmn ...]
  *
  * Without files, validates the golden files, `examples/export/*.xml` against
- * R4 and `examples/export/r5/*.xml` against R5, and against R4 the FHIR
- * resources published on the documentation site and the ConceptMaps in
- * `examples/valid/*.bpmn` and `demo/src/examples/*.bpmn`. With files, validates
- * them against `--release` (default r4).
+ * R4, `examples/export/r4b/*.xml` against R4B and `examples/export/r5/*.xml`
+ * against R5, and against R4 the FHIR resources published on the documentation
+ * site and the ConceptMaps in `examples/valid/*.bpmn` and
+ * `demo/src/examples/*.bpmn`. With files, validates them against `--release`
+ * (default r4).
  *
  * A stored ConceptMap has the form of R4 whatever FHIR version it points to
  * (ADR-0009). A BPMN file without one fails: it is an example of a mapping, so
@@ -36,9 +37,12 @@
  * Exit codes: 0 everything schema-valid; 1 at least one document invalid or a
  * BPMN file without ConceptMap; 2 the check could not run (xmllint or unzip
  * missing, no files, no cached schema with --offline, an archive that cannot
- * be unpacked); 3 the schema is not in the cache and could not be downloaded.
- * Nothing was checked then, for a reason outside the repository: CI reports 3
- * as a warning and fails on 1 and 2.
+ * be unpacked); 3 a schema is not in the cache and could not be downloaded, and
+ * every document that could be validated is schema-valid. The documents of
+ * that release were not checked then, for a reason outside the repository: CI
+ * reports 3 as a warning and fails on 1 and 2. An invalid document always
+ * gives 1: the documents of the releases whose schema is at hand are validated
+ * whether or not another schema is missing.
  *
  * Requires: xmllint (libxml2) and unzip on PATH; network access on first use.
  */
@@ -61,7 +65,7 @@ const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024;
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Exit code when the schema is not in the cache and could not be downloaded. */
+/** Exit code when a schema is not in the cache and could not be downloaded, and nothing else is wrong. */
 const NO_SCHEMA = 3;
 
 function abort(message, code = 2) {
@@ -89,6 +93,10 @@ function findSchema(directory) {
   return candidates.map(candidate => join(candidate, SCHEMA_FILE)).find(file => existsSync(file));
 }
 
+/**
+ * The schema file of a release, downloaded when it is not in the cache.
+ * Nothing when the download fails: the caller goes on with the other releases.
+ */
 async function ensureSchema(release, offline) {
   const releaseDir = join(cacheRoot(), release);
   const schemaDir = join(releaseDir, 'xsd');
@@ -109,10 +117,12 @@ async function ensureSchema(release, offline) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     bytes = Buffer.from(await response.arrayBuffer());
   } catch (error) {
-    abort(`download failed (${error.message}). Network access is needed on first use.`, NO_SCHEMA);
+    console.error(`validate-fhir-xml: download failed (${error.message}). Network access is needed on first use.`);
+    return undefined;
   }
   if (bytes.length > MAX_ARCHIVE_BYTES || bytes.subarray(0, 2).toString('latin1') !== 'PK') {
-    abort(`unexpected download (${bytes.length} bytes); not a zip archive of the expected size.`, NO_SCHEMA);
+    console.error(`validate-fhir-xml: unexpected download (${bytes.length} bytes); not a zip archive of the expected size.`);
+    return undefined;
   }
 
   mkdirSync(releaseDir, { recursive: true });
@@ -197,13 +207,20 @@ const jobs = files.length
         ...listFiles('demo/src/examples', '.bpmn')
       ]
     },
+    { release: 'r4b', files: listFiles('examples/export/r4b', '.xml') },
     { release: 'r5', files: listFiles('examples/export/r5', '.xml') }
   ];
 
 let failed = 0;
 let total = 0;
+/** The releases whose schema could not be downloaded. */
+const missing = [];
 for (const job of jobs) {
   const schema = await ensureSchema(job.release, offline);
+  if (!schema) {
+    missing.push(job.release.toUpperCase());
+    continue;
+  }
   console.log(`validate-fhir-xml: validating ${job.files.length} file(s) against FHIR ${job.release.toUpperCase()} ${SCHEMA_FILE}`);
   for (const file of job.files) {
     const documents = readDocuments(file);
@@ -226,8 +243,16 @@ for (const job of jobs) {
 }
 
 console.log();
+// An invalid document counts before a missing schema: exit code 3 is only a warning in CI.
+const notValidated = missing.length
+  ? `not validated: FHIR ${missing.join(', ')}, the schema is not in the cache and could not be downloaded.`
+  : '';
 if (failed) {
-  console.log(`validate-fhir-xml: ${failed} problem(s) in ${total} document(s).`);
+  console.log(`validate-fhir-xml: ${failed} problem(s) in ${total} document(s).${notValidated && ` Also ${notValidated}`}`);
   process.exit(1);
+}
+if (missing.length) {
+  console.error(`validate-fhir-xml: ${notValidated} ${total} other document(s) are schema-valid.`);
+  process.exit(NO_SCHEMA);
 }
 console.log(`validate-fhir-xml: OK — ${total} document(s) are schema-valid (structure only; not a full FHIR validation).`);
