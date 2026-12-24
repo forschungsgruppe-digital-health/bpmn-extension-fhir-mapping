@@ -7,6 +7,7 @@
  */
 
 import { FhirPackageError } from './FhirPackageError.js';
+import { createPacer } from './pace.js';
 
 const BLOCK = 512;
 const MAX_META_BYTES = 1024 * 1024;
@@ -272,6 +273,9 @@ export async function readTarArchive(source, options) {
   } = options;
   const { reader, state, release } = await openArchive(source, { maxBytes, signal });
   const bytes = new ByteReader(reader, state);
+  // An archive that is in memory is read without ever waiting; the thread is
+  // given back between two entries, so that reading it is not one long task.
+  const pace = createPacer();
   let files = 0;
   let unpackedBytes = 0;
   // Metadata entries count towards the size guard, not towards the result.
@@ -281,6 +285,8 @@ export async function readTarArchive(source, options) {
 
   try {
     for (;;) {
+      await pace();
+      if (state.error) throw state.error;
       const header = await bytes.read(BLOCK);
       if (!header) {
         if (files === 0) throw fail('format', 'The FHIR package archive is empty.');

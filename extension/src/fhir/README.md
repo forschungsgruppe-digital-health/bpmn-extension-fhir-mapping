@@ -353,6 +353,12 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
   Types, value sets and code systems have limits of their own, and so has the
   work value sets can cause by including each other (`structures.js`). What
   exceeds them is left out or counts as not enumerable.
+- **Responsiveness.** The scan runs on the thread that calls it, in a browser
+  the one that draws the editor. It gives the thread back between two files
+  once it has worked for 16 ms, also for an archive that is already in memory,
+  so that it is not one long task. One file is one step. The budget for the
+  scan and for the search, and how it is checked, is in the repository:
+  *Performance budget* in `docs/arc42/10_quality_requirements.md`.
 - **Trust.** Package content is data. Only JSON is parsed; nothing is executed,
   and tar entry names are never used as paths.
 

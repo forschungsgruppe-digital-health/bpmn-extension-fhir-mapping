@@ -1,0 +1,7 @@
+{
+  "longestTaskMs": 50,
+  "scanMs": 5000,
+  "firstSearchMs": 100,
+  "searchMs": 50,
+  "facetsMs": 100
+}
