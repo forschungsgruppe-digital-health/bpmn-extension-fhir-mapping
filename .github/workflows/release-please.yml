@@ -221,7 +221,7 @@ jobs:
 
   # Publishing is part of this workflow, because a tag pushed with GITHUB_TOKEN
   # starts no other one. It is off until the variable NPM_PUBLISH ("true" or
-  # "stage") or GITHUB_PACKAGES_PUBLISH ("true") is set: docs/publishing.md.
+  # "stage") or GH_PACKAGES_PUBLISH ("true") is set: docs/publishing.md.
   #
   # No job both runs code of the repository and can publish. `pack` packs each
   # package once and can only read. `attest` signs the tarballs. The two publish
@@ -229,7 +229,7 @@ jobs:
   # these tarballs to npm.
   pack:
     needs: [verify, release-please]
-    if: ${{ needs.release-please.outputs.release_created == 'true' && (vars.NPM_PUBLISH == 'true' || vars.NPM_PUBLISH == 'stage' || vars.GITHUB_PACKAGES_PUBLISH == 'true') }}
+    if: ${{ needs.release-please.outputs.release_created == 'true' && (vars.NPM_PUBLISH == 'true' || vars.NPM_PUBLISH == 'stage' || vars.GH_PACKAGES_PUBLISH == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -268,13 +268,19 @@ jobs:
       #
       # Writes one tarball per package and publish-plan.json, which says where
       # each package goes.
+      #
+      # Fails unless the tag of the release is v<version> or ends with
+      # -v<version> of the packages here. A re-run of an older run can tag a
+      # newer release: its packages would be the old ones, already published, so
+      # the run would end green with nothing new on a registry.
       - name: Check and pack the packages (npm run publish:check -- --pack)
         id: pack
         env:
           NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
-          GITHUB_PACKAGES_PUBLISH: ${{ vars.GITHUB_PACKAGES_PUBLISH }}
+          GH_PACKAGES_PUBLISH: ${{ vars.GH_PACKAGES_PUBLISH }}
           REPO_PRIVATE: ${{ github.event.repository.private }}
-        run: node tools/check-publish.mjs --pack "$RUNNER_TEMP/packages"
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: node tools/check-publish.mjs --pack "$RUNNER_TEMP/packages" --release-tag "$RELEASE_TAG"
 
       # Last, so that a re-run after a failure can upload under the same name.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -541,7 +547,7 @@ jobs:
   publish-github-packages:
     name: publish (GitHub Packages)
     needs: [release-please, pack, attest]
-    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' && needs.pack.result == 'success' && needs.attest.result != 'failure' && vars.GITHUB_PACKAGES_PUBLISH == 'true' }}
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' && needs.pack.result == 'success' && needs.attest.result != 'failure' && vars.GH_PACKAGES_PUBLISH == 'true' }}
     runs-on: ubuntu-latest
     environment: github-packages
     permissions:
@@ -641,7 +647,7 @@ jobs:
   # Without any opt-in, say why the release reached no registry.
   publish-disabled:
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' && vars.NPM_PUBLISH != 'true' && vars.NPM_PUBLISH != 'stage' && vars.GITHUB_PACKAGES_PUBLISH != 'true' }}
+    if: ${{ needs.release-please.outputs.release_created == 'true' && vars.NPM_PUBLISH != 'true' && vars.NPM_PUBLISH != 'stage' && vars.GH_PACKAGES_PUBLISH != 'true' }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -651,4 +657,4 @@ jobs:
         run: >-
           echo "::notice title=Not published::$TAG_NAME was released on
           GitHub only, because neither NPM_PUBLISH ('true' or 'stage') nor
-          GITHUB_PACKAGES_PUBLISH ('true') is set. See docs/publishing.md."
+          GH_PACKAGES_PUBLISH ('true') is set. See docs/publishing.md."

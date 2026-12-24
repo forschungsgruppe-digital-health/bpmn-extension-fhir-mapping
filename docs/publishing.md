@@ -11,13 +11,16 @@ Variables*) decide where a release goes:
 |----------|-------|-----------|
 | `NPM_PUBLISH` | `true` | goes to npmjs.com |
 | | `stage` | waits on npmjs.com until a person approves it with 2FA |
-| `GITHUB_PACKAGES_PUBLISH` | `true` | goes to GitHub Packages |
+| `GH_PACKAGES_PUBLISH` | `true` | goes to GitHub Packages |
 
 Unset or `false` means off; any other value fails the checks, and with both off
-a release exists on GitHub only. This repository is meant to use `stage` and
-`true`: a person looks at each version before it is public on npmjs.com, because
-a published version can never be replaced. Every release goes to both
-registries, a candidate and a stable version alike.
+a release exists on GitHub only. The second name starts with `GH_`, because
+GitHub refuses a variable or secret whose name starts with `GITHUB_`.
+
+This repository is meant to use `stage` and `true`: a person looks at each
+version before it is public on npmjs.com, because a published version can never
+be replaced. Every release goes to both registries, a candidate and a stable
+version alike.
 
 ## 1. Choose the names
 
@@ -116,7 +119,7 @@ because the tag and the release on GitHub exist already.
    without a secret. Add *Required reviewers*: this job does not wait for the
    approval on npmjs.com, so without a reviewer the version is on GitHub Packages
    before anybody has looked at it.
-3. Set `GITHUB_PACKAGES_PUBLISH` to `true` and merge the next release pull
+3. Set `GH_PACKAGES_PUBLISH` to `true` and merge the next release pull
    request.
 4. Open the new package on GitHub, then its *Package settings*:
    - It must be linked to this repository. If it is not, add the repository under

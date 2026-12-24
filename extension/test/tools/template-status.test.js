@@ -378,7 +378,7 @@ describe('the protection of a repository', () => {
     const staged = {
       ...good,
       'repos/o/r/actions/variables/NPM_PUBLISH': { name: 'NPM_PUBLISH', value: 'stage' },
-      'repos/o/r/actions/variables/GITHUB_PACKAGES_PUBLISH': { name: 'GITHUB_PACKAGES_PUBLISH', value: 'true' },
+      'repos/o/r/actions/variables/GH_PACKAGES_PUBLISH': { name: 'GH_PACKAGES_PUBLISH', value: 'true' },
       'repos/o/r/environments/npm': env(true),
       'repos/o/r/environments/npm/deployment-branch-policies': policies('main'),
       'repos/o/r/environments/github-packages': env(true, reviewer),
@@ -388,13 +388,13 @@ describe('the protection of a repository', () => {
       gaps: [], unknown: [],
       publishing: [
         '`NPM_PUBLISH` is `stage`: `.github/workflows/release-please.yml` stages a release on npmjs.com, where it waits until a person approves it',
-        '`GITHUB_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages'
+        '`GH_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages'
       ]
     });
     // Nothing is published: no environment is needed, and none is asked for.
     assert.deepEqual(settingGaps('o/r', api(good)).publishing, [
       '`NPM_PUBLISH` is not set: `.github/workflows/release-please.yml` does not publish to npmjs.com',
-      '`GITHUB_PACKAGES_PUBLISH` is not set: `.github/workflows/release-please.yml` does not publish to GitHub Packages'
+      '`GH_PACKAGES_PUBLISH` is not set: `.github/workflows/release-please.yml` does not publish to GitHub Packages'
     ]);
 
     const gaps = (change) => settingGaps('o/r', api({ ...staged, ...change })).gaps;
@@ -413,7 +413,7 @@ describe('the protection of a repository', () => {
       ['the environment `github-packages` has no required reviewer: a release goes to GitHub Packages without the approval of a person']);
     assert.deepEqual(gaps({ 'repos/o/r/actions/variables/NPM_PUBLISH': { value: 'yes' } }),
       ['the variable `NPM_PUBLISH` is `yes`, which fails the checks: set it to `false` or `true` or `stage`, or delete it']);
-    assert.deepEqual(gaps({ 'repos/o/r/actions/variables/GITHUB_PACKAGES_PUBLISH': { value: 'stage' } }).length, 1);
+    assert.deepEqual(gaps({ 'repos/o/r/actions/variables/GH_PACKAGES_PUBLISH': { value: 'stage' } }).length, 1);
     // An environment that is there is checked, also before its variable is set.
     assert.deepEqual(settingGaps('o/r', api({ ...good, 'repos/o/r/environments/npm': env(false) })).gaps, ['the environment `npm` can be used from every branch: allow only `main`']);
 
@@ -432,7 +432,7 @@ describe('the protection of a repository', () => {
     const { 'repos/o/r/actions/variables/NPM_PUBLISH': hidden, ...rest } = staged;
     const reader = settingGaps('o/r', api({ ...rest, 'repos/o/r': repo }));
     assert.ok(reader.unknown.includes('the variable `NPM_PUBLISH`'), reader.unknown.join('\n'));
-    assert.deepEqual(reader.publishing, ['`GITHUB_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages']);
+    assert.deepEqual(reader.publishing, ['`GH_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages']);
     assert.deepEqual(reader.gaps, []);
   });
 });

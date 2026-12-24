@@ -109,7 +109,7 @@ const stepMayFail = (step) => mayFail(step.split('\n'), indentOf(step) + 2);
 // only the two variables, a status function and the outcome of a step.
 function runsForEachVariable(condition) {
   const terms = condition.trim().replace(/^\$\{\{(.*)\}\}$/, '$1')
-    .replace(/vars\.NPM_PUBLISH\s*!=\s*''/g, 'N').replace(/vars\.GITHUB_PACKAGES_PUBLISH\s*!=\s*''/g, 'G')
+    .replace(/vars\.NPM_PUBLISH\s*!=\s*''/g, 'N').replace(/vars\.GH_PACKAGES_PUBLISH\s*!=\s*''/g, 'G')
     .replace(/!\s*cancelled\(\)|\b(?:always|success)\(\)|\bsteps\.[\w-]+\.outcome\s*==\s*'success'/g, 'true');
   if (!/^(?:true|[NG]|&&|\|\||[\s()])+$/.test(terms)) return false;
   try {
@@ -124,7 +124,7 @@ const quoted = (names) => names.map((name) => `\`${name}\``).join(', ');
 // What the publish check reads, as the step has to pass it.
 const PUBLISH_ENV = [
   'NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}',
-  'GITHUB_PACKAGES_PUBLISH: ${{ vars.GITHUB_PACKAGES_PUBLISH }}',
+  'GH_PACKAGES_PUBLISH: ${{ vars.GH_PACKAGES_PUBLISH }}',
   'REPO_PRIVATE: ${{ github.event.repository.private }}'
 ];
 
@@ -198,7 +198,7 @@ export function gateGaps(text) {
   else {
     const condition = /^\s*(?:-\s+)?if\s*:(.*)$/m.exec(check)?.[1] ?? '';
     if (!runsForEachVariable(condition)) {
-      gaps.push("the step with `npm run publish:check` must run whenever a publish variable is set: an `if:` with `vars.NPM_PUBLISH != '' || vars.GITHUB_PACKAGES_PUBLISH != ''` and no other condition than `!cancelled()` or the outcome of a step");
+      gaps.push("the step with `npm run publish:check` must run whenever a publish variable is set: an `if:` with `vars.NPM_PUBLISH != '' || vars.GH_PACKAGES_PUBLISH != ''` and no other condition than `!cancelled()` or the outcome of a step");
     }
     if (runOf(check) !== 'npm run publish:check') {
       gaps.push('the step with `npm run publish:check` must run only that, so that its exit code decides: `run: npm run publish:check`');
@@ -344,7 +344,7 @@ export function settingGaps(repository, api) {
   const npm = variable('NPM_PUBLISH', ['', 'false', 'true', 'stage'], {
     true: `\`${RELEASE}\` publishes a release to npmjs.com`, stage: `\`${RELEASE}\` stages a release on npmjs.com, where it waits until a person approves it`
   }, `\`${RELEASE}\` does not publish to npmjs.com`);
-  const packages = variable('GITHUB_PACKAGES_PUBLISH', ['', 'false', 'true'], { true: `\`${RELEASE}\` publishes a release to GitHub Packages` },
+  const packages = variable('GH_PACKAGES_PUBLISH', ['', 'false', 'true'], { true: `\`${RELEASE}\` publishes a release to GitHub Packages` },
     `\`${RELEASE}\` does not publish to GitHub Packages`);
   // `used`: the value of its variable; undefined if that is unknown.
   const environment = (name, used, reviewer) => {

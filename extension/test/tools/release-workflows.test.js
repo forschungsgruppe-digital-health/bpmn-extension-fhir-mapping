@@ -168,8 +168,8 @@ describe('validate.yml', () => {
     expect(job).toMatch(/^ {10}node-version: \$\{\{ matrix\.node-version \}\}$/m);
     // The publish check runs only once a variable turns a registry on, and gets both.
     const check = job.slice(job.indexOf('- name: Publish check'));
-    expect(check).toMatch(/^ {8}if: .*\(vars\.NPM_PUBLISH != '' \|\| vars\.GITHUB_PACKAGES_PUBLISH != ''\) \}\}$/m);
-    expect(check).toMatch(/^ {10}NPM_PUBLISH: \$\{\{ vars\.NPM_PUBLISH \}\}\n {10}GITHUB_PACKAGES_PUBLISH: \$\{\{ vars\.GITHUB_PACKAGES_PUBLISH \}\}$/m);
+    expect(check).toMatch(/^ {8}if: .*\(vars\.NPM_PUBLISH != '' \|\| vars\.GH_PACKAGES_PUBLISH != ''\) \}\}$/m);
+    expect(check).toMatch(/^ {10}NPM_PUBLISH: \$\{\{ vars\.NPM_PUBLISH \}\}\n {10}GH_PACKAGES_PUBLISH: \$\{\{ vars\.GH_PACKAGES_PUBLISH \}\}$/m);
   });
 });
 

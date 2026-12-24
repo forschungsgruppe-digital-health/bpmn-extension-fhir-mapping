@@ -2,7 +2,7 @@
 //
 // Publish check: can the next release reach the registries that are turned on, and
 // where does each package go? The gate runs it once NPM_PUBLISH or
-// GITHUB_PACKAGES_PUBLISH is set (tools/lib/publish.mjs says what their values
+// GH_PACKAGES_PUBLISH is set (tools/lib/publish.mjs says what their values
 // mean). It fails on
 //   - an unknown value of a setting;
 //   - a placeholder or text of the template, or a broken packaging rule
@@ -28,14 +28,17 @@
 // A private lint plugin is not published and not checked.
 //
 // With --pack, the release workflow also writes one tarball per package and
-// publish-plan.json. Both registries get exactly these files.
+// publish-plan.json. Both registries get exactly these files. It passes the tag
+// of the release with --release-tag: the check fails unless that tag is
+// v<version> or ends with -v<version>, so a run never packs another version
+// than the one that was tagged.
 //
 // Usage:
 //   node tools/check-publish.mjs [--npm true|stage|false] [--github-packages true|false]
 //                                [--repository <owner>/<repo>] [--private true|false]
-//                                [--pack <empty dir>] [--root <dir>]
+//                                [--pack <empty dir>] [--release-tag <tag>] [--root <dir>]
 // Each option overrides its environment variable: NPM_PUBLISH,
-// GITHUB_PACKAGES_PUBLISH, GITHUB_REPOSITORY, REPO_PRIVATE. GITHUB_SERVER_URL names
+// GH_PACKAGES_PUBLISH, GITHUB_REPOSITORY, REPO_PRIVATE. GITHUB_SERVER_URL names
 // the host. --root is the current directory by default. A check that needs a missing
 // value is skipped and named.
 // Exit 0 = can be published, or publishing is off; 1 = cannot; 2 = usage. With --pack
@@ -47,18 +50,18 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPluginWorkspaces } from './lib/lint-plugins.mjs';
 import { runNpm } from './lib/npm.mjs';
-import { publishPlan, readSettings, REGISTRIES } from './lib/publish.mjs';
+import { publishPlan, readSettings, REGISTRIES, tagFitsVersion } from './lib/publish.mjs';
 import { releasePackagePath } from './lib/versions.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node tools/check-publish.mjs [--npm true|stage|false] [--github-packages true|false] ' +
-  '[--repository <owner>/<repo>] [--private true|false] [--pack <empty dir>] [--root <dir>]';
+  '[--repository <owner>/<repo>] [--private true|false] [--pack <empty dir>] [--release-tag <tag>] [--root <dir>]';
 const PLAN_FILE = 'publish-plan.json';
 
 const options = {};
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  const m = /^--(npm|github-packages|repository|private|pack|root)(?:=(.*))?$/.exec(args[i]);
+  const m = /^--(npm|github-packages|repository|private|pack|release-tag|root)(?:=(.*))?$/.exec(args[i]);
   const value = m && (m[2] ?? args[++i]);
   if (!m || value === undefined || (value.trim() === '' && ['pack', 'root', 'repository'].includes(m[1]))) {
     console.error(`error: ${m ? `--${m[1]} needs a value` : `unexpected argument "${args[i]}"`}\n${USAGE}`);
@@ -84,7 +87,7 @@ const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 const settings = readSettings({
   npm: options.npm ?? process.env.NPM_PUBLISH,
-  githubPackages: options['github-packages'] ?? process.env.GITHUB_PACKAGES_PUBLISH
+  githubPackages: options['github-packages'] ?? process.env.GH_PACKAGES_PUBLISH
 });
 // A typo must not pass for "off": fix the variables before anything else.
 if (settings.errors.length) {
@@ -123,15 +126,28 @@ const plan = publishPlan({
 
 if (settings.npm === 'off' && !settings.githubPackages) {
   if (options.pack !== undefined) {
-    fail('--pack, but publishing is off (NPM_PUBLISH and GITHUB_PACKAGES_PUBLISH unset or "false"): nothing to pack');
+    fail('--pack, but publishing is off (NPM_PUBLISH and GH_PACKAGES_PUBLISH unset or "false"): nothing to pack');
     process.exit(1);
   }
-  console.log('OK   publish: publishing is off (NPM_PUBLISH and GITHUB_PACKAGES_PUBLISH unset or "false"), nothing to check');
+  console.log('OK   publish: publishing is off (NPM_PUBLISH and GH_PACKAGES_PUBLISH unset or "false"), nothing to check');
   process.exit(0);
 }
 
 let failed = plan.errors.length > 0;
 for (const message of plan.errors) fail(message);
+// The tag Release Please made must be the one of the version packed here. It is
+// another one when a re-run of an older run tagged a newer release.
+if (options['release-tag'] !== undefined) {
+  const tag = options['release-tag'].trim();
+  if (!tagFitsVersion(tag, pkg.version)) {
+    failed = true;
+    fail(tag === ''
+      ? `no release tag was given (--release-tag is empty), so nothing says that version ${pkg.version} was released`
+      : `the release has the tag ${tag}, but ${label(main.path)} has the version ${pkg.version}: the tag must be ` +
+        `v${pkg.version} or end with -v${pkg.version}. Nothing was packed or published. ` +
+        'See docs/releasing.md#when-a-release-run-fails.');
+  }
+}
 for (const message of plan.notices) notice(message);
 for (const { dir, manifest } of plugins.filter((p) => p.manifest.private)) {
   notice(`${label(dir)}: ${manifest.name} is private, so it is not published`);

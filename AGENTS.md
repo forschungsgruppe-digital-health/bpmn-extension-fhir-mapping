@@ -92,7 +92,7 @@ flag as well).
   Release Please owns them. If `npm run versions` fails, report which file
   differs. Never write `release-as` into `release-please-config.json`.
 - Never publish manually or outside `release-please.yml` without an explicit
-  request. Never set the variables `NPM_PUBLISH` or `GITHUB_PACKAGES_PUBLISH`,
+  request. Never set the variables `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`,
   add `NPM_TOKEN`, or create or change the environments `npm` and
   `github-packages` without one ([Publishing](docs/publishing.md)).
 

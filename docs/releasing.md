@@ -160,7 +160,8 @@ Three rules come first:
   a full re-run skips every publish job.
 - **Re-run only while no other `release-please` run is queued or running**, and
   no release pull request that was merged later still waits for its tag. A re-run
-  keeps its old commit and could tag that newer release.
+  keeps its old commit and could tag that newer release. `pack` then fails,
+  because the tag does not fit the version of its commit.
 - **Never delete the tag or the GitHub Release that Release Please made, and
   never publish by hand.**
 
@@ -170,7 +171,8 @@ Three rules come first:
 | `verify`, a real problem | Fix it in a pull request into `main`, from a branch of `main`: through `dev`, unreleased changes would come along. If the commit was a merged release pull request, the next green run tags that commit but packs the fixed one, with a warning. |
 | `verify`, versions differ | Correct the `extra-files` entry in `release-please-config.json`. Then set the file it missed to the version in `.release-please-manifest.json`: the only time you edit a version. For the XSD run `npm run xsd:gen`, for the lockfile `npm install`. |
 | `release-pr` | Nothing is lost. Fix the cause and re-run the failed job, or let the next push to `main` repeat it. |
-| `pack`, `attest`, a publish job | Fix the cause. With `stage`, first approve what was staged. Then re-run the failed jobs, within 30 days: they publish only what is missing. |
+| `pack`, with *the release has the tag …, but … has the version …* | A re-run of this older run tagged a newer release. Nothing was packed or published. Do not re-run this run; [hand the release on again](#a-release-that-was-not-published) in the run of the commit that the tag points at. |
+| `pack`, `attest`, a publish job, anything else | Fix the cause. With `stage`, first approve what was staged. Then re-run the failed jobs, within 30 days: they publish only what is missing. |
 | `release-please`, and this run created no GitHub Release | Fix the cause, then re-run the failed jobs. |
 | `release-please`, but this run created a GitHub Release | See the next section. |
 

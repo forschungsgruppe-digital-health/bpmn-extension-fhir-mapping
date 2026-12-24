@@ -4,7 +4,7 @@
 // (docs/publishing.md):
 //   - npmjs.com: NPM_PUBLISH is "true" (publish) or "stage" (stage the
 //     version; a maintainer approves it on npmjs.com with 2FA);
-//   - GitHub Packages: GITHUB_PACKAGES_PUBLISH is "true".
+//   - GitHub Packages: GH_PACKAGES_PUBLISH is "true".
 // Unset or "false" turns a registry off; any other value is an error, so a
 // typo cannot turn publishing off without a word. The values are compared as
 // they are, as the `if:` of the release workflow's jobs compare them: " true"
@@ -52,7 +52,7 @@ const TAG = /^[a-z][a-z-]*$/i;
 /**
  * The registries a release goes to, from the two repository variables.
  * @param {{ npm?: string, githubPackages?: string }} values the raw values
- *   of NPM_PUBLISH and GITHUB_PACKAGES_PUBLISH ('' or undefined when unset)
+ *   of NPM_PUBLISH and GH_PACKAGES_PUBLISH ('' or undefined when unset)
  * @returns {{ npm: 'off'|'publish'|'stage', githubPackages: boolean, errors: string[] }}
  */
 export function readSettings({ npm = '', githubPackages = '' } = {}) {
@@ -66,7 +66,7 @@ export function readSettings({ npm = '', githubPackages = '' } = {}) {
   }
   const ghMode = pick({ '': false, false: false, true: true }, g);
   if (ghMode === undefined) {
-    errors.push(`GITHUB_PACKAGES_PUBLISH is "${g}", but it must be "true" (publish to GitHub Packages), ` +
+    errors.push(`GH_PACKAGES_PUBLISH is "${g}", but it must be "true" (publish to GitHub Packages), ` +
       '"false" or unset (GitHub Packages off)');
   }
   return { npm: npmMode ?? 'off', githubPackages: ghMode ?? false, errors };
@@ -210,4 +210,17 @@ export function publishPlan({ packages, settings, repository, isPrivate = false,
     planned.push({ label, dir, name, version: manifest.version, registries });
   }
   return { errors, notices, tag, scope, packages: planned };
+}
+
+/**
+ * Whether a release tag is the one of a version: `v<version>`, or
+ * `<component>-v<version>` as Release Please writes it with a component.
+ *
+ * @param {string} tag
+ * @param {string} version
+ * @returns {boolean}
+ */
+export function tagFitsVersion(tag, version) {
+  if (typeof tag !== 'string' || typeof version !== 'string' || version === '') return false;
+  return tag === `v${version}` || tag.endsWith(`-v${version}`);
 }

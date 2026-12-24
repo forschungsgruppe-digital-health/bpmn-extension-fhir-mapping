@@ -30,7 +30,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 /** Runs a tool of tools/ with Node; the publish variables of a CI run do not reach it. */
 function tool(name, args, cwd = root) {
-  const { NPM_PUBLISH, GITHUB_PACKAGES_PUBLISH, REPO_PRIVATE, GITHUB_ACTIONS, GITHUB_OUTPUT, ...env } = process.env;
+  const { NPM_PUBLISH, GH_PACKAGES_PUBLISH, REPO_PRIVATE, GITHUB_ACTIONS, GITHUB_OUTPUT, ...env } = process.env;
   const result = spawnSync(process.execPath, [join(root, 'tools', name), ...args], { cwd, env, encoding: 'utf8' });
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
 }

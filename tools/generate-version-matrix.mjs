@@ -31,7 +31,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = join(repoRoot, 'docs-site/src/content/docs/version-matrix.md');
 const releasesPath = join(repoRoot, 'docs-site/published-versions.json');
 const NPM = 'npmjs.com';
-const GITHUB_PACKAGES = 'GitHub Packages';
+const GH_PACKAGES = 'GitHub Packages';
 const tagPrefix = 'fhir-mapping-v';
 const descriptorPath = 'extension/src/moddle/fhir-mapping.json';
 const WORKING_TREE = 'working tree';
@@ -109,7 +109,7 @@ function escapeCell(value) {
 export function publishedVersions({ npm = [], github = [] }) {
   const isRelease = version => /^\d+\.\d+\.\d+(?:-rc(?:[.-]?\d+(?:[.-][0-9A-Za-z-]+)*)?)?$/i.test(version);
   const found = {};
-  for (const [ registry, names ] of [ [ NPM, npm ], [ GITHUB_PACKAGES, github ] ]) {
+  for (const [ registry, names ] of [ [ NPM, npm ], [ GH_PACKAGES, github ] ]) {
     for (const name of names) {
       if (isRelease(name) && !found[name]?.includes(registry)) (found[name] ??= []).push(registry);
     }

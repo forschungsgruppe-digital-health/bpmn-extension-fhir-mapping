@@ -6,15 +6,15 @@
 //   - work out which jobs run after a success or a failure, from `needs` and `if`;
 //   - check the rights of each job, and that no job that can publish runs code of
 //     the repository;
-//   - run the scripts of `pending`, `recover`, `attest` and the publish jobs as the
-//     runner would, with stand-ins for gh and npm.
+//   - run the scripts of `pending`, `recover`, `pack`, `attest` and the publish
+//     jobs as the runner would, with stand-ins for gh and npm.
 //
 // Run: npm run test:tools
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../lib/config.mjs';
@@ -244,7 +244,7 @@ test('a release reaches pack and the publish jobs, whatever happens to the relea
   const created = { release_created: 'true', tag_name: 'bpmn-js-acme-v1.2.3', sha: 'the-sha' };
   const ran = (done) => Object.keys(done).filter((name) => done[name] !== 'skipped').sort();
   const npm = { NPM_PUBLISH: 'true' };
-  const both = { NPM_PUBLISH: 'stage', GITHUB_PACKAGES_PUBLISH: 'true' };
+  const both = { NPM_PUBLISH: 'stage', GH_PACKAGES_PUBLISH: 'true' };
 
   // The release PR fails after the release was created: publishing goes on.
   let done = runJobs({ outputs: created, vars: both, results: { 'release-pr': 'failure' } });
@@ -256,7 +256,7 @@ test('a release reaches pack and the publish jobs, whatever happens to the relea
   done = runJobs({ outputs: created, results: { 'release-pr': 'failure' } });
   assert.deepEqual(ran(done), ['publish-disabled', 'release-please', 'release-pr', 'verify']);
   // A private repository: no attestation, GitHub Packages still goes.
-  done = runJobs({ outputs: created, vars: { GITHUB_PACKAGES_PUBLISH: 'true' }, isPrivate: true });
+  done = runJobs({ outputs: created, vars: { GH_PACKAGES_PUBLISH: 'true' }, isPrivate: true });
   assert.deepEqual(ran(done), ['pack', 'publish-github-packages', 'release-please', 'release-pr', 'verify']);
 
   // No release in this run: only the release PR.
@@ -958,13 +958,15 @@ test('attest signs only the tarballs pack wrote', () => {
 test('pack runs the publish check, passes its outputs on and holds no write scope', () => {
   const job = release.pack;
   assert.deepEqual(job.permissions, { contents: 'read' });
-  const step = steps(job).find((s) => /^ {8}run: node tools\/check-publish\.mjs --pack "\$RUNNER_TEMP\/packages"$/m.test(s));
-  assert.ok(step, 'pack does not run node tools/check-publish.mjs --pack "$RUNNER_TEMP/packages"');
+  const command = 'node tools/check-publish.mjs --pack "$RUNNER_TEMP/packages" --release-tag "$RELEASE_TAG"';
+  const step = steps(job).find((s) => s.split('\n').includes(`        run: ${command}`));
+  assert.ok(step, `pack does not run ${command}`);
   assert.match(step, /^ {8}id: pack$/m);
   assert.deepEqual(stepEnv(step, (expr) => `<${expr}>`), {
     NPM_PUBLISH: '<vars.NPM_PUBLISH>',
-    GITHUB_PACKAGES_PUBLISH: '<vars.GITHUB_PACKAGES_PUBLISH>',
-    REPO_PRIVATE: '<github.event.repository.private>'
+    GH_PACKAGES_PUBLISH: '<vars.GH_PACKAGES_PUBLISH>',
+    REPO_PRIVATE: '<github.event.repository.private>',
+    RELEASE_TAG: '<needs.release-please.outputs.tag_name>'
   });
   assert.match(job.text, /^ {4}outputs:\n {6}plan-sha256: \$\{\{ steps\.pack\.outputs\.plan-sha256 \}\}$/m);
   assert.ok(
@@ -973,6 +975,87 @@ test('pack runs the publish check, passes its outputs on and holds no write scop
   );
   assert.doesNotMatch(job.text, /\bnpm (ci|clean-install|ic|i|install|add)\b/, 'pack installs dependencies');
   assert.match(job.text, /package-manager-cache: false/, 'pack restores an npm cache');
+});
+
+// A re-run of an older run can tag a newer release (docs/releasing.md): the
+// tag then names another version than the files of this commit. The step is
+// run as the runner would, in a copy of the package files that can be published.
+test('pack fails unless the tag of the release is the one of the version it packs', () => {
+  const step = steps(release.pack).find((s) => /^ {8}id: pack$/m.test(s));
+  const command = /^ {8}run: (.+)$/m.exec(step)?.[1];
+  assert.ok(command, 'the step pack has no one-line run:');
+  // The tag comes from release-please and reaches the script through env only.
+  assert.doesNotMatch(command, /\$\{\{/, 'an expression in the script of pack');
+  assert.doesNotMatch(steps(release.pack).filter((s) => /^ {8}id: pack$/m.test(s)).join('\n'), /continue-on-error/);
+  assert.doesNotMatch(release.pack.text, /^ {4}continue-on-error/m);
+  // Nothing may publish what pack refused.
+  for (const name of PUBLISHERS) assert.match(release[name].if, /needs\.pack\.result == 'success'/);
+
+  const dir = mkdtempSync(join(tmpdir(), 'release-pack-'));
+  try {
+    const repo = join(dir, 'repo');
+    const skip = (src) => /(^|[\\/])(node_modules|test)$/.test(src);
+    mkdirSync(repo);
+    for (const file of ['package.json', 'LICENSE', 'release-please-config.json']) cpSync(join(ROOT, file), join(repo, file));
+    for (const part of ['extension', 'tools']) cpSync(join(ROOT, part), join(repo, part), { recursive: true, filter: (src) => !skip(src) });
+    mkdirSync(join(repo, 'demo'));
+    cpSync(join(ROOT, 'demo', 'package.json'), join(repo, 'demo', 'package.json'));
+    // Changed here: the template reads the root package.json, which it releases.
+    // This repository releases the package in extension/, from its own GitHub
+    // repository, so the test takes both from release-please-config.json and
+    // from the package.
+    const [packagePath] = Object.keys(JSON.parse(readFileSync(join(repo, 'release-please-config.json'), 'utf8')).packages);
+    const manifest = packagePath === '.' ? 'package.json' : `${packagePath}/package.json`;
+    const pkg = JSON.parse(readFileSync(join(repo, manifest), 'utf8'));
+    const { version } = pkg;
+    const repository = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(pkg.repository?.url ?? '')?.[1] ?? 'acme-org/bpmn-js-acme';
+    const [major, minor, patch] = version.split('-')[0].split('.').map(Number);
+    const newer = `${major}.${minor + 1}.0`;
+    let count = 0;
+    const run = (tag, vars = { NPM_PUBLISH: 'true' }) => {
+      const out = join(dir, `temp-${++count}`);
+      mkdirSync(out);
+      const values = { 'needs.release-please.outputs.tag_name': tag, 'github.event.repository.private': 'false' };
+      const r = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', command], {
+        cwd: repo,
+        env: {
+          PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: out, GITHUB_OUTPUT: join(out, 'output'),
+          GITHUB_REPOSITORY: repository,
+          ...stepEnv(step, (expr) => values[expr] ?? vars[expr.replace(/^vars\./, '')] ?? '')
+        },
+        encoding: 'utf8'
+      });
+      return { code: r.status, out: `${r.stdout}${r.stderr}`, packed: existsSync(join(out, 'packages')) };
+    };
+    const refusal = (tag) => `FAIL publish: the release has the tag ${tag}, but ${manifest} has the version ${version}`;
+
+    // The tag of a newer release, with and without a component; the version
+    // before; a prefix of the version; no tag at all.
+    for (const tag of [`v${newer}`, `bpmn-js-acme-v${newer}`, `v${major}.${minor}.${patch}0`, version]) {
+      const r = run(tag);
+      assert.equal(r.code, 1, `${tag}: ${r.out}`);
+      assert.ok(r.out.includes(refusal(tag)), `${tag}: ${r.out}`);
+      assert.equal(r.packed, false, `${tag}: pack wrote files`);
+    }
+    const none = run('');
+    assert.equal(none.code, 1, none.out);
+    assert.match(none.out, /^FAIL publish: no release tag was given/m);
+    assert.equal(none.packed, false);
+    const ghOnly = run(`v${newer}`, { GH_PACKAGES_PUBLISH: 'true' });
+    assert.equal(ghOnly.code, 1, ghOnly.out);
+    assert.ok(ghOnly.out.includes(refusal(`v${newer}`)), ghOnly.out);
+
+    // The tag of this version is not refused. (In the template the placeholders
+    // still stop the publish check; a repository with names of its own packs.)
+    for (const tag of [`v${version}`, `bpmn-js-acme-v${version}`]) {
+      const r = run(tag);
+      assert.doesNotMatch(r.out, /the release has the tag|no release tag was given/, `${tag}: ${r.out}`);
+      assert.match(r.out, /^(OK {3}publish: wrote \d+ tarball|FAIL publish: `check-package-conventions\.mjs --publish` failed)/m, `${tag}: ${r.out}`);
+      assert.equal(r.packed, r.code === 0, `${tag}: ${r.out}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('every checkout leaves no token on disk', () => {
@@ -996,7 +1079,7 @@ test('only the npmjs.com job runs in the environment npm', () => {
 
 test('each publish job is gated on a created release and on the values the publish check accepts', () => {
   const created = "needs.release-please.outputs.release_created == 'true'";
-  const ghOn = "vars.GITHUB_PACKAGES_PUBLISH == 'true'";
+  const ghOn = "vars.GH_PACKAGES_PUBLISH == 'true'";
   // The publish jobs wait for attest, which a private repository skips.
   const afterAttest = `!cancelled() && ${created} && needs.pack.result == 'success' && needs.attest.result != 'failure'`;
   assert.equal(release.pack.if,
@@ -1005,7 +1088,7 @@ test('each publish job is gated on a created release and on the values the publi
     `\${{ ${afterAttest} && (vars.NPM_PUBLISH == 'true' || vars.NPM_PUBLISH == 'stage') }}`);
   assert.equal(release['publish-github-packages'].if, `\${{ ${afterAttest} && ${ghOn} }}`);
   assert.equal(release['publish-disabled'].if,
-    `\${{ ${created} && vars.NPM_PUBLISH != 'true' && vars.NPM_PUBLISH != 'stage' && vars.GITHUB_PACKAGES_PUBLISH != 'true' }}`);
+    `\${{ ${created} && vars.NPM_PUBLISH != 'true' && vars.NPM_PUBLISH != 'stage' && vars.GH_PACKAGES_PUBLISH != 'true' }}`);
   for (const name of ['attest', ...PUBLISHERS]) {
     assert.match(release[name].code.find((l) => /^ {4}needs:/.test(l)) ?? '', /\bpack\b/, `${name} does not need pack`);
   }

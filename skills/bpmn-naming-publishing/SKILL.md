@@ -31,7 +31,7 @@ passes them; locally it reports that publishing is off.
   keeps all nine places is checked by
   `extension/test/tools/release-setup.test.js`.
 - **`publish:check`:** everything in the repository that would stop a release:
-  an unknown value of `NPM_PUBLISH` or `GITHUB_PACKAGES_PUBLISH`, a version
+  an unknown value of `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`, a version
   without a usable dist-tag, a `repository.url` other than this repository, a
   name outside the owner's scope, `"private": true`, a lifecycle script npm
   would run when packing, and any `publishConfig` other than

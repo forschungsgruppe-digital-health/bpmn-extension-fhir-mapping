@@ -62,10 +62,10 @@ jobs:
         run: npm ci
       - run: npm test
       - name: Publish check
-        if: \${{ !cancelled() && (vars.NPM_PUBLISH != '' || vars.GITHUB_PACKAGES_PUBLISH != '') }}
+        if: \${{ !cancelled() && (vars.NPM_PUBLISH != '' || vars.GH_PACKAGES_PUBLISH != '') }}
         env:
           NPM_PUBLISH: \${{ vars.NPM_PUBLISH }}
-          GITHUB_PACKAGES_PUBLISH: \${{ vars.GITHUB_PACKAGES_PUBLISH }}
+          GH_PACKAGES_PUBLISH: \${{ vars.GH_PACKAGES_PUBLISH }}
           REPO_PRIVATE: \${{ github.event.repository.private }}
         run: npm run publish:check
 
@@ -109,8 +109,8 @@ test('a gate with jobs of its own keeps the contract', () => {
   // release run, and steps that may fail where nothing relies on them.
   const written = gate((text) => text
     .replace('        run: npm run publish:check', '        continue-on-error: false\n        run: |\n          npm run publish:check')
-    .replace("if: ${{ !cancelled() && (vars.NPM_PUBLISH != '' || vars.GITHUB_PACKAGES_PUBLISH != '') }}",
-      "if: ${{ always() && steps.install.outcome == 'success' && (vars.GITHUB_PACKAGES_PUBLISH != '' || vars.NPM_PUBLISH != '') }}")
+    .replace("if: ${{ !cancelled() && (vars.NPM_PUBLISH != '' || vars.GH_PACKAGES_PUBLISH != '') }}",
+      "if: ${{ always() && steps.install.outcome == 'success' && (vars.GH_PACKAGES_PUBLISH != '' || vars.NPM_PUBLISH != '') }}")
     .replace('      - run: npm test\n', '      - run: npm test\n      - run: npx codecov\n        continue-on-error: true\n'));
   assert.notEqual(written, gate());
   assert.deepEqual(gateGaps(written), []);
@@ -135,7 +135,7 @@ test('each part of the contract that is missing is named', () => {
     ],
     'no publish check': [(t) => t.replace('npm run publish:check', 'npm run lint'), /no gate job runs `npm run publish:check`/],
     'a publish check only for npm': [
-      (t) => t.replace(" || vars.GITHUB_PACKAGES_PUBLISH != ''", ''), /must run whenever a publish variable is set/
+      (t) => t.replace(" || vars.GH_PACKAGES_PUBLISH != ''", ''), /must run whenever a publish variable is set/
     ],
     'a publish check without the variables': [
       (t) => t.replace('          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}\n', ''), /does not pass `NPM_PUBLISH: \$\{\{ vars\.NPM_PUBLISH \}\}` in its `env:`/
