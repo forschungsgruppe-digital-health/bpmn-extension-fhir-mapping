@@ -111,6 +111,11 @@ A page on `http://localhost` in Chromium 156 loaded packages with the loader of 
 - With the content security policy `connect-src 'self' https://packages2.fhir.org` the listing works and the tarball is
   blocked at the redirect. A policy has to name `https://packages-cdn.fhir.org` as well.
 
+The check has been automated since: `npm run fhir:smoke:browser` (`extension/test/network/`) loads a package, its version
+listing and an unknown package from `packages2.fhir.org` and `packages.fhir.org` in a real browser, and the workflow
+`registry-smoke.yml` runs it every week. Against a local server that passes the public registry on without
+`Access-Control-Allow-Origin` it fails, with that header it passes.
+
 ### Tarball sizes (observed)
 
 | Package | packages.fhir.org / Simplifier | packages2 / CDN | Uncompressed | Files |

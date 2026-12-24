@@ -96,6 +96,8 @@ createDefaultFhirMappingModule({ registry: 'https://fhir-packages.example.org' }
 
 Everything the extension loads then comes from this server, including the packages a user
 loads by name. A mirror that redirects sends the browser to the host it redirects to.
+[Registry mirrors](/fhir-packages/#registry-mirrors) says what such a server has to answer,
+which headers it needs and how to test it.
 
 ## Content security policy
 

@@ -58,6 +58,7 @@ npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descri
 npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of validate, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
+npm run fhir:smoke:browser  # extension/test/network/: load packages from the real registries in a browser, which applies CORS (not part of validate; FHIR_REGISTRY=<url> tests a registry of your own)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```

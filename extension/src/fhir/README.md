@@ -311,7 +311,11 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 - **In a browser.** The public registries send CORS headers that allow a browser
   `fetch` as long as the request has no custom headers, which is why the loader
   sends none. Checked in a browser (Chromium 156) on 2026-12-22 for both
-  registries, including the redirect. An application with a content security
+  registries, including the redirect; `npm run fhir:smoke:browser` in the
+  repository repeats the check in a real browser, every week in CI and for a
+  mirror of your own with `FHIR_REGISTRY=<url>`. A mirror on another origin has
+  to send `Access-Control-Allow-Origin` on every answer, on a `404` too; the
+  page *FHIR packages* of the documentation site lists what it has to serve. An application with a content security
   policy needs both hosts:
   `connect-src https://packages2.fhir.org https://packages-cdn.fhir.org`.
 - **Versions.** An exact version needs one request. `latest` (or no version)
