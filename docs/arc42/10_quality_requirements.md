@@ -40,6 +40,7 @@ The requirement ids refer to
 | Correctness | The HL7 validator reports no error for an exported document | EXP-13 | checked for the golden files by `npm run check:fhir-hl7`, without a terminology server, outside `verify`; CI runs it |
 | Reproducibility | The same model exported twice yields identical bytes | EXP-03 | checked by tests (golden files) |
 | Transparency | A model with a loop is exported; the result names the loop as not represented | EXP-06 | checked by tests |
+| Accessibility | A modeller who uses only the keyboard adds, edits and removes a mapping; all text of the group is readable at a contrast of 4.5:1 and the focus is always visible | NFR-04 | checked by tests in a real browser (`extension/test/browser/accessibility.browser.test.js`), with the default theme of the host |
 | Performance | A large package is loaded while the modeller works, and the catalog is searched while typing; the editor does not stall and the search answers without a noticeable pause | NFR-03 | checked by tests against the [performance budget](#performance-budget), in Node.js and in a real browser |
 | Maintainability | A property is added to the `fm:` descriptor; the build fails until the XSD and the namespace page are regenerated | MOD-04 | checked by drift guards |
 

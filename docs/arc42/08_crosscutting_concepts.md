@@ -182,7 +182,12 @@ a text of the sources has no German translation. Content of FHIR packages,
 generated BPMN comments and the reason within an error message are not
 translated. The panel group, the toggles and the search are operable by keyboard
 and carry accessible names; the badge has a title and is not the only carrier
-of information (NFR-04). Contrast has not been measured.
+of information (NFR-04). Text has a contrast of at least 4.5:1 with the default
+theme of the host, in every state and under the pointer, the focus is visible,
+and the group keeps working with forced colours. A test in a real browser
+measures this (`extension/test/browser/accessibility.browser.test.js`); the
+page *Properties panel* of the documentation site has the review and its
+limits.
 
 ## Generated documentation and drift guards
 

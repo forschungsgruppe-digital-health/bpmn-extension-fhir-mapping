@@ -182,9 +182,43 @@ The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(quer
 | `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them |
 | `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
 
+## Accessibility
+
+The group, its switches and the badge were reviewed against WCAG 2.2, level AA, on
+2026-12-24, with the default theme of `@bpmn-io/properties-panel`. A test in a real browser
+(`extension/test/browser/accessibility.browser.test.js`, part of `npm run test:panel`) keeps
+what the review found.
+
+| What | Result |
+| --- | --- |
+| Keyboard (2.1.1, 2.4.3) | Every control is reached with **Tab**. A mapping is added, edited and removed with the keyboard alone: **Enter** or **Space** on a button, the arrow keys and **Enter** in the result list, **Escape** to close the search. The focus stays in the group afterwards |
+| Focus (2.4.7, 1.4.11) | Buttons and chips show a ring of 2 px in the focus colour of the host, 4.7:1 against the background. The result the arrow keys are on has a bar at its left edge, 4.2:1, besides its tint. Fields and switches have the focus style of the host |
+| Names and roles (1.3.1, 4.1.2) | Every control has an accessible name. The search is a combobox with a listbox. A chip states whether it is pressed (`aria-pressed`). The two switches are labelled checkboxes |
+| Status messages (4.1.3) | The load state, the result of loading a package and the number of results are announced politely (`role="status"`); a package that failed and an error are alerts |
+| Text contrast (1.4.3) | At least 4.5:1 for all text, in every state and under the pointer: 15.5:1 for text, 7.5:1 for secondary text, 5.3:1 for warnings, 4.7:1 for the accent colour of the host |
+| Not by colour alone (1.4.1) | A mapping whose package is not loaded says so in words, a failed package says **failed**, a pressed chip is also bold |
+| Target size (2.5.8) | Every button and chip is at least 24 × 24 px |
+| Forced colours | With a contrast theme of the operating system, a pressed chip has the system's selection colours and the active result a frame, because the browser removes tints and shadows |
+| Badge | It has the role `img` and a name that says how many mappings the element has; dark text on its own white disc (15.9:1) with a dark outline (12.6:1), whatever it lies on. The group and the generated comments say the same in words |
+
+The review changed three things: text in the accent colour on the tinted surface of a hovered
+button or of the active result was at 4.2:1 and now has the text colour; a pressed chip under
+the pointer was faded to 3.1:1 and is underlined instead; the styles for forced colours are new.
+
+Limits:
+
+- The group takes its colours from the custom properties of the host. With another theme the
+  numbers differ; the accent colour of the default theme is at 4.7:1 on the plain background,
+  close to the limit.
+- The border of fields, buttons and unpressed chips is the border colour of the host, 1.9:1.
+  The controls are recognisable by their text; the host's own fields have the same border.
+- The warning colour is fixed and made for a light background.
+- A screen reader was not part of the review.
+
 ## Properties the panel keeps
 
-- Every control is reachable and operable with the keyboard and has an accessible name.
+- Every control is reachable and operable with the keyboard and has an accessible name; see
+  [Accessibility](#accessibility).
 - Text that comes from a FHIR package (names, titles, descriptions, URLs) is rendered as
   text, never as HTML, and URLs are not turned into links.
 - All texts go through the bpmn-js `translate` service, so a host can localise them. The
