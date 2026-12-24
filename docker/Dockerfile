@@ -23,7 +23,8 @@
 # in docs-site/astro.config.mjs.
 ARG SITE_BASE=/bpmn-extension-fhir-mapping
 
-# Node.js 22: the major version of `engines.node` and of the Pages workflows.
+# Node.js 22: the oldest major of `engines.node`. The Pages workflows build with
+# the one in `.nvmrc`.
 FROM node:22-bookworm-slim AS build
 ARG SITE_BASE
 

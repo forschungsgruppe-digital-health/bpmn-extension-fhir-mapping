@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       build_ref:
-        description: 'Branch or commit to build as the release site (empty uses the workflow branch)'
+        description: 'Branch or commit to build as the release site, not older than the commit that added .nvmrc (empty uses the workflow branch)'
         required: false
         default: ''
 
@@ -51,7 +51,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
@@ -101,7 +101,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       # Installs dependencies, runs the documentation type gate and the API

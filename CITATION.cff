@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: If you use this software, please cite it using the metadata from this file.
 title: bpmn-extension-fhir-mapping
 abstract: >-
-  Extension for bpmn.io to annotate BPMN process models with HL7 FHIR
-  resources and profiles as mapping targets.
+  Extension for bpmn.io to annotate BPMN process models with HL7 FHIR resources
+  and profiles as mapping targets.
 type: software
 authors:
   - family-names: Susky
@@ -15,8 +15,7 @@ authors:
     affiliation: Technische Universität Dresden, Forschungsgruppe Digital Health
     website: https://github.com/JostHickmann
 license: MIT
-repository-code: >-
-  https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
+repository-code: https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
 url: https://tu-dresden.de/bu/wirtschaft/winf/digital-health
 version: 0.1.0
 keywords:

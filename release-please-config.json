@@ -1,53 +1,33 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "pull-request-title-pattern": "chore${scope}: release${component} ${version}",
+  "release-type": "node",
   "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": false,
+  "initial-version": "0.1.0",
+  "include-v-in-tag": true,
+  "include-component-in-tag": true,
+  "prerelease": true,
+  "pull-request-title-pattern": "chore${scope}: release${component} ${version}",
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Bug Fixes" },
+    { "type": "perf", "section": "Performance" },
+    { "type": "docs", "section": "Documentation", "hidden": true },
+    { "type": "refactor", "section": "Refactoring", "hidden": true },
+    { "type": "chore", "section": "Miscellaneous", "hidden": true }
+  ],
   "packages": {
     "extension": {
       "component": "fhir-mapping",
-      "release-type": "node",
       "extra-files": [
-        {
-          "type": "json",
-          "path": "lint/bpmnlint-plugin-fhir-mapping/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "src/moddle/fhir-mapping.json",
-          "jsonpath": "$.version"
-        },
+        { "type": "json", "path": "lint/bpmnlint-plugin-fhir-mapping/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "/package-lock.json", "jsonpath": "$.packages['extension'].version" },
+        { "type": "json", "path": "/package-lock.json", "jsonpath": "$.packages['extension/lint/bpmnlint-plugin-fhir-mapping'].version" },
+        { "type": "json", "path": "src/moddle/fhir-mapping.json", "jsonpath": "$.version" },
         "/schema/fhir-mapping.xsd",
-        {
-          "type": "yaml",
-          "path": "/CITATION.cff",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "/codemeta.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "/package-lock.json",
-          "jsonpath": "$.packages['extension'].version"
-        },
-        {
-          "type": "json",
-          "path": "/package-lock.json",
-          "jsonpath": "$.packages['extension/lint/bpmnlint-plugin-fhir-mapping'].version"
-        }
+        { "type": "yaml", "path": "/CITATION.cff", "jsonpath": "$.version" },
+        { "type": "json", "path": "/codemeta.json", "jsonpath": "$.version" }
       ]
     }
-  },
-  "plugins": [
-    {
-      "type": "node-workspace",
-      "updatePeerDependencies": true,
-      "merge": false
-    }
-  ],
-  "include-component-in-tag": true,
-  "separate-pull-requests": true
+  }
 }

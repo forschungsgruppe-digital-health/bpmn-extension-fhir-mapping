@@ -294,6 +294,33 @@ describe('the protection of a repository', () => {
     assert.match(gaps[3], /b\.yml`: no top-level/);
   });
 
+  test('names a second workflow that publishes, and what the release workflow would miss after the tag', () => {
+    const release = lines(
+      'permissions:', '  contents: read', 'jobs:', '  pack:', '    steps:', `      - uses: actions/setup-node@${sha} # v7`, '        with:',
+      '          node-version-file: .nvmrc', '      - run: node tools/check-publish.mjs --pack out', '      # - run: node tools/old.mjs',
+      '  publish-npm:', '    steps:', '      - run: npm publish out.tgz'
+    );
+    const own = lines('on:', '  release:', '    types: [published]', 'permissions:', '  contents: read', 'jobs:', '  publish:', '    steps:', '      - run: npm publish --registry=https://npm.pkg.github.com');
+    const complete = {
+      'SECURITY.md': '', 'package-lock.json': '', '.github/dependabot.yml': lines('updates:', '  - package-ecosystem: npm', '  - package-ecosystem: github-actions'),
+      '.github/workflows/release-please.yml': release, '.nvmrc': '24', 'tools/check-publish.mjs': '',
+      'package.json': json({ scripts: { 'publish:check': 'node tools/check-publish.mjs' } })
+    };
+    assert.deepEqual(fileGaps(tree(complete)), []);
+    // Nothing asks for these files where the release workflow is another one.
+    assert.deepEqual(fileGaps(tree({ ...complete, '.github/workflows/release-please.yml': lines('permissions: {}', 'jobs:', '  release:', '    steps: []'), '.nvmrc': undefined, 'tools/check-publish.mjs': undefined })).length, 0);
+    const { '.nvmrc': _, 'tools/check-publish.mjs': __, ...bare } = complete;
+    const gaps = fileGaps(tree({
+      ...bare, 'package.json': json({ scripts: {} }), '.github/workflows/publish.yml': own,
+      '.github/workflows/docs.yml': lines('permissions: {}', 'jobs:', '  a:', '    steps:', '      # npm publish is not run here', '      - run: npm run docs')
+    }));
+    assert.equal(gaps.length, 4, gaps.join('\n'));
+    assert.match(gaps[0], /^`\.github\/workflows\/publish\.yml`: it publishes a package too; only the publish jobs of `\.github\/workflows\/release-please\.yml` may/);
+    assert.match(gaps[1], /^no `\.nvmrc`, which .* reads for its Node\.js version: a release would be tagged and then fail/);
+    assert.match(gaps[2], /^no `tools\/check-publish\.mjs`, which .* runs/);
+    assert.match(gaps[3], /^no script `publish:check` in `package\.json`/);
+  });
+
   test('finds nothing missing in the workflows of this repository', () => {
     const dir = join(ROOT, '.github/workflows');
     const files = Object.fromEntries(readdirSync(dir).map((name) => [`.github/workflows/${name}`, read(dir, name)]));
@@ -317,7 +344,7 @@ describe('the protection of a repository', () => {
   const api = (answers) => (path) => (path in answers ? { ok: true, data: answers[path] } : { ok: false, status: 404 });
 
   test('names the settings that are off, and those it cannot read', () => {
-    assert.deepEqual(settingGaps('o/r', api(good)), { gaps: [], unknown: [] });
+    assert.deepEqual({ ...settingGaps('o/r', api(good)), publishing: [] }, { gaps: [], unknown: [], publishing: [] });
 
     const { 'repos/o/r/vulnerability-alerts': _, ...off } = good;
     const bare = settingGaps('o/r', api({
@@ -332,7 +359,7 @@ describe('the protection of a repository', () => {
     // Without admin rights, a 404 does not mean "off".
     const reader = settingGaps('o/r', api({ 'repos/o/r': { default_branch: 'main', private: false }, 'repos/o/r/rules/branches/main': good['repos/o/r/rules/branches/main'] }));
     assert.deepEqual(reader.gaps, []);
-    assert.equal(reader.unknown.length, 7, reader.unknown.join('\n'));
+    assert.equal(reader.unknown.length, 9, reader.unknown.join('\n'));
     // Classic protection is there, but only admins can read what it says.
     const classic = settingGaps('o/r', api({
       'repos/o/r': { default_branch: 'main', private: false }, 'repos/o/r/rules/branches/main': [], 'repos/o/r/branches/main': { protected: true }
@@ -340,5 +367,72 @@ describe('the protection of a repository', () => {
     assert.deepEqual(classic.gaps, []);
     assert.ok(classic.unknown.includes('the rules for `main`'));
     assert.equal(settingGaps('o/r', api({})).unknown.length, 1);
+  });
+
+  test('reports the publish variables, their environments and the required check', () => {
+    const env = (branches, rules = []) => ({
+      deployment_branch_policy: branches ? { protected_branches: false, custom_branch_policies: true } : null, protection_rules: rules
+    });
+    const policies = (...names) => ({ total_count: names.length, branch_policies: names.map((name) => ({ name, type: 'branch' })) });
+    const reviewer = [{ type: 'required_reviewers', reviewers: [{ type: 'User', reviewer: { login: 'a' } }] }];
+    const staged = {
+      ...good,
+      'repos/o/r/actions/variables/NPM_PUBLISH': { name: 'NPM_PUBLISH', value: 'stage' },
+      'repos/o/r/actions/variables/GH_PACKAGES_PUBLISH': { name: 'GH_PACKAGES_PUBLISH', value: 'true' },
+      'repos/o/r/environments/npm': env(true),
+      'repos/o/r/environments/npm/deployment-branch-policies': policies('main'),
+      'repos/o/r/environments/github-packages': env(true, reviewer),
+      'repos/o/r/environments/github-packages/deployment-branch-policies': policies('main')
+    };
+    assert.deepEqual(settingGaps('o/r', api(staged)), {
+      gaps: [], unknown: [],
+      publishing: [
+        '`NPM_PUBLISH` is `stage`: `.github/workflows/release-please.yml` stages a release on npmjs.com, where it waits until a person approves it',
+        '`GH_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages'
+      ]
+    });
+    // Nothing is published: no environment is needed, and none is asked for.
+    assert.deepEqual(settingGaps('o/r', api(good)).publishing, [
+      '`NPM_PUBLISH` is not set: `.github/workflows/release-please.yml` does not publish to npmjs.com',
+      '`GH_PACKAGES_PUBLISH` is not set: `.github/workflows/release-please.yml` does not publish to GitHub Packages'
+    ]);
+
+    const gaps = (change) => settingGaps('o/r', api({ ...staged, ...change })).gaps;
+    const { 'repos/o/r/environments/npm': _, ...noEnvironment } = staged;
+    assert.deepEqual(settingGaps('o/r', api(noEnvironment)).gaps, ['the environment `npm` does not exist: create it and allow only the branch `main` to deploy']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/npm': env(false) }), ['the environment `npm` can be used from every branch: allow only `main`']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/npm': { deployment_branch_policy: { protected_branches: true, custom_branch_policies: false } } }),
+      ['the environment `npm` can be used from every protected branch: allow only `main`']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/npm/deployment-branch-policies': policies('main', 'dev') }),
+      ['the environment `npm` can be used from `main`, `dev`: allow only `main`']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/npm/deployment-branch-policies': { branch_policies: [{ name: 'main', type: 'tag' }] } }),
+      ['the environment `npm` can be used from `tag main`: allow only `main`']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/github-packages': env(true) }),
+      ['the environment `github-packages` has no required reviewer: a release goes to GitHub Packages before anybody approved the staged version on npmjs.com']);
+    assert.deepEqual(gaps({ 'repos/o/r/environments/github-packages': env(true), 'repos/o/r/actions/variables/NPM_PUBLISH': { value: 'true' } }),
+      ['the environment `github-packages` has no required reviewer: a release goes to GitHub Packages without the approval of a person']);
+    assert.deepEqual(gaps({ 'repos/o/r/actions/variables/NPM_PUBLISH': { value: 'yes' } }),
+      ['the variable `NPM_PUBLISH` is `yes`, which fails the checks: set it to `false` or `true` or `stage`, or delete it']);
+    assert.deepEqual(gaps({ 'repos/o/r/actions/variables/GH_PACKAGES_PUBLISH': { value: 'stage' } }).length, 1);
+    // An environment that is there is checked, also before its variable is set.
+    assert.deepEqual(settingGaps('o/r', api({ ...good, 'repos/o/r/environments/npm': env(false) })).gaps, ['the environment `npm` can be used from every branch: allow only `main`']);
+
+    const rules = (...contexts) => ({
+      'repos/o/r/rules/branches/main': [
+        { type: 'pull_request' }, { type: 'non_fast_forward' },
+        { type: 'required_status_checks', parameters: { required_status_checks: contexts.map((context) => ({ context })) } }
+      ]
+    });
+    assert.deepEqual(gaps(rules('gate (Node 24)', 'lint')),
+      ['`main` does not require the check `validate`, the result of the whole gate, but `gate (Node 24)`, `lint`']);
+    assert.deepEqual(gaps(rules('validate', 'lint')), []);
+
+    // Without admin rights a variable that cannot be read is unknown, not unset.
+    const { permissions, ...repo } = good['repos/o/r'];
+    const { 'repos/o/r/actions/variables/NPM_PUBLISH': hidden, ...rest } = staged;
+    const reader = settingGaps('o/r', api({ ...rest, 'repos/o/r': repo }));
+    assert.ok(reader.unknown.includes('the variable `NPM_PUBLISH`'), reader.unknown.join('\n'));
+    assert.deepEqual(reader.publishing, ['`GH_PACKAGES_PUBLISH` is `true`: `.github/workflows/release-please.yml` publishes a release to GitHub Packages']);
+    assert.deepEqual(reader.gaps, []);
   });
 });

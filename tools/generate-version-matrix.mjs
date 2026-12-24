@@ -6,7 +6,8 @@
  * (`fhir-mapping-v<version>`): the namespace URI, the declared peer ranges,
  * the demo dependency versions resolved in the lockfile, and the Node.js major
  * CI runs on. `docs-site/published-versions.json` records which versions are
- * published and where; `--refresh` rebuilds it from the registry.
+ * published and where; `--refresh` rebuilds it from npmjs.com and GitHub
+ * Packages (the latter with the gh CLI).
  *
  * As long as nothing is published, the page says so and shows the development
  * state of the checkout instead, clearly labelled as unreleased.
@@ -14,7 +15,7 @@
  * Usage:
  *   node tools/generate-version-matrix.mjs            write the page
  *   node tools/generate-version-matrix.mjs --check    fail when the page is stale
- *   node tools/generate-version-matrix.mjs --refresh  re-read the registry, then write
+ *   node tools/generate-version-matrix.mjs --refresh  re-read the registries, then write
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -29,7 +30,8 @@ import { isMain } from './lib/is-main.mjs';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = join(repoRoot, 'docs-site/src/content/docs/version-matrix.md');
 const releasesPath = join(repoRoot, 'docs-site/published-versions.json');
-const packageName = 'bpmn-extension-fhir-mapping';
+const NPM = 'npmjs.com';
+const GH_PACKAGES = 'GitHub Packages';
 const tagPrefix = 'fhir-mapping-v';
 const descriptorPath = 'extension/src/moddle/fhir-mapping.json';
 const WORKING_TREE = 'working tree';
@@ -99,18 +101,59 @@ function escapeCell(value) {
 }
 
 /**
- * Reduce the registry's version list to releases and release candidates.
+ * Reduce the version lists of the registries to releases and release candidates.
  *
- * @param {Array<{ name: string }>} github - Versions listed by GitHub Packages.
- * @returns {Record<string, string[]>} Version → registries it is published to.
+ * @param {{ npm?: string[], github?: string[] }} listed - Versions each registry lists.
+ * @returns {Record<string, string[]>} Version → registries it is published to, newest first.
  */
-export function publishedVersions(github) {
+export function publishedVersions({ npm = [], github = [] }) {
   const isRelease = version => /^\d+\.\d+\.\d+(?:-rc(?:[.-]?\d+(?:[.-][0-9A-Za-z-]+)*)?)?$/i.test(version);
-  const versions = {};
-  for (const { name } of github) {
-    if (isRelease(name)) versions[name] = [ 'GitHub Packages' ];
+  const found = {};
+  for (const [ registry, names ] of [ [ NPM, npm ], [ GH_PACKAGES, github ] ]) {
+    for (const name of names) {
+      if (isRelease(name) && !found[name]?.includes(registry)) (found[name] ??= []).push(registry);
+    }
   }
-  return versions;
+  return Object.fromEntries(Object.keys(found).sort(compareVersionsDescending).map(version => [ version, found[version] ]));
+}
+
+/**
+ * The versions npmjs.com lists. A version that is staged there and not yet
+ * approved is not listed. The registry is named in full, so no `.npmrc` that
+ * sends the scope to another registry changes the answer.
+ *
+ * @param {string} name - Package name, with its scope.
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<string[]>}
+ */
+export async function npmVersions(name, fetchImpl = fetch) {
+  const response = await fetchImpl(`https://registry.npmjs.org/${name.replace('/', '%2F')}`, {
+    headers: { accept: 'application/vnd.npm.install-v1+json' }
+  });
+  // npmjs.com answers 404 for a package that has never been published.
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`npmjs.com answered ${response.status} for ${name}.`);
+  return Object.keys((await response.json()).versions ?? {});
+}
+
+/**
+ * The versions GitHub Packages lists, read with the gh CLI.
+ *
+ * @param {string} name - Package name, with its scope: the owner on GitHub.
+ * @param {typeof execFileSync} [run]
+ * @returns {string[]}
+ */
+export function githubVersions(name, run = execFileSync) {
+  const [ scope, unscoped ] = name.replace(/^@/, '').split('/');
+  try {
+    return run('gh', [
+      'api', '--paginate', `orgs/${scope}/packages/npm/${unscoped}/versions?per_page=100`, '--jq', '.[].name'
+    ], { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }).trim().split('\n').filter(Boolean);
+  } catch (error) {
+    // GitHub answers 404 for a package that has never been published.
+    if (!/HTTP 404/.test(String(error.stderr || error.message))) throw error;
+    return [];
+  }
 }
 
 export function compareVersionsDescending(a, b) {
@@ -141,21 +184,9 @@ export function compareVersionsDescending(a, b) {
   return 0;
 }
 
-function refreshPublishedVersions() {
-  const githubPackage = `orgs/forschungsgruppe-digital-health/packages/npm/${packageName}`;
-  let names;
-  try {
-    names = execFileSync('gh', [
-      'api', '--paginate', `${githubPackage}/versions?per_page=100`, '--jq', '.[].name'
-    ], { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] });
-  } catch (error) {
-    // GitHub answers 404 for a package that has never been published.
-    if (!/HTTP 404/.test(String(error.stderr || error.message))) throw error;
-    names = '';
-  }
-  const versions = publishedVersions(
-    names.trim().split('\n').filter(Boolean).map(name => ({ name }))
-  );
+async function refreshPublishedVersions() {
+  const { name } = readJson(WORKING_TREE, 'extension/package.json');
+  const versions = publishedVersions({ npm: await npmVersions(name), github: githubVersions(name) });
   writeFileSync(releasesPath, `${JSON.stringify(versions, null, 2)}\n`);
 }
 
@@ -191,9 +222,10 @@ export function renderMatrix(customReleasesPath = releasesPath, rowResolver = ge
       return row;
     });
     lines.push(
-      'This table lists the release and release-candidate packages published to GitHub',
-      'Packages, read from their Git tags. Installing from GitHub Packages requires',
-      'authentication. The registry snapshot is refreshed explicitly after publishing.',
+      'This table lists the releases and release candidates of the package, read from their',
+      'Git tags. *Source* names the registries that had the version when the snapshot was',
+      'taken: installing from npmjs.com needs no login, from GitHub Packages a token. The',
+      'snapshot is refreshed explicitly after publishing.',
       '',
       ...tableHead,
       ...rows.map(tableRow)
@@ -232,13 +264,13 @@ export function renderMatrix(customReleasesPath = releasesPath, rowResolver = ge
   return lines.join('\n');
 }
 
-function run() {
+async function run() {
   const args = process.argv.slice(2);
   if (args.length > 1 || (args[0] && ![ '--check', '--refresh' ].includes(args[0]))) {
     throw new Error('Usage: node tools/generate-version-matrix.mjs [--check|--refresh]');
   }
 
-  if (args[0] === '--refresh') refreshPublishedVersions();
+  if (args[0] === '--refresh') await refreshPublishedVersions();
   const rendered = renderMatrix();
   if (args[0] === '--check') {
     if (!existsSync(outputPath) || readFileSync(outputPath, 'utf8') !== rendered) {
@@ -256,10 +288,8 @@ function run() {
 }
 
 if (isMain(import.meta.url)) {
-  try {
-    run();
-  } catch (error) {
+  run().catch(error => {
     console.error(`generate-version-matrix: ${error.message}`);
     process.exitCode = 1;
-  }
+  });
 }

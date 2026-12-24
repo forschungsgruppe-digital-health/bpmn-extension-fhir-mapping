@@ -20,7 +20,7 @@ the report, explain failures — never hand-wave a pass.
 |---|---|
 | `npm run check:conformance` | bpmnlint + negative fixtures + moddle roundtrip + extension XSD drift/validation + XSD core + namespace consistency |
 | `npm run check:packages` | npm / bpmn.io publishing conventions for `extension/` |
-| `npm run verify` | full gate: package/version checks, conformance and tests (pre-push runs this; `npm run validate` is an alias) |
+| `npm run validate` | full gate: package/version checks, the tests of the release tools, conformance and tests (pre-push runs this; `npm run verify` is the same) |
 
 ## Skills and when they apply
 

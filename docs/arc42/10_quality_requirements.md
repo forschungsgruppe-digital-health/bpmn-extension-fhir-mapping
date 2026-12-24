@@ -10,7 +10,7 @@ _Defines the quality properties that are enforced or explicitly supported by the
 | Q4 | Generated schema consistency | `npm run xsd:gen:check`, `npm run xsd:ext` | Fails when the XSD is stale or an example is structurally invalid |
 | Q5 | Namespace consistency | `npm run check:namespace` | Fails when examples, schema or documentation disagree with the descriptor |
 | Q6 | Publishing conventions | `npm run check:packages` | Fails on convention errors |
-| Q7 | Release version consistency | `npm run check:versions` | Fails on drift between release artifacts |
+| Q7 | Release version consistency | `npm run versions` | Fails on drift between release artifacts |
 | Q8 | Behaviour | `npm test` (Vitest) | Fails on test failures |
 | Q9 | Generated documentation agrees with the code | `npm run docs:defaults:check`, `npm run docs:namespace:check`, `npm run docs:fhir:check` (all in `verify`) | Fails when a generated page is stale |
 | Q10 | The public API is documented | `npm run docs:gate` (coverage against `tools/api-docs-baseline.json`), `npm run docs:types` | Fails in the Pages workflows when coverage falls or a page lacks a summary |

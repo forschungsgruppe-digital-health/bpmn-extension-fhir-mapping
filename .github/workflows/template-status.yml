@@ -1,20 +1,18 @@
 name: template-status
 
-# Tells when bpmn-extension-template, which this repository was created from, has
-# changes to take over: once a week it compares the two
-# (tools/template-status.mjs) and keeps one issue about it
-# (tools/template-issue.mjs). It changes no files. How to take changes over is
-# described in CONTRIBUTING.md, "Later changes of the template".
+# In a repository made from the template: compares it with the template once a
+# week and keeps one issue about later changes
+# (docs/using-the-template.md#getting-later-template-changes). It changes no
+# files; a workflow may not change .github/workflows/.
 #
-# GitHub runs the schedule from the default branch only, and turns it off itself
-# in a public repository without activity for 60 days.
+# You do not want it? Delete this file, or turn the workflow off under Actions.
+# In a public repository without activity, GitHub turns it off after 60 days.
 
 on:
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
 
-# Read-only by default; the job below states the wider scopes it needs.
 permissions:
   contents: read
 
@@ -24,28 +22,29 @@ concurrency:
 
 jobs:
   template-status:
+    # The template itself has nothing to compare with.
+    if: github.repository != 'forschungsgruppe-digital-health/bpmn-extension-template'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Job-level permissions replace the workflow-level block for this job. It
-    # installs no dependencies: only this repository's own scripts run here.
     permissions:
       contents: read   # check out the repository
       issues: write    # open, update and close the issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The whole history, for the step that switches to dev.
+          # The first commit shows from which commit of the template the copy
+          # was made.
           fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           package-manager-cache: false
 
-      # Updates arrive on dev first, so that is the branch to compare, once it
-      # has this check.
-      - name: Switch to dev
+      # Compare dev, where updates arrive first, unless it is older than this
+      # check or shares no history with main.
+      - name: Switch to dev, if there is one
         run: |
           if git cat-file -e origin/dev:tools/template-status.mjs 2> /dev/null &&
              git merge-base HEAD origin/dev > /dev/null; then

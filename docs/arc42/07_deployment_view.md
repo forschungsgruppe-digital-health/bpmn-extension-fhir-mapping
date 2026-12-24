@@ -9,14 +9,14 @@ graph LR
     subgraph GH["GitHub"]
         REPO["Repository<br/>dev → main"]
         RP["Release Please"]
-        PKG["GitHub Packages<br/>npm.pkg.github.com"]
+        PKG["npmjs.com (staged) and<br/>GitHub Packages"]
         PAGES["GitHub Pages<br/>forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping"]
     end
     HOST["Integrator's application<br/>(browser)"]
     REG["FHIR package registry"]
 
     REPO -->|"main: release PR, tag"| RP
-    RP -->|"release published → publish.yml"| PKG
+    RP -->|"release tagged → pack, attest, publish"| PKG
     REPO -->|"main → pages.yml"| PAGES
     REPO -->|"dev → docs-preview.yml"| PAGES
     PKG -->|npm install| HOST
@@ -25,7 +25,7 @@ graph LR
 
 | Artefact | Built from | Published to | Trigger |
 |---|---|---|---|
-| Package `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` | `extension/` (sources, no build) | GitHub Packages | `publish.yml`, when a GitHub Release created by Release Please is published |
+| Package `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` | `extension/` (sources, no build) | npmjs.com, after a maintainer approved the staged version, and GitHub Packages ([Publishing](../publishing.md)) | `release-please.yml`, after Release Please has tagged a release |
 | Release site: documentation, API reference, demo | `docs-site/`, `extension/src/`, `demo/` at `main` | GitHub Pages, site root | `pages.yml`, push to `main` |
 | Preview site of `dev` | the same at `dev` | GitHub Pages, below `/preview/dev/` | `docs-preview.yml`, push to `dev` |
 | Namespace documents (page, moddle descriptor, XSD) | `extension/src/moddle/fhir-mapping.json`, `schema/fhir-mapping.xsd` | release site, `/ns/fhir-mapping/v1/` | part of the release site |

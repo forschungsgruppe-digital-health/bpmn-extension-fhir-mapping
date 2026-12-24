@@ -8,11 +8,12 @@ Its source and tests live in `extension/`; the private integration demo lives in
 
 ## Quality gate
 
-Run `npm run verify` before proposing a commit or pull request
-(`npm run validate` is an alias). It combines:
+Run `npm run validate` before proposing a commit or pull request
+(`npm run verify` is the same). It combines:
 
 - `npm run check:packages` — publish conventions for `extension/package.json`
-- `npm run check:versions` — coupled release metadata and lockfile versions
+- `npm run versions` — coupled release metadata and lockfile versions
+- `npm run test:tools` — the template's tests of the release tools and workflows
 - `npm run check:fhir-names` — no FHIR resource type is named in the code or
   data of `extension/src` and `extension/lint`, except the few in the allowlist
   of `tools/check-fhir-resource-names.mjs` (ADR-0007)
@@ -34,7 +35,7 @@ Run `npm run verify` before proposing a commit or pull request
 
 `npm run test:coverage` runs the suite of `extension/` with the coverage gate:
 statements, branches, functions and lines of `extension/src/` and the lint
-plugin must each stay at 80 % or above. It runs in CI and is not part of `verify`.
+plugin must each stay at 80 % or above. It runs in CI and is not part of `validate`.
 
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
@@ -48,14 +49,15 @@ the package scanner, regenerate the test fixtures with `npm run fhir:fixtures`
 (needs the FHIR package registry). The
 documentation site build (`npm run docs:build`, after `npm run docs:install`)
 and the API documentation gate (`npm run docs:gate`, `npm run docs:types`) are
-not part of `verify`; they run in the Pages workflows. Every symbol exported
+not part of `validate`; they run in the Pages workflows. Every symbol exported
 from `extension/src/index.js` needs a JSDoc summary and a `@category`.
 
-Install dependencies with `npm install --legacy-peer-deps`.
+Install dependencies with `npm install --legacy-peer-deps` (`.npmrc` sets the
+flag as well).
 
 ## Always do
 
-- Run `npm run verify` before proposing a commit or PR.
+- Run `npm run validate` before proposing a commit or PR.
 - Store mappings as a FHIR `ConceptMap`, and nothing but the comment marker in
   the `fm:` namespace; never reuse the `bpmn:` prefix for extension data.
 - Treat `tools/` output as the decision. Do not declare conformance from your
@@ -86,9 +88,13 @@ Install dependencies with `npm install --legacy-peer-deps`.
   comment marker, not the `ConceptMap`.
 - Never hand-edit a released version in `extension/package.json`,
   `.release-please-manifest.json`, the moddle descriptor, the XSD,
-  `CITATION.cff`, `codemeta.json` or the lockfile; Release Please owns them.
-- Never publish manually or outside the release workflow without an explicit
-  request.
+  `CITATION.cff`, `codemeta.json` or the lockfile, or `extension/CHANGELOG.md`;
+  Release Please owns them. If `npm run versions` fails, report which file
+  differs. Never write `release-as` into `release-please-config.json`.
+- Never publish manually or outside `release-please.yml` without an explicit
+  request. Never set the variables `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`,
+  add `NPM_TOKEN`, or create or change the environments `npm` and
+  `github-packages` without one ([Publishing](docs/publishing.md)).
 
 ## Hard rules
 
@@ -159,15 +165,22 @@ Install dependencies with `npm install --legacy-peer-deps`.
 Repository skills live in [`skills/`](skills/README.md) (symlinked into
 `.agents/skills` and `.claude/skills`).
 
-## Commits, branches and releases
+## Pull requests and releases
 
-Use [Conventional Commits](https://www.conventionalcommits.org/): `fix:` →
-patch, `feat:` → minor, `feat!:` / `BREAKING CHANGE:` → major. Changes land
-through pull requests into `dev` (stacked pull requests are welcome); releases
-are promoted with a separate `dev` to `main` pull request. Release Please turns
-the commits on `main` into a release PR, and the publish workflow publishes on
-release. See `CONTRIBUTING.md`.
-
-Pin every GitHub Action to a full commit SHA with its release in a comment, and
-never edit `.template.json` by hand. `CONTRIBUTING.md` describes both, as well as
-dependency updates and how to take over later changes of the template.
+- Open pull requests against `dev` (stacked pull requests are welcome). They
+  are squash-merged, so the **title** is the Conventional Commit that Release
+  Please reads: `<type>[(scope)][!]: <description>`
+  ([Pull requests](CONTRIBUTING.md#pull-requests)). Below `1.0.0`: `fix:` and
+  `perf:` → patch, `feat:` → minor, breaking → minor; other types alone make no
+  release. Fix a failing `pr-title` check by editing the title.
+- A pull request from `dev` into `main` carries the commit override of
+  `npm run -s release:changes` in its description. Right after its merge, and
+  again after a release, run `npm run release:sync`. Follow
+  [Releasing](docs/releasing.md); never use `git merge -s ours` by hand.
+- Keep the publish jobs of `release-please.yml` free of repository code, and
+  the file itself as the template has it. Only `validate.yml` may have a job
+  named `validate`. The rules for `.github/workflows/`, pinned actions included,
+  are in [Continuous integration](docs/continuous-integration.md#rules-for-workflows).
+- Never edit `.template.json` by hand;
+  [Later changes of the template](CONTRIBUTING.md#later-changes-of-the-template)
+  says how to take them over.

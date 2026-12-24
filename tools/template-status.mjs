@@ -31,6 +31,8 @@ import { TEMPLATE_REPOSITORY, repositoryOf } from './lib/versions.mjs';
 
 // Enough for a first look; a GitHub issue holds 65536 characters.
 const MAX = 60;
+// The page in the template: a repository made from it may not have the page.
+const guide = (page) => `https://github.com/${TEMPLATE_REPOSITORY}/blob/main/${page}`;
 
 let options;
 try {
@@ -106,14 +108,16 @@ function report(changes, settings) {
       `Look at the comparison above for anything you want as well. ${code(`${update}${own ? ' --' : ''} --include <path>`)} merges a file or directory of these.`);
     section('New in the template, but not taken over by themselves', added.map(code),
       'They belong to the parts that are yours. `demo/` and `tools/test/` may need some of them; `--include <path>` adds them.');
-    out.push('', `To take the changes over on a branch of its own: ${code(update)}${own ? '' : ', in a checkout of the template'} (\`docs/using-the-template.md\`, *Getting later template changes*).`);
+    out.push('', `To take the changes over on a branch of its own: ${code(update)}${own ? '' : ', in a checkout of the template'} ([how](${guide('docs/using-the-template.md#getting-later-template-changes')})).`);
   }
   const gaps = fileGaps(ours);
   out.push('', '## Protection', '', ...(gaps.length ? list(gaps) : ['Nothing is missing in the files.']));
   if (settings) {
-    out.push('', `## Settings of ${code(settings.repository)}`, '', ...(settings.gaps.length || settings.unknown.length ? list(settings.gaps) : ['Nothing is missing.']));
+    out.push('', `## Settings of ${code(settings.repository)}`, '');
+    if (settings.publishing.length) out.push(...list(settings.publishing), '');
+    out.push(...(settings.gaps.length ? [`To do for the owner (${settings.gaps.length}):`, '', ...settings.gaps.map((gap) => `- ${gap}`)] : settings.unknown.length ? [] : ['Nothing is missing.']));
     if (settings.unknown.length) out.push('', `Unknown, because not readable with these rights: ${settings.unknown.join(', ')}.`);
-    out.push('', 'How to change them: `docs/using-the-template.md`, *Set up the repository*.');
+    out.push('', `[How to change them](${guide('docs/using-the-template.md#2-set-up-the-repository')})`);
   }
   return out.join('\n');
 }

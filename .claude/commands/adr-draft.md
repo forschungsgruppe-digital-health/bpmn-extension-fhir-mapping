@@ -22,7 +22,7 @@ not invent another directory.
 4. Cite current repository facts: the single published `extension/` package,
    private `demo/`, `fm:` namespace, FHIR package loading and catalog,
    raw ESM, Vitest, deterministic conformance scripts,
-   and GitHub Packages workflows as relevant.
+   and the release workflow (npmjs.com and GitHub Packages) as relevant.
 5. If the decision touches a moddle descriptor, BPMN conformance, or publishing,
    link the corresponding skill:
    `skills/moddle-extension-review/SKILL.md`,

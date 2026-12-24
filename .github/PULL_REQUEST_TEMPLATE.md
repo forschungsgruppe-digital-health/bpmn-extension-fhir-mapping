@@ -1,18 +1,24 @@
+<!--
+Base branch: dev. The title becomes the commit Release Please reads:
+<type>[(scope)][!]: <description>, for example "fix(panel): keep the selected profile".
+See CONTRIBUTING.md#pull-requests.
+-->
+
 ## What and why
 
 <!-- One or two sentences. Link the issue: Closes #123 -->
 
 ## How it was checked
 
-- [ ] `npm run verify` passes locally
+- [ ] `npm run validate` passes locally
 - [ ] Tests added or updated for the changed behaviour
 
 ## Checklist
 
 - [ ] Base branch is `dev` (or the parent branch of a stacked PR — name it below)
-- [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …)
+- [ ] The title's type fits the change (`feat:`, `fix:`, `docs:`, …; `!` for a breaking one)
 - [ ] Only synthetic data in diagrams, fixtures, tests and screenshots
-- [ ] No hand-edited versions (`package.json`, manifest, descriptor, XSD) — Release Please owns them
+- [ ] No hand-edited versions (`package.json`, manifest, descriptor, XSD) and no entry in `extension/CHANGELOG.md` — Release Please owns them
 
 ## Needs maintainer sign-off
 

@@ -4,21 +4,12 @@ on:
   push:
     branches: [dev, main]
   # No base-branch filter: stacked pull requests (base = another feature
-  # branch) are validated too. `edited` covers retargeting a stacked pull
-  # request to dev after its parent merged. It also fires for an edit of the
-  # title or the description, and the jobs run then as well: GitHub counts a
-  # skipped job as a passed check, so a job that skipped such an edit would
-  # replace a failed result of the same commit. Give no job here an `if` that
-  # can skip it.
+  # branch) are validated too. No job here may have an `if` that can skip it:
+  # GitHub counts a skipped job as a passed check.
   pull_request:
-    types: [opened, synchronize, reopened, edited]
-  # For other workflows that need the full check before they go on. The call
-  # needs no secrets; its checks are named `<calling job> / <job>`.
+  # release-please.yml calls it as the job `verify`. Its checks are then named
+  # `verify / validate` and so on. The call needs no secrets.
   workflow_call:
-  # Release Please opens its pull request with GITHUB_TOKEN, and events caused
-  # by that token start no workflows. release-please.yml therefore dispatches
-  # this workflow on the release branch; maintainers can also run it by hand.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,9 +22,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The ruleset on main requires checks of this workflow by name. Rename a job
-# only together with it.
 jobs:
+  # The gate jobs are this repository's own; `npm run validate` runs the same
+  # checks locally (docs/continuous-integration.md#what-a-copy-may-change).
+  #
+  # Never name one of them `validate`: that is the check for the ruleset on
+  # main to require, and only the job at the end may report it. Today the
+  # ruleset requires "build-and-test (22)", "build-and-test (24)" and
+  # "BPMN conformance & conventions": do not rename these jobs or change the
+  # matrix before it is changed.
   build-and-test:
     runs-on: ubuntu-latest
     strategy:
@@ -55,6 +52,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci --legacy-peer-deps
 
       - name: Lint BPMN and FHIR mapping rules
@@ -72,6 +70,24 @@ jobs:
 
       - name: Build demo app
         run: npm run build
+
+      # The release packs on the Node.js of .nvmrc, the job below runs on
+      # Node.js 22 only: so the release tools are tested on both here.
+      - name: Test the release tools and workflows (npm run test:tools)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:tools
+
+      # Only when a variable turns publishing on
+      # (docs/publishing.md#2-run-the-publish-check). In a release run this
+      # comes before the tag. It runs even if a step above failed, so that one
+      # run reports everything.
+      - name: Publish check (npm run publish:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (vars.NPM_PUBLISH != '' || vars.GH_PACKAGES_PUBLISH != '') }}
+        env:
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+          GH_PACKAGES_PUBLISH: ${{ vars.GH_PACKAGES_PUBLISH }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: npm run publish:check
 
   conformance:
     name: BPMN conformance & conventions
@@ -108,15 +124,16 @@ jobs:
             -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends libxml2-utils
 
-      # Blocking gate: the same `npm run verify` that the pre-push hook runs —
-      # package conventions, release version consistency, BPMN lint, negative
-      # fixtures, moddle roundtrip, generated-XSD drift guard, extension XSD
-      # validation, namespace consistency and the Vitest suite. (BPMN-core XSD
-      # validation inside it is informational by design — the standard
-      # BPMN20.xsd cannot validate extension content; see the tools.) Its last
-      # step, the panel test, uses the Google Chrome of the runner image.
-      - name: Verify (packages + versions + conformance + tests)
-        run: npm run verify
+      # Blocking gate: the same `npm run validate` that the pre-push hook runs —
+      # package conventions, release version consistency, the tests of the
+      # release tools and workflows, BPMN lint, negative fixtures, moddle
+      # roundtrip, generated-XSD drift guard, extension XSD validation,
+      # namespace consistency and the Vitest suite. (BPMN-core XSD validation
+      # inside it is informational by design — the standard BPMN20.xsd cannot
+      # validate extension content; see the tools.) Its last step, the panel
+      # test, uses the Google Chrome of the runner image.
+      - name: Full gate (npm run validate)
+        run: npm run validate
 
       # Blocking gate: the exported golden files, the ConceptMaps in the example
       # diagrams and the published FHIR resources are valid against the FHIR
@@ -166,14 +183,16 @@ jobs:
       # Blocking gate: no high or critical advisory in any dependency of the
       # root lockfile, development dependencies included. The result depends
       # on the advisory database of the day and not only on the change, so it
-      # is not part of `npm run verify`. It runs after a failed verify as
+      # is not part of `npm run validate`. It runs after a failed gate as
       # well, so that one run reports both.
-      - name: Dependency audit
+      - name: Audit dependencies (npm audit)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit --audit-level=high
 
-  # One check for the whole workflow: green only if every job above succeeded.
-  # `always()` keeps this job from being skipped when one of them failed.
+  # The check for the ruleset on main to require: green only if every job
+  # above succeeded. needs must list every other job of this workflow. GitHub
+  # counts a skipped job as passed, so `always()` makes this one run, and
+  # fail, when a job above failed or was cancelled.
   validate:
     needs: [build-and-test, conformance]
     if: ${{ always() }}
