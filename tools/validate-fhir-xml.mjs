@@ -6,7 +6,7 @@
  * SCOPE: the W3C schema checks structure, element order, cardinality and the
  * lexical form of primitives. It does NOT check FHIR invariants, terminology
  * bindings, profiles or extension definitions. A green result means "schema
- * valid", not "valid FHIR" — use the HL7 validator for that.
+ * valid", not "valid FHIR" — `tools/validate-fhir-hl7.mjs` runs the HL7 validator.
  *
  * The schema is not part of this repository. On first use the tool downloads
  * `fhir-all-xsd.zip` for the release from hl7.org into a cache directory

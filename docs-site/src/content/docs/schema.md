@@ -179,7 +179,10 @@ descriptor does not declare, and `getMappings()` would find nothing.
   extension writes no narrative.
 - The HL7 validator warns that it does not know the code system of the BPMN element types,
   unless you give it the [published resource](/CodeSystem/bpmn-element-types/). A validator
-  for R4 does not know resource types that were added in R4B.
+  for R4 does not know resource types that were added in R4B. It reports as an error that it
+  finds no definition for `http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`,
+  the URI of the property `role`, and for `http://hl7.org/fhir/fhir-types`, the target of a
+  mapping for R5: both are defined in R5, and the map has the form of R4.
 - Files with elements `fm:mappings`, from before this format, are not read. When the `fm:`
   descriptor is registered, bpmn-moddle reports these elements as unknown and drops them on
   save.

@@ -506,6 +506,46 @@ Checks:
   another release could not be downloaded (exit code 1; 3 only says that a
   schema was missing and everything else is valid).
 
+- `npm run check:fhir-hl7` validates the same files with the
+  [HL7 FHIR validator](https://confluence.hl7.org/display/FHIR/Using+the+FHIR+Validator):
+  the golden files of R4, R4B and R5 each as their release, and as R4 the
+  ConceptMaps in the example diagrams and the published StructureDefinitions and
+  CodeSystem. It needs Java. On first use it downloads the release of the
+  validator that `tools/lib/hl7-validator.mjs` pins (200 MB, run only with the
+  pinned SHA-256) and the validator downloads its FHIR packages, both into a
+  cache directory outside the repository, so it is not part of `npm run verify`.
+  CI runs it in the `validate` workflow, after the check against the schema. An error of the validator fails the run; warnings are listed.
+
 Schema-valid is not the same as valid FHIR: the schema does not check
-invariants, terminology bindings, profiles or extension definitions. Validate
-with the HL7 validator before relying on an exported file.
+invariants, terminology bindings, profiles or extension definitions. The HL7
+validator checks the invariants of the specification, the extensions against
+their definitions and the codes of the value sets that a FHIR package contains.
+
+What the check with the HL7 validator does not say:
+
+- It runs without a terminology server (`-tx n/a`), so that the result does not
+  depend on a server. Codes of code systems that no loaded package contains,
+  such as those of a terminology annotation, are not checked.
+- The validator gets the resources this project publishes, and no other
+  package. A profile that a mapping names is not loaded; the validator notes
+  that it could not find the definition.
+- Two errors are accepted, both in a `ConceptMap`, which always has the form of
+  R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)): the validator for
+  R4 knows neither the URI of the property `role`
+  (`http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`, defined
+  in R5) nor the code system of the resource types of R5
+  (`http://hl7.org/fhir/fhir-types`), the target of a mapping for R5. The list
+  with the reasons is `ACCEPTED_FINDINGS` in `tools/lib/hl7-validator.mjs`; the
+  check fails when an entry no longer occurs.
+- The warnings that remain: a resource without narrative (the export writes
+  none), a `code` without system in a `DataRequirement` code filter whose path
+  is a `code` element, a reference `#<id>` to a terminology annotation that is
+  not in the `ConceptMap`, and for R5 the media type of an expression, which
+  cannot be checked without a terminology server.
+
+Validate your own export with your profiles and your terminology server before
+relying on it:
+
+```bash
+npm run check:fhir-hl7 -- --release r4 path/to/export.xml
+```

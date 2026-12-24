@@ -17,9 +17,12 @@ them and review the diff:
 ```bash
 UPDATE_FHIR_EXAMPLES=1 npm test
 npm run check:fhir-xml   # validates these files, each against the official FHIR XML schema of its release, and the ConceptMaps in the example diagrams
+npm run check:fhir-hl7   # validates the same with the HL7 FHIR validator (needs Java; downloads the validator and its FHIR packages once)
 ```
 
 `check:fhir-xml` downloads the schema on first use and is therefore not part
 of `npm run verify`; CI runs it after `verify`. A schema-valid file is structurally correct FHIR XML; the
-schema does not check invariants, terminology bindings or profiles. The rules
+schema does not check invariants, terminology bindings or profiles.
+`check:fhir-hl7` checks the invariants and the extensions as well, without a
+terminology server; CI runs it as well. What it leaves open and the rules
 of the export are described in [`docs/export.md`](../../docs/export.md).

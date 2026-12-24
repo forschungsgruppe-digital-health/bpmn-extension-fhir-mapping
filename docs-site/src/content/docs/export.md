@@ -177,13 +177,22 @@ type. The function may change in a minor release.
 ## Validity
 
 The golden files of the repository's examples are checked against the official FHIR XML
-schema (`npm run check:fhir-xml`); the continuous integration runs this check.
+schema (`npm run check:fhir-xml`) and with the
+[HL7 FHIR validator](https://confluence.hl7.org/display/FHIR/Using+the+FHIR+Validator)
+(`npm run check:fhir-hl7`); the continuous integration runs both checks.
 
 :::note
 "Valid against the FHIR XML Schema" is not the same as "a conformant FHIR instance". The
 schema checks structure; profiles, invariants and terminology bindings need a FHIR
-validator.
+validator. The check of this repository runs the validator without a terminology server
+and without the profiles a mapping names: validate your own export with both.
 :::
+
+For the exported files the validator reports no error for a `Bundle`. For a `ConceptMap` a
+validator for R4 reports that it cannot find a definition for
+`http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`, the URI of the property
+`role`, and for `http://hl7.org/fhir/fhir-types`, the target of a mapping for R5. Both are
+defined in R5, and the map has the form of R4. It warns that a resource has no narrative.
 
 The export writes four extensions of its own and uses a code system for BPMN element types,
 which is also the source of the mappings in a BPMN file.
