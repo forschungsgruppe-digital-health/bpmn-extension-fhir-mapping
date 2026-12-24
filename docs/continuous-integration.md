@@ -103,6 +103,10 @@ like any other. Two kinds need more:
 
 If `pr-title` rejects a title, write `chore(deps): …`.
 
+`ignore` in `.github/dependabot.yml` lists the updates that do not fit here, each
+with its reason: a major of `@types/node` above the oldest supported Node.js, and
+a jsdom that needs a newer Node.js 22 or 24 than the other tools.
+
 ### npm audit
 
 After the gate, CI runs `npm audit --audit-level=high` for the root lockfile,
