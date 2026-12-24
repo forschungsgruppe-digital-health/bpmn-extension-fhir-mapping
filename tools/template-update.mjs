@@ -1,43 +1,35 @@
 #!/usr/bin/env node
 //
-// Take over the template's changes since this repository was created from it,
-// or last updated: `npm run template:status` shows them.
+// Takes over what the template changed since this repository was created from it, or
+// last updated (docs/using-the-template.md#getting-later-template-changes).
 //
-// On a new branch, template-update/<commit>, git merges what the template
-// changed in the files it maintains, under this repository's names, with what
-// changed here (see lib/template-changes.mjs):
-//   - a file that is unchanged here is taken over, a new one added;
-//   - a file changed on both sides is merged; where both changed the same
-//     lines, git leaves its usual conflict markers and refuses to commit until
-//     they are resolved;
-//   - a file deleted here stays deleted, and nothing of yours is replaced by a
-//     new file of the template;
-//   - of package.json, only the entries of "engines", "scripts" and
-//     "devDependencies" are taken over, except those changed here as well;
-//   - everything else is left alone: the extension (except extension/README.md,
-//     the template's conventions for it), the examples, README.md, SECURITY.md,
-//     LICENSE, the changelog, the lockfile and every version. --include merges
-//     a file or directory of these as well, also what earlier updates left out.
-// .template.json records the template commit, so the next run starts there.
+// On a new branch, git merges the changes in the files the template maintains, under
+// the names of this repository, with what changed here (lib/template-changes.mjs):
+//   - a file changed on both sides is merged, with the usual conflict markers;
+//   - a file deleted here stays deleted, and a new file never replaces one of yours;
+//   - of package.json, only entries of "engines", "scripts" and "devDependencies"
+//     that did not change here are taken over;
+//   - everything else stays as it is: the extension without its README.md, the
+//     examples, README.md, SECURITY.md, LICENSE, the changelog, the lockfile and
+//     every version.
+// .template.json then records the template commit, where the next run starts.
+// Nothing is committed or pushed. To drop the update: `git reset --hard`, switch
+// back and delete the branch.
 //
-// Nothing is committed or pushed. To drop the update: `git reset --hard`,
-// switch back and delete the branch.
-//
-// --record only writes .template.json: everything up to the template's current
-// commit (or the one given with --start) has been looked at, and what is wanted
-// has been taken over by hand.
+// The first update of a repository created before 2026-12-22 needs four --include:
+// the guide lists them.
 //
 // Usage: node tools/template-update.mjs [options]   (npm run template:update)
 //   --root <dir>       the repository to update (default: this one)
 //   --start <sha>      the template commit it is up to date with (default: as in template-status.mjs)
 //   --include <path>   also merge this file or directory of yours ("." for all); can be repeated
-//   --record           only record the template's current commit, or the one of --start
+//   --record           change only .template.json: you have looked at everything up to the
+//                      current commit of the template, or the one of --start
 //   --template <url>   another copy of the template to update from
 //   --ref <branch>     its branch (default: main)
 //
-// Exit code: 0 if the changes are in the working directory, conflicts
-// included; 1 if something is in the way, and then nothing is changed; 2 for a
-// wrong argument.
+// Exit 0 = the changes are in the working directory, also with conflicts; 1 = something
+// is in the way, and nothing is changed; 2 = wrong argument.
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -234,6 +226,7 @@ try {
       if (renamed.length) console.log(`     Names: ${renamed.map(([name, own]) => `${name} → ${own}`).join(', ')}`);
       say('Resolve the conflicts, then "git add" each file:', conflicts.map((path) =>
         (removed.has(path) ? `${path} (the template removed it, you changed it: "git rm" it, or "git add" it to keep yours)` : path)));
+      say('New here. Remove what does not fit this repository, with "git rm -f <file>":', files.filter((f) => f.kind === 'new').map((f) => f.path));
       say('package.json: changed on both sides, yours was kept. Compare:', manifest.conflicts.map(({ label, ours, theirs }) =>
         [label, ...Object.entries({ 'yours:   ': ours, 'template:': theirs }).map(([side, value]) =>
           `      ${side} ${typeof value === 'string' ? value : JSON.stringify(value) ?? '(none)'}`)].join('\n')));
@@ -242,7 +235,7 @@ try {
       ]);
       say('Yours, not touched, though the template changed its own version (--include <path> merges it, now or after this update is committed):', yours.map((f) => f.path + (f.theirs ? '' : ' (removed)')));
       say('New in the template, but not taken over by themselves (--include <path> adds them; demo/ and tools/test/ may need some):', added);
-      console.log('\nNext: "npm install" on the Node version in .nvmrc, "npm run validate", commit, and a pull request into dev.');
+      console.log('\nNext: "npm install", then "npm run validate" and the other checks of this repository, commit, and a pull request into dev.');
     }
   }
 } catch (err) {

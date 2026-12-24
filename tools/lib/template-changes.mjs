@@ -19,8 +19,9 @@
 // repository. They are listed when the template changed its own (`yours`) or
 // added one (`added`), and compared like the others only on request
 // (`include`), then from the commit the repository was created from: what an
-// earlier update left out is still missing. Of package.json, the entries of MERGED_FIELDS are compared one
-// by one; other fields the template changed are listed, or compared on request.
+// earlier update left out is still missing. Of package.json, the entries of
+// MERGED_FIELDS are compared one by one; other fields the template changed are
+// listed, or compared on request.
 //
 // Everything is read from git objects, never from the working directory, so
 // line endings and uncommitted changes play no part. Used by
@@ -45,7 +46,7 @@ const LISTS = 'tools/lib/template-files.json';
 /**
  * `maintained`: the files and directories the template maintains.
  * `notRenamed`: these keep the template's names after the rename
- * (docs/using-the-template.md, Renaming the placeholder).
+ * (docs/using-the-template.md#renaming-the-placeholder).
  */
 export const FILES = JSON.parse(readFileSync(new URL('./template-files.json', import.meta.url), 'utf8'));
 /** The fields of package.json that are merged entry by entry. */
@@ -219,7 +220,7 @@ const small = (s) => s && s[0].toLowerCase() + s.slice(1);
 
 /**
  * The names the sample extension goes by, in every form the rename replaces
- * (docs/using-the-template.md, Renaming the placeholder), read from the files
+ * (docs/using-the-template.md#renaming-the-placeholder), read from the files
  * that set them. A name that is not found is undefined.
  */
 export function namesOf({ files, json }) {

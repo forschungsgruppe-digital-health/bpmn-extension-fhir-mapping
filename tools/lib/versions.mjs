@@ -4,7 +4,12 @@
 // package.json, package-lock.json and the "extra-files" of
 // release-please-config.json. releaseVersions() reads the same places, in the
 // way Release Please does, and reports what would keep it from bumping one of
-// them; tools/check-versions.mjs explains the rules. Two commands use it:
+// them; tools/check-versions.mjs explains the rules.
+//
+// A repository releases one package: the single entry of "packages" in
+// release-please-config.json. Its key is the package's directory, "." for the
+// root or a workspace such as "extension" (releasePackage()). Two commands use
+// the list:
 //   - tools/check-versions.mjs (npm run versions) compares the versions and
 //     never writes;
 //   - tools/reset-version.mjs (npm run version:reset) sets them all to 0.0.0,
@@ -32,10 +37,8 @@ const LOCKFILE = 'package-lock.json';
 const HINTS = {
   [LOCKFILE]:
     'Run "npm install" (on the Node version in .nvmrc) and commit the package-lock.json it writes ' +
-    '(CONTRIBUTING.md, Lockfile).'
+    '(CONTRIBUTING.md#lockfile).'
 };
-// The one Release Please package (component) of this repository: the root.
-export const PACKAGE = '.';
 
 const MARKER = 'x-release-please-version';
 // semver.org's official pattern: the manifest must hold a full SemVer.
@@ -52,13 +55,59 @@ export const LINE_VERSION = /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]
 const JSONPATH_STEP = /\.([A-Za-z_$][\w$-]*)|\['([^'\\]*)'\]|\["([^"\\]*)"\]/y;
 
 /**
+ * The one package Release Please releases here, from a parsed
+ * release-please-config.json.
+ * @param {object} config
+ * @returns {{ path?: string, problem?: string }} `path`: the key of the
+ *   package, which is its directory from the repository root ("." or e.g.
+ *   "extension"); `problem`: why there is none
+ */
+export function releasePackage(config) {
+  const packages = config && typeof config === 'object' ? config.packages : undefined;
+  const keys = packages && typeof packages === 'object' && !Array.isArray(packages) ? Object.keys(packages) : [];
+  if (keys.length !== 1) {
+    return {
+      problem: `${RELEASE_CONFIG} must have exactly one entry under "packages", the package this repository ` +
+        'releases: "." for the root, or its directory, such as "extension" (found ' +
+        `${keys.length ? keys.map((key) => JSON.stringify(key)).join(', ') : 'none'}).`
+    };
+  }
+  const [path] = keys;
+  const parts = path.split('/');
+  if (path !== '.' && (path.includes('\\') || parts.some((part) => ['', '.', '..'].includes(part)))) {
+    return {
+      problem: `${RELEASE_CONFIG}: the package "${path}" must be "." or a directory from the repository root, ` +
+        'written with "/" and without "." or ".." segments or a trailing "/".'
+    };
+  }
+  return { path };
+}
+
+/**
+ * The directory of the released package, for a tool that needs nothing else:
+ * "." while there is no release-please-config.json (a scratch tree).
+ * @param {{ root: string }} options the repository root
+ * @returns {{ path: string, problem?: string }}
+ */
+export function releasePackagePath({ root }) {
+  let config;
+  try {
+    config = JSON.parse(readFileSync(join(root, RELEASE_CONFIG), 'utf8'));
+  } catch (err) {
+    return err.code === 'ENOENT' ? { path: '.' } : { path: '.', problem: `cannot read ${RELEASE_CONFIG}: ${err.message}` };
+  }
+  const { path = '.', problem } = releasePackage(config);
+  return { path, problem };
+}
+
+/**
  * Read every place that carries the release version.
  * @param {{ root: string }} options the repository root
  * @returns {{ problems: string[], found: { where: string, version: string,
- *   file: string, keys?: string[], line?: number }[], reference?: object }}
+ *   file: string, keys?: string[], line?: number }[], reference?: object, path: string }}
  *   `problems`: what cannot be read, or what Release Please would not bump;
  *   `reference`: the entry of `found` for the manifest, the release Release
- *   Please tracks
+ *   Please tracks; `path`: the directory of the released package
  */
 export function releaseVersions({ root }) {
   const problems = [];
@@ -150,23 +199,53 @@ export function releaseVersions({ root }) {
     }
   }
 
-  // Release Please looks an extra-files path up in the repository as written
-  // (addPath in its src/strategies/base.ts). For the root package it drops
-  // leading and trailing slashes, and it stops with "illegal pathing
-  // characters" on a "." or ".." segment or a leading "~". It resolves neither a
-  // backslash nor an empty segment, so it never finds a file under such a path.
+  // The version a YAML file holds under a top-level key, as in CITATION.cff:
+  // the only form of a yaml updater this check reads.
+  function yamlVersion(file, key) {
+    const text = read(file);
+    if (text === null) return;
+    const lines = text.split(/\r?\n/);
+    const start = `${key}:`;
+    const at = lines.findIndex((line) => line.startsWith(start));
+    const value = at < 0 ? undefined : /^\s*(['"]?)([^'"\s#]+)\1\s*(?:#.*)?$/.exec(lines[at].slice(start.length))?.[2];
+    if (value === undefined) {
+      problems.push(`${file}: no top-level "${key}" with a plain value${at < 0 ? '' : ` (line ${at + 1})`}.`);
+      return;
+    }
+    found.push({ where: `${file}:${at + 1} (${key})`, version: value, file, line: at });
+  }
+
+  // The package this repository releases, and a file in its directory.
+  const config = readJson(RELEASE_CONFIG);
+  const release = config === null ? {} : releasePackage(config);
+  if (release.problem) problems.push(release.problem);
+  const PACKAGE = release.path ?? '.';
+  const inPackage = (file) => (PACKAGE === '.' ? file : `${PACKAGE}/${file}`);
+  // A path from the repository root, as an extra-files entry has to name it.
+  const written = (path) => {
+    if (PACKAGE === '.') return path;
+    return path.startsWith(`${PACKAGE}/`) ? path.slice(PACKAGE.length + 1) : `/${path}`;
+  };
+
+  // Release Please looks an extra-files path up relative to the package's
+  // directory, or from the repository root if the package is the root or the
+  // path starts with "/" (addPath in its src/strategies/base.ts). It drops
+  // trailing slashes, and it stops with "illegal pathing characters" on a "."
+  // or ".." segment or a leading "~". It resolves neither a backslash nor an
+  // empty segment, so it never finds a file under such a path.
   const ILLEGAL_PATH = /((^|\/)\.{1,2}|^~|^\/*)+\//;
 
-  // The path Release Please looks up for `raw`, or null after recording why it
-  // cannot use it.
+  // The path from the repository root that Release Please looks up for `raw`,
+  // or null after recording why it cannot use it.
   function releasePath(raw, at) {
-    const path = raw.replace(/^\/+/, '');
+    const path = PACKAGE === '.' || raw.startsWith('/') ? raw.replace(/^\/+/, '') : `${PACKAGE}/${raw}`;
     const trimmed = path.replace(/\/+$/, '');
     if (ILLEGAL_PATH.test(path) || raw.includes('\\') || trimmed.split('/').includes('')) {
       problems.push(
         `${at}: Release Please cannot use the path "${raw}" (it rejects a "." or ".." segment and a leading "~", ` +
-          'and finds no file under a path with a backslash or an empty segment). Write it relative to the ' +
-          'repository root, with "/" between the segments.'
+          'and finds no file under a path with a backslash or an empty segment). Write it ' +
+          (PACKAGE === '.' ? 'relative to the repository root' : `relative to ${PACKAGE}/, or from the repository root with a leading "/"`) +
+          ', with "/" between the segments.'
       );
       return null;
     }
@@ -174,14 +253,15 @@ export function releaseVersions({ root }) {
   }
 
   /**
-   * The "extra-files" of the root package, each as { type, path, keys? },
-   * in config order, read the way Release Please reads them. Release Please
-   * applies top-level options to every package unless the package sets its own.
+   * The "extra-files" of the released package, each as { type, path, keys? }
+   * with `path` from the repository root, in config order, read the way
+   * Release Please reads them. Release Please applies top-level options to
+   * every package unless the package sets its own.
    */
-  function extraFiles(config) {
+  function extraFiles() {
     const pkg = config.packages?.[PACKAGE];
     if (!pkg || typeof pkg !== 'object') {
-      problems.push(`${RELEASE_CONFIG} has no "packages" entry "${PACKAGE}", the package this repository releases.`);
+      if (!release.problem) problems.push(`${RELEASE_CONFIG}: the "packages" entry "${PACKAGE}" must be an object.`);
       return [];
     }
     const list = pkg['extra-files'] ?? config['extra-files'] ?? [];
@@ -201,7 +281,9 @@ export function releaseVersions({ root }) {
         if (path === null) return;
         if (entry.endsWith('.json')) {
           entries.push({ type: 'json', path, keys: ['version'] });
-        } else if (/\.(?:ya?ml|toml|xml)$/.test(entry)) {
+        } else if (/\.ya?ml$/.test(entry)) {
+          entries.push({ type: 'yaml', path, keys: ['version'] });
+        } else if (/\.(?:toml|xml)$/.test(entry)) {
           problems.push(
             `${at} (${entry}): Release Please updates this file type with an updater this check cannot read; ` +
               'extend tools/lib/versions.mjs before you use one.'
@@ -242,6 +324,16 @@ export function releaseVersions({ root }) {
           return;
         }
         entries.push({ type, path, keys });
+      } else if (type === 'yaml') {
+        const keys = jsonpathKeys(entry.jsonpath);
+        if (keys?.length !== 1) {
+          problems.push(
+            `${at} (${entry.path}): this check reads a yaml updater's "jsonpath" only as one top-level key, ` +
+              `e.g. "$.version" (found ${JSON.stringify(entry.jsonpath) ?? 'nothing'}).`
+          );
+          return;
+        }
+        entries.push({ type, path, keys });
       } else if (type === 'generic') {
         entries.push({ type, path });
       } else {
@@ -256,20 +348,29 @@ export function releaseVersions({ root }) {
 
   /**
    * The entries that must be in extra-files, each as { type, path, keys?, why }:
-   * the descriptors .bpmnlintrc registers, their XSDs, and the package.json and
-   * lockfile entry of each published lint plugin.
+   * the descriptors .bpmnlintrc registers, the XSD next to each, the package.json
+   * and lockfile entry of each published lint plugin, and the lockfile entry of
+   * a released package that is a workspace. A repository without .bpmnlintrc
+   * registers no descriptor. An XSD kept elsewhere is checked like any other
+   * entry once it is listed.
    */
   function requiredExtraFiles() {
     const required = [];
     try {
-      for (const { path, own } of loadDescriptors({ root })) {
+      for (const { path, own } of existsSync(join(root, LINT_CONFIG)) ? loadDescriptors({ root }) : []) {
         if (!own) continue;
         required.push({ type: 'json', path, keys: ['version'], why: `the moddle descriptor ${LINT_CONFIG} registers` });
-        required.push({ type: 'generic', path: path.replace(/\.json$/, '.xsd'), why: `the XSD generated from ${path}` });
+        const xsd = path.replace(/\.json$/, '.xsd');
+        if (existsSync(join(root, xsd))) required.push({ type: 'generic', path: xsd, why: `the XSD generated from ${path}` });
       }
     } catch (err) {
       if (!(err instanceof ConfigError)) throw err;
       for (const p of err.problems) problems.push(p);
+    }
+    // Release Please's node type writes the lockfile in the package's own
+    // directory only: the entry of a workspace in the root lockfile needs an updater.
+    if (PACKAGE !== '.' && existsSync(join(root, LOCKFILE)) && typeof readJson(LOCKFILE)?.packages?.[PACKAGE]?.version === 'string') {
+      required.push({ type: 'json', path: LOCKFILE, keys: ['packages', PACKAGE, 'version'], why: 'the workspace entry of the released package' });
     }
     try {
       for (const { dir, manifest } of lintPluginWorkspaces({ root })) {
@@ -292,19 +393,23 @@ export function releaseVersions({ root }) {
     problems.push(`${MANIFEST} "${PACKAGE}" is "${reference.version}", which is not a SemVer version.`);
   }
 
-  // The node release type's own files: package.json and the committed lockfile
-  // (CONTRIBUTING.md, Lockfile), its root and the root package.
-  jsonVersion('package.json', ['version']);
-  jsonVersion(LOCKFILE, ['version']);
-  jsonVersion(LOCKFILE, ['packages', '', 'version']);
+  // The node release type's own files: the package.json of the package and the
+  // lockfile next to it, its root and the root package. For the root package
+  // that is the committed lockfile (CONTRIBUTING.md#lockfile); a workspace
+  // seldom has one of its own.
+  jsonVersion(inPackage('package.json'), ['version']);
+  const lockfile = inPackage(LOCKFILE);
+  if (PACKAGE === '.' || existsSync(join(root, lockfile))) {
+    jsonVersion(lockfile, ['version']);
+    jsonVersion(lockfile, ['packages', '', 'version']);
+  }
 
   // Every extra-files entry: it must exist, and it is read the way its updater writes it.
-  const config = readJson(RELEASE_CONFIG);
-  const listed = config && typeof config === 'object' ? extraFiles(config) : [];
+  const listed = config && typeof config === 'object' ? extraFiles() : [];
   const RENAMED =
     'Release Please only logs an extra-files path it cannot find and carries on, so nothing would bump ' +
     'that file\'s version any more. If you renamed or moved the file, point the entry at its new path ' +
-    '(docs/using-the-template.md, Where the names are).';
+    '(docs/using-the-template.md#renaming-the-placeholder).';
   for (const entry of listed) {
     if (!existsSync(join(root, entry.path))) {
       // A file already read above (the lockfile) was reported there, with its own advice.
@@ -313,6 +418,8 @@ export function releaseVersions({ root }) {
       }
     } else if (entry.type === 'json') {
       jsonVersion(entry.path, entry.keys);
+    } else if (entry.type === 'yaml') {
+      yamlVersion(entry.path, entry.keys[0]);
     } else {
       markedVersions(entry.path);
     }
@@ -328,8 +435,8 @@ export function releaseVersions({ root }) {
     const entries = listed.filter((e) => e.path === path);
     const expected =
       type === 'json'
-        ? `{ "type": "json", "path": "${path}", "jsonpath": "${jsonpathOf(keys)}" }`
-        : `"${path}" (a generic updater)`;
+        ? `{ "type": "json", "path": "${written(path)}", "jsonpath": "${jsonpathOf(keys)}" }`
+        : `"${written(path)}" (a generic updater)`;
     if (!entries.length) {
       problems.push(
         `${label} (${why}) carries the release version, but it is not in the "extra-files" of ` +
@@ -340,7 +447,7 @@ export function releaseVersions({ root }) {
     }
   }
 
-  return { problems, found, reference };
+  return { problems, found, reference, path: PACKAGE };
 }
 
 /** "owner/repo" that the "repository" of a package.json names, in lowercase, or null. */
@@ -354,15 +461,17 @@ export function repositoryOf(manifest) {
 const CHANGELOG_LINK = /https?:\/\/[^/\s]+\/([^/\s]+\/[^/\s]+)\/(?:compare|commit|issues)\//g;
 
 /**
- * Whose releases CHANGELOG.md holds.
- * @param {{ root: string, manifest: object }} options `manifest`: the root package.json
+ * Whose releases CHANGELOG.md holds: the one Release Please writes, in the
+ * directory of the released package.
+ * @param {{ root: string, manifest: object, path?: string }} options `manifest`: the
+ *   package.json of the released package; `path`: its directory (default: the root)
  * @returns {'none'|'template'|'own'} 'none': there is no CHANGELOG.md;
  *   'template': this is not the template, but every release in the file links
  *   to it and to nothing else; 'own': anything else, the template's own
  *   changelog included
  */
-export function changelogOwner({ root, manifest }) {
-  const file = join(root, CHANGELOG);
+export function changelogOwner({ root, manifest, path = '.' }) {
+  const file = join(root, path, CHANGELOG);
   if (!existsSync(file)) return 'none';
   const releases = readFileSync(file, 'utf8').split(/^(?=## )/m).slice(1);
   const inherited = releases.length > 0 && releases.every((release) => {

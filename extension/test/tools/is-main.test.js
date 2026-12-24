@@ -69,7 +69,6 @@ describe('main-module guard of the tools', () => {
     ['check-fhir-resource-names.mjs', ['empty'], 1, /core packages are missing/],
     ['check-invalid-fixtures.mjs', ['empty'], 1, /no fixtures found/],
     ['check-site-links.mjs', ['missing-site'], 2, /\S/],
-    ['check-versions.mjs', ['--tag', 'bogus'], 1, /release tag/],
     ['generate-config-defaults.mjs', ['--bogus'], 1, /Usage:/],
     ['generate-fhir-fixtures.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
     ['generate-namespace-docs.mjs', ['--bogus'], 2, /Usage:/],
