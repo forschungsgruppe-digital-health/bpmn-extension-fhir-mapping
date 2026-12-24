@@ -65,8 +65,11 @@ policy has to allow both. Both servers see the IP address of the user. An
 application that scans its packages at build time needs no registry at runtime;
 one that sets `registry` to a server of its own contacts only that. The demo
 loads its packages at run time and says so on the page. The loader relies on
-`fetch`, `DecompressionStream` and `AbortSignal`, which current browsers and
-Node.js 22 provide. The entry points `…/modeler` and `…/properties-panel` need a
+`fetch`, `DecompressionStream` and `AbortSignal.timeout()`, which Node.js 22 and
+24 and the browsers from Chrome and Edge 103, Firefox 113 and Safari 16.4
+provide. The page *Supported environments* of the documentation site lists every
+platform feature with its versions, says what is tested, and what happens where
+one is missing (NFR-07). The entry points `…/modeler` and `…/properties-panel` need a
 bundler in the host's build.
 
 ## Development environment

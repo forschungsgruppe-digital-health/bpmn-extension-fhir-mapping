@@ -121,7 +121,8 @@ export default defineConfig({
         { label: 'Start', items: [
           { label: 'Is this package for me?', link: '/' },
           { label: 'Getting started', link: '/getting-started/' },
-          { label: 'With medical terminology', link: '/compatibility/' }
+          { label: 'With medical terminology', link: '/compatibility/' },
+          { label: 'Supported environments', link: '/supported-environments/' }
         ] },
         { label: 'Configuration & use', items: [
           { label: 'Default configuration', link: '/configuration/defaults/' },
