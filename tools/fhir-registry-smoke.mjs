@@ -9,7 +9,7 @@
  * It resolves versions, loads the core packages of all releases and two
  * implementation guides, compares the core packages with the test fixtures,
  * loads all releases into one catalog in several orders, and prints what was
- * found, how large the indexes are and how long it took. Exit code 0 means
+ * found, how large the indexes are and how long loading and searching took. Exit code 0 means
  * every step succeeded.
  */
 import { readFileSync } from 'node:fs';
@@ -60,6 +60,12 @@ async function checkCatalog() {
     if (name !== 'total' && name !== 'types') console.log(`  ${name}: ${list(values)}`);
   }
   console.log(`  ${facets.total} results, ${facets.types.length} types`);
+  // The budget for these times is in docs/arc42/10_quality_requirements.md.
+  for (const text of ['', 'p', 'observation', 'blood pressure']) {
+    const searchStarted = performance.now();
+    const { total } = await catalog.search({ text, limit: 50 });
+    console.log(`  search "${text}": ${total} results in ${(performance.now() - searchStarted).toFixed(1)} ms`);
+  }
 
   const expected = await answer(catalog);
   for (const order of [[3, 2, 1, 0], [1, 3, 0, 2]]) {
