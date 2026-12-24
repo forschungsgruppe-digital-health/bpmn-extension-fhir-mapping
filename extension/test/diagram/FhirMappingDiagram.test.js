@@ -332,6 +332,63 @@ describe('generated comment text', () => {
   });
 });
 
+// NFR-02: labels, URLs and versions come from FHIR packages and from the
+// diagram file. Both are untrusted, so the diagram shows them as text.
+describe('untrusted content in badge and comment', () => {
+  const IMG = '<img src="x" onerror="__fmUntrusted = true">';
+  const SCRIPT = '<script>__fmUntrusted = true</script>';
+  const LINK = '<a href="javascript:__fmUntrusted = true">link</a>';
+  const HOSTILE = {
+    resourceType: 'Observation',
+    fhirVersion: `9.9.9${IMG}`,
+    label: `Label ${IMG}`,
+    profile: 'javascript:__fmUntrusted=true<b>',
+    extensions: [ { url: 'javascript:__fmUntrusted=true//extension', label: `Extension ${LINK}` } ],
+    elements: [ { path: 'Observation.status', value: SCRIPT, valueType: 'code' } ]
+  };
+
+  /** No element, attribute or link that markup or a URL in the data could have created. */
+  function expectTextOnly(node) {
+    expect(globalThis.__fmUntrusted).toBeUndefined();
+    expect([ ...node.querySelectorAll('img, script, a, b, iframe, object, embed, foreignObject, image, [href], [src]') ]
+      .map(found => found.outerHTML)).toEqual([]);
+    for (const child of node.querySelectorAll('*')) {
+      expect(child.getAttributeNames().filter(name => name.startsWith('on') || name === 'xlink:href')).toEqual([]);
+    }
+  }
+
+  afterEach(() => { delete globalThis.__fmUntrusted; });
+
+  it('draws markup in mapping data as text, in the diagram and in the SVG export', async () => {
+    await createModeler();
+    map('A', [ HOSTILE, { resourceType: 'Observation', fhirVersion: '4.0.1' } ]);
+    visibility().setVisible(true);
+
+    // The badge names the FHIR versions of the mappings in its title.
+    expect(badge('A').querySelector('title').textContent).toBe(`2 FHIR mapping(s) for 9.9.9${IMG}, R4`);
+    expect(badge('A').getAttribute('aria-label')).toBe(`2 FHIR mapping(s) for 9.9.9${IMG}, R4`);
+    expectTextOnly(gfx('A'));
+
+    const comment = commentOf('A');
+    // Long lines are wrapped, so compare without white space.
+    const tight = (text) => text.replace(/\s+/g, '');
+    const drawn = tight(gfx(comment.id).querySelector('text').textContent);
+    expect(tight(comment.businessObject.text)).toContain(tight(`"Label ${IMG}"`));
+    for (const text of [ `Label ${IMG}`, 'profile javascript:__fmUntrusted=true<b>', `ext Extension ${LINK}`, `Observation.status = ${SCRIPT}` ]) {
+      expect(drawn).toContain(tight(text));
+    }
+    expectTextOnly(gfx(comment.id));
+    expectTextOnly(modeler.get('canvas').getContainer());
+
+    // The export escapes the text; parsed again it holds no such element either.
+    const { svg } = await modeler.saveSVG();
+    const exported = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(exported.querySelector('parsererror')).toBeNull();
+    expect(exported.documentElement.textContent).toContain(`9.9.9${IMG}`);
+    expectTextOnly(exported.documentElement);
+  });
+});
+
 describe('generated comments', () => {
   it('creates linked text annotations with the marker and removes them without residue', async () => {
     await createModeler();
