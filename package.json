@@ -12,7 +12,7 @@
     "url": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues"
   },
   "scripts": {
-    "dev": "npm run --workspace=demo dev",
+    "dev": "npm run --workspace=demo dev --",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
@@ -82,5 +82,12 @@
   "license": "MIT",
   "engines": {
     "node": ">=22"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.0.0 || ^24.0.0",
+      "onFail": "error"
+    }
   }
 }

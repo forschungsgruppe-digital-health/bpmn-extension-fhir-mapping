@@ -29,7 +29,7 @@
 // Node.js built-ins and git.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { LINT_CONFIG, namespaceBase } from './config.mjs';
@@ -49,7 +49,7 @@ const LISTS = 'tools/lib/template-files.json';
  */
 export const FILES = JSON.parse(readFileSync(new URL('./template-files.json', import.meta.url), 'utf8'));
 /** The fields of package.json that are merged entry by entry. */
-const MERGED_FIELDS = ['engines', 'scripts', 'devDependencies'];
+const MERGED_FIELDS = ['engines', 'devEngines', 'scripts', 'devDependencies'];
 // These describe the package itself, so the template's own values say nothing.
 const OWN_FIELDS = ['name', 'version', 'description', 'keywords', 'author', 'license', 'repository', 'homepage', 'bugs'];
 // Written by Release Please or npm, in the template as in a copy.
@@ -77,7 +77,7 @@ export function gitIn(dir, fixed = {}) {
     const r = spawnSync('git', ['-c', 'log.showSignature=false', ...args], {
       cwd: dir, env: { ...ENV, ...fixed, ...env }, input, maxBuffer: 1 << 30
     });
-    if (r.error) throw new TemplateError(`cannot run git: ${r.error.message}`);
+    if (r.error) throw new TemplateError(existsSync(dir) ? `cannot run git: ${r.error.message}` : `${dir} does not exist.`);
     const err = r.stderr.toString().trim();
     if (status) return { status: r.status, out: r.stdout.toString().trimEnd(), err };
     if (r.status !== 0) throw new TemplateError(`git ${args[0]} failed in ${dir}: ${err}`);
