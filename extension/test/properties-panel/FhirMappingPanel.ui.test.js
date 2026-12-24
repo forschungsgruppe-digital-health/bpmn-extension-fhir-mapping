@@ -1586,4 +1586,95 @@ describe('FHIR mapping properties panel', () => {
       await waitFor(() => expect(context.catalog.search.mock.calls.length).toBe(calls + 1));
     });
   });
+
+  // NFR-02: a package can come from any registry, so what it says is shown as
+  // text. Markup in it must never become an element, and a URL never a link.
+  describe('untrusted package content', () => {
+    const IMG = '<img src="x" onerror="__fmUntrusted = true">';
+    const SCRIPT = '<script>__fmUntrusted = true</script>';
+    const LINK = '<a href="javascript:__fmUntrusted = true">link</a>';
+    const URL = 'javascript:__fmUntrusted=true//<svg/onload=__fmUntrusted=true>';
+    const TIGHT = '<img/src=x/onerror=__fmUntrusted=true>'; // where a space is not allowed
+    const PACKAGE = { ...SYNTHETIC_IG, name: 'example.hostile.ig', version: '1.0.0-<i>x</i>', title: IMG };
+
+    function createHostileCatalog() {
+      const hostile = createFhirPackageIndex(PACKAGE, [
+        structureDefinition({
+          id: 'hostile', name: `Hostile${IMG}`, title: `Title ${SCRIPT}${IMG}`, description: `${LINK}${IMG}`,
+          url: URL, category: `Hostile${IMG}.Sub${SCRIPT}`, standardsStatus: IMG
+        })
+      ]);
+      return createFixtureCatalog({
+        config: { ...ALL_KINDS, packages: [ `${PACKAGE.name}@${PACKAGE.version}` ] }, indexes: [ hostile ]
+      });
+    }
+
+    /** Nothing that markup or a URL of a package could have created. */
+    function expectTextOnly(container) {
+      expect(globalThis.__fmUntrusted).toBeUndefined();
+      expect([ ...container.querySelectorAll('img, script, a, b, i, svg, iframe, object, embed, link, style, [href], [src]') ]
+        .map(node => node.outerHTML)).toEqual([]);
+      for (const node of container.querySelectorAll('*')) {
+        expect(node.getAttributeNames().filter(name => name.startsWith('on'))).toEqual([]);
+      }
+    }
+
+    afterEach(() => { delete globalThis.__fmUntrusted; });
+
+    it('shows markup in names, titles, categories and URLs of a package as text', async () => {
+      const catalog = createHostileCatalog();
+      await catalog.ready?.();
+      const context = createContext({ catalog });
+      const view = render(h('div', null, [
+        h(MappingListEntry, { element: context.element }),
+        h(PackagesEntry, { element: context.element })
+      ]));
+      await openSearch();
+      await typeSearch('Hostile');
+
+      const [ result ] = options();
+      expect(result.querySelector('.fm-code').textContent).toBe(`Hostile${IMG}`);
+      expect(result.textContent).toContain(`Title ${SCRIPT}${IMG}`);
+      expect(result.textContent).toContain(`${PACKAGE.name}@${PACKAGE.version}`);
+      expect(view.container.textContent).toContain(`Hostile${IMG} · Sub${SCRIPT}`);
+      expectTextOnly(view.container);
+
+      fireEvent.click(result);
+      await waitFor(() => expect(view.container.querySelectorAll('.fm-mapping')).toHaveLength(1));
+      expect(mappingsOf(context)[0]).toMatchObject({
+        profile: URL, label: `Title ${SCRIPT}${IMG}`, packageName: PACKAGE.name, packageVersion: PACKAGE.version
+      });
+      expect(view.container.querySelector('.fm-mapping').textContent).toContain(`Title ${SCRIPT}${IMG}`);
+      expectTextOnly(view.container);
+
+      // The new mapping is open for editing.
+      await waitFor(() => expect(screen.getByLabelText('Label').value).toBe(`Title ${SCRIPT}${IMG}`));
+      expect(screen.getByLabelText('Profile (canonical URL)').value).toBe(URL);
+      expect(view.container.textContent).toContain(`${PACKAGE.name}@${PACKAGE.version}`);
+      expectTextOnly(view.container);
+    });
+
+    it('shows markup in a stored mapping as text: a diagram can come from anywhere, too', async () => {
+      const context = createContext();
+      addMapping(context.element, {
+        resourceType: 'Observation', fhirVersion: `4.0.1${IMG}`, label: `Label ${IMG}`, profile: URL,
+        packageName: `example.${TIGHT}`, packageVersion: TIGHT,
+        extensions: [ { url: URL, label: `Extension ${LINK}` } ],
+        elements: [ { path: 'Observation.status', value: SCRIPT, valueType: 'code' } ]
+      }, context.ctx);
+      const view = render(h(MappingListEntry, { element: context.element }));
+
+      expect(view.container.querySelector('.fm-mapping').textContent).toContain(`Label ${IMG}`);
+      expect(view.container.querySelector('.fm-mapping__profile').textContent).toBe(URL);
+      expectTextOnly(view.container);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit mapping Observation' }));
+      await waitFor(() => expect(screen.getByLabelText('Label').value).toBe(`Label ${IMG}`));
+      expect(view.container.textContent).toContain(`Extension ${LINK}`);
+      expect(view.container.textContent).toContain(`example.${TIGHT}@${TIGHT}`);
+      const row = view.container.querySelector('.fm-row--element');
+      expect(row.textContent + [ ...row.querySelectorAll('input') ].map(input => input.value)).toContain(SCRIPT);
+      expectTextOnly(view.container);
+    });
+  });
 });
