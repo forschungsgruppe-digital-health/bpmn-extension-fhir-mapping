@@ -3,8 +3,6 @@
 [![CI](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml/badge.svg)](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Project: MiHUB](https://img.shields.io/badge/Project-MiHUB-blue)](https://mihubx.de/mihub/)
-[![Project: MII](https://img.shields.io/badge/Project-MII-blue)](https://www.medizininformatik-initiative.de/)
 
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` is a
 [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
@@ -15,10 +13,6 @@ targets*: this task produces an `Observation`, this data object is a
 The mappings are stored in the BPMN file as a FHIR `ConceptMap`, in standard BPMN 2.0
 `extensionElements`. BPMN tools that do not know the extension keep the model
 intact, and FHIR tools can read the mappings.
-
-The extension is developed in the research project **MiHUB – Medical Informatics
-Hub**, funded by the German Federal Ministry of Research, Technology and Space
-(BMFTR). See [Project context](#project-context) and [Funding](#funding).
 
 > **Not for production use — AI-generated working basis.** This extension was
 > created by *vibe coding* with an AI coding agent, not by *augmented coding*:
@@ -56,41 +50,7 @@ Hub**, funded by the German Federal Ministry of Research, Technology and Space
 | FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
 | Export of all mappings of a diagram as one `ConceptMap` | experimental |
 | Demo modeler with all of the above | available ([`demo/`](demo/README.md)) |
-| Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([needs Pages to be enabled](CONTRIBUTING.md#documentation-site-and-github-pages)) |
-
-## Project context
-
-[MiHUB](https://mihubx.de/mihub/) is a Digital Progress Hub (*Digitaler
-FortschrittsHub Gesundheit*) of the German
-[Medical Informatics Initiative (MII)](https://www.medizininformatik-initiative.de/).
-It builds a service-oriented infrastructure for cancer care and research across
-the sectors of the health system. The overarching scenario is the care of people
-with lung cancer, from early detection through diagnosis and treatment to
-aftercare and long-term follow-up.
-
-TU Dresden leads the consortium. The partners are the Medical University
-Lausitz – Carl Thiem in Cottbus, Klinikum Chemnitz and Hochschule Mittweida.
-
-**Where this extension fits.** The research group
-[Digital Health](https://tu-dresden.de/bu/wirtschaft/winf/digital-health) at TU
-Dresden leads work package 3 (AP3), which models the lung cancer pathway in BPMN
-2.0 and turns it into a computer-interpretable specification with HL7 FHIR
-(task 3.2). The planned result is a FHIR Implementation Guide of the pathway
-(deliverable D3.2). The extension is meant to support that step: a modeller
-states on the BPMN element which FHIR resource type or profile it maps to, and
-the export derives a FHIR `PlanDefinition` bundle from the diagram
-([rules and limits](docs/export.md)). The published pathway models do not contain
-such mappings yet.
-
-| Repository | What it holds |
-|---|---|
-| [mihub-lung-cancer-pathway](https://github.com/forschungsgruppe-digital-health/mihub-lung-cancer-pathway) ([DOI](https://doi.org/10.5281/zenodo.20943916)) | The pathway as BPMN models: what happens, when and by whom |
-| [mihub-lung-cancer-pathway-data-elements](https://github.com/forschungsgruppe-digital-health/mihub-lung-cancer-pathway-data-elements) | The clinical data elements that are recorded and exchanged along the pathway |
-| [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology) | BPMN extension for the medical meaning of an element: codes such as SNOMED CT or LOINC |
-| **bpmn-extension-fhir-mapping** (this repository) | BPMN extension for the FHIR resource type or profile of an element |
-
-This repository contains no models and no data of the project. The extension is
-not specific to lung cancer: it works with every BPMN 2.0 model.
+| Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([preview of `dev`](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/)) |
 
 ## Install
 
@@ -383,8 +343,8 @@ Node.js 22 or later. `xmllint` (libxml2) is needed for the XSD checks. See
 
 ## Documentation
 
-The documentation site is built from [`docs-site/`](docs-site/) and published
-to GitHub Pages once [Pages is enabled](CONTRIBUTING.md#documentation-site-and-github-pages):
+The documentation site is built from [`docs-site/`](docs-site/) and
+[published to GitHub Pages](CONTRIBUTING.md#documentation-site-and-github-pages):
 
 - Release site: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/>
 - Preview of `dev`: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/>
@@ -421,12 +381,15 @@ In the repository:
 
 ## Funding
 
-This work is part of the joint project **MiHUB – Medical Informatics Hub** in the
-German Medical Informatics Initiative (MII). It is funded by the German Federal
-Ministry of Research, Technology and Space (Bundesministerium für Forschung,
-Technologie und Raumfahrt, BMFTR) under grant number **01ZZ2506A**
-(01/2026 – 12/2029). The responsibility for the content of this publication lies
-with the authors.
+This extension was developed as part of the research project
+**[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**, a Digital Progress
+Hub of the German
+[Medical Informatics Initiative (MII)](https://www.medizininformatik-initiative.de/).
+
+This work is funded by the German Federal Ministry of Research, Technology and
+Space (Bundesministerium für Forschung, Technologie und Raumfahrt, BMFTR) under
+grant number **01ZZ2506A** (01/2026 – 12/2029). The responsibility for the content
+of this publication lies with the authors.
 
 **Förderhinweis:** Dieses Artefakt ist im Rahmen des Verbundprojekts **MiHUB –
 Medical Informatics Hub** als Teil der **Medizininformatik-Initiative (MII)**
