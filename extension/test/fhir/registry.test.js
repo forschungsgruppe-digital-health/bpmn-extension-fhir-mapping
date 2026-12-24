@@ -16,6 +16,7 @@ import {
   SYNTHETIC_IG,
   chunkedStream,
   fakeRegistry,
+  isListingUrl,
   packageEntries,
   structureDefinition,
   syntheticIgResources,
@@ -133,7 +134,8 @@ describe('loadFhirPackage', () => {
   it('downloads, unpacks and indexes a package', async () => {
     const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
     const index = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
-    expect(calls).toEqual([url]);
+    // the version listing is asked for the checksum of the package
+    expect(calls).toEqual([`${BASE}/${NAME}`, url]);
     expect(index).toMatchObject({ name: NAME, version: '1.2.3', fhirVersion: '4.0.1' });
     expect(index.definitions).toHaveLength(4);
   });
@@ -142,8 +144,8 @@ describe('loadFhirPackage', () => {
     const fetch = vi.fn(async () => new Response(syntheticIgTarball()));
     vi.stubGlobal('fetch', fetch);
     await loadFhirPackage({ name: NAME, version: '1.2.3' });
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0][1].headers).toBeUndefined();
+    expect(fetch.mock.calls.map(([ requested ]) => requested)).toEqual([`${BASE}/${NAME}`, url]);
+    for (const [ , init ] of fetch.mock.calls) expect(init.headers).toBeUndefined();
   });
 
   it('resolves latest and wildcards through the version listing', async () => {
@@ -156,20 +158,20 @@ describe('loadFhirPackage', () => {
   });
 
   it('keeps what the global fetch loads, per registry, package and version', async () => {
-    const { fetch, calls } = fakeRegistry({
+    const { fetch, downloads } = fakeRegistry({
       [url]: syntheticIgTarball(),
       [`https://registry.example.org/${NAME}/1.2.3`]: syntheticIgTarball()
     });
     vi.stubGlobal('fetch', fetch);
     const first = await loadFhirPackage({ name: NAME, version: '1.2.3' });
     expect(await loadFhirPackage({ name: NAME, version: '1.2.3' })).toBe(first);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     await loadFhirPackage({ name: NAME, version: '1.2.3', registry: 'https://registry.example.org' });
     await loadFhirPackage({ name: NAME, version: '1.2.3', cache: false });
-    expect(calls).toHaveLength(3);
+    expect(downloads).toHaveLength(3);
     clearFhirPackageCache();
     await loadFhirPackage({ name: NAME, version: '1.2.3' });
-    expect(calls).toHaveLength(4);
+    expect(downloads).toHaveLength(4);
   });
 
   it('returns an index nobody can change', async () => {
@@ -305,5 +307,173 @@ describe('registry – review regressions', () => {
     ]);
     expect(compareFhirPackageVersions('2.0', '1.9.9')).toBeGreaterThan(0);
     expect(compareFhirPackageVersions('2.0', '2.0.0')).toBe(0);
+  });
+});
+
+describe('integrity of a download', () => {
+  const url = `${BASE}/${NAME}/1.2.3`;
+  const listingUrl = `${BASE}/${NAME}`;
+  const bytes = syntheticIgTarball();
+
+  const base64 = digest => btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const hex = digest => [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  const sha512 = async data => `sha512-${base64(await crypto.subtle.digest('SHA-512', data))}`;
+  const sha1 = async data => hex(await crypto.subtle.digest('SHA-1', data));
+  const listing = dist => ({ name: NAME, 'dist-tags': { latest: '1.2.3' }, versions: { '1.2.3': { dist } } });
+  const load = (routes, extra) => {
+    const registry = fakeRegistry(routes);
+    return { ...registry, result: loadFhirPackage({ name: NAME, version: '1.2.3', fetch: registry.fetch, ...extra }) };
+  };
+
+  it('accepts an archive that matches the integrity value or the shasum of the registry', async () => {
+    for (const dist of [
+      { integrity: await sha512(bytes), shasum: 'f'.repeat(40) }, // the stronger hash decides
+      { integrity: `sha1-AAAA ${await sha512(bytes)}` },
+      { shasum: await sha1(bytes) },
+      { shasum: (await sha1(bytes)).toUpperCase(), tarball: 'https://elsewhere.example.org/x.tgz' }
+    ]) {
+      const { result, calls } = load({ [listingUrl]: listing(dist), [url]: bytes });
+      await expect(result).resolves.toMatchObject({ name: NAME, version: '1.2.3' });
+      expect(calls).toEqual([listingUrl, url]);
+    }
+  });
+
+  it('rejects an archive that does not match, before anything of it is read', async () => {
+    const other = tgz(packageEntries(SYNTHETIC_IG, [structureDefinition({ id: 'exchanged' })]));
+    const truncated = bytes.subarray(0, bytes.length - 20);
+    for (const [dist, served, label] of [
+      [{ integrity: await sha512(bytes) }, other, 'sha512'],
+      [{ shasum: await sha1(bytes) }, other, 'sha1'],
+      [{ integrity: await sha512(bytes) }, truncated, 'sha512'],
+      [{ integrity: await sha512(bytes) }, new Uint8Array(0), 'sha512'],
+      // not a package at all: reported as a mismatch, not as an unreadable archive
+      [{ shasum: await sha1(bytes) }, new TextEncoder().encode('<html>'.repeat(100)), 'sha1']
+    ]) {
+      const { result } = load({ [listingUrl]: listing(dist), [url]: served });
+      const error = await result.catch(caught => caught);
+      expect(error).toMatchObject({ name: 'FhirPackageError', kind: 'integrity', packageName: NAME, packageVersion: '1.2.3', url });
+      expect(error.message).toBe(
+        `${NAME}@1.2.3: The downloaded archive (${served.length} bytes) does not match the ${label} checksum the registry states for it.`
+      );
+      expect(isFhirPackageError(error, 'integrity')).toBe(true);
+    }
+  });
+
+  it('keeps nothing of a rejected archive and does not try it again', async () => {
+    const other = tgz(packageEntries(SYNTHETIC_IG, [structureDefinition({ id: 'exchanged' })]));
+    const cache = new Map();
+    const registry = fakeRegistry({ [listingUrl]: listing({ integrity: await sha512(bytes) }), [url]: other });
+    vi.stubGlobal('fetch', registry.fetch);
+    await expect(loadFhirPackage({ name: NAME, version: '1.2.3', cache, retries: 3 })).rejects.toMatchObject({ kind: 'integrity' });
+    expect(registry.downloads).toHaveLength(1);
+    expect(cache.size).toBe(0);
+    await expect(loadFhirPackage({ name: NAME, version: '1.2.3', cache })).rejects.toMatchObject({ kind: 'integrity' });
+    expect(registry.downloads).toHaveLength(2);
+  });
+
+  it('uses the listing that resolved the version, without a second request', async () => {
+    const routes = { [listingUrl]: listing({ integrity: await sha512(bytes) }), [url]: bytes };
+    const { result, calls } = load(routes, { version: 'latest' });
+    await expect(result).resolves.toMatchObject({ version: '1.2.3' });
+    expect(calls).toEqual([listingUrl, url]);
+
+    const forged = load({ ...routes, [url]: bytes.subarray(0, 600) }, { version: '1.x' });
+    await expect(forged.result).rejects.toMatchObject({ kind: 'integrity' });
+    expect(forged.calls).toEqual([listingUrl, url]);
+  });
+
+  it('compares with the checksum of the registry that is used, not with that of another', async () => {
+    const mirror = 'https://mirror.example.org/fhir';
+    const repacked = tgz(packageEntries(SYNTHETIC_IG, [...syntheticIgResources(), structureDefinition({ id: 'one-more' })]));
+    const registry = fakeRegistry({
+      [listingUrl]: listing({ integrity: await sha512(bytes) }),
+      [url]: bytes,
+      [`${mirror}/${NAME}`]: listing({ shasum: await sha1(repacked) }),
+      [`${mirror}/${NAME}/1.2.3`]: repacked
+    });
+    await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch: registry.fetch })).resolves.toMatchObject({ name: NAME });
+    await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch: registry.fetch, registry: mirror }))
+      .resolves.toMatchObject({ name: NAME });
+  });
+
+  it('loads without a comparison when the registry states no checksum', async () => {
+    for (const answer of [
+      undefined, // no listing at all (404)
+      403,
+      'not a listing',
+      { name: NAME, versions: {} },
+      { name: NAME, versions: { '1.2.3': {} } },
+      listing({}),
+      listing({ shasum: 'abc', integrity: 'sha512-AAAA' }), // not hashes
+      listing({ integrity: 'md5-AAAAAAAAAAAAAAAAAAAAAA==', shasum: 42 }),
+      { name: NAME, versions: { '1.2.4': { dist: { shasum: 'f'.repeat(40) } } } }
+    ]) {
+      const { result, calls } = load({ [listingUrl]: answer, [url]: bytes });
+      await expect(result).resolves.toMatchObject({ name: NAME, version: '1.2.3' });
+      expect(calls).toEqual([listingUrl, url]);
+    }
+  });
+
+  it('does not take an unreachable listing for a registry without a checksum', async () => {
+    const down = load({ [listingUrl]: 503, [url]: bytes });
+    await expect(down.result).rejects.toMatchObject({ kind: 'http', status: 503, packageName: NAME });
+    expect(down.downloads).toEqual([]);
+
+    const offline = load({ [listingUrl]: () => { throw new TypeError('Failed to fetch'); }, [url]: bytes });
+    await expect(offline.result).rejects.toMatchObject({ kind: 'network' });
+    expect(offline.downloads).toEqual([]);
+
+    // a retry asks again, and asks once when the listing was answered
+    let attempt = 0;
+    const flaky = fakeRegistry({
+      [listingUrl]: () => (attempt++ === 0 ? 503 : listing({ shasum: 'f'.repeat(40) })),
+      [url]: bytes
+    });
+    vi.useFakeTimers();
+    const pending = loadFhirPackage({ name: NAME, version: '1.2.3', fetch: flaky.fetch, retries: 2 });
+    const outcome = expect(pending).rejects.toMatchObject({ kind: 'integrity' });
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    await outcome;
+    expect(flaky.calls).toEqual([listingUrl, listingUrl, url]);
+  });
+
+  it('applies the size guard and the signal while the archive is read for the comparison', async () => {
+    const dist = { integrity: await sha512(bytes) };
+    const tooLarge = load({ [listingUrl]: listing(dist), [url]: bytes }, { maxBytes: 100 });
+    await expect(tooLarge.result).rejects.toMatchObject({
+      kind: 'too-large', message: `${NAME}@1.2.3: The FHIR package archive exceeds the limit of 100 bytes.`
+    });
+
+    for (const [reason, kind] of [[undefined, 'aborted'], [new DOMException('synthetic timeout', 'TimeoutError'), 'timeout']]) {
+      const controller = new AbortController();
+      const fetch = async requested => {
+        if (isListingUrl(requested)) return new Response(JSON.stringify(listing(dist)));
+        queueMicrotask(() => controller.abort(reason));
+        return new Response(chunkedStream(bytes, 4));
+      };
+      await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch, signal: controller.signal }))
+        .rejects.toMatchObject({ kind });
+    }
+
+    const broken = async requested => (isListingUrl(requested)
+      ? new Response(JSON.stringify(listing(dist)))
+      : new Response(new ReadableStream({ pull(controller) { controller.error(new TypeError('connection lost')); } })));
+    await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch: broken })).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('keeps the chunks of a verified archive for the scan', async () => {
+    const fetch = async requested => (isListingUrl(requested)
+      ? new Response(JSON.stringify(listing({ shasum: await sha1(bytes) })))
+      : new Response(chunkedStream(bytes, 7)));
+    const index = await loadFhirPackage({ name: NAME, version: '1.2.3', fetch });
+    expect(index.definitions).toHaveLength(4);
+  });
+
+  it('asks for no checksum where the runtime cannot compute one', async () => {
+    vi.stubGlobal('crypto', {});
+    const { result, calls } = load({ [listingUrl]: listing({ shasum: 'f'.repeat(40) }), [url]: bytes });
+    await expect(result).resolves.toMatchObject({ name: NAME });
+    expect(calls).toEqual([url]);
   });
 });

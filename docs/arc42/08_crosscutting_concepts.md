@@ -143,7 +143,9 @@ are read from the core package of the release.
   synthetic data only (`SECURITY.md`).
 - **Untrusted package content.** Names, titles, descriptions and URLs from a
   FHIR package are rendered as text, never as HTML (requirement NFR-02).
-  Archives are size-limited before and during extraction (FHIR-11).
+  Archives are size-limited before and during extraction, and a download is
+  compared with the checksum of the registry it comes from before it is
+  unpacked, where the registry states one (FHIR-11).
 - **Network.** The only outbound requests are package downloads from the
   configured registry and the host it redirects to. They happen automatically on
   first use, name the package and disclose the IP address of the user. An

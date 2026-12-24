@@ -314,8 +314,8 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
   registries, including the redirect. An application with a content security
   policy needs both hosts:
   `connect-src https://packages2.fhir.org https://packages-cdn.fhir.org`.
-- **Versions.** An exact version needs one request. `latest` (or no version)
-  and wildcards such as `5.4.x` are resolved through the version listing;
+- **Versions.** `latest` (or no version) and wildcards such as `5.4.x` are
+  resolved through the version listing (`GET {registry}/{name}`);
   `latest` means the newest stable version, because registries disagree about
   their `latest` tag: on `packages2.fhir.org` it can be a ballot version. For a
   core package the catalog knows the answer: it is the version of the release.
@@ -327,10 +327,29 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
   **not** used: real packages ship it empty
   (`hl7.fhir.uv.subscriptions-backport.r4`) or without `derivation` (the core
   packages), and the file naming convention is not guaranteed either.
+- **Integrity.** A download needs two requests: the version listing, which
+  states the checksum of the package version, and the package. The listing
+  that resolved `latest` or a wildcard is used again. When the registry states
+  a checksum (`dist.integrity`, as `packages2.fhir.org` does, otherwise
+  `dist.shasum`, which every public registry has), the archive is read
+  completely and compared before anything of it is unpacked; one that differs
+  is rejected with the kind `integrity` and is not kept. A registry that has
+  no listing (404), or no checksum for the version, states none: the archive
+  is then unpacked while it arrives, with the guards below only. A listing
+  that cannot be reached (network, HTTP 5xx) fails the load instead, because
+  it may state one. In a page without `crypto.subtle` (served over plain http)
+  nothing can be compared and the listing is not requested. The checksum is
+  that of the registry in use — the registries serve different files for the
+  same version of `hl7.fhir.r4.core` — and it comes from the same place as the
+  file: it finds a damaged, truncated or exchanged download, it does not prove
+  who published the package. A package that is read from a cache or scanned at
+  build time by another tool is not compared.
 - **Errors.** `FhirPackageError` with `kind`: `not-found`, `network`, `http`,
-  `aborted`, `timeout`, `too-large`, `format`, `argument`, `unsupported`,
-  `missing-package`.
+  `aborted`, `timeout`, `too-large`, `integrity`, `format`, `argument`,
+  `unsupported`, `missing-package`.
 - **Guards.** 64 MiB download, 512 MiB unpacked, 32 MiB per file by default.
+  An archive that is compared with a checksum is held in memory until it is
+  scanned, so the download guard is also the most memory that takes.
   Types, value sets and code systems have limits of their own, and so has the
   work value sets can cause by including each other (`structures.js`). What
   exceeds them is left out or counts as not enumerable.

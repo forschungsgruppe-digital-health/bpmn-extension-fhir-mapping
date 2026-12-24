@@ -321,18 +321,18 @@ describe('createFhirCatalog – packages at runtime', () => {
 
   it('loads a package from the configured registry', async () => {
     const registry = 'https://registry.example.org/fhir';
-    const { fetch, calls } = fakeRegistry({ [`${registry}/example.synthetic.ig/1.2.3`]: syntheticIgTarball() });
+    const { fetch, downloads } = fakeRegistry({ [`${registry}/example.synthetic.ig/1.2.3`]: syntheticIgTarball() });
     const catalog = createFixtureCatalog({ config: { registry }, fetch });
     const added = await catalog.loadPackage({ name: 'example.synthetic.ig', version: '1.2.3' });
     expect(added).toMatchObject({ entries: 2, source: 'registry' });
-    expect(calls).toEqual([`${registry}/example.synthetic.ig/1.2.3`]);
+    expect(downloads).toEqual([`${registry}/example.synthetic.ig/1.2.3`]);
     expect((await catalog.search({ kinds: ['profile'], packages: ['example.synthetic.ig'] })).total).toBe(2);
 
     await expect(catalog.loadPackage('example.unknown@1.0.0')).rejects.toMatchObject({ kind: 'not-found' });
     await expect(catalog.loadPackage({})).rejects.toMatchObject({ kind: 'argument' });
     // a supplied package comes from its index, not from the registry
     await catalog.loadPackage('hl7.fhir.r4.core@4.0.1', { kinds: ['resource', 'profile', 'extension'] });
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
     expect(catalog.listPackages().find(pkg => pkg.name === 'hl7.fhir.r4.core')).toMatchObject({ entries: 582, source: 'added' });
   });
 
@@ -350,14 +350,14 @@ describe('createFhirCatalog – packages at runtime', () => {
   });
 
   it('asks the registry for the version of the release when "latest" of a core package is configured', async () => {
-    const { fetch, calls } = fakeRegistry({});
+    const { fetch, downloads } = fakeRegistry({});
     const catalog = createFhirCatalog({ config: { packages: ['hl7.fhir.r4.core@latest'] }, fetch });
     await catalog.ready();
-    expect(calls).toEqual(['https://packages2.fhir.org/packages/hl7.fhir.r4.core/4.0.1']);
+    expect(downloads).toEqual(['https://packages2.fhir.org/packages/hl7.fhir.r4.core/4.0.1']);
   });
 
   it('loads configured packages in the background and reports failures without breaking', async () => {
-    const { fetch, calls } = fakeRegistry({ [IG_URL]: syntheticIgTarball() });
+    const { fetch, downloads } = fakeRegistry({ [IG_URL]: syntheticIgTarball() });
     const onError = vi.fn();
     const catalog = createFixtureCatalog({
       config: {
@@ -370,7 +370,7 @@ describe('createFhirCatalog – packages at runtime', () => {
     expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r4.core']);
     // search waits for the configured packages
     expect((await catalog.search({ kinds: ['profile'], packages: ['example.synthetic.ig'] })).total).toBe(2);
-    expect(calls.sort()).toEqual(['https://packages2.fhir.org/packages/example.missing/9.9.9', IG_URL]);
+    expect(downloads.sort()).toEqual(['https://packages2.fhir.org/packages/example.missing/9.9.9', IG_URL]);
     expect(catalog.listPackages().map(pkg => [pkg.name, pkg.source])).toEqual([
       ['hl7.fhir.r4.core', 'added'],
       ['example.synthetic.ig', 'registry']
@@ -583,10 +583,10 @@ describe('createFhirCatalog – review regressions', () => {
     expect((await stalledCatalog.search({ text: 'patient', kinds: ['resource'] })).entries[0].name).toBe('Patient');
 
     // with a registry that answers, the configured version is what the catalog holds
-    const { fetch, calls } = fakeRegistry({ [IG_URL]: syntheticIgTarball() });
+    const { fetch, downloads } = fakeRegistry({ [IG_URL]: syntheticIgTarball() });
     const catalog = createFixtureCatalog({ config, fetch, indexes: [stale] });
     await catalog.ready();
-    expect(calls).toEqual([IG_URL]);
+    expect(downloads).toEqual([IG_URL]);
     expect(catalog.getLoadErrors()).toEqual([]);
     expect(catalog.listPackages().map(pkg => [pkg.name, pkg.version, pkg.source])).toEqual([
       ['hl7.fhir.r4.core', '4.0.1', 'added'],

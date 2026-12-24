@@ -126,7 +126,7 @@ export interface FhirPackageIndexReference {
 
 export type FhirPackageErrorKind =
   | 'network' | 'not-found' | 'http' | 'aborted' | 'timeout'
-  | 'too-large' | 'format' | 'argument' | 'unsupported'
+  | 'too-large' | 'integrity' | 'format' | 'argument' | 'unsupported'
   /** A core package is needed; `packageName` and `packageVersion` say which one to load. */
   | 'missing-package';
 
@@ -150,7 +150,7 @@ export declare class FhirPackageError extends Error {
 export declare function isFhirPackageError(error: unknown, kind?: FhirPackageErrorKind): error is FhirPackageError;
 
 export interface FhirPackageLimits {
-  /** Archive (download) size guard in bytes. */
+  /** Archive (download) size guard in bytes. A download that is compared with the registry's checksum is held in memory up to this size. */
   maxBytes?: number;
   /** Guard for the sum of all file sizes in the archive. */
   maxUnpackedBytes?: number;

@@ -20,6 +20,8 @@ version from the configured registry, scans it in the browser and keeps a compac
 
 - **To whom.** The default registry is `packages2.fhir.org`. It redirects every download to
   `packages-cdn.fhir.org`. Both are run by third parties, not by this project.
+- **Which requests.** Two per package: its list of versions, which states the checksum of
+  the download, and the package itself.
 - **What is sent.** The name and version of the package and, as with any web request, the IP
   address and the browser's standard headers. The requests carry no cookies or credentials.
 - **When.** On first use, when another FHIR version is switched on for the first time, when a

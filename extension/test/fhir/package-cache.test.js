@@ -8,7 +8,7 @@ import {
   loadFhirPackage
 } from '../../src/fhir/index.js';
 import { getPackageCacheKey, readCachedIndex } from '../../src/fhir/package-cache.js';
-import { SYNTHETIC_IG, fakeRegistry, syntheticIgResources, syntheticIgTarball } from './helpers/packages.js';
+import { SYNTHETIC_IG, fakeRegistry, isListingUrl, syntheticIgResources, syntheticIgTarball } from './helpers/packages.js';
 import { fakeIndexedDb } from './helpers/indexed-db.js';
 import { readCoreIndex } from '../helpers/fhir-fixtures.js';
 
@@ -26,13 +26,18 @@ function stubGlobal(routes = { [url]: syntheticIgTarball() }) {
   return registry;
 }
 
-/** A fetch that answers once `release()` is called, and records aborts. */
+/**
+ * A fetch that answers a package request once `release()` is called, and
+ * records aborts. It has no version listing, so it states no checksum.
+ */
 function heldRegistry() {
   const held = [];
-  const fetch = vi.fn((_url, { signal } = {}) => new Promise((resolve, reject) => {
-    signal?.addEventListener('abort', () => reject(signal.reason));
-    held.push({ signal, release: () => resolve(new Response(syntheticIgTarball())) });
-  }));
+  const fetch = (url, { signal } = {}) => (isListingUrl(url)
+    ? Promise.resolve(new Response('', { status: 404 }))
+    : new Promise((resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason));
+      held.push({ signal, release: () => resolve(new Response(syntheticIgTarball())) });
+    }));
   return { fetch, held };
 }
 
@@ -53,30 +58,30 @@ describe('persistent cache', () => {
   });
 
   it('is filled after a download and read instead of the next one', async () => {
-    const { calls } = stubGlobal();
+    const { downloads } = stubGlobal();
     const cache = new Map();
     const index = await loadFhirPackage({ ...reference, cache });
     await settle();
     expect([...cache.keys()]).toEqual([KEY]);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
 
     // the next page load: nothing in memory
     clearFhirPackageCache();
     const again = await loadFhirPackage({ ...reference, cache });
     expect(again).toEqual(index);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     // another registry is another package
     await expect(loadFhirPackage({ ...reference, cache, registry: 'https://registry.example.org' })).rejects.toMatchObject({ kind: 'not-found' });
   });
 
   it('also receives what is in memory already', async () => {
-    const { calls } = stubGlobal();
+    const { downloads } = stubGlobal();
     await loadFhirPackage(reference);
     const cache = new Map();
     await loadFhirPackage({ ...reference, cache });
     await settle();
     expect([...cache.keys()]).toEqual([KEY]);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
   });
 
   it('hands out frozen indexes', async () => {
@@ -94,10 +99,10 @@ describe('persistent cache', () => {
     ['a damaged index', { ...syntheticIndex(), structures: null }],
     ['something else', 'text']
   ])('is not believed when it returns %s', async (_label, value) => {
-    const { calls } = stubGlobal();
+    const { downloads } = stubGlobal();
     const cache = new Map([[KEY, value]]);
     await expect(loadFhirPackage({ ...reference, cache })).resolves.toMatchObject(reference);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     await settle();
     expect(cache.get(KEY)).toMatchObject({ formatVersion: 2, ...reference }); // repaired
   });
@@ -139,13 +144,13 @@ describe('own fetch', () => {
       loadFhirPackage({ ...reference, fetch: signedIn.fetch }),
       loadFhirPackage({ ...reference, fetch: signedIn.fetch })
     ]);
-    expect(signedIn.calls).toHaveLength(2);
+    expect(signedIn.downloads).toHaveLength(2);
     expect(first).not.toBe(second);
     // … and what it delivers does not reach others
     clearFhirPackageCache();
     await loadFhirPackage({ ...reference, fetch: signedIn.fetch });
     await loadFhirPackage(reference);
-    expect(shared.calls).toHaveLength(2);
+    expect(shared.downloads).toHaveLength(2);
   });
 
   it('uses a cache the host passes, and only that', async () => {
@@ -158,13 +163,13 @@ describe('own fetch', () => {
     ]);
     expect(first).toBe(second);
     await settle();
-    expect(signedIn.calls).toHaveLength(1);
+    expect(signedIn.downloads).toHaveLength(1);
     expect(cache.size).toBe(1);
     await loadFhirPackage({ ...reference, fetch: signedIn.fetch, cache });
-    expect(signedIn.calls).toHaveLength(1);
+    expect(signedIn.downloads).toHaveLength(1);
     // not in the memory all catalogs share
     await loadFhirPackage(reference);
-    expect(shared.calls).toHaveLength(1);
+    expect(shared.downloads).toHaveLength(1);
   });
 
   it('gives a catalog the same protection', async () => {
@@ -184,11 +189,14 @@ describe('own fetch', () => {
     vi.stubGlobal('fetch', fetch);
     await loadFhirPackage({ ...reference, fetch: globalThis.fetch });
     expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit' });
+    expect(fetch.mock.calls.map(([ requested ]) => requested)).toEqual([ url.slice(0, url.lastIndexOf('/')), url ]);
+    expect(fetch.mock.calls[1][1]).toMatchObject({ credentials: 'omit' });
     await loadFhirPackage(reference); // from memory
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     const own = vi.fn(async () => new Response(syntheticIgTarball()));
     await loadFhirPackage({ ...reference, fetch: own });
-    expect(own.mock.calls[0][1]).not.toHaveProperty('credentials');
+    expect(own).toHaveBeenCalledTimes(2);
+    for (const [ , init ] of own.mock.calls) expect(init).not.toHaveProperty('credentials');
   });
 });
 
@@ -202,7 +210,7 @@ describe('concurrent loads', () => {
     const second = loadFhirPackage({ ...reference, signal: staying.signal });
     const third = loadFhirPackage(reference);
     await settle();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(held).toHaveLength(1);
 
     leaving.abort();
     await expect(first).rejects.toMatchObject({ kind: 'aborted', packageName: NAME });
@@ -225,19 +233,19 @@ describe('concurrent loads', () => {
 
     const next = loadFhirPackage(reference);
     await settle();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(held).toHaveLength(2);
     held[1].release();
     await expect(next).resolves.toMatchObject(reference);
   });
 
   it('are shared by catalogs with their default time limits', async () => {
-    const { calls } = stubGlobal();
+    const { downloads } = stubGlobal();
     const config = { packages: [`${NAME}@1.2.3`] };
     const catalogs = [{}, { loadTimeout: 5000 }, { loadTimeout: 0 }]
       .map(options => createFhirCatalog({ config, indexes: [readCoreIndex()], ...options }));
     await Promise.all(catalogs.map(catalog => catalog.ready()));
     expect(catalogs.map(catalog => catalog.getLoadState().status)).toEqual(['ready', 'ready', 'ready']);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
   });
 });
 
@@ -245,7 +253,7 @@ describe('retries', () => {
   it('repeats what can succeed later, with growing pauses', async () => {
     vi.useFakeTimers();
     let attempt = 0;
-    const { fetch, calls } = fakeRegistry({
+    const { fetch, downloads } = fakeRegistry({
       [url]: () => {
         attempt += 1;
         if (attempt === 1) throw new TypeError('synthetic network failure');
@@ -254,9 +262,9 @@ describe('retries', () => {
     });
     const pending = loadFhirPackage({ ...reference, fetch, retries: 2 });
     await vi.advanceTimersByTimeAsync(499);
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1000);
     vi.useRealTimers();
     await expect(pending).resolves.toMatchObject(reference);
@@ -269,34 +277,34 @@ describe('retries', () => {
     const outcome = expect(pending).rejects.toMatchObject({ kind: 'http', status: 500 });
     await vi.runAllTimersAsync();
     await outcome;
-    expect(failing.calls).toHaveLength(2);
+    expect(failing.downloads).toHaveLength(2);
 
     const unknown = fakeRegistry({});
     await expect(loadFhirPackage({ ...reference, fetch: unknown.fetch, retries: 5 })).rejects.toMatchObject({ kind: 'not-found' });
-    expect(unknown.calls).toHaveLength(1);
+    expect(unknown.downloads).toHaveLength(1);
   });
 
   it('stops when the caller aborts during a pause', async () => {
     const controller = new AbortController();
-    const { fetch, calls } = fakeRegistry({ [url]: 503 });
+    const { fetch, downloads } = fakeRegistry({ [url]: 503 });
     const pending = loadFhirPackage({ ...reference, fetch, retries: 5, signal: controller.signal });
     await settle();
     controller.abort();
     await expect(pending).rejects.toMatchObject({ kind: 'aborted' });
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
   });
 });
 
 describe('createIndexedDbPackageCache', () => {
   it('keeps indexes across page loads', async () => {
     const indexedDB = fakeIndexedDb();
-    const { calls } = stubGlobal();
+    const { downloads } = stubGlobal();
     await loadFhirPackage({ ...reference, cache: createIndexedDbPackageCache({ indexedDB }) });
     await settle();
     clearFhirPackageCache();
     const cache = createIndexedDbPackageCache({ indexedDB });
     await expect(loadFhirPackage({ ...reference, cache })).resolves.toEqual(syntheticIndex());
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     expect([...indexedDB.databases.keys()]).toEqual(['fdh-fhir-packages']);
 
     await cache.clear();
