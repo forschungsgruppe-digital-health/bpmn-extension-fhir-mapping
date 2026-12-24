@@ -113,7 +113,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 11 | Copy condition expressions through unchanged, labelled with their language | #17 | adopted — ADR-0003 |
 | 12 | Keep BPMN element ids traceable in the export (*extrapolation*) | #17 | adopted — ADR-0003; requirement EXP-04; to be confirmed against a FHIR validator |
 | 13 | Exclude generated visual comments from the export | #15, #17 | adopted |
-| 14 | Emit only valid FHIR and validate it in CI | #17 | adopted for the FHIR XML Schema; validation with the HL7 validator is deferred (proposed new issue) |
+| 14 | Emit only valid FHIR and validate it in CI | #17 | adopted — FHIR XML Schema (`npm run check:fhir-xml`) and HL7 validator (`npm run check:fhir-hl7`, #42), both in CI |
 | 15 | Default to FHIR R4 | #8 | adopted — implemented |
 | 16 | Isolate version differences in the `PlanDefinition` writer | #17 | adopted — ADR-0003; the differences are read from the core package of the release (ADR-0007) |
 | 17 | For R4, represent R5-only concepts with HL7 cross-version extensions (*extrapolation*) | #12, #17 | adopted — implemented in the R4 and R4B export (`action.linkId`, titles of inputs and outputs); how lanes are written per release is described in [export.md](../export.md#lanes) |
@@ -153,7 +153,7 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | Label `Basic` profiles from the cross-version package as backported R5 resource types | #12, #14 | deferred — depends on the catalog and panel |
 | Implement the FHIR XML serialisation rules 1–14 | #17 | adopted |
 | Validate exported XML offline with `xmllint` and the FHIR XML Schema | #17 | adopted |
-| Validate with the HL7 validator CLI in CI | — | deferred — proposed new issue |
+| Validate with the HL7 validator CLI in CI | #42 | adopted — `npm run check:fhir-hl7`, without a terminology server |
 | `ActivityDefinition.kind` can only name a Request-pattern resource | #17 | adopted — shapes the translation by pattern in ADR-0003 |
 
 ## Decisions

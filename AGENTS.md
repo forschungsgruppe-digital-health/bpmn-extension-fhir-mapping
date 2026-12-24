@@ -37,6 +37,13 @@ Run `npm run validate` before proposing a commit or pull request
 statements, branches, functions and lines of `extension/src/` and the lint
 plugin must each stay at 80 % or above. It runs in CI and is not part of `validate`.
 
+`npm run check:fhir-xml` (FHIR XML Schema) and `npm run check:fhir-hl7` (HL7
+FHIR validator, needs Java) validate the exported golden files, the ConceptMaps
+in the examples and the published FHIR resources. Both download what they
+need on first use, so they are not part of `validate`; CI runs them. Never add
+an entry to `ACCEPTED_FINDINGS` in `tools/lib/hl7-validator.mjs` to make the
+check pass: it is for limits of the validator, each with its reason.
+
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
 moddle descriptor.

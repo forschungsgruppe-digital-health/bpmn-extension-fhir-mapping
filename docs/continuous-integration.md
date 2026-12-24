@@ -6,7 +6,7 @@ its details.
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
-| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate, the demo build, the tests of the release tools, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. `BPMN conformance & conventions`, on Node 22: `npm run validate`, the FHIR XML check and `npm audit`. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
+| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate, the demo build, the tests of the release tools, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. `BPMN conformance & conventions`, on Node 22: `npm run validate`, the FHIR XML check, the HL7 validator and `npm audit`. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
 | `pr-title.yml` | every pull request | Checks the [form of the title](../CONTRIBUTING.md#pull-requests). |
 | `release-please.yml` | every push to `main` | Runs the same checks, then updates the release pull request or, after its merge, makes the [release](releasing.md). |
 | `pages.yml` | every push to `main`, or by hand | Publishes the [documentation site](../CONTRIBUTING.md#documentation-site-and-github-pages), the API reference and the demo. |
@@ -124,6 +124,28 @@ keeps it in a cache. An invalid document fails the job. When the schema of a
 release is not in the cache and cannot be downloaded, the documents of that
 release are not checked and the job only warns. Look at the warnings of a run
 before a release.
+
+### HL7 validator
+
+CI also runs `npm run check:fhir-hl7`
+([what it checks](export.md#xml-and-validation)). The validator is a Java
+program of 200 MB and not part of the repository. `tools/lib/hl7-validator.mjs`
+pins one release by its SHA-256; the tool downloads it on first use and never
+runs a file with another digest. The validator downloads the FHIR packages it
+needs. The workflow keeps both in a cache with the hash of that file as its key,
+so a run uses the packages of the first run after the pin changed.
+
+It needs Java, which the runner image has. An error of the validator fails the job. When the validator or its packages
+cannot be downloaded, nothing or not everything is checked and the job only
+warns, as for the FHIR XML schema.
+
+To update the validator, read the version, the size and the digest of
+`validator_cli.jar` from the release
+(`gh api repos/hapifhir/org.hl7.fhir.core/releases/latest --jq '.tag_name, (.assets[] | select(.name == "validator_cli.jar") | .size, .digest)'`),
+change `VALIDATOR` in `tools/lib/hl7-validator.mjs`, and run
+`npm run check:fhir-hl7`. A new release can report other findings: fix what is
+wrong in the export, and add to `ACCEPTED_FINDINGS` only what is a limit of the
+validator, with the reason.
 
 ### Pinned actions
 

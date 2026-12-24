@@ -37,6 +37,7 @@ The requirement ids refer to
 | Robustness | The registry is unreachable; annotating works with the packages in the cache or supplied by the application, and existing mappings stay editable | FHIR-09, FHIR-10 | checked by tests (supplied indexes, failing cache and registry; load errors in the panel) |
 | Security | A package contains markup in a `StructureDefinition` title; the panel shows it as text | NFR-02 | implemented (panel, badge and generated comments render text nodes only); tested in jsdom and in a real browser |
 | Correctness | An exported document validates against the FHIR XML Schema of its version | EXP-02 | checked for the golden files by `npm run check:fhir-xml`, outside `verify`; CI runs it |
+| Correctness | The HL7 validator reports no error for an exported document | EXP-13 | checked for the golden files by `npm run check:fhir-hl7`, without a terminology server, outside `verify`; CI runs it |
 | Reproducibility | The same model exported twice yields identical bytes | EXP-03 | checked by tests (golden files) |
 | Transparency | A model with a loop is exported; the result names the loop as not represented | EXP-06 | checked by tests |
 | Performance | The R4 core catalog answers a search without a noticeable pause while typing | NFR-03 | implemented (in-memory index, debounced search); not measured, no budget set |

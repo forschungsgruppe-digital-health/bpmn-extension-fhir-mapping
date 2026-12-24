@@ -34,6 +34,7 @@
     "test:tools": "node --test \"tools/test/**/*.test.mjs\"",
     "check:namespace": "node tools/check-namespace-consistency.mjs",
     "check:fhir-xml": "node tools/validate-fhir-xml.mjs",
+    "check:fhir-hl7": "node tools/validate-fhir-hl7.mjs",
     "check:fhir-names": "node tools/check-fhir-resource-names.mjs",
     "fhir:fixtures": "node tools/generate-fhir-fixtures.mjs",
     "fhir:fixtures:check": "node tools/generate-fhir-fixtures.mjs --check",
