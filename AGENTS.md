@@ -27,6 +27,10 @@ Run `npm run verify` before proposing a commit or pull request
   (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
   namespace consistency (`check:namespace`)
 - `npm test` — Vitest suites of `extension/` and `demo/`
+- `npm run test:panel` — `extension/test/browser/` in a real browser: a bpmn-js
+  modeler with the real properties panel and this extension, used through the
+  panel. It needs Google Chrome, or the Chromium of Playwright with
+  `TEST_BROWSER_CHANNEL=chromium`
 
 `npm run test:coverage` runs the suite of `extension/` with the coverage gate:
 statements, branches, functions and lines of `extension/src/` and the lint
@@ -56,6 +60,10 @@ Install dependencies with `npm install --legacy-peer-deps`.
   the `fm:` namespace; never reuse the `bpmn:` prefix for extension data.
 - Treat `tools/` output as the decision. Do not declare conformance from your
   own reading of a diagram.
+- When you change what the properties panel shows or writes, change
+  `extension/test/browser/properties-panel.browser.test.js` with it. Never
+  replace bpmn-js, the panel or a part of this extension with a mock or a stub
+  there.
 
 ## Ask first
 
@@ -63,6 +71,11 @@ Install dependencies with `npm install --legacy-peer-deps`.
   `peerDependencies` and currently has no `dependencies`).
 - Changing the extension's `uri` or `prefix` (this breaks diagrams already in
   the wild).
+- Once the descriptor has been released: renaming or removing a type or
+  property, changing a default, adding a type, or adding a child element to a
+  type. Older installations lose data, or stored files change their meaning
+  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
+  Adding an optional attribute without a default needs no question.
 - Editing files under `examples/invalid/` (they must keep failing lint).
 
 ## Never do
@@ -99,7 +112,10 @@ Install dependencies with `npm install --legacy-peer-deps`.
   meaning.
 - Renaming or removing a moddle type or property, or changing the `uri` or
   `prefix`, is a breaking change and requires human sign-off. Adding an
-  optional type or property is not breaking.
+  optional attribute without a default is not breaking. Adding a type or a
+  child element is not safe after a release: an installation with the older
+  descriptor drops it when it saves
+  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
 - The extension contains no FHIR content and no list of resource types. What it
   knows about FHIR comes from packages that are scanned at run time or build
   time (ADR-0007).
@@ -129,6 +145,7 @@ Install dependencies with `npm install --legacy-peer-deps`.
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts
 - `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)
+- `extension/test/browser/` — the test of the properties panel in a real browser (`npm run test:panel`, `extension/vitest.browser.config.js`); every other suite runs in Node.js or jsdom
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
 - `demo/` — private bpmn-js example (npm workspace; not a conformance gate, but its tests in `demo/test/` are part of `npm test`); loads its FHIR packages at run time; the only place that uses `bpm-plus-diagnostics`
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures

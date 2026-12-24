@@ -113,7 +113,8 @@ jobs:
       # fixtures, moddle roundtrip, generated-XSD drift guard, extension XSD
       # validation, namespace consistency and the Vitest suite. (BPMN-core XSD
       # validation inside it is informational by design — the standard
-      # BPMN20.xsd cannot validate extension content; see the tools.)
+      # BPMN20.xsd cannot validate extension content; see the tools.) Its last
+      # step, the panel test, uses the Google Chrome of the runner image.
       - name: Verify (packages + versions + conformance + tests)
         run: npm run verify
 

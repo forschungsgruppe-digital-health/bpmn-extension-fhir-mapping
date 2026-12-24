@@ -69,6 +69,9 @@ the marker of generated comments.
   FHIR and foreign data (for example `mt:`).
 - **other roundtrip warnings** (for example `unknown attribute`) → nothing was
   dropped. Non-fatal by default; `--strict` makes them block.
+- Both warnings on `fm:` data mean a typo, or a diagram from a newer version of
+  the extension
+  ([Changing the data format later](../../docs/concepts.md#changing-the-data-format-later)).
 - **roundtrip `parse error` / `serialize error`** → the file could not be read
   or written at all, for example because the `fm:` prefix is bound to a
   different namespace URI, or because the FHIR namespace is declared with several
@@ -78,6 +81,9 @@ the marker of generated comments.
   extension content (it passes via `processContents="lax"`). A green XSD does **not**
   mean the extensions are valid — that is the verdict of the lint rules and the
   roundtrip.
+
+`npm run test:panel` is not part of `check:conformance`. It runs the properties
+panel in a real modeler in a browser, and covers only what its test does.
 
 Never claim "XSD green ⇒ extensions valid". State which layers passed. Do not edit files under
 `examples/invalid/` so that they pass — they must keep failing lint (ask first).
