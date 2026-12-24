@@ -161,7 +161,9 @@ describe('network and privacy contract', () => {
     await new Promise(resolve => { setTimeout(resolve, 50); });
 
     // To whom: the configured registry. What for: a package or its list of versions.
+    // A configured exact version needs the list too: it states the checksum of the package.
     expect(requests.map(request => request.url)).toEqual([
+      `${REGISTRY}/example.synthetic.ig`,
       `${REGISTRY}/example.synthetic.ig/1.2.3`,
       `${REGISTRY}/example.second.ig`,
       `${REGISTRY}/example.second.ig/2.0.0`
@@ -191,8 +193,8 @@ describe('network and privacy contract', () => {
     const catalog = createFhirCatalog({ config: { registry: REGISTRY }, cache: false });
     await catalog.ready();
     expect(catalog.getLoadState().status).toBe('ready');
-    expect(requests.map(request => request.url)).toEqual([ `${REGISTRY}/hl7.fhir.r4.core/4.0.1` ]);
-    expect(requests[0].init.credentials).toBe('omit');
+    expect(requests.map(request => request.url)).toEqual([ `${REGISTRY}/hl7.fhir.r4.core`, `${REGISTRY}/hl7.fhir.r4.core/4.0.1` ]);
+    for (const { init } of requests) expect(init.credentials).toBe('omit');
     expect(other).toEqual([]);
   });
 

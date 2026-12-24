@@ -30,7 +30,13 @@ function fail(kind, message, cause) {
   return new FhirPackageError(message, { kind, cause });
 }
 
-function toByteStream(source) {
+/**
+ * The bytes of an archive source as a stream.
+ *
+ * @param {ArchiveSource} source - The archive.
+ * @returns {ReadableStream<Uint8Array>} Its bytes.
+ */
+export function toByteStream(source) {
   if (source && typeof (/** @type {any} */ (source).getReader) === 'function') {
     return /** @type {ReadableStream<Uint8Array>} */ (source);
   }

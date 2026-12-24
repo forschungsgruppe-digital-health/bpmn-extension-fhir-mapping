@@ -5,6 +5,7 @@
  "fhirVersion": "5.0.0",
  "title": "FHIR Core package",
  "canonical": "http://hl7.org/fhir",
+ "license": "CC0-1.0",
  "kinds": [
   "resource",
   "profile",

@@ -1386,6 +1386,28 @@ describe('FHIR mapping properties panel', () => {
       expect(screen.queryByRole('button', { name: 'Load package' })).toBeNull();
     });
 
+    it('shows the licence a loaded package declares, as text', () => {
+      const markup = '<img src=x onerror=alert(1)>';
+      const catalog = createStubCatalog({ packages: [
+        { name: 'synthetic.core', version: '1.0.0', fhirVersion: '4.0.1', entries: 2, license: 'CC0-1.0' },
+        { name: 'synthetic.silent.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1, license: '' },
+        { name: 'synthetic.older.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1 },
+        { name: 'synthetic.markup.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1, license: markup }
+      ] });
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+
+      expect(items(view)).toEqual([
+        'synthetic.core@1.0.0R42 definition(s)licence: CC0-1.0',
+        // no declaration is said, because it is not a permission
+        'synthetic.silent.ig@1.0.0R41 definition(s)no licence declared',
+        // the catalog does not say what the package declares: nothing is claimed
+        'synthetic.older.ig@1.0.0R41 definition(s)',
+        `synthetic.markup.ig@1.0.0R41 definition(s)licence: ${markup}`
+      ]);
+      expect(view.container.querySelector('.fm-packages__list img')).toBeNull();
+    });
+
     it('explains a missing catalog', () => {
       const context = createContext();
       delete serviceState.current.fhirMappingServices;
@@ -1587,7 +1609,7 @@ describe('FHIR mapping properties panel', () => {
 
       await act(async () => { fireEvent.click(version('R4')); });
       expect(catalog.fhirVersions).toEqual([ '5.0.0' ]);
-      await waitFor(() => expect(items(view)[0]).toMatch(/^hl7\.fhir\.r4\.core@4\.0\.1R4\d+ definition\(s\), version not active$/));
+      await waitFor(() => expect(items(view)[0]).toMatch(/^hl7\.fhir\.r4\.core@4\.0\.1R4\d+ definition\(s\), version not activelicence: CC0-1\.0$/));
 
       const failure = new Error('Synthetic failure');
       vi.spyOn(catalog, 'setFhirVersions').mockRejectedValue(failure);

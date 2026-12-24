@@ -102,6 +102,11 @@ export interface FhirPackageIndex {
   fhirVersion: string;
   title?: string;
   canonical?: string;
+  /**
+   * The licence the `package.json` of the package declares, as written there; empty when it
+   * declares none. Absent in an index created before the licence was recorded.
+   */
+  license?: string;
   dependencies?: Record<string, string>;
   kinds: ReadonlyArray<FhirCatalogKind>;
   definitions: ReadonlyArray<FhirDefinition>;
@@ -121,7 +126,7 @@ export interface FhirPackageIndexReference {
 
 export type FhirPackageErrorKind =
   | 'network' | 'not-found' | 'http' | 'aborted' | 'timeout'
-  | 'too-large' | 'format' | 'argument' | 'unsupported'
+  | 'too-large' | 'integrity' | 'format' | 'argument' | 'unsupported'
   /** A core package is needed; `packageName` and `packageVersion` say which one to load. */
   | 'missing-package';
 
@@ -145,7 +150,7 @@ export declare class FhirPackageError extends Error {
 export declare function isFhirPackageError(error: unknown, kind?: FhirPackageErrorKind): error is FhirPackageError;
 
 export interface FhirPackageLimits {
-  /** Archive (download) size guard in bytes. */
+  /** Archive (download) size guard in bytes. A download that is compared with the registry's checksum is held in memory up to this size. */
   maxBytes?: number;
   /** Guard for the sum of all file sizes in the archive. */
   maxUnpackedBytes?: number;
@@ -237,6 +242,8 @@ export interface FhirCatalogPackage {
   version: string;
   fhirVersion: string;
   entries?: number;
+  /** The licence the package declares; empty when it declares none, absent when not recorded. */
+  license?: string;
   /** `registry`: from the registry or its cache; `added`: an index the application supplied. */
   source?: 'registry' | 'added';
 }

@@ -74,8 +74,11 @@ sequenceDiagram
         alt found
             K-->>L: compact index
         else
+            L->>R: GET {registry}/{name}
+            R-->>L: version listing with the checksum of the version
             L->>R: GET {registry}/{name}/{version}
             R-->>L: tarball (gzip)
+            L->>L: compare with the checksum, if the registry states one
             L->>L: gunzip, untar, enforce limits
             L->>L: scan StructureDefinition, ValueSet and CodeSystem files
             L->>K: set(…, compact index)
@@ -83,7 +86,7 @@ sequenceDiagram
         L->>C: add the entries
     end
     C-->>H: load state: loading → ready or failed
-    Note over L,R: failure (network, CORS, 404, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
+    Note over L,R: failure (network, CORS, 404, checksum mismatch, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
 ```
 
 Design points from [ADR-0006](../adr/0006-fhir-package-loading.md) and

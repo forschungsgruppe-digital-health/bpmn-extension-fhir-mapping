@@ -21,8 +21,10 @@ package stores references to FHIR resource types and to canonical URLs of FHIR
 FHIR packages that an application loads (for example `hl7.fhir.r4.core` or an
 implementation guide) remain under the terms of their publishers. An index
 created at build time with the Vite plugin or `fdh-fhir-index` contains names,
-URLs, descriptions, element structures and codes of the package. Check the terms
-of the package before you ship such an index with an application.
+URLs, descriptions, element structures and codes of the package, and the licence
+the package declares in its `package.json` (`license`; empty when it declares
+none). The properties panel shows that licence in its package list. Check the
+terms of the package before you ship such an index with an application.
 
 The repository, not the published package, contains indexes of the three FHIR
 core packages as test data; see `extension/test/fixtures/fhir/README.md`.

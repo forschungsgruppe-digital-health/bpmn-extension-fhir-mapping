@@ -199,7 +199,7 @@ describe('loadFhirPackageIndexes', () => {
   });
 
   it('adds packages from the registry and keeps them in node_modules/.cache', async () => {
-    const { fetch, calls } = fakeRegistry({ [REMOTE_URL]: remoteTarball() });
+    const { fetch, downloads } = fakeRegistry({ [REMOTE_URL]: remoteTarball() });
     vi.stubGlobal('fetch', fetch);
     const root = createProject();
     const options = { root, packages: ['example.synthetic.ig'], fetchPackages: [`${REMOTE}@2.0.0`] };
@@ -210,23 +210,23 @@ describe('loadFhirPackageIndexes', () => {
     // the next build
     clearFhirPackageCache();
     const [index] = await loadFhirPackageIndexes({ ...options, packages: [], kinds: ['extension'] });
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     expect(index).toMatchObject({ name: REMOTE, kinds: ['extension'], definitions: [] });
   });
 
   it('reads an installed package of the version asked for from disk, and prefers a fetched other version', async () => {
     const newer = tgz(packageEntries({ ...SYNTHETIC_IG, version: '2.0.0' }, []));
-    const { fetch, calls } = fakeRegistry({ 'https://packages2.fhir.org/packages/example.synthetic.ig/2.0.0': newer });
+    const { fetch, downloads } = fakeRegistry({ 'https://packages2.fhir.org/packages/example.synthetic.ig/2.0.0': newer });
     const root = createProject();
     expect(names(await loadFhirPackageIndexes({ root, fetch, packages: [], fetchPackages: ['example.synthetic.ig@1.2.3'] })))
       .toEqual(['example.synthetic.ig@1.2.3']);
-    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
     expect(names(await loadFhirPackageIndexes({ root, fetch, fetchPackages: ['example.synthetic.ig@2.0.0'] })))
       .toEqual(['@example/scoped-fhir@0.1.0', 'example.synthetic.ig@2.0.0']);
   });
 
   it('keeps nothing of an own fetch unless a cache directory is given', async () => {
-    const { fetch, calls } = fakeRegistry({ 'https://registry.example.org/fhir/example.synthetic.remote/2.0.0': remoteTarball() });
+    const { fetch, downloads } = fakeRegistry({ 'https://registry.example.org/fhir/example.synthetic.remote/2.0.0': remoteTarball() });
     const root = createProject();
     const options = { root, packages: [], fetchPackages: [`${REMOTE}@2.0.0`], fetch, registry: 'https://registry.example.org/fhir' };
     await loadFhirPackageIndexes(options);
@@ -234,7 +234,7 @@ describe('loadFhirPackageIndexes', () => {
     await loadFhirPackageIndexes({ ...options, cacheDirectory: 'own-cache' });
     await vi.waitFor(() => expect(readdirSync(join(root, 'own-cache')).filter(file => file.endsWith('.json'))).toHaveLength(1));
     await loadFhirPackageIndexes({ ...options, cacheDirectory: 'own-cache' });
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
   });
 
   it('fails with a message that says what to do', async () => {
@@ -342,16 +342,16 @@ describe('fhirMappingVitePlugin', () => {
 
   it('fetches packages once per build, and again after a failure', async () => {
     let available = false;
-    const { fetch, calls } = fakeRegistry({ [REMOTE_URL]: () => (available ? remoteTarball() : 404) });
+    const { fetch, downloads } = fakeRegistry({ [REMOTE_URL]: () => (available ? remoteTarball() : 404) });
     const plugin = fhirMappingVitePlugin({ root: createRoot(), fetchPackages: [`${REMOTE}@2.0.0`], fetch });
     const id = plugin.resolveId(MODULE);
     await expect(plugin.load(id)).rejects.toThrow(/Could not fetch the FHIR package example\.synthetic\.remote@2\.0\.0/);
     available = true;
     await Promise.all([plugin.load(id), plugin.load(id), plugin.load(plugin.resolveId(`${MODULE}/${REMOTE}@2.0.0.js`))]);
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
     plugin.buildStart(); // a rebuild in watch mode
     await plugin.load(id);
-    expect(calls).toHaveLength(3);
+    expect(downloads).toHaveLength(3);
   });
 
   it('keeps the indexes out of the main chunk of a real build', async () => {

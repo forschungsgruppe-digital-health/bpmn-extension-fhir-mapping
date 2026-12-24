@@ -5,6 +5,7 @@
  "fhirVersion": "4.0.1",
  "title": "FHIR R4 package : Core",
  "canonical": "http://hl7.org/fhir",
+ "license": "CC0-1.0",
  "kinds": [
   "resource",
   "profile",

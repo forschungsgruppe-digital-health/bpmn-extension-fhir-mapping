@@ -107,8 +107,15 @@ object with the same contract can take its place.
 - **Your registry.** `registry` accepts any npm-compatible FHIR package registry, for
   example an internal mirror. Pass your own `fetch` when it needs a sign-in; what is loaded
   that way is neither shared nor kept unless you also pass a `cache`.
+- **Integrity.** Before a download the loader asks the registry's version list for the
+  checksum of the package version and compares the archive with it before unpacking
+  anything. An archive that differs — damaged, truncated or exchanged on the way — is
+  rejected with the kind `integrity`. A registry that has no version list, or states no
+  checksum, is used without the comparison; so is any registry in a page without
+  `crypto.subtle`, that is, one served over plain http. The checksum comes from the same
+  registry as the file: it does not prove who published the package.
 - **Errors and limits.** A failure is a `FhirPackageError` with a `kind` (`not-found`,
-  `network`, `http`, `aborted`, `timeout`, `too-large`, `format`, …). A download is limited
+  `network`, `http`, `aborted`, `timeout`, `too-large`, `integrity`, `format`, …). A download is limited
   to 64 MiB, the unpacked archive to 512 MiB and one file to 32 MiB by default. A configured
   package that fails, or that does not arrive within `loadTimeout` (300 s by default), does
   not break the catalog; the load state and `getLoadErrors()` report it, and `retry()` tries
@@ -177,10 +184,15 @@ headers:
 | Request | Answer | Used for |
 |---|---|---|
 | `{registry}/{name}/{version}` | The package as a gzip-compressed tar archive (`.tgz`) with the folder `package/`. A redirect is followed | Every package |
-| `{registry}/{name}` | JSON in the npm layout: an object `versions` whose keys are the published versions, and optionally `dist-tags.latest` | Only for `latest`, no version or a wildcard such as `5.4.x`. The catalog asks for the core packages of the FHIR versions by exact version |
+| `{registry}/{name}` | JSON in the npm layout: an object `versions` whose keys are the published versions, each optionally with `dist.integrity` or `dist.shasum`, and optionally `dist-tags.latest` | Before every download, for the checksum of the version; and to resolve `latest`, no version or a wildcard such as `5.4.x` |
 
-A mirror that only has to serve packages by exact version therefore needs the first request
-only: a static file server is enough.
+- **A mirror without version lists** serves packages by exact version only, so a static file
+  server is enough. It has to answer the second request with `404` (or another status from 400 to
+  499 except 408 and 429): the package is then used without the comparison. A server error or
+  a request that does not get through fails the load, because the list might state a checksum.
+- **A mirror that states checksums** has to state those of the archives it serves. One that
+  passes on the list of a public registry and serves other bytes — a re-packed archive, or
+  the copy of another registry — is rejected with the kind `integrity`.
 
 When the mirror is another origin than your application, it has to allow cross-origin
 requests:
@@ -189,7 +201,8 @@ requests:
   answer.
 - **On errors too.** Without the header on a `404`, the browser hides the status. The user
   then reads that the registry could not be reached instead of that it does not know the
-  package.
+  package, and a mirror without version lists cannot be used at all: its `404` for the list
+  looks like a failure of the network.
 - **After a redirect to another host,** that host has to send the header as well, and it has
   to accept the origin `null`, which a browser sends after a cross-origin redirect; `*` does.
 - **No preflight.** The requests are simple ones, so the mirror does not have to answer
@@ -217,7 +230,8 @@ npm run fhir:smoke -- https://fhir-packages.example.org
 ```
 
 The browser check asks the mirror for `hl7.fhir.uv.subscriptions-backport.r4` 1.1.0, its
-version listing and a package that does not exist.
+version list and a package that does not exist. A mirror without version lists fails the one
+test that reads the list and passes the others.
 
 ### FHIR versions
 
@@ -326,4 +340,7 @@ cross-version package; the mapping then has the `resourceType` `Basic` and the p
 
 ## Licences of FHIR content
 
-FHIR packages remain under the terms of their publishers; see [Licensing](/licensing/).
+FHIR packages remain under the terms of their publishers. A package index records the
+licence the package declares in its `package.json`: `license` is that text, or an empty string
+when the package declares none. `catalog.listPackages()` returns it with each package, and the
+properties panel shows it in the package list. See [Licensing](/licensing/#what-the-panel-shows).

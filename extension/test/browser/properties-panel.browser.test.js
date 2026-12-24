@@ -165,6 +165,19 @@ describe('the FHIR mapping group in a real modeler', () => {
     expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).toBeNull();
   });
 
+  it('lists the loaded package with the licence it declares', async () => {
+    await openGroup('Task_1');
+
+    const item = await find('[data-group-id="group-fhir-mapping"] .fm-packages__item');
+    expect(item.querySelector('code').textContent).toBe('hl7.fhir.r4.core@4.0.1');
+    const licence = item.querySelector('.fm-packages__licence');
+    expect(licence.textContent).toBe(`licence: ${r4CoreIndex.license}`);
+    expect(r4CoreIndex.license).toBe('CC0-1.0');
+    // on a line of its own below the package, and visible
+    expect(licence.getBoundingClientRect().top).toBeGreaterThan(item.querySelector('code').getBoundingClientRect().top);
+    expect(licence.getBoundingClientRect().width).toBeGreaterThan(0);
+  });
+
   it('shows the mappings as generated comments and removes them again', async () => {
     const original = await exportXML();
     const comments = () => modeler.get('elementRegistry').getAll()

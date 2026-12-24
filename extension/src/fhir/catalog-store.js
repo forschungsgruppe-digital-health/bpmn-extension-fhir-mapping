@@ -35,6 +35,8 @@ import { getFhirReleaseKey, getFhirVersionOfCorePackage, normalizeFhirVersion } 
  * @property {string} version - Package version.
  * @property {string} fhirVersion - FHIR version of the package.
  * @property {number} [entries] - Number of catalog entries the package contributes.
+ * @property {string} [license] - The licence the package declares; empty when it declares none,
+ *   absent when the index does not record it.
  * @property {'registry'|'added'} [source] - Where the package came from:
  *   `registry` for a package loaded from the registry or its cache, `added` for
  *   an index the application supplied.
@@ -170,6 +172,7 @@ export function createCatalogStore({ fhirVersion: assumed, kinds: defaultKinds, 
         version: index.version,
         fhirVersion: normalizeFhirVersion(index.fhirVersion) ?? (index.fhirVersion || assumed),
         entries: index.definitions.filter(definition => offered.includes(definition.kind)).length,
+        ...(typeof index.license === 'string' ? { license: index.license } : {}),
         source
       };
       packages.set(keyOf(index.name), { info, index, kinds: offered });

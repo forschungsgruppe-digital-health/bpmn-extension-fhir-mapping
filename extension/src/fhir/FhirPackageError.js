@@ -13,6 +13,7 @@
  * - `aborted` — the caller cancelled the request.
  * - `timeout` — the request ran into the configured timeout.
  * - `too-large` — a size guard stopped the download or the unpacking.
+ * - `integrity` — the downloaded archive does not match the checksum the registry states for it.
  * - `format` — the archive is not a readable FHIR package, or a package index is
  *   damaged or was created by another version of this extension.
  * - `argument` — the request itself was malformed (package name, version, registry).
@@ -20,7 +21,7 @@
  * - `missing-package` — a core package is needed and the catalog does not hold
  *   it; `packageName` and `packageVersion` say which one to load.
  *
- * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'format'|'argument'|'unsupported'|'missing-package'} FhirPackageErrorKind
+ * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'integrity'|'format'|'argument'|'unsupported'|'missing-package'} FhirPackageErrorKind
  * @category FHIR packages
  */
 
