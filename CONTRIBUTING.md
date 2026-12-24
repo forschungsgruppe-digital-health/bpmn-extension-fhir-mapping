@@ -236,7 +236,8 @@ Ask a maintainer before you
    request against `dev`. When a change builds on an open pull request, branch
    from that branch, open the pull request against it and say so in the
    description ("Stacked on #123"); retarget it to `dev` once the parent is
-   merged. The `validate` workflow runs for every pull request, whatever its
+   merged, then merge `dev` into the branch and push: retargeting alone starts
+   no check. The `validate` workflow runs for every pull request, whatever its
    base branch.
 2. Run `npm run validate` before you push.
 3. Give the pull request a title of the form

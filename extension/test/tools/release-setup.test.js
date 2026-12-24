@@ -67,6 +67,11 @@ describe('npm run versions', () => {
     expect(out).toMatch(/0\.0\.1\s+codemeta\.json "version"\s+<- differs/);
   });
 
+  it('has one version in CITATION.cff', () => {
+    // The version check reads the first one; a second would keep an old version unseen.
+    expect(read('CITATION.cff').match(/^version\s*:.*$/gm)).toEqual([`version: ${pkg.version}`]);
+  });
+
   it('leaves the demo its own version, which its lock entry follows', () => {
     // The version check does not read the private demo.
     expect(JSON.parse(read('package-lock.json')).packages.demo.version).toBe(JSON.parse(read('demo/package.json')).version);

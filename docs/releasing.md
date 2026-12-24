@@ -97,6 +97,11 @@ changes. Merge the release pull request only if its title names that version.
 Its changelog then has the line `release 0.1.0-rc.1` under *Miscellaneous*;
 leave it.
 
+Before the first release, remove the paragraph that ends with "No release has
+been published yet." from `extension/CHANGELOG.md`, in a `chore:` pull request
+into `dev`. Release Please keeps text it finds there, and would put it below the
+first entry.
+
 - **Every release after a candidate needs the option again,** the next candidate
   (`0.1.0-rc.2`) and the stable version (`0.1.0`). By itself Release Please keeps
   the suffix and counts on: `0.1.1-rc.1` after a fix. Never write `release-as` or
