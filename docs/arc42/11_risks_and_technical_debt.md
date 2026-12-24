@@ -5,7 +5,7 @@ _Lists technically observable risks and debt. Likelihood, impact, and prioritiza
 | ID | Item | Consequence | Suggested follow-up |
 |---|---|---|---|
 | R-2 | Changing the form of the stored `ConceptMap`, or renaming a moddle type or property, silently breaks consumers | Existing diagrams lose data | Human sign-off, an ADR and a MAJOR release |
-| R-3 | `annotationRef` can point at an `mt:Annotation` that no longer exists | Dangling reference; the panel marks it, the lint plugin does not | Cross-extension lint rule |
+| R-3 | `annotationRef` can point at an `mt:Annotation` that no longer exists | Dangling reference; the panel marks it, the export warns, and the lint rule `annotation-reference-resolves` reports it | None open: the rule exists (#40) |
 | R-4 | The core BPMN XSD gate is informational | A schema-invalid BPMN core does not fail the run | Decide whether strict core validation should gate releases |
 | R-5 | The namespace URI does not resolve until the release site is deployed from `main` | No public format documentation at the URI | Enable GitHub Pages and promote the documentation site to `main`; see `CONTRIBUTING.md` |
 | R-6 | The repository is private; GitHub Pages for a private repository depends on the organisation's plan, and a Pages site is public unless access control is available and configured | Preview and namespace documents may be unavailable, or publicly visible earlier than intended | Maintainer decision on visibility before enabling Pages |

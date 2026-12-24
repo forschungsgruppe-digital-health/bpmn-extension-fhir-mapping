@@ -66,8 +66,9 @@ in the repository. All codes in it are synthetic.
 - Editing a mapping never modifies or removes foreign extension elements. The repository's
   tests and its roundtrip gate check that mappings and `mt:` data survive together.
 - A reference can dangle when the `mt:annotation` is deleted later. The properties panel
-  marks such a mapping, and the export reports it (`annotation-not-found`). There is no lint
-  rule for it yet.
+  marks such a mapping, the export reports it (`annotation-not-found`), and the lint rule
+  `annotation-reference-resolves` of the repository's bpmnlint plugin reports it in a file. The
+  rule reads the `mt:` annotations with and without the moddle descriptor of that extension.
 
 ## Register both in bpmn-js
 
@@ -101,6 +102,7 @@ for the modules and names of the version you install.
 | Mappings and `mt:` annotations on one element, round trip | available, tested |
 | `annotationRef` in the data model and the programmatic API | available |
 | Panel offers the element's existing `mt:` annotations for binding, and marks a dangling reference | available |
+| Lint rule `annotation-reference-resolves` reports a dangling reference in a file | available |
 | "FM" badge top-left, "MT" badge top-right, no overlap on shapes | available |
 | Generated comments of both extensions carry their own marker and leave each other alone | available |
 | Export turns a bound coding into a code filter or the `code` of an `ActivityDefinition`; `includeTerminology` writes annotations to `action.code` | available, see [FHIR export](/export/) |

@@ -6,7 +6,8 @@ import { MAPPING_ROLES, hasMappingRole, toRoleCode } from '../../src/core/roles.
 import { SUPPORTED_FHIR_VERSIONS } from '../../src/fhir/index.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import { readReleaseFacts } from '../helpers/fhir-fixtures.js';
-import { createModdle, findById, setup } from '../helpers/moddle.js';
+import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
+import { MT_NS, createModdle, findById, setup } from '../helpers/moddle.js';
 
 const require = createRequire(import.meta.url);
 const pluginDir = '../../lint/bpmnlint-plugin-fhir-mapping';
@@ -100,7 +101,8 @@ describe('bpmnlint-plugin-fhir-mapping', () => {
       'mapping-requires-target': 'error',
       'mapping-role-known': 'error',
       'element-mapping-requires-path': 'error',
-      'fhir-extension-requires-url': 'error'
+      'fhir-extension-requires-url': 'error',
+      'annotation-reference-resolves': 'error'
     });
     for (const name of RULES) expect(typeof rule(name)().check, name).toBe('function');
   });
@@ -178,6 +180,8 @@ describe('bpmnlint-plugin-fhir-mapping', () => {
     const broken = target({
       id: 'my id', extensions: role('writes'),
       content: '<product/><product><property value="Observation.extension.url"/></product>'
+        + `<product><property value="Observation.code"/><value><extension url="${vocabulary.EXTENSION_URLS.elementSource}">`
+        + '<valueUri value="#mt-missing"/></extension></value></product>'
     });
     const ours = conceptMap(group(broken), '');
     expect(run(name, await parse({ Task_1: ours })).length).toBeGreaterThan(0);
@@ -241,7 +245,11 @@ describe('a ConceptMap written by addMapping()', () => {
       { resourceType: 'Observation' }
     ]]
   ])('passes every rule for %s, in the model and in the file', async (_, data) => {
-    const { element, ctx, bo, moddle } = setup();
+    // With the annotation the element statements of COMPLETE refer to.
+    const { element, ctx, bo, moddle } = setup({ withTerminology: true });
+    bo.extensionElements = moddle.create('bpmn:ExtensionElements', {
+      values: [moddle.create('mt:Annotations', { values: [moddle.create('mt:Annotation', { id: 'mt-ann-1', text: 'Synthetic' })] })]
+    });
     addMapping(element, data, ctx);
     addMapping(element, data, ctx);
     for (const name of RULES) expect(run(name, [bo]), name).toEqual([]);
@@ -253,7 +261,8 @@ describe('a ConceptMap written by addMapping()', () => {
     const { xml } = await moddle.toXML(definitions);
     const { rootElement } = await createModdle().fromXML(xml);
     const read = findById(rootElement, bo.id);
-    expect(read.extensionElements.values).toHaveLength(1);
+    // Read without the descriptor of the terminology extension, as bpmnlint does here.
+    expect(read.extensionElements.values.map(value => value.$type.split(':').pop())).toEqual(['annotations', 'ConceptMap']);
     for (const name of RULES) expect(run(name, [read]), name).toEqual([]);
   });
 });
@@ -581,5 +590,85 @@ describe('fhir-extension-requires-url', () => {
     expect(await lintRows([EXTENSION], wrong)).toEqual([
       ...wrong.map(wrongPackage), `FHIR mapping "fm-map-1" must not state the package of the FHIR extension "${EXTENSION}" more than once`
     ]);
+  });
+});
+
+describe('annotation-reference-resolves', () => {
+  const RULE = 'annotation-reference-resolves';
+  const MT = { namespaces: `xmlns:mt="${MT_NS}"` };
+  const bound = (path, source) => `<product><property value="${path}"/><value>
+    <extension url="${vocabulary.EXTENSION_URLS.elementSource}"><valueUri value="${source}"/></extension></value></product>`;
+  const annotations = (...ids) =>
+    `<mt:annotations>${ids.map(id => `<mt:annotation id="${id}" text="Synthetic"/>`).join('')}</mt:annotations>`;
+  const mapped = (...rows) => conceptMap(group(target({ rows: rows.join('') })));
+
+  it('accepts references to annotations of the same element, and mappings without one', async () => {
+    expect(await lint(RULE, annotations('mt-ann-1', 'mt-ann-2')
+      + mapped(bound('Observation.code', '#mt-ann-2'), bound('Observation.category', '#mt-ann-1'), product('Observation.status', 'final')), MT))
+      .toEqual([]);
+    expect(await lint(RULE, mapped(product('Observation.status', 'final')))).toEqual([]);
+    expect(await lint(RULE, annotations('mt-ann-1'), MT)).toEqual([]);
+    // The container may come after the mappings, and there may be several.
+    expect(await lint(RULE, mapped(bound('Observation.code', '#b')) + annotations('a') + annotations('b'), MT)).toEqual([]);
+  });
+
+  it('reports a reference to an annotation the element does not have', async () => {
+    expect(await lint(RULE, annotations('mt-ann-1')
+      + mapped(bound('Observation.code', '#mt-ann-1'), bound('Observation.category', '#mt-missing')), MT)).toEqual([
+      'The element mapping "Observation.category" of FHIR mapping "fm-map-1" refers to the terminology annotation "mt-missing", which this element does not have'
+    ]);
+    // No annotation at all, and an id that differs in case.
+    expect(await lint(RULE, mapped(bound('Observation.code', '#mt-ann-1')))).toHaveLength(1);
+    expect(await lint(RULE, annotations('MT-ANN-1') + mapped(bound('Observation.code', '#mt-ann-1')), MT)).toHaveLength(1);
+  });
+
+  it('looks at the element of the mapping only', async () => {
+    const [ first, second ] = await parse({
+      Task_1: annotations('mt-ann-1'),
+      Task_2: mapped(bound('Observation.code', '#mt-ann-1'))
+    }, MT);
+    expect(run(RULE, [ first, second ]).map(([ id ]) => id)).toEqual([ 'Task_2' ]);
+  });
+
+  it('reads a value source that is no reference to an annotation as what it is', async () => {
+    // Another kind of source is not ours to judge; "#" alone is no reference (mapping-structure reports bad URIs).
+    expect(await lint(RULE, mapped(bound('Observation.code', 'https://example.invalid/source'), bound('Observation.category', '#')))).toEqual([]);
+  });
+
+  it('leaves a ConceptMap of another tool alone', async () => {
+    expect(await lint(RULE, conceptMap(group(target({ rows: bound('Observation.code', '#mt-missing') }), { source: 'https://example.invalid/other' }))))
+      .toEqual([]);
+  });
+
+  it('finds the annotations as the panel does: any prefix, with and without the descriptor of that extension', async () => {
+    const xml = (prefix) => `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:${prefix}="${MT_NS}"
+        id="Definitions_1" targetNamespace="https://example.invalid/bpmn"><bpmn:process id="Process_1"><bpmn:task id="Task_1">
+      <bpmn:extensionElements>
+        <${prefix}:annotations><${prefix}:annotation id="mt-ann-1" text="Synthetic"/><${prefix}:annotation text="no id"/></${prefix}:annotations>
+        ${mapped(bound('Observation.code', '#mt-ann-1'), bound('Observation.category', '#mt-missing'))}
+      </bpmn:extensionElements></bpmn:task></bpmn:process></bpmn:definitions>`;
+    for (const prefix of [ 'mt', 'terms' ]) {
+      for (const withTerminology of [ false, true ]) {
+        const { rootElement } = await createModdle({ withTerminology }).fromXML(xml(prefix));
+        const task = findById(rootElement, 'Task_1');
+        expect(getTerminologyAnnotations(task).map(annotation => annotation.id), `${prefix} ${withTerminology}`).toEqual([ 'mt-ann-1' ]);
+        expect(run(RULE, [ task ]).map(([ , message ]) => message), `${prefix} ${withTerminology}`).toEqual([
+          expect.stringContaining('"mt-missing"')
+        ]);
+      }
+    }
+  });
+
+  it('accepts what addMapping() writes for an annotation of the element', async () => {
+    const context = setup({ withTerminology: true });
+    const { rootElement } = await context.moddle.fromXML(
+      `<bpmn:task xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mt="${MT_NS}" id="Task_1">
+        <bpmn:extensionElements>${annotations('mt-ann-1')}</bpmn:extensionElements></bpmn:task>`, 'bpmn:Task');
+    context.element.businessObject = rootElement;
+    addMapping(context.element, {
+      resourceType: 'Observation', fhirVersion: '4.0.1',
+      elements: [ { path: 'Observation.code', annotationRef: 'mt-ann-1' }, { path: 'Observation.category', annotationRef: 'mt-gone' } ]
+    }, context.ctx);
+    expect(run(RULE, [ rootElement ]).map(([ , message ]) => message)).toEqual([ expect.stringContaining('"mt-gone"') ]);
   });
 });
