@@ -168,12 +168,13 @@ version matrix reads the rows of published releases from their git tags.
    add `dev` beside `main`. The environment is created when Pages is enabled
    and, by default, accepts deployments from the default branch only; without
    this step the preview deployment from `dev` is rejected.
-3. **Decide on visibility first.** The repository is currently private. GitHub
-   Pages for a private repository is available only on some plans (check the
-   organisation's plan against the GitHub documentation), and a published Pages
-   site is publicly readable unless the plan offers access control for Pages
-   and it is switched on. Enabling Pages therefore makes the documentation, the
-   demo and the namespace documents public.
+3. **Mind the visibility.** A published Pages site is publicly readable:
+   enabling Pages makes the documentation, the demo and the namespace documents
+   public. This repository is public, so nothing is revealed that is not
+   public already. For a private copy, GitHub Pages is available only on some
+   plans (check the organisation's plan against the GitHub documentation), and
+   the site stays public unless the plan offers access control for Pages and it
+   is switched on.
 
 Until step 1 is done, both workflows fail in their deploy job; the build job
 still shows whether the site builds. The namespace URI resolves only after the
