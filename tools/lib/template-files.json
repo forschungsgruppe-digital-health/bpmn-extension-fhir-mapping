@@ -16,7 +16,8 @@
     "extension/README.md",
     "release-please-config.json",
     "skills",
-    "tools"
+    "tools",
+    "vitest.config.js"
   ],
   "notRenamed": [
     "docs/using-the-template.md",

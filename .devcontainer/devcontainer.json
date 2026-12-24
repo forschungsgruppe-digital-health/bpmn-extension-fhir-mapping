@@ -5,8 +5,16 @@
   // Install xmllint (for the xsd / xsd:ext checks) and all workspace deps,
   // exactly as locked in package-lock.json (the same command CI uses).
   // The `demo` workspace pulls in bpmn-js + properties-panel + vite, so the
-  // modeler is ready to run after the container is created.
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm ci --legacy-peer-deps --no-audit --no-fund",
+  // modeler is ready to run after the container is created. The last command
+  // installs a browser for `npm run test:panel`, see containerEnv.
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libxml2-utils && npm ci --legacy-peer-deps --no-audit --no-fund && npx playwright install --with-deps --no-shell chromium",
+
+  // The panel test runs in the Chromium of Playwright, not in Google Chrome as
+  // elsewhere (extension/vitest.browser.config.js): there is no Chrome for
+  // Linux on ARM.
+  "containerEnv": {
+    "TEST_BROWSER_CHANNEL": "chromium"
+  },
 
   // Bring the modeler up automatically. Idempotent: start-demo.sh skips the
   // start if something already answers on 127.0.0.1:5173. The server binds

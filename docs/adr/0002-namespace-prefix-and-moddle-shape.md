@@ -13,6 +13,11 @@
 > `mt:Annotation` by id are still valid. The rest of this document records the
 > decision as it was made.
 
+> **Note (2026-12-24).** "Adding an optional type or attribute does not" need a
+> new namespace version holds for an attribute only. An installation with the
+> older descriptor drops a new type and a new child element when it saves
+> ([Changing the data format later](../concepts.md#changing-the-data-format-later)).
+
 ## Context
 
 The extension annotates BPMN 2.0 elements with HL7 FHIR resource types and

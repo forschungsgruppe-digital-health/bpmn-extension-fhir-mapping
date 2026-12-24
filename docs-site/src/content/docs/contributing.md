@@ -20,6 +20,8 @@ This page is the working guide for changing the repository. It expands the repos
 
 - **Node.js 22 or 24.** npm stops on any other version, because no check runs on it.
 - **`xmllint`** (from `libxml2-utils` on Debian and Ubuntu) for the XSD validation steps.
+- **Google Chrome** for the panel test. Without it, run `npx playwright install chromium`
+  once and set `TEST_BROWSER_CHANNEL=chromium`.
 
 ```bash title="Clone and install"
 git clone https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git
@@ -48,6 +50,7 @@ staged file types; pre-push: `npm run verify`).
 | Generated pages | `docs:defaults:check`, `docs:namespace:check` | the generated documentation pages match the code |
 | Namespace | `check:namespace` | one namespace across descriptor, schema, fixtures and documents |
 | Tests | `npm test` | behaviour (Vitest) |
+| Panel test | `test:panel` | the properties panel works in a real bpmn-js modeler in a browser, without mocks |
 
 :::caution
 "XSD passed" is not "extension valid". The schema checks structure; the lint rules check
@@ -69,7 +72,10 @@ npm run docs:namespace   # regenerate the namespace page
 ```
 
 Commit both results. Renaming or removing a type or property, or changing the URI or prefix, breaks
-existing diagrams and needs a maintainer decision as well. When the mapping data changes, keep
+existing diagrams and needs a maintainer decision as well. After the first release the same holds for
+a new type, a new child element and a changed default: an installation with the older descriptor drops
+such data when it saves. Only a new optional attribute without a default is safe. The measurements are in
+[Changing the data format later](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/concepts.md#changing-the-data-format-later). When the mapping data changes, keep
 `extension/src/core/types.js` and `extension/src/types.d.ts` in step.
 
 After changing `extension/src/config/mapping-config.json`, run `npm run docs:defaults`.

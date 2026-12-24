@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:panel": "vitest run --config vitest.browser.config.js"
   },
   "bin": {
     "fdh-fhir-index": "./src/cli/generate-fhir-index.js"

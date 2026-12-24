@@ -1,7 +1,7 @@
 # ADR-0001: One SemVer across all extension artifacts, namespace URI excluded
 
 - **Status:** accepted
-- **Date:** 2026-12-21
+- **Date:** 2026-12-21 (Consequences amended 2026-12-24: changes of the data format under the same `uri`)
 - **Deciders:** maintainers
 - **Origin:** adopted from ADR-0001 of
   [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
@@ -77,6 +77,9 @@ Existing tags are never rewritten to repair old metadata.
   drift between package, manifest, lint plugin, descriptor, schema, citation
   metadata and lockfile. The schema-generation check also rejects structural drift.
 - The namespace stays stable across ordinary releases — diagrams keep parsing.
+- The format may still change under the same `uri`, and no check sees it.
+  [Changing the data format later](../concepts.md#changing-the-data-format-later)
+  lists which changes are safe and which lose data or need a new `uri`.
 - Cost: the descriptor carries a `version` field that moddle ignores, and the XSD
   carries a version comment. Both verified harmless (round-trip is clean).
 

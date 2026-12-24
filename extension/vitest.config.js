@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // The bpmn.io libraries are written for bundlers: ES modules without a
 // package `type`, with extensionless and directory imports. Tests that load
@@ -14,6 +14,9 @@ export default defineConfig({
     }
   },
   test: {
+    // test/browser/ needs a real browser: `npm run test:panel`
+    // (vitest.browser.config.js).
+    exclude: [ ...configDefaults.exclude, 'test/browser/**' ],
     // On a busy machine the tests of the properties panel take longer than
     // the default of 5 seconds.
     testTimeout: 15_000,

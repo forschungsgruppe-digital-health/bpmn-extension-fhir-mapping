@@ -31,6 +31,7 @@ updates:
           - '@bpmn-io/*'
           - 'bpmn-moddle'
           - 'bpmnlint'
+      # `@vitest/browser-playwright` works only with the same version of `vitest`.
       vitest:
         patterns:
           - 'vitest'

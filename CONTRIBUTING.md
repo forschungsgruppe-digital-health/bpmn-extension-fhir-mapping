@@ -11,7 +11,10 @@ npm install --legacy-peer-deps
 Use Node.js 22 or 24. CI tests these two, and `devEngines` in `package.json`
 lists them, so npm stops on any other version. A test fails if the two lists
 differ. The XSD checks need `xmllint` (libxml2; on
-Debian/Ubuntu `apt-get install libxml2-utils`). `npm install` points git at the
+Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
+`npm run verify`, needs Google Chrome. Without Chrome, run
+`npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;
+the dev container does this by itself. `npm install` points git at the
 committed hooks in `.githooks/` (pre-commit: conformance and package checks for
 the staged file types; pre-push: `npm run verify`).
 
@@ -44,6 +47,7 @@ resolves as well.
 npm run verify              # the quality gate (alias: npm run validate)
 npm test                    # Vitest suites (extension/test/ and demo/test/)
 npm run test:coverage       # the suite of extension/ with the 80 % coverage gate (runs in CI)
+npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
@@ -66,6 +70,15 @@ rejected by exactly the rule it names.
 
 `npm run verify` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
+
+`npm run test:panel` opens a bpmn-js modeler with the properties panel in a
+browser without a window and uses the panel as a person does:
+`extension/test/browser/properties-panel.browser.test.js` selects an element,
+searches a FHIR type, clicks and compares the XML. When you change what the
+panel shows or writes, change that test with it. Never replace bpmn-js, the
+panel or a part of this extension with a mock there: a mock still passes when
+the real panel no longer shows the group. The other suites under
+`extension/test/` run in Node.js or jsdom and cover the single cases.
 
 ## Documentation site and GitHub Pages
 
@@ -207,6 +220,10 @@ Ask a maintainer before you
   mappings),
 - rename or remove a moddle type or property, or change the `uri` or `prefix`
   (breaking: existing diagrams stop loading correctly),
+- after the first release: add a moddle type, add a child element to a type or
+  change a default (installations with the older descriptor lose data, or
+  stored files change their meaning; see
+  [Changing the data format later](docs/concepts.md#changing-the-data-format-later)),
 - add a runtime dependency to `extension/package.json`,
 - edit a fixture under `examples/invalid/`.
 

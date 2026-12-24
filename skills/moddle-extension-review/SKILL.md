@@ -39,6 +39,16 @@ proves the descriptor actually round-trips the example files losslessly).
 
 8. **No descriptor for the FHIR namespace** — neither here nor in an application.
    bpmn-moddle would drop all FHIR content such a descriptor does not declare.
+9. **Changes after a release** — compare the descriptor with the one of the last
+   release tag (`git diff <tag> -- extension/src/moddle/`). No release exists
+   yet; until the first one this item finds nothing. Report each of these as
+   unsafe: a type or property that is renamed or removed, a changed default, a
+   new type, and a new child element (a property without `isAttr` and `isBody`)
+   in an existing type. Installations with the older descriptor drop such data
+   on save, or stored files change their meaning. Only a new optional attribute
+   without a default passes. More structure belongs in the `ConceptMap`, or in a
+   new element with its own namespace and descriptor. See
+   [Changing the data format later](../../docs/concepts.md#changing-the-data-format-later).
 
 ## Prove it round-trips
 
