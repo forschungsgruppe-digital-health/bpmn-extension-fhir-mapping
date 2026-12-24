@@ -158,7 +158,7 @@ flag as well).
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts
 - `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)
-- `extension/test/browser/` — the test of the properties panel in a real browser (`npm run test:panel`, `extension/vitest.browser.config.js`); every other suite runs in Node.js or jsdom
+- `extension/test/browser/` — the tests of the properties panel and of copying between two modelers with bpmn-js-native-copy-paste (a development dependency of the repository, not of the package) in a real browser (`npm run test:panel`, `extension/vitest.browser.config.js`); every other suite runs in Node.js or jsdom
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
 - `demo/` — private bpmn-js example (npm workspace; not a conformance gate, but its tests in `demo/test/` are part of `npm test`); loads its FHIR packages at run time; the only place that uses `bpm-plus-diagnostics`
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures

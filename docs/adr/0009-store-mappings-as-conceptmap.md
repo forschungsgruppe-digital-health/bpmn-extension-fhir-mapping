@@ -106,7 +106,9 @@ extension: HL7 publishes the elements of the R5 `ConceptMap` for use in R4.
   modules for the panel and the diagram include it. On the clipboard the
   `ConceptMap` is plain data beside the BPMN element, because an application that
   passes the clipboard on as JSON, for example to another browser window, can
-  create elements only by a type with a descriptor.
+  create elements only by a type with a descriptor. Tested with
+  bpmn-js-native-copy-paste 0.3.0, which does this
+  (`extension/test/browser/native-copy-paste.browser.test.js`).
 
 ## Consequences
 

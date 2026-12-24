@@ -146,9 +146,37 @@ rules:
 
 bpmn-js keeps the mappings when a diagram is opened and saved. It **drops them when an
 element is copied and pasted or changed into another type**, because it does not copy
-extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that,
-also when an application passes the clipboard on to another browser window as JSON. Both windows
-need it; see [Getting started](/getting-started/#compose-the-parts-yourself).
+extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that;
+see [Getting started](/getting-started/#compose-the-parts-yourself).
+
+### Copying between browser windows
+
+bpmn-js keeps what was copied in the modeler, so it cannot be pasted into another one.
+[bpmn-js-native-copy-paste](https://github.com/nikku/bpmn-js-native-copy-paste) passes it
+through the clipboard of the system as JSON, to another tab, window or application. The
+mappings go along:
+
+```js
+import NativeCopyPasteModule from 'bpmn-js-native-copy-paste';
+
+const modeler = new BpmnModeler({
+  additionalModules: [NativeCopyPasteModule, /* the panel module, the diagram module or FhirMappingCopyModule */],
+  /* … */
+});
+```
+
+- **Both modelers need `FhirMappingCopyModule`,** alone or as part of the panel or the diagram
+  module. The one that copies puts the mappings on the clipboard, the one that pastes puts
+  them on the new element.
+- **The order of the two modules in `additionalModules` does not matter.**
+- **A modeler without this extension pastes the elements without their mappings,** and shows
+  no message. Nothing of the mappings is in its file.
+- **A modeler without this extension copies no mappings.** Pasted into a modeler that has it,
+  the elements have none.
+
+This is tested in a browser with bpmn-js-native-copy-paste 0.3.0 and bpmn-js 18: a task with
+mappings and a sub-process whose inner task has mappings, copied from one modeler to another.
+The package needs bpmn-js 18.10 or later.
 
 ### bpmn-moddle, without bpmn-js
 
