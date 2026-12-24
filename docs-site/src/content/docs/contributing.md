@@ -31,16 +31,17 @@ npm run dev          # demo modeler
 ```
 
 Installing points git at the committed hooks in `.githooks/` (pre-commit: checks for the
-staged file types; pre-push: `npm run verify`).
+staged file types; pre-push: `npm run validate`).
 
 ## The quality gate
 
-`npm run verify` is the required local gate and is what CI runs.
+`npm run validate` is the required local gate and is what CI runs (`npm run verify` is the same).
 
 | Step | Script | Proves |
 | --- | --- | --- |
 | Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
-| Version consistency | `check:versions` | one version across all release artefacts |
+| Version consistency | `versions` | one version across all release artefacts |
+| Release tools | `test:tools` | the release workflow and its tools keep what a release relies on |
 | BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN rules and those for the mappings |
 | Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` is rejected by exactly the rule it names |
 | Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
@@ -179,19 +180,25 @@ What a maintainer has to enable once is listed in
 - `dev` is the integration branch. Branch from `dev` and open the pull request into `dev`.
 - Stacked pull requests are welcome: branch from the open branch, target it, and say so in
   the description.
-- `main` holds released states and is updated only by a `dev` to `main` pull request.
-- Use [Conventional Commits](https://www.conventionalcommits.org/): `fix:` → patch,
-  `feat:` → minor, `feat!:` or a `BREAKING CHANGE:` footer → major (minor below 1.0.0).
+- Pull requests are squash-merged, so the title is the commit. Give it the form of a
+  [Conventional Commit](https://www.conventionalcommits.org/): `fix:` → patch,
+  `feat:` → minor, a type with `!` → major (minor below 1.0.0). The check `pr-title` tests
+  the form.
+- `main` holds released states and is updated only by a maintainer, with one pull request
+  from `dev`.
 
 ## Releases
 
 Release Please maintains the release pull request on `main`, tags releases as
 `fhir-mapping-v<version>` and writes the changelog. It starts only after the full `validate`
-workflow has passed on the pushed commit. `publish.yml` publishes the package to
-GitHub Packages when the GitHub Release is published. Never edit a version by hand and never
-publish manually.
+workflow has passed on the pushed commit. The same workflow, `release-please.yml`, then
+stages the package on npmjs.com, where a maintainer approves it, and publishes it to GitHub
+Packages. Never edit a version by hand and never publish manually. The steps are in
+[`docs/releasing.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/releasing.md)
+and
+[`docs/publishing.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/publishing.md).
 
-After a release, bring `main` back into `dev` with a merge commit, and refresh the
+After a release, bring `main` back into `dev` with `npm run release:sync`, and refresh the
 [version matrix](/version-matrix/):
 
 ```bash

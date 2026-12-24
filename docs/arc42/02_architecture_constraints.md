@@ -25,7 +25,7 @@ architectural freedom._
 | Module format | Raw ESM JavaScript with JSDoc; no TypeScript source | root and `extension/package.json` use `"type": "module"`; entry points target `src/` |
 | Library build | No library build step; `extension/src/` is published | `extension/package.json`; `tools/check-package-conventions.mjs` |
 | Node.js | `>=22` | root `package.json`; `.github/workflows/validate.yml` |
-| Package manager | npm workspaces; local installation and the validation and publish workflows use `--legacy-peer-deps` | root `package.json`; `AGENTS.md`; `.github/workflows/validate.yml`, `publish.yml` |
+| Package manager | npm workspaces; local installation and the validation workflow use `--legacy-peer-deps` | root `package.json`; `.npmrc`; `AGENTS.md`; `.github/workflows/validate.yml` |
 | Workspaces | `extension`, `demo`, and `extension/lint/bpmnlint-plugin-fhir-mapping` | root `package.json` |
 | Unit tests | Vitest in the published extension workspace | root scripts and `extension/package.json` |
 | BPMN tooling | bpmn-js, bpmn-moddle, bpmnlint, and the repository tools under `tools/` | root `package.json`; `tools/` |
@@ -49,5 +49,5 @@ The host application supplies them.
 | Repository structure, contribution flow, licence, release management and versioning follow bpmn-extension-medical-terminology | Same workspace layout, tools, hooks, workflows and community files |
 | Changes land through pull requests into `dev`; releases are promoted from `dev` to `main` | `CONTRIBUTING.md` |
 | Conventional Commits and Release Please own versions and changelog | [ADR-0001](../adr/0001-versioning-and-release-please.md) |
-| Publication to GitHub Packages under the `@forschungsgruppe-digital-health` scope | `extension/package.json` `publishConfig`; `publish.yml` |
+| Publication to npmjs.com (staged, approved by a maintainer) and GitHub Packages under the `@forschungsgruppe-digital-health` scope | `docs/publishing.md`; `release-please.yml` |
 | MIT licence; repository language English | `LICENSE` |

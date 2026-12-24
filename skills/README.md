@@ -10,7 +10,7 @@ tool-specific files only point here — never copy a skill's body.
 |---|---|---|
 | [`bpmn-conformance`](bpmn-conformance/SKILL.md) | editing `**/*.bpmn` or `extension/src/moddle/*.json` | `npm run check:conformance` |
 | [`moddle-extension-review`](moddle-extension-review/SKILL.md) | changing a moddle type / property / namespace / prefix in `extension/src/moddle/fhir-mapping.json` | `npm run check:conformance` |
-| [`bpmn-naming-publishing`](bpmn-naming-publishing/SKILL.md) | editing `extension/package.json` or releasing | `npm run check:packages` |
+| [`bpmn-naming-publishing`](bpmn-naming-publishing/SKILL.md) | editing `extension/package.json` or releasing | `npm run check:packages`, `npm run versions`, `npm run publish:check` |
 
 ## Analysis skills
 

@@ -5,14 +5,11 @@ description: Install the package, set up a bpmn-js modeler with one call, and re
 
 ## Install
 
-The package will be published to GitHub Packages. **No release exists yet**; once one does:
-
-```ini title=".npmrc"
-@forschungsgruppe-digital-health:registry=https://npm.pkg.github.com
-```
+**No release exists yet.** Releases will go to npmjs.com and to GitHub Packages; the first
+ones are release candidates, which npm installs only by their tag:
 
 ```bash
-npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
+npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
 ```
 
 `bpmn-js`, `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` are peer dependencies.

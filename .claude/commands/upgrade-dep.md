@@ -37,12 +37,12 @@ library ships raw ESM (no build step). The central upgrade risk is
      a properties-panel provider, follow `skills/moddle-extension-review/SKILL.md`.
 
 4. **Testing**
-   - `npm run verify` (runs `check:packages` + `check:versions` +
+   - `npm run validate` (runs `check:packages` + `versions` + `test:tools` +
      `check:fhir-names` + `check:conformance` + `npm test` +
      `npm run test:panel`, which needs Google Chrome). This is the gate; the narrower commands
      below are for iterating, not a substitute.
    - Narrower: `npm test` (Vitest), `npm run check:packages`,
-     `npm run check:versions` (release version lockstep, including the
+     `npm run versions` (release version lockstep, including the
      workspace entries in `package-lock.json` — run it after every reinstall),
      `npm run check:conformance` (bpmnlint + negative fixtures + moddle
      roundtrip + XSD drift guard + extension XSD + XSD core + namespace
@@ -64,5 +64,5 @@ STOP and ask for human review if:
 - A moddle descriptor (`extension/src/moddle/*.json`) renames/removes a type or property —
   that is a breaking (MAJOR) change for published consumers and needs sign-off (AGENTS.md).
 - A published package's public `name`, entry points, or registry config would change
-  (GitHub Packages, `@forschungsgruppe-digital-health/*`) — see `skills/bpmn-naming-publishing/SKILL.md`.
+  (npmjs.com and GitHub Packages, `@forschungsgruppe-digital-health/*`) — see `skills/bpmn-naming-publishing/SKILL.md`.
 - > 10 files modified.

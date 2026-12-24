@@ -11,7 +11,7 @@ Before proposing a commit or PR, run the deterministic gate and explain any fail
 npm run check:packages
 ```
 
-It enforces npm / bpmn.io publishing conventions: accepted name prefix
-(`@forschungsgruppe-digital-health/*`, `bpmn-js-*`, or `bpmnlint-plugin-*`), ESM (`"type": "module"`),
-a declared license, an entry point (`main` / `exports`), peer dependencies, and the publish
-registry config (see `AGENTS.md`).
+It enforces npm / bpmn.io packaging conventions: an accepted name, a declared license with its
+`LICENSE` file in the tarball, entry points (`main` / `exports`) that are in the tarball, imports
+that resolve and peer dependencies. `npm run publish:check` adds what would stop a release, such as
+a `publishConfig.registry` (see `skills/bpmn-naming-publishing/SKILL.md`).

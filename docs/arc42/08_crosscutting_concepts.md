@@ -197,5 +197,5 @@ run fails on drift:
 
 One SemVer across the package, the lint plugin, the descriptor's `version`, the
 XSD version line, `CITATION.cff`, `codemeta.json` and the lockfile entries;
-`npm run check:versions` compares them
+`npm run versions` compares them
 ([ADR-0001](../adr/0001-versioning-and-release-please.md)).

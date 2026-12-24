@@ -50,6 +50,7 @@ lockfile, development dependencies included, are gated at `high` in CI
 (`npm audit --audit-level=high`). Dependabot proposes updates of the dependencies and the actions
 (`.github/dependabot.yml`).
 Release tags and changelogs are managed by `release-please.yml`, in which Release Please starts only
-after the full `validate.yml` has passed on the pushed commit; releases publish to GitHub Packages
-via `publish.yml`, which verifies the tagged commit and whose publishing job runs no code of the
-repository or its dependencies.
+after the full `validate.yml` has passed on the pushed commit. It is the only workflow that
+publishes: it stages each release on npmjs.com for an approval with 2FA and publishes it to GitHub
+Packages, from jobs that run no code of the repository or its dependencies
+([Publishing](docs/publishing.md)).

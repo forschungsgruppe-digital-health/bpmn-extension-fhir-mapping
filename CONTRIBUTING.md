@@ -12,17 +12,17 @@ Use Node.js 22 or 24. CI tests these two, and `devEngines` in `package.json`
 lists them, so npm stops on any other version. A test fails if the two lists
 differ. The XSD checks need `xmllint` (libxml2; on
 Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
-`npm run verify`, needs Google Chrome. Without Chrome, run
+`npm run validate`, needs Google Chrome. Without Chrome, run
 `npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;
 the dev container does this by itself. `npm install` points git at the
 committed hooks in `.githooks/` (pre-commit: conformance and package checks for
-the staged file types; pre-push: `npm run verify`).
+the staged file types; pre-push: `npm run validate`).
 
 `--legacy-peer-deps` mirrors the sibling repository
 bpmn-extension-medical-terminology and is what CI uses: npm then neither
 auto-installs peer dependencies nor fails on their ranges; the demo workspace
-supplies bpmn-js and the properties panel. A plain `npm install` currently
-resolves as well.
+supplies bpmn-js and the properties panel. `.npmrc` sets it as well, so a plain
+`npm install` or `npm ci` gives the same tree.
 
 ## Layout
 
@@ -44,23 +44,25 @@ resolves as well.
 ## Commands
 
 ```bash
-npm run verify              # the quality gate (alias: npm run validate)
+npm run validate            # the quality gate (alias: npm run verify)
 npm test                    # Vitest suites (extension/test/ and demo/test/)
 npm run test:coverage       # the suite of extension/ with the 80 % coverage gate (runs in CI)
 npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
-npm run check:versions      # release metadata agrees on one version
+npm run versions            # release metadata agrees on one version
+npm run test:tools          # the template's tests of the release tools and workflows
+npm run publish:check       # can the next release be published? (not part of validate; CI runs it once publishing is on)
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
-npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify, CI runs it)
+npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of validate, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
-npm run fhir:smoke          # test the package loader against the real registry (not part of verify)
+npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
 
-`npm run verify` is the required local quality gate and is what CI runs.
+`npm run validate` is the required local quality gate and is what CI runs.
 BPMN-core XSD validation (`check:xsd`) is informational, because the standard
 schema does not validate foreign extension content; BPMN linting, the negative
 fixtures, moddle roundtrip stability, the generated-XSD drift guard and
@@ -68,7 +70,7 @@ extension XSD validation are blocking. `npm run lint:invalid` is expected to
 exit non-zero; `npm run check:invalid` passes when each negative fixture is
 rejected by exactly the rule it names.
 
-`npm run verify` and the builds of the demo, the site and the Docker preview do
+`npm run validate` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
 
 `npm run test:panel` opens a bpmn-js modeler with the properties panel in a
@@ -99,13 +101,13 @@ npm run docs:fhir           # regenerate the published FHIR extensions and code 
 npm run docs:versions       # regenerate the version matrix
 ```
 
-Generated pages say so at the top; do not edit them by hand. `npm run verify`
+Generated pages say so at the top; do not edit them by hand. `npm run validate`
 runs `docs:defaults:check`, `docs:namespace:check` and `docs:fhir:check`, so run
 `npm run docs:defaults` after changing `extension/src/config/mapping-config.json`,
 `npm run docs:namespace` after changing the moddle descriptor and
 `npm run docs:fhir` after changing a URL the export writes or the version of
 bpmn-moddle. The site build
-itself is not part of `verify`. Every exported symbol needs a JSDoc summary and
+itself is not part of `validate`. Every exported symbol needs a JSDoc summary and
 a `@category`; `npm run docs:gate` fails when coverage falls below
 `tools/api-docs-baseline.json`.
 
@@ -228,78 +230,71 @@ Ask a maintainer before you
 - add a runtime dependency to `extension/package.json`,
 - edit a fixture under `examples/invalid/`.
 
-## Branches and pull requests
+## Pull requests
 
-- `dev` is the integration branch. Branch from `dev` (`feat/…`, `fix/…`,
-  `docs/…`, `chore/…`) and open the pull request **into `dev`**.
-- **Stacked pull requests are welcome.** When a change builds on an open pull
-  request, branch from that branch, open the pull request against it and say
-  so in the description ("Stacked on #123"). Retarget to `dev` once the parent
-  is merged. The `validate` workflow runs for every pull request whatever its
-  base branch, and runs again when a pull request is retargeted or its title or
-  description is edited.
-- `main` holds released states. Promote a release through a separate `dev` to
-  `main` pull request. Do not push directly to `main`.
+1. Branch from `dev` (`feat/…`, `fix/…`, `docs/…`, `chore/…`), and open the pull
+   request against `dev`. When a change builds on an open pull request, branch
+   from that branch, open the pull request against it and say so in the
+   description ("Stacked on #123"); retarget it to `dev` once the parent is
+   merged. The `validate` workflow runs for every pull request, whatever its
+   base branch.
+2. Run `npm run validate` before you push.
+3. Give the pull request a title of the form
+   `<type>[(scope)][!]: <description>`, for example
+   `fix(panel): keep the selected profile`.
 
-## Commit messages
+Pull requests are squash-merged: each becomes one commit with this title, and
+the title decides which version is released:
 
-Use [Conventional Commits](https://www.conventionalcommits.org/). They drive
-the version and the changelog:
+| Type | Below `1.0.0` | From `1.0.0` on |
+|------|---------------|-----------------|
+| `fix`, `perf` | patch | patch |
+| `feat` | minor | minor |
+| any type with `!`, for a breaking change | minor | major |
+| `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `style`, `revert` | no release | no release |
 
-| Prefix | Effect |
-|---|---|
-| `fix:` | patch release |
-| `feat:` | minor release |
-| `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major release (minor while the version is below 1.0.0) |
-| `docs:`, `chore:`, `test:`, `refactor:`, `ci:` | no release on their own |
+For a release candidate the maintainers name the version themselves
+([Release candidates](docs/releasing.md#release-candidates)); the type still
+decides whether and where a change appears in the changelog.
+
+The check `pr-title` tests the form, not whether the type is right. If it fails,
+edit the title, and the check runs again. It rejects the title `Revert "…"` that
+GitHub suggests: write `revert: …`.
+
+Write the commits on your branch as you like, with one exception: a paragraph
+that starts with `BREAKING CHANGE:` makes the whole pull request breaking.
+
+If you merge: keep the title GitHub fills in, and never merge while `pr-title`
+has failed or has not run. Do not push to `main`. Only a maintainer brings `dev`
+into `main`, as [Releasing](docs/releasing.md#bringing-dev-into-main) says.
+
+Never edit a release version or `extension/CHANGELOG.md`: Release Please writes
+them. The root `CHANGELOG.md` is written by hand.
 
 ## Dependency updates and pinned actions
 
-Dependabot opens weekly pull requests into `dev` for the root lockfile, the
-lockfile of `docs-site/` and the actions of the workflows
-(`.github/dependabot.yml`). Their titles start with `chore(deps…):` or
-`ci(deps):`, which cause no release. Review them like any other pull request; an
-update that leaves a peer range of `extension/package.json` needs a decision
-about that range.
+Change a dependency by hand with `npm install <package>@<range>` and commit
+`package.json` and `package-lock.json` together. Use npm 11 (it comes with
+Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the `libc`
+fields that npm 11 writes into the lockfile.
 
-Change a dependency by hand with `npm install --legacy-peer-deps <package>@<range>`
-and commit `package.json` and `package-lock.json` together. Use npm 11 (it comes
-with Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the
-`libc` fields that npm 11 writes into the lockfile.
+[Continuous integration](docs/continuous-integration.md) lists the workflows and
+their [rules](docs/continuous-integration.md#rules-for-workflows), and says what
+to do with a [Dependabot](docs/continuous-integration.md#dependabot) pull
+request, a failed [`npm audit`](docs/continuous-integration.md#npm-audit), a
+warning of the [FHIR XML check](docs/continuous-integration.md#fhir-xml-schema),
+a [pinned action](docs/continuous-integration.md#pinned-actions) and a new
+[Node.js version](docs/continuous-integration.md#nodejs-versions).
 
-After `npm run verify`, CI runs `npm audit --audit-level=high` for the root
-lockfile, development dependencies included. It can fail without a change in the
-repository, when a new advisory is published. Fix that with an update in a pull
-request of its own, not by lowering the level.
+### Lockfile
 
-CI also runs `npm run check:fhir-xml` there. The FHIR XML schema is not part of
-the repository: the tool downloads it from hl7.org on first use, and the
-workflow keeps it in a cache, so a run normally needs no download. An invalid
-document fails the job. When the schema of a release is not in the cache and
-cannot be downloaded, the tool validates the documents of the other releases
-and, if they are valid, exits with 3; the job reports a warning instead of
-failing: the documents of that release were not checked, for a reason outside
-the change. An invalid document fails the job in that case as well. The cache
-is saved only after a run that had every schema. Look at the warnings of a run
-before a release.
-
-Every action is pinned to a full commit SHA, with the release it belongs to in a
-comment:
-
-```yaml
-- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-```
-
-`extension/test/tools/action-pins.test.js` fails on an action that is not pinned
-like this, or that is pinned to two different commits. To change one by hand,
-look up the commit of the full release tag and update every use of the action:
+Never edit `package-lock.json` by hand. In a merge conflict, take the one of the
+target branch, let npm add your changes, and commit the result:
 
 ```bash
-gh api repos/actions/checkout/commits/v7.0.1 --jq .sha
+git checkout origin/dev -- package-lock.json
+npm install
 ```
-
-A checkout sets `persist-credentials: false`, and a workflow has
-`permissions: contents: read`; a job that needs more states it itself.
 
 ## Later changes of the template
 
@@ -324,88 +319,44 @@ the template changes again.
    changes, and undo what is not needed. For a few files it is easier to take
    them by hand; `npm run template:update -- --record` then records that
    everything up to now has been reviewed.
-3. Run `npm run verify` and open a pull request into `dev` that includes
+3. Run `npm run validate` and open a pull request into `dev` that includes
    `.template.json`. Do not edit that file by hand.
 
-The commands (`tools/template-*.mjs`) and the files of `tools/lib/` they use are
-unchanged copies; change them in the template, not here. Their messages name
-`docs/using-the-template.md`, a page of the template. With `-- --settings`,
-`template:status` also compares the settings on GitHub with those the template
-recommends; it lists merge commits as a difference, which this repository uses on
-purpose (see *Releases and publishing*).
+These are unchanged copies from the template, so fix problems there first:
+`release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`, and
+in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
+`check-versions.mjs` and `check-package-conventions.mjs` with the files of
+`tools/lib/` they use. `npm run test:tools` runs the template's tests of them
+(one case of `tools/test/node-versions.test.mjs` is changed, and says why);
+`npm test` covers what is specific to this repository
+(`extension/test/tools/`).
 
-## Releases and publishing
+Because they are unchanged, some of their messages name pages and scripts of the
+template that this repository does not have: `docs/using-the-template.md`,
+`docs/validation.md`, `docs/packaging.md`, `npm run version:reset` and
+`npm run package:smoke`. Read the pages in the
+[template's `docs/`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-template/tree/main/docs);
+the two scripts do not apply here. With `-- --settings`, `template:status` also
+compares the settings on GitHub with those the template recommends, and lists
+the publish variables and their environments.
+
+## Releases
 
 The published package is
-`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` on GitHub
-Packages (`https://npm.pkg.github.com`). Release Please maintains the release
-pull request on `main`, tags releases as `fhir-mapping-v<version>` and writes
-`extension/CHANGELOG.md`. Do not publish manually.
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`, in `extension/`.
+[Releasing](docs/releasing.md) says how a maintainer makes a release, and
+[Publishing](docs/publishing.md) where it goes. Never publish by hand.
 
-Release Please runs with the built-in `GITHUB_TOKEN`. GitHub starts no
-workflows for events caused by that token, so `release-please.yml` starts the
-follow-up work itself:
+One version spans the package, the lint plugin, the descriptor, the XSD,
+`CITATION.cff`, `codemeta.json` and two entries of the root lockfile
+([ADR-0001](docs/adr/0001-versioning-and-release-please.md)). Release Please
+sets all of them, and `npm run versions` fails if one differs. The namespace
+URI, the FHIR versions, the versions of the FHIR packages and of the
+dependencies, the CFF schema version and the private demo have versions of
+their own.
 
-- **Checking first.** On every push to `main`, the job `verify` runs the whole
-  `validate` workflow, and Release Please starts only after it has passed. That
-  includes the dependency audit: when a new advisory stops a release, bring the
-  update to `main`; the run of that push then creates the tag. The tag is on the
-  merge commit of the release pull request, which can be an earlier or a later
-  commit than the one checked, so merge that pull request only while no run of
-  `release-please` is in progress.
-- **Publishing.** When Release Please has created a release,
-  `release-please.yml` calls `publish.yml` with the new tag. `publish.yml` also
-  runs when a person publishes a GitHub Release, and can be dispatched by hand
-  from `main` for an existing tag (recovery). Its job `pack` checks the tag
-  against the version, runs `npm run verify` on the tagged commit and packs the
-  extension, with read-only rights. If it fails because of that commit, nothing
-  is published; fix the cause on `main` and release a new version. Its job
-  `publish` holds the token that can publish; it checks out and installs nothing,
-  compares the checksum of the tarball and publishes it. Publishing an already
-  published version is skipped.
-- **Validating the release pull request.** `release-please.yml` dispatches the
-  `validate` workflow on the release branch each time it creates or updates
-  the release pull request; the checks appear on that pull request. Wait for
-  them before merging. If they are missing, run the workflow by hand: Actions,
-  `validate`, "Run workflow", and select the `release-please--…` branch.
-
-Secrets: none is required. `publish.yml` authenticates with `GITHUB_TOKEN`
-(`packages: write`). If the organisation's package permissions reject that
-token, a maintainer adds a repository secret `GH_PACKAGES_TOKEN` (or
-`PACKAGES_TOKEN`) holding a token with `write:packages`; the workflow prefers
-it when present and names the missing permission in its error when publishing
-is refused.
-
-Check the prospective archive before a release:
+To look at what a release would publish:
 
 ```bash
-cd extension
-npm pack --dry-run
+node tools/check-publish.mjs --npm stage --github-packages true --pack "$(mktemp -d)"
 ```
-
-### Version consistency and release handoff
-
-`extension/package.json` is the version reference for each checkout. Release
-Please updates the coupled artifacts listed in
-[ADR-0001](docs/adr/0001-versioning-and-release-please.md): the lint plugin,
-the moddle descriptor's `version`, the XSD version line, `CITATION.cff`,
-`codemeta.json` and both workspace entries in the root lockfile. Never edit
-these versions by hand. `npm run check:versions` compares them; it is part of
-`npm run verify`, the pre-push hook, PR validation and the publish gate. The
-publish gate additionally checks that the release tag equals
-`fhir-mapping-v<package version>`.
-
-After every release:
-
-1. Check the release tag and the successful publish workflow on `main`.
-2. Open a pull request with **base `dev`, head `main`** to bring the release
-   manifest, package versions, lockfile, schema and changelog back to
-   development.
-3. Wait for validation and merge using a **merge commit**. Do not squash or
-   rebase the release handoff.
-4. Update the local `dev` checkout and run `npm run check:versions` before
-   starting the next release cycle.
-
-The namespace URI, FHIR versions, FHIR package versions, dependency versions
-and the CFF schema version do not track the package version. The private demo
-has its own version.

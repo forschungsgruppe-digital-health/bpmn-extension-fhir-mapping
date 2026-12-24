@@ -11,7 +11,9 @@
 
 Release Please owns the package version (`extension/package.json` + the manifest).
 The first version, `0.1.0`, was set by hand when the repository was scaffolded;
-every later version is produced by Release Please. `release-as` is not used.
+every later version is produced by Release Please. The config holds no
+`release-as` pin; a release candidate is named with a `Release-As` footer
+([Releasing](../releasing.md#release-candidates)).
 The extension's data, however, lives in several artifacts that should agree on a
 single version so a consumer can tell which release a file came from:
 
@@ -51,25 +53,30 @@ the XSD, applied automatically by Release Please — and we leave the namespace
 
 `extra-files` also targets `CITATION.cff` (`yaml`, `$.version`),
 `codemeta.json` (`json`, `$.version`) and both coupled workspace versions in
-`package-lock.json`. Both lock entries are explicit: when a root lockfile updater
-is present, the `node-workspace` plugin skips its automatic root-lock update.
-Updating only the lint-plugin entry would therefore leave the extension stale.
+`package-lock.json`. Both lock entries are explicit: Release Please does not
+update the root lockfile of a workspace by itself.
 
-`npm run check:versions` compares all these values with `extension/package.json`
-in the current checkout and rejects missing or mismatched versions. It runs in
-`verify`, PR validation and publishing; publishing also checks the release tag.
-The check needs no network access and accepts a consistent future release PR
-before that release exists. `xsd:gen:check` continues to validate the full
+`npm run versions` reads the same `extra-files` list, compares all these values
+with `.release-please-manifest.json` in the current checkout and rejects a
+missing or mismatched version. It compares only what the list names, so
+`extension/test/tools/release-setup.test.js` fixes all nine places: removing an
+entry fails `npm run validate` too. The check runs in `validate`, in every pull
+request and before each tag. It needs no network access and accepts a
+consistent future release PR before that release exists. `xsd:gen:check` continues to validate the full
 generated schema, including its namespace and structure.
 
-The private demo retains its independent version (its lock entry must match it).
+The private demo retains its independent version (its lock entry must match
+it; the same test checks that).
 Namespace versions, dependency and FHIR package versions, `cff-version`, and
 historical or synthetic versions are outside the release lockstep. Prose links to the package
 manifest rather than repeating its current version.
 
-Every release on `main` is returned to `dev` through a PR merged with a merge
-commit; see the [release handoff](../../CONTRIBUTING.md#version-consistency-and-release-handoff).
-Existing tags are never rewritten to repair old metadata.
+Since 2026-12 the repository releases the way of bpmn-extension-template:
+pull requests are squash-merged, `dev` reaches `main` through one pull request
+with a commit override, and `npm run release:sync` returns every release on
+`main` to `dev`; see [Releasing](../releasing.md). The config holds no
+`node-workspace` plugin any more: with one package it changed nothing. Existing
+tags are never rewritten to repair old metadata.
 
 ## Consequences
 

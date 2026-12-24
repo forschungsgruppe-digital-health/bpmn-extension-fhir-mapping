@@ -10,7 +10,7 @@ rests on an ADR that is not accepted yet.
 
 | Building block | Path | Published | State |
 |---|---|---|---|
-| Extension package | `extension/` | yes (GitHub Packages) | available, not published yet |
+| Extension package | `extension/` | yes (npmjs.com and GitHub Packages) | available, not published yet |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | `extension/lint/bpmnlint-plugin-fhir-mapping/` | no (private workspace) | available |
 | XML Schema | `schema/fhir-mapping.xsd` | on the documentation site, under the namespace URI | available (generated) |
 | Demo | `demo/` | as part of the Pages site | available; built on the composition root; loads FHIR packages at run time |

@@ -47,7 +47,7 @@ The complete catalogue, with priorities and issues, is [`docs/requirements.md`](
 | 2 | **Lossless persistence** — mappings survive load and save unchanged, alongside foreign extension data | `npm run check:roundtrip`, Vitest |
 | 3 | **Stable data contract** — the form of the stored `ConceptMap`, the `fm:` namespace and its prefix do not change by accident | Vitest, `npm run lint:bpmn`, `npm run xsd:gen:check`, `npm run check:namespace`, maintainer sign-off |
 | 4 | **Integrability** — a raw-ESM package with peer dependencies only, usable with stock bpmn-js | `npm run check:packages` |
-| 5 | **Reproducible releases** — one version across all release artifacts | `npm run check:versions`, Release Please |
+| 5 | **Reproducible releases** — one version across all release artifacts | `npm run versions`, Release Please |
 
 ## Stakeholders
 

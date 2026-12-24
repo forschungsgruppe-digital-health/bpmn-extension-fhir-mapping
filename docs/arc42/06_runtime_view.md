@@ -172,8 +172,9 @@ because another catalog may wait for the same download.
 
 ```mermaid
 graph LR
-    V["npm run verify"] --> P["check:packages"]
-    V --> VS["check:versions"]
+    V["npm run validate"] --> P["check:packages"]
+    V --> VS["versions"]
+    V --> TT["test:tools"]
     V --> FN["check:fhir-names"]
     V --> CF["check:conformance"]
     V --> T["npm test (Vitest)"]
