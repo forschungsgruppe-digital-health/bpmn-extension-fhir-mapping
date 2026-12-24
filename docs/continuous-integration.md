@@ -11,6 +11,7 @@ its details.
 | `release-please.yml` | every push to `main` | Runs the same checks, then updates the release pull request or, after its merge, makes the [release](releasing.md). |
 | `pages.yml` | every push to `main`, or by hand | Publishes the [documentation site](../CONTRIBUTING.md#documentation-site-and-github-pages), the API reference and the demo. |
 | `docs-preview.yml` | every push to `dev`, pull requests that change the site | Publishes the preview of `dev`; for a pull request it only builds the site. |
+| `registry-smoke.yml` | every Monday, or by hand | Loads FHIR packages from the public registries in a real browser (`npm run fhir:smoke:browser`), which tells whether they still allow cross-origin requests. It is no gate: a failed run means that loading packages at runtime may be broken for users; see [Registry mirrors](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/#registry-mirrors). Started by hand, it can test another registry. |
 | `template-status.yml` | every Monday, or by hand | Keeps one issue about [later changes of the template](../CONTRIBUTING.md#later-changes-of-the-template). |
 
 ## How a release is published
@@ -65,7 +66,7 @@ It shares the release process of the template, not every file.
   [leads to a release](releasing.md#a-release-without-a-change-in-the-package).
 - **The tag:** `fhir-mapping-v1.2.3`.
 - **`"prerelease": true`,** see [Release candidates](releasing.md#release-candidates).
-- `pages.yml`, `docs-preview.yml` and `dependabot.yml`.
+- `pages.yml`, `docs-preview.yml`, `registry-smoke.yml` and `dependabot.yml`.
 - **`.npmrc`,** see [Node.js versions](#nodejs-versions).
 
 **As in the template:**

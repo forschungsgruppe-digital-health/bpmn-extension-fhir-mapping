@@ -1,0 +1,57 @@
+name: registry-smoke
+
+# Loads FHIR packages from the public registries in a real browser, once a
+# week. Only a browser applies the same-origin policy, so only this tells
+# whether the registries still allow cross-origin requests (CORS); that is
+# observed behaviour, not a promise of their operators
+# (docs/arc42/11_risks_and_technical_debt.md, R-7).
+#
+# It is no gate: a pull request does not depend on servers of others. A failed
+# run says that runtime loading of FHIR packages may be broken for users; see
+# "Registry mirrors" on the documentation site for what to do then.
+#
+# GitHub runs a schedule on the default branch only, and turns it off in a
+# public repository without activity after 60 days.
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry to test instead of the public ones (base URL; several separated by commas)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-smoke
+  cancel-in-progress: false
+
+jobs:
+  registry-smoke:
+    name: FHIR registries from a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      # Uses the Google Chrome of the runner image, like the panel test.
+      - name: Load packages in a browser (npm run fhir:smoke:browser)
+        env:
+          FHIR_REGISTRY: ${{ inputs.registry }}
+        run: npm run fhir:smoke:browser
