@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:mt="https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/ns/terminology/v1"
+                  id="Definitions_dangling_annotation"
+                  targetNamespace="https://example.invalid/bpmn/Definitions_dangling_annotation">
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:startEvent id="Start_1" name="Start">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Task_1" name="Element mapping bound to a missing annotation">
+      <bpmn:extensionElements>
+        <!-- NEGATIVE TEST: the element mapping takes its value from the terminology annotation
+             "mt-ann-2", but the element has only "mt-ann-1". The code system and code are artificial.
+             expect-lint: fhir-mapping/annotation-reference-resolves -->
+        <mt:annotations>
+          <mt:annotation id="mt-ann-1" text="Synthetic vital sign">
+            <mt:coding system="https://example.invalid/fhir/CodeSystem/synthetic-codes" code="SYN-001" display="Synthetic vital sign" />
+          </mt:annotation>
+        </mt:annotations>
+        <ConceptMap xmlns="http://hl7.org/fhir">
+          <status value="draft" />
+          <group>
+            <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+            <target value="http://hl7.org/fhir/resource-types" />
+            <element>
+              <code value="bpmn:Task" />
+              <target id="fm-map-1">
+                <code value="Observation" />
+                <equivalence value="relatedto" />
+                <product>
+                  <property value="Observation.code" />
+                  <value>
+                    <extension url="http://hl7.org/fhir/StructureDefinition/elementSource">
+                      <valueUri value="#mt-ann-2" />
+                    </extension>
+                  </value>
+                </product>
+              </target>
+            </element>
+          </group>
+        </ConceptMap>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End_1" name="Done">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_1" targetRef="Task_1" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_1" targetRef="End_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="160" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_1_di" bpmnElement="Task_1">
+        <dc:Bounds x="250" y="78" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1">
+        <dc:Bounds x="412" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="196" y="118" />
+        <di:waypoint x="250" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="350" y="118" />
+        <di:waypoint x="412" y="118" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

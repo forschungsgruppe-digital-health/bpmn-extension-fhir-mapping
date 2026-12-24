@@ -36,7 +36,7 @@ intact, and FHIR tools can read the mappings.
 | Repository scaffold, conformance tools, CI, release automation | available |
 | Mappings stored as a FHIR `ConceptMap` in the BPMN file | available ([format decision](docs/adr/0009-store-mappings-as-conceptmap.md)) |
 | `fm:` moddle descriptor for the marker of generated comments, and generated XML Schema | available |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (six rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (seven rules) |
 | Programmatic read/write helpers with undo/redo; mappings survive copy, paste and change of the element type | available |
 | Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
@@ -288,7 +288,8 @@ The mappings of a BPMN element are one FHIR `ConceptMap` in its
 
 The lint plugin checks the stored mappings: the `ConceptMap` has the form of FHIR R4
 and fits its BPMN element; every mapping has a target and a valid `id`, unique in the
-element; roles and element paths are valid; a FHIR extension has a URL and is listed once.
+element; roles and element paths are valid; a FHIR extension has a URL and is listed once; a
+reference to a terminology annotation names an annotation of the same element.
 
 The namespace `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
 (prefix `fm`) has one element, `fm:generatedComment`. It marks a

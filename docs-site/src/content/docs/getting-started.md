@@ -208,7 +208,7 @@ described on the pages linked above.
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with six rules for the stored mappings. It looks only at
+The repository ships a bpmnlint plugin with seven rules for the stored mappings. It looks only at
 the `ConceptMap` of this extension, not at those of other tools:
 
 | Rule | Checks |
@@ -219,6 +219,7 @@ the `ConceptMap` of this extension, not at those of other tools:
 | `mapping-role-known` | a role is `in` or `out`, and only activities and events have one |
 | `element-mapping-requires-path` | every statement about an element has a path, without `[x]`, spaces, square brackets or `%`, with a colon only before the name of a slice, and with no dot at the end |
 | `fhir-extension-requires-url` | every FHIR extension of a mapping has a URL without spaces and is listed once, and a package is stated for one of them |
+| `annotation-reference-resolves` | every statement about an element that takes its value from a terminology annotation (`annotationRef`) names an `mt:annotation` of the same BPMN element, see [Compatibility](/compatibility/) |
 
 The plugin is a private workspace of the repository
 (`extension/lint/bpmnlint-plugin-fhir-mapping/`) and is not published separately yet.

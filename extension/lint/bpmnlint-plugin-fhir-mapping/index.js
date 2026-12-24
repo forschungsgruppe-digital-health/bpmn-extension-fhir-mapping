@@ -7,7 +7,8 @@ module.exports = {
         'mapping-requires-target': 'error',
         'mapping-role-known': 'error',
         'element-mapping-requires-path': 'error',
-        'fhir-extension-requires-url': 'error'
+        'fhir-extension-requires-url': 'error',
+        'annotation-reference-resolves': 'error'
       }
     }
   }
