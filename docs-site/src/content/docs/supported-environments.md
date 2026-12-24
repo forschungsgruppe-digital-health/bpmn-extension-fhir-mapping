@@ -51,6 +51,9 @@ platform features the code uses and the first browser version that has each of t
 - `npm run test:panel` runs the properties panel in a real bpmn-js modeler in the current
   **Google Chrome** (headless; the Chromium of Playwright in the dev container). It is part
   of `npm run verify` and runs in the continuous integration.
+- `npm run fhir:smoke:browser` loads FHIR packages from the public registries in the same
+  browser. It needs the network, so it is not part of `npm run verify`; a workflow runs it
+  every week. See [Registry mirrors](/fhir-packages/#registry-mirrors).
 - All other tests run in Node.js, those of the user interface with jsdom.
 - Firefox and Safari are not part of any automated test.
 
