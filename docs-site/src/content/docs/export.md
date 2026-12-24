@@ -209,6 +209,25 @@ They are published at their canonical URLs, each with the resource as JSON and X
 A validator does not fetch them by itself; pass the files to it, or it reports the
 extensions as unknown.
 
+## Load it into a FHIR server
+
+The export writes a file. To store it in a FHIR server:
+
+- **Store the resources, not the `Bundle`.** The `Bundle` has the type `collection`, which a
+  server does not process at its base URL. Send each resource of an entry with
+  `PUT [base]/<type>/<id>`, or change the type to `transaction` and give every entry a
+  `request` with the method `PUT` and the URL `<type>/<id>`.
+- **Ids are unique in one diagram, not on a server.** Two diagrams with a process `Process_1`
+  both write `PlanDefinition/Process-1`, and the second replaces the first.
+- **Load a `ConceptMap` only into a server for R4 or R4B.** It has the form of R4. A server
+  for R5 stored it without the relationship and the element mappings, and without a message.
+
+Tried with HAPI FHIR 8.12.0 for R4, R4B and R5: the server kept every element and every
+extension of the `PlanDefinition` and the `ActivityDefinition`s, accepted the canonical URLs
+it cannot resolve, and found the resources by `url`, the `ConceptMap` also by `source-code`
+and `target-code`. It did not validate them. The repository has the
+[results and the test to repeat them](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/export.md#loading-an-export-into-a-fhir-server).
+
 ## Not attempted
 
 - A reverse transformation from `PlanDefinition` to BPMN, or a loss-free round trip.

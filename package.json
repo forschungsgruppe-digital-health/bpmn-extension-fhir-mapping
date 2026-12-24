@@ -40,6 +40,7 @@
     "fhir:fixtures:check": "node tools/generate-fhir-fixtures.mjs --check",
     "fhir:smoke": "node tools/fhir-registry-smoke.mjs",
     "fhir:smoke:browser": "npm exec --workspace=extension -- vitest run --config vitest.registry.config.js",
+    "fhir:server": "node tools/fhir-server-smoke.mjs",
     "docs:defaults": "node tools/generate-config-defaults.mjs",
     "docs:defaults:check": "node tools/generate-config-defaults.mjs --check",
     "docs:namespace": "node tools/generate-namespace-docs.mjs",

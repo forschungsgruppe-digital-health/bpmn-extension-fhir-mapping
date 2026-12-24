@@ -60,6 +60,7 @@ npm run check:fhir-hl7      # validate the same files with the HL7 FHIR validato
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
 npm run fhir:smoke:browser  # extension/test/network/: load packages from the real registries in a browser, which applies CORS (not part of validate; FHIR_REGISTRY=<url> tests a registry of your own)
+npm run fhir:server -- <base-url>   # store the exported golden files in a FHIR server, read them back and compare (writes to the server; not part of validate)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
