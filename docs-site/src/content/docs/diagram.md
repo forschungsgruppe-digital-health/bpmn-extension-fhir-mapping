@@ -33,7 +33,9 @@ same way bpmn-extension-medical-terminology marks annotated elements with **MT**
 - The badge is drawn into the element's graphics, so it is part of an SVG export of the
   diagram. It is **not persisted**: nothing is written to the BPMN XML or to BPMN-DI.
 - Its title says how many mappings the element has and, when they are for more than one FHIR
-  version, for which; the badge is not the only carrier of that information.
+  version, for which; the badge is not the only carrier of that information. Its dark text on
+  a white disc with a dark outline keeps its contrast on any background
+  ([Accessibility](/properties-panel/#accessibility)).
 - It is shown by default (`showBadges`) and switched independently of the comments.
 - It sits on the top-left corner of a shape and before the middle of a connection. The MT
   badge sits on the top-right corner and after the middle, so the two do not overlap when
