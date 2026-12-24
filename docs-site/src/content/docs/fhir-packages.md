@@ -107,8 +107,15 @@ object with the same contract can take its place.
 - **Your registry.** `registry` accepts any npm-compatible FHIR package registry, for
   example an internal mirror. Pass your own `fetch` when it needs a sign-in; what is loaded
   that way is neither shared nor kept unless you also pass a `cache`.
+- **Integrity.** Before a download the loader asks the registry's version list for the
+  checksum of the package version and compares the archive with it before unpacking
+  anything. An archive that differs — damaged, truncated or exchanged on the way — is
+  rejected with the kind `integrity`. A registry that has no version list, or states no
+  checksum, is used without the comparison; so is any registry in a page without
+  `crypto.subtle`, that is, one served over plain http. The checksum comes from the same
+  registry as the file: it does not prove who published the package.
 - **Errors and limits.** A failure is a `FhirPackageError` with a `kind` (`not-found`,
-  `network`, `http`, `aborted`, `timeout`, `too-large`, `format`, …). A download is limited
+  `network`, `http`, `aborted`, `timeout`, `too-large`, `integrity`, `format`, …). A download is limited
   to 64 MiB, the unpacked archive to 512 MiB and one file to 32 MiB by default. A configured
   package that fails, or that does not arrive within `loadTimeout` (300 s by default), does
   not break the catalog; the load state and `getLoadErrors()` report it, and `retry()` tries

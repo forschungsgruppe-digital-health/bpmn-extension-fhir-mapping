@@ -261,7 +261,8 @@ function describeFailure({ name, version }, registry, retries, error) {
   const hint = {
     'not-found': 'Check the package name and the version.',
     network: 'Check the network and proxy settings, use another registry, or install the package with npm.',
-    timeout: 'Check the network, use another registry, or install the package with npm.'
+    timeout: 'Check the network, use another registry, or install the package with npm.',
+    integrity: 'Try again; if it stays, the registry serves another file than it describes.'
   }[error?.kind] || '';
   const attempts = isFhirPackageError(error, 'network') || isFhirPackageError(error, 'http') && error.status >= 500
     ? ` (${retries + 1} attempts)`

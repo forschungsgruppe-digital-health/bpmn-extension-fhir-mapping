@@ -225,13 +225,25 @@ export function chunkedStream(bytes, size) {
 }
 
 /**
+ * Whether a URL asks a registry for the version listing of a package and not
+ * for a package: versions start with a digit in these tests, names do not.
+ */
+export function isListingUrl(url) {
+  return !/^\d/.test(String(url).split('/').pop());
+}
+
+/**
  * A fake registry: `routes` maps URLs to a body (bytes or JSON-serialisable
- * object), a status number, or a function. Records the requested URLs.
+ * object), a status number, or a function. Records the requested URLs in
+ * `calls`, and in `downloads` those of them that ask for a package. A version
+ * listing without a route is unknown (404): the registry states no checksum.
  */
 export function fakeRegistry(routes) {
   const calls = [];
+  const downloads = [];
   const fetch = async (url, init = {}) => {
     calls.push(String(url));
+    if (!isListingUrl(url)) downloads.push(String(url));
     if (init.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     let route = routes[String(url)];
     if (typeof route === 'function') route = await route(url, init);
@@ -240,7 +252,7 @@ export function fakeRegistry(routes) {
     if (route instanceof Uint8Array) return new Response(route, { status: 200 });
     return new Response(JSON.stringify(route), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  return { fetch, calls };
+  return { fetch, calls, downloads };
 }
 
 /** A synthetic type definition with the given elements; paths are relative to the type. */

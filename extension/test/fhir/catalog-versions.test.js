@@ -145,10 +145,10 @@ describe('several active FHIR versions', () => {
 
 describe('setFhirVersions', () => {
   it('activates a version by loading its core package, and keeps what is loaded', async () => {
-    const { fetch, calls } = fakeRegistry(Object.fromEntries(ALL.map(version => [coreUrl(version), syntheticCore(version)])));
+    const { fetch, downloads } = fakeRegistry(Object.fromEntries(ALL.map(version => [coreUrl(version), syntheticCore(version)])));
     const catalog = createFhirCatalog({ fetch });
     await catalog.ready();
-    expect(calls).toEqual([coreUrl('4.0.1')]);
+    expect(downloads).toEqual([coreUrl('4.0.1')]);
     expect(catalog.getLoadState().versions).toEqual([
       { fhirVersion: '4.0.1', release: 'R4', active: true, status: 'ready' },
       { fhirVersion: '4.3.0', release: 'R4B', active: false, status: 'idle' },
@@ -193,7 +193,7 @@ describe('setFhirVersions', () => {
     // and back, without a request
     await catalog.setFhirVersions(['4.0.1']);
     expect(versionsOf((await catalog.search({})).entries[0])).toEqual(['4.0.1']);
-    expect(calls).toEqual([coreUrl('4.0.1'), coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('4.0.1'), coreUrl('5.0.0')]);
   });
 
   it('answers as if the versions had been configured', async () => {
@@ -209,7 +209,7 @@ describe('setFhirVersions', () => {
 
   it('reports a version that fails and tries it again', async () => {
     let available = false;
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: () => (available ? syntheticCore('5.0.0') : 503) });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: () => (available ? syntheticCore('5.0.0') : 503) });
     const onError = vi.fn();
     const catalog = createFhirCatalog({ fetch, onError, indexes: [readCoreIndex()] });
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({ status: 'failed' });
@@ -220,22 +220,22 @@ describe('setFhirVersions', () => {
     await expect(catalog.setFhirVersions(['R4'])).resolves.toMatchObject({ status: 'ready' });
     expect(catalog.getLoadErrors()).toEqual([]);
     expect(await catalog.retry()).toMatchObject({ status: 'ready' });
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     // activating it again is another attempt
     available = true;
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({ status: 'ready' });
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
   });
 
   it('requests nothing with autoLoad: false until retry()', async () => {
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
     const catalog = createFhirCatalog({ fetch, autoLoad: false, indexes: [readCoreIndex()] });
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({
       status: 'idle', packages: [{ status: 'loaded' }, { name: 'hl7.fhir.r5.core', status: 'waiting' }]
     });
-    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
     await expect(catalog.retry()).resolves.toMatchObject({ status: 'ready' });
-    expect(calls).toEqual([coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('5.0.0')]);
   });
 
   it('rejects what cannot be activated, and changes nothing', async () => {
@@ -284,12 +284,12 @@ describe('packages of a FHIR version that is not active', () => {
   });
 
   it('leave a core package to be loaded when only a guide is there', async () => {
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
     const catalog = createFhirCatalog({ fetch, indexes: [readCoreIndex()] });
     catalog.addPackage(guide('5.0.0'));
     expect(statuses(catalog).R5).toBe('idle');
     await catalog.setFhirVersions(['R5']);
-    expect(calls).toEqual([coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('5.0.0')]);
     expect((await catalog.search({})).total).toBe(2);
   });
 
