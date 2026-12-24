@@ -30,7 +30,7 @@ are about them:
   [`bpmnlint-plugin-fhir-mapping`](../extension/lint/bpmnlint-plugin-fhir-mapping/)
   (`npm run lint:bpmn`), for example "a mapping needs an id and a target";
 - the XML Schema of FHIR R4 (`npm run check:fhir-xml`, downloads the schema on
-  first use).
+  first use; CI runs it).
 
 A schema describes **structure only**. "XSD passed" does not mean "extension
 valid".

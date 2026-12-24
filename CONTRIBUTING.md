@@ -53,7 +53,7 @@ npm run check:packages      # publishing conventions
 npm run check:versions      # release metadata agrees on one version
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
-npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify)
+npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of verify, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of verify)
 npm run dev                 # demo modeler
@@ -270,6 +270,14 @@ After `npm run verify`, CI runs `npm audit --audit-level=high` for the root
 lockfile, development dependencies included. It can fail without a change in the
 repository, when a new advisory is published. Fix that with an update in a pull
 request of its own, not by lowering the level.
+
+CI also runs `npm run check:fhir-xml` there. The FHIR XML schema is not part of
+the repository: the tool downloads it from hl7.org on first use, and the
+workflow keeps it in a cache, so a run normally needs no download. An invalid
+document fails the job. When the schema is not in the cache and cannot be
+downloaded, the tool exits with 3 and the job reports a warning instead of
+failing: nothing was checked then, for a reason outside the change. Look at the
+warnings of a run before a release.
 
 Every action is pinned to a full commit SHA, with the release it belongs to in a
 comment:
