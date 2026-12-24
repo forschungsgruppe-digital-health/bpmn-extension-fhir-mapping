@@ -14,7 +14,7 @@ const issuesIn = cell => [ ...cell.matchAll(/#(\d+)/g) ].map(match => Number(mat
 const requirements = new Map(text.split('\n')
   .filter(line => /^\| [A-Z]+-\d+ \|/.test(line))
   .map(cells)
-  .map(row => [ row[0], { origin: row[2], issue: row[5], state: row[6] } ]));
+  .map(row => [ row[0], { origin: row[2], prio: row[3], issue: row[5], state: row[6] } ]));
 
 /** The rows of the table under a heading, without its two header lines. */
 function tableUnder(heading) {
@@ -38,16 +38,26 @@ describe('docs/requirements.md', () => {
     const derived = tableUnder('Issues for derived requirements');
     expect(derived, 'the section "Issues for derived requirements"').not.toBeNull();
     expect(derived.length).toBeGreaterThan(10);
-    for (const [ issueCell, title, ids ] of derived) {
+    for (const [ issueCell, title, ids, prio ] of derived) {
       const [ issue ] = issuesIn(issueCell);
       expect(issue, `an issue number in "${issueCell}"`).toBeGreaterThan(0);
       expect(title).not.toBe('');
       for (const id of ids.split(',').map(part => part.trim()).filter(part => /^[A-Z]+-\d+$/.test(part))) {
         expect(requirements.has(id), `${id}, named for #${issue}, is in the catalogue`).toBe(true);
         expect(issuesIn(requirements.get(id).issue), `the issue column of ${id}`).toContain(issue);
+        // One priority in the document: that of the requirement. The label of the issue is on GitHub.
+        expect(prio, `the priority of #${issue}, which is that of ${id}`).toBe(requirements.get(id).prio);
       }
+      expect(prio, `the priority of #${issue}`).toMatch(/^P[0-2]$/);
     }
     expect(new Set(derived.map(row => row[0])).size, 'each issue once').toBe(derived.length);
+  });
+
+  it('says which priority the table of the issues has', () => {
+    const start = text.indexOf('\n## Issues for derived requirements\n');
+    const section = text.slice(start, text.indexOf('\n| Issue |', start)).replace(/\s+/g, ' ');
+    expect(section).toContain('**Prio** in this table is the priority of the requirement');
+    expect(section).toMatch(/`priority:` label of the issue on GitHub .* can differ/);
   });
 
   it('does not speak of issues that are still to be created', () => {

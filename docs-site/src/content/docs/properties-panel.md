@@ -85,8 +85,13 @@ A mapping does not depend on the catalog. Its FHIR version, package or resource 
 in no loaded package: it is listed and can be edited all the same. The list marks it with
 **Package not loaded**, or with **FHIR version not loaded** when the mapping names no package
 and no loaded package is written for its FHIR version; the editor shows *(not loaded)* next
-to the package or the version. Nothing is marked while packages are still loading. Load the
-package under [FHIR packages](#loading-a-fhir-package) and the mark goes away.
+to the package or the version. Load the package under
+[FHIR packages](#loading-a-fhir-package) and the mark goes away.
+
+Nothing is marked while the packages that the catalog loads by itself are still loading: the
+configured packages and the core packages of the active FHIR versions. A package you load by
+name keeps the mark until it has arrived. In an application with `autoLoad: false`, the
+mappings to packages it does not supply are marked until **Load FHIR packages** has loaded them.
 
 ## FHIR versions
 

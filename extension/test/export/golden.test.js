@@ -22,7 +22,7 @@ const update = process.env.UPDATE_FHIR_EXAMPLES === '1';
 const examples = readdirSync(validDir).filter(name => name.endsWith('.bpmn')).sort();
 
 /** [file below examples/export/, FHIR version] */
-const RELEASES = [['', '4.0.1'], ['r5/', '5.0.0']];
+const RELEASES = [['', '4.0.1'], ['r4b/', '4.3.0'], ['r5/', '5.0.0']];
 
 /** A ConceptMap has the form of R4, whatever versions it maps to: there is one. */
 const CONCEPT_MAP = 'referral-pathway.conceptmap.xml';

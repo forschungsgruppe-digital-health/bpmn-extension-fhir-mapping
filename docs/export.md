@@ -491,17 +491,20 @@ the release does not define; it does not write XHTML narrative.
 Checks:
 
 - `npm test` compares the export of every diagram in `examples/valid/` with
-  the golden files in `examples/export/` (R4) and `examples/export/r5/`, and one
-  exported ConceptMap. It also compares the XML of the ConceptMap, which is
+  the golden files in `examples/export/` (R4), `examples/export/r4b/` and
+  `examples/export/r5/`, and one exported ConceptMap. It also compares the XML of the ConceptMap, which is
   written without a FHIR package, with that of `toFhirXml()`. Regenerate after an
   intended change with `UPDATE_FHIR_EXAMPLES=1 npm test` and review the diff.
 - `npm run check:fhir-xml` validates the golden files, the ConceptMaps in the
   example diagrams and the published StructureDefinitions and CodeSystem with
   `xmllint` against the official FHIR XML schema (`fhir-single.xsd` from
-  `fhir-all-xsd.zip` of the release). It downloads the schema on first use into a cache directory
+  `fhir-all-xsd.zip` of the release; the golden files of R4, R4B and R5 each
+  against the schema of their release). It downloads the schema on first use into a cache directory
   outside the repository, so it is not part of `npm run verify`. CI runs it in the
   `validate` workflow after `verify`, with the schema from a cache of the workflow; a
-  document that is not schema-valid fails the run.
+  document that is not schema-valid fails the run, also when the schema of
+  another release could not be downloaded (exit code 1; 3 only says that a
+  schema was missing and everything else is valid).
 
 Schema-valid is not the same as valid FHIR: the schema does not check
 invariants, terminology bindings, profiles or extension definitions. Validate
