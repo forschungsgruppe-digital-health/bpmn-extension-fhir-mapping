@@ -39,7 +39,7 @@ describe('createFhirCatalog – defaults', () => {
     expect(catalog.kinds).toEqual(['resource', 'profile']);
     // a supplied index is there at once
     expect(catalog.listPackages()).toEqual([
-      { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1', entries: 146 + 43, source: 'added' }
+      { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1', entries: 146 + 43, license: 'CC0-1.0', source: 'added' }
     ]);
     const all = await catalog.search({});
     expect(all.total).toBe(189);
@@ -202,7 +202,7 @@ describe('createFhirCatalog – FHIR versions', () => {
   it('offers the types of the configured release', async () => {
     const r5 = createFixtureCatalog({ config: { fhirVersion: '5.0.0', kinds: ['resource'] } });
     expect(r5.listPackages()).toEqual([
-      { name: 'hl7.fhir.r5.core', version: '5.0.0', fhirVersion: '5.0.0', entries: 158, source: 'added' }
+      { name: 'hl7.fhir.r5.core', version: '5.0.0', fhirVersion: '5.0.0', entries: 158, license: 'CC0-1.0', source: 'added' }
     ]);
     expect(await r5.get(`${CORE}/Transport`)).toMatchObject({
       category: 'Base.Workflow', workflowPattern: 'request', workflowPatterns: ['request', 'event']
@@ -247,8 +247,16 @@ describe('createFhirCatalog – packages at runtime', () => {
     const catalog = createFixtureCatalog({ config: { kinds: ['resource', 'profile', 'extension'] } });
     await catalog.ready();
     expect(catalog.addPackage(syntheticIndex())).toEqual({
-      name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 4, source: 'added'
+      name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 4, license: '', source: 'added'
     });
+    // the licence a package declares is listed with it; an index that does not record one says nothing
+    const licensed = createFhirPackageIndex({ name: 'example.licensed.ig', version: '1.0.0', fhirVersions: ['4.0.1'], license: 'CC-BY-4.0' }, []);
+    expect(catalog.addPackage(licensed)).toMatchObject({ license: 'CC-BY-4.0' });
+    expect(catalog.listPackages().find(pkg => pkg.name === 'hl7.fhir.r4.core')).toMatchObject({ license: 'CC0-1.0' });
+    const { license, ...older } = licensed;
+    expect(license).toBe('CC-BY-4.0');
+    expect(catalog.addPackage(older)).not.toHaveProperty('license');
+    catalog.removePackage('example.licensed.ig');
     expect(catalog.listPackages().map(pkg => pkg.name)).toEqual(['hl7.fhir.r4.core', 'example.synthetic.ig']);
 
     const mine = await catalog.search({ packages: ['example.synthetic.ig'] });

@@ -266,6 +266,12 @@
   color: var(--fm-muted);
 }
 
+/* On a line of its own: a licence is read, not skimmed. */
+.fhir-mapping .fm-packages__licence {
+  flex-basis: 100%;
+  color: var(--fm-muted);
+}
+
 .fhir-mapping .fm-packages__item--failed .fm-packages__note {
   color: var(--fm-warning);
 }

@@ -51,8 +51,20 @@ A package loaded at runtime is read in the user's browser, which keeps a compact
 the extension does not redistribute it. When you scan packages at build time, the indexes
 become part of **your** application: check that the licence of each package allows that.
 The repository uses indexes of the three core packages as test data.
-Showing the licence a loaded package declares in the user interface is a derived requirement
-that has no issue yet.
+
+### What the panel shows
+
+The index of a package records the licence its `package.json` declares (`license`), as it is
+written there. The package list of the properties panel shows it below each loaded package:
+**licence: CC0-1.0**, or **no licence declared** when the package states none. An application
+reads the same from `catalog.listPackages()`.
+
+- The text is what the publisher of the package wrote, usually an SPDX identifier. The
+  extension shows it as text, cut after 200 characters, and does not interpret or check it.
+- **No licence declared** is not a permission; ask the publisher.
+- An index that was created by a version of the extension before the licence was recorded
+  has no `license`. The panel then says nothing about the licence. Create such an index
+  again, or clear the package cache of the browser (`clearFhirPackageCache()`), to see it.
 
 ## Exported FHIR
 

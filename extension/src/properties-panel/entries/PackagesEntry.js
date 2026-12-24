@@ -27,6 +27,7 @@ const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * @property {string} version - Loaded version, or the configured one.
  * @property {string} [fhirVersion] - FHIR version of the package.
  * @property {number} [entries] - Number of definitions it contributes.
+ * @property {string} [license] - Licence the package declares; empty when it declares none.
  * @property {'waiting'|'loading'|'loaded'|'failed'} status - Load status.
  */
 
@@ -43,6 +44,21 @@ export function listPackageItems(catalog, loadState) {
     ...listPackages(catalog).map(pkg => ({ ...pkg, status: /** @type {const} */ ('loaded') })),
     ...loadState.packages.filter(pkg => pkg.status !== 'loaded')
   ];
+}
+
+/**
+ * What to say about the licence of a loaded package. The text of the package is
+ * shown as it is and never interpreted: it is untrusted, and only its publisher
+ * can say what it permits.
+ *
+ * @param {{ license?: unknown }} pkg - The package.
+ * @param {(template: string, replacements?: object) => string} translate - Translate function.
+ * @returns {string} The note; empty when the catalog does not say what the package declares.
+ */
+export function describeLicense(pkg, translate) {
+  if (typeof pkg.license !== 'string') return '';
+  const license = pkg.license.trim();
+  return license ? translate('licence: {license}', { license }) : translate('no licence declared');
 }
 
 /** Whether a version is the one asked for: exactly, by a wildcard such as `5.4.x`, or as the newest one. */
@@ -206,6 +222,7 @@ export function PackagesEntry(props) {
 
   function renderPackage(pkg) {
     const inactive = pkg.fhirVersion && !isActive(pkg.fhirVersion);
+    const licence = pkg.status === 'loaded' ? describeLicense(pkg, translate) : '';
     const note = {
       waiting: translate('not loaded'),
       loading: translate('loading…'),
@@ -217,7 +234,8 @@ export function PackagesEntry(props) {
       pkg.fhirVersion && h('span', { class: 'fm-tag' }, getFhirVersionName(pkg.fhirVersion)),
       h('span', { class: 'fm-packages__note' },
         [ note, inactive && translate('version not active') ].filter(Boolean).join(', ')
-      )
+      ),
+      licence && h('span', { class: 'fm-packages__licence' }, licence)
     );
   }
 

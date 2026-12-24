@@ -144,6 +144,23 @@ describe('readFhirPackageArchive', () => {
     expect(index.definitions.every(definition => definition.fhirVersion === undefined)).toBe(true);
   });
 
+  it('records the licence the package declares, and that a package declares none', async () => {
+    const declared = await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: ' CC0-1.0 ' }, [])));
+    expect(declared.license).toBe('CC0-1.0');
+    // no declaration is a fact of its own: it is not a permission
+    expect((await readFhirPackageArchive(syntheticIgTarball())).license).toBe('');
+    expect((await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: { type: 'MIT' } }, [])))).license).toBe('');
+    // the text is untrusted: it is kept as text and cut
+    const long = await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: 'x'.repeat(5000) }, [])));
+    expect(long.license).toHaveLength(200);
+
+    // an index created before the licence was recorded is still read; a licence that is no text is not
+    const { license, ...older } = JSON.parse(JSON.stringify(declared));
+    expect(license).toBe('CC0-1.0');
+    expect(isFhirPackageIndex(older)).toBe(true);
+    expect(isFhirPackageIndex({ ...older, license: 7 })).toBe(false);
+  });
+
   it('reads the structure of the types a package defines, with the codes of bound value sets', async () => {
     const resources = [
       typeDefinition('SyntheticThing', [

@@ -30,7 +30,7 @@ describe('createCatalogStore', () => {
     expect(held.search({}, R4)).toEqual({ entries: [], total: 0 });
     expect(held.get(`${SD}/synthetic-order`, R4)).toBeUndefined();
 
-    expect(held.add(ig())).toEqual({ name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 2, source: 'added' });
+    expect(held.add(ig())).toEqual({ name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1', entries: 2, license: '', source: 'added' });
     expect(held.find('example.synthetic.ig')).toMatchObject({ version: '1.2.3' });
     expect(held.search({ text: 'order' }, R4).entries.map(entry => entry.name)).toEqual(['SyntheticOrder']);
     expect(held.get(`${SD}/synthetic-order|1.2.3`, R4)).toMatchObject({ name: 'SyntheticOrder', type: 'ServiceRequest' });

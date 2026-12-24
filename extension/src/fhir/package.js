@@ -42,6 +42,9 @@ export const FHIR_PACKAGE_INDEX_FORMAT = 2;
  * @property {string} fhirVersion - FHIR version the package is written for; empty when unknown.
  * @property {string} [title] - Package title.
  * @property {string} [canonical] - Canonical base URL of the package.
+ * @property {string} [license] - The licence the `package.json` of the package declares, as written
+ *   there (usually an SPDX identifier such as `CC0-1.0`); empty when it declares none. Absent in an
+ *   index created before the licence was recorded.
  * @property {Record<string, string>} [dependencies] - Package dependencies as declared.
  * @property {ReadonlyArray<FhirCatalogKind>} kinds - Definition kinds that were read; other kinds are absent, not empty.
  * @property {ReadonlyArray<FhirDefinition>} definitions - The definitions, sorted by URL.
@@ -71,6 +74,8 @@ export const DEFAULT_PACKAGE_LIMITS = Object.freeze({
 const ALL_KINDS = /** @type {FhirCatalogKind[]} */ (['resource', 'profile', 'extension']);
 const PACKAGE_FILE = /^package\/[^/]+\.json$/i;
 const SNIFF_BYTES = 2048;
+/** Longest licence declaration that is kept; an SPDX expression is far shorter. */
+const MAX_LICENSE_LENGTH = 200;
 const decoder = new TextDecoder();
 
 function text(value) {
@@ -210,6 +215,8 @@ function buildIndex(manifest, definitions, { structures, valueSets }, options) {
   if (title) index.title = title;
   const canonical = text(manifest?.canonical);
   if (canonical) index.canonical = canonical;
+  // Always stated, so that "declares none" differs from "not recorded".
+  index.license = (text(manifest?.license) || '').slice(0, MAX_LICENSE_LENGTH);
   if (manifest?.dependencies && typeof manifest.dependencies === 'object') {
     const dependencies = Object.fromEntries(
       Object.entries(manifest.dependencies).filter(([, value]) => typeof value === 'string')
@@ -379,6 +386,7 @@ function findProblem(value) {
       + 'Create the index again with the fdh-fhir-index command or the Vite plugin of the installed version.';
   }
   if (!isText(index.fhirVersion) || !isTextList(index.kinds)
+    || (index.license !== undefined && !isText(index.license))
     || !Array.isArray(index.definitions) || !index.definitions.every(isDefinition)
     || !Array.isArray(index.structures) || !index.structures.every(isStructure)
     || !Array.isArray(index.valueSets) || !index.valueSets.every(isValueSet)) {
