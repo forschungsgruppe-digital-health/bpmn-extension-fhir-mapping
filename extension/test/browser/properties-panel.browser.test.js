@@ -22,6 +22,8 @@ import { userEvent } from 'vitest/browser';
 import diagramXML from '../../../examples/valid/minimal-valid.bpmn?raw';
 import { isGeneratedComment } from '../../src/diagram/index.js';
 import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../../src/modeler/index.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
+import { addMapping } from '../../src/services/MappingModeling.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
 
 // In the diagram: Task_1 is mapped to Observation, End_1 has no mapping.
@@ -135,6 +137,32 @@ describe('the FHIR mapping group in a real modeler', () => {
 
     modeler.get('commandStack').undo();
     expect(await exportXML()).toBe(original);
+  });
+
+  it('marks a mapping whose package is not loaded, and still edits it', async () => {
+    const end = shape('End_1');
+    addMapping(end, {
+      resourceType: 'ServiceRequest', fhirVersion: '4.0.1', packageName: 'example.not.loaded', packageVersion: '1.0.0'
+    }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    await openGroup('End_1');
+
+    const mark = await find('.fm-mapping .fm-mapping__unresolved');
+    expect(mark.textContent).toBe('Package not loaded');
+    // Laid out and visible: the words are there for everybody, not only a colour.
+    expect(mark.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(getComputedStyle(mark).visibility).toBe('visible');
+
+    await userEvent.click(await find('.fm-mapping .fm-mapping__edit'));
+    await userEvent.selectOptions(await find('.fm-mapping select'), 'output');
+    await expect.poll(async () => await exportXML()).toContain('example.not.loaded');
+    await expect.poll(() => getMappings(end)[0].role).toBe('output');
+    expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).not.toBeNull();
+
+    // The mapping of Task_1 comes from the loaded core package.
+    modeler.get('selection').select(shape('Task_1'));
+    await expect.poll(() => mappings().map(mapping => mapping.querySelector('.fm-mapping__type').textContent))
+      .toEqual([ 'Observation' ]);
+    expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).toBeNull();
   });
 
   it('shows the mappings as generated comments and removes them again', async () => {

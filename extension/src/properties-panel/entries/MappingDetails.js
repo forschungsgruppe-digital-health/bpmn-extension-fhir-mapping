@@ -5,7 +5,7 @@ import { listPackages } from '../../services/catalog-state.js';
 import { MAPPING_ROLES, hasMappingRole, isMappingRole } from '../../core/roles.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
-import { getTargetReleases } from '../catalog-utils.js';
+import { getTargetReleases, getUnresolvedPart } from '../catalog-utils.js';
 import { describeElement, toStatement } from '../element-statement.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { CatalogSearch } from './CatalogSearch.js';
@@ -174,8 +174,7 @@ export function MappingDetails(props) {
   const annotationIds = annotations.map(annotation => annotation.id);
   const versionName = getFhirVersionName(mapping.fhirVersion);
   const packages = listPackages(catalog);
-  const isPackageMissing = Boolean(mapping.packageName) && loadState.status !== 'loading'
-    && !packages.some(pkg => pkg.name.toLowerCase() === mapping.packageName.toLowerCase());
+  const unresolved = catalog ? getUnresolvedPart(mapping, packages, loadState) : undefined;
   // Extensions are written for a FHIR version: offer those of the mapping's, active or not.
   const { fhirVersion: extensionVersion } =
     packages.find(pkg => isSameFhirRelease(pkg.fhirVersion, mapping.fhirVersion)) || {};
@@ -294,12 +293,13 @@ export function MappingDetails(props) {
     h('dl', { class: 'fm-facts' },
       h('dt', null, translate('FHIR version')),
       h('dd', null,
-        versionName === mapping.fhirVersion ? versionName : versionName ? `${versionName} (${mapping.fhirVersion})` : '–'
+        versionName === mapping.fhirVersion ? versionName : versionName ? `${versionName} (${mapping.fhirVersion})` : '–',
+        unresolved === 'fhirVersion' && h('span', { class: 'fm-hint' }, ' ', translate('(not loaded)'))
       ),
       h('dt', null, translate('Package')),
       h('dd', null,
         mapping.packageName ? `${mapping.packageName}${mapping.packageVersion ? `@${mapping.packageVersion}` : ''}` : '–',
-        catalog && isPackageMissing && h('span', { class: 'fm-hint' }, ' ', translate('(not loaded)'))
+        unresolved === 'package' && h('span', { class: 'fm-hint' }, ' ', translate('(not loaded)'))
       )
     ),
 
