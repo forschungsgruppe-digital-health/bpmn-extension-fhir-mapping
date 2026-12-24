@@ -59,6 +59,9 @@ export function toByteStream(source) {
   });
 }
 
+/** The most archive bytes handed to the decompression at once. */
+const PIECE_BYTES = 64 * 1024;
+
 function concat(a, b) {
   const joined = new Uint8Array(a.length + b.length);
   joined.set(a, 0);
@@ -113,17 +116,23 @@ async function openArchive(source, { maxBytes, signal }) {
   }
 
   const gzip = head.length >= 2 && head[0] === 0x1f && head[1] === 0x8b;
+  // What was read and not passed on yet. It is passed on in pieces: an archive
+  // that is in memory arrives as one chunk, and a decompression stream
+  // inflates a chunk in one go, all of it in one task and all of it in memory.
+  let pending = head;
   const guarded = new ReadableStream({
-    start(controller) {
-      if (head.length) controller.enqueue(head);
-    },
     async pull(controller) {
       try {
-        const { done, value } = await raw.read();
         if (state.error) throw state.error;
-        if (done) return controller.close();
-        guard(value);
-        controller.enqueue(value);
+        while (!pending.length) {
+          const { done, value } = await raw.read();
+          if (state.error) throw state.error;
+          if (done) return controller.close();
+          guard(value);
+          pending = value;
+        }
+        controller.enqueue(pending.subarray(0, PIECE_BYTES));
+        pending = pending.subarray(PIECE_BYTES);
       } catch (error) {
         state.error ||= fail('network', 'The FHIR package archive could not be read.', error);
         raw.cancel(state.error).catch(() => {});

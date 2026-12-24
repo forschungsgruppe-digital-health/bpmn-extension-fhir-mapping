@@ -59,7 +59,7 @@ about 2,500 results.
 
 | Budget | What it limits | Limit | Measured (2026-12-24) |
 |---|---|---|---|
-| `longestTaskMs` | The longest task of the browser's main thread while the package is scanned from memory. 50 ms is where a browser starts to count a task as long: input and drawing wait for it | 50 ms | no long task (Chrome) |
+| `longestTaskMs` | The longest task of the browser's main thread while the package is scanned from memory. 50 ms is where a browser starts to count a task as long: input and drawing wait for it | 50 ms | no long task (Chrome), also with the processor slowed down six times |
 | `scanMs` | Scanning the package: gunzip, untar, reading 2,000 definitions, building the compact index | 5,000 ms | 0.3 s (Chrome), 1–2.5 s (Node.js 24) |
 | `firstSearchMs` | The first search after the packages of the catalog changed, which prepares what later searches use | 100 ms | 8 ms (Chrome), 30–80 ms (Node.js 24) |
 | `searchMs` | Every later search with the limit of 50 results the panel uses, from an empty query to several words | 50 ms | below 2 ms |
@@ -86,6 +86,10 @@ machine does not fail the gate; a regression misses it in every attempt.
   or a download that was compared with the registry's checksum first — because
   a browser then answers every read at once and the scan would be one task
   from the first byte to the last.
+- The archive is handed to the decompression in pieces of 64 KiB. A browser
+  inflates what it is given in one go; an archive in memory that arrived as a
+  single chunk would be inflated in one task, and all of it would be held
+  unpacked at once.
 - One file is one step and is not interrupted. A single definition of several
   megabytes can therefore still take longer than 50 ms to parse; the largest
   of the FHIR core packages do not.

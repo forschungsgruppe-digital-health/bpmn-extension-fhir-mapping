@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WORK_SLICE_MS, createPacer } from '../../src/fhir/pace.js';
 import { readTarArchive } from '../../src/fhir/tar.js';
+import { gzipSync } from 'node:zlib';
 import { tar } from './helpers/tar.js';
 
 afterEach(() => {
@@ -97,5 +98,57 @@ describe('reading an archive that is in memory', () => {
       }
     })).rejects.toMatchObject({ kind: 'aborted' });
     expect(seen.length).toBeLessThan(12);
+  });
+});
+
+describe('decompressing an archive that is in memory', () => {
+  // Random bytes do not compress: the archive stays larger than one piece.
+  const content = new Uint8Array(200_000);
+  for (let offset = 0; offset < content.length; offset += 65_536) {
+    crypto.getRandomValues(content.subarray(offset, offset + 65_536));
+  }
+  const archive = new Uint8Array(gzipSync(tar([ { name: 'package/random.bin', content } ])));
+
+  /** A decompression stream that records the size of every chunk it is given. */
+  function recordChunks() {
+    const sizes = [];
+    const Real = globalThis.DecompressionStream;
+    vi.stubGlobal('DecompressionStream', class {
+      constructor(format) {
+        const real = new Real(format);
+        const tap = new TransformStream({
+          transform(chunk, controller) {
+            sizes.push(chunk.length);
+            controller.enqueue(chunk);
+          }
+        });
+        tap.readable.pipeTo(real.writable).catch(() => {});
+        this.writable = tap.writable;
+        this.readable = real.readable;
+      }
+    });
+    return sizes;
+  }
+
+  it.each([
+    [ 'a byte array', () => archive ],
+    [ 'an ArrayBuffer', () => archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.byteLength) ],
+    [ 'a Blob', () => new Blob([ archive ]) ],
+    [ 'a stream of one chunk', () => new ReadableStream({ start(controller) { controller.enqueue(archive); controller.close(); } }) ]
+  ])('hands %s to the decompression in pieces, not at once', async (_name, source) => {
+    expect(archive.length).toBeGreaterThan(3 * 64 * 1024);
+    const sizes = recordChunks();
+    let read;
+    const result = await readTarArchive(source(), { accept: () => true, onFile: (_file, bytes) => { read = bytes.slice(); } });
+    expect(result).toEqual({ files: 1, unpackedBytes: content.length });
+    expect(read).toEqual(content);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(64 * 1024);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(archive.length);
+  });
+
+  it('applies the size guard to what was read, not to what was passed on', async () => {
+    recordChunks();
+    await expect(readTarArchive(archive, { accept: () => true, onFile: () => {}, maxBytes: archive.length - 1 }))
+      .rejects.toMatchObject({ kind: 'too-large' });
   });
 });
