@@ -1,0 +1,30 @@
+{
+  "maintained": [
+    ".agents",
+    ".claude",
+    ".devcontainer",
+    ".gitattributes",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/workflows/pr-title.yml",
+    ".github/workflows/release-please.yml",
+    ".github/workflows/template-status.yml",
+    ".gitignore",
+    ".npmrc",
+    ".nvmrc",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    "demo",
+    "docs",
+    "extension/README.md",
+    "release-please-config.json",
+    "skills",
+    "tools",
+    "vitest.config.js"
+  ],
+  "notRenamed": [
+    "docs/using-the-template.md",
+    "tools/check-package-conventions.mjs",
+    "tools/test/check-package-conventions.test.mjs"
+  ]
+}

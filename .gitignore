@@ -1,5 +1,61 @@
+# Dependencies
 node_modules/
-*.log
+
+# Build output
 dist/
+*.tsbuildinfo
+
+# docs/ is the tracked documentation home; only the local scratch fixture is ignored
+/docs/sample.bpmn
+
+# OS files
 .DS_Store
-package-lock.json
+Thumbs.db
+
+# IDE / Editor
+.idea/
+.vscode/*
+# …but keep the shared, committed editor config (tasks/recommended extensions/settings)
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+*.swp
+*.swo
+*~
+
+# Environment / secrets
+.env
+.env.*
+!demo/.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Agent worktrees (local, per session)
+.claude/worktrees/
+
+# Cache
+.cache/
+.vitest/
+.eslintcache
+
+# Coverage reports
+coverage/
+
+# Package tarballs
+*.tgz
+
+# Local-only analysis report (intentionally not committed)
+/CODE-HEALTH-TOOLING-REPORT.md
+
+# Documentation site: generated pages and local build output
+docs-site/node_modules/
+docs-site/.astro/
+docs-site/src/content/docs/api/
+docs-site/.typedoc-coverage.json
+docs-site/.typedoc-out/
+docs-site/public/ns/fhir-mapping/
+
+# Assembled Pages tree (documentation + API reference + demo)
+_site/

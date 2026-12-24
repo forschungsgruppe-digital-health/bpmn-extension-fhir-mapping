@@ -1,0 +1,6629 @@
+{
+ "R4": {
+  "Account": {
+   "category": "Financial.General",
+   "modules": [
+    "administration",
+    "financial"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ActivityDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "workflow",
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    4,
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "AdverseEvent": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AllergyIntolerance": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Appointment": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration",
+    "workflow"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "AppointmentResponse": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration",
+    "workflow"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "AuditEvent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Basic": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Binary": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BiologicallyDerivedProduct": {
+   "category": "Base.Entities",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BodyStructure": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Bundle": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CapabilityStatement": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CarePlan": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CareTeam": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CatalogEntry": {
+   "category": "Foundation.Documents",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ChargeItem": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ChargeItemDefinition": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Claim": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ClaimResponse": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ClinicalImpression": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CodeSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Communication": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CommunicationRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CompartmentDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Composition": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ConceptMap": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Condition": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Consent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Contract": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Coverage": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CoverageEligibilityRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CoverageEligibilityResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DetectedIssue": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Device": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceMetric": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "DeviceUseStatement": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DiagnosticReport": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DocumentManifest": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DocumentReference": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EffectEvidenceSynthesis": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Encounter": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Endpoint": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EnrollmentRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "EnrollmentResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EpisodeOfCare": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EventDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Evidence": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "EvidenceVariable": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ExampleScenario": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ExplanationOfBenefit": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "FamilyMemberHistory": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Flag": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Goal": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GraphDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Group": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GuidanceResponse": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "HealthcareService": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ImagingStudy": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Immunization": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ImmunizationEvaluation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "ImmunizationRecommendation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ImplementationGuide": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "InsurancePlan": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Invoice": {
+   "category": "Financial.Billing",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Library": {
+   "category": "Base.Management",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Linkage": {
+   "category": "Foundation.Other",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "List": {
+   "category": "Base.Management",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Location": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Measure": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "MeasureReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Media": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Medication": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationAdministration": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationDispense": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationKnowledge": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationRequest": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "MedicationStatement": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicinalProduct": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductAuthorization": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductContraindication": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductIndication": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductIngredient": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductInteraction": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductManufactured": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductPackaged": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductPharmaceutical": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicinalProductUndesirableEffect": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MessageDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MessageHeader": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MolecularSequence": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NamingSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NutritionOrder": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Observation": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ObservationDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "OperationDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "OperationOutcome": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Organization": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "OrganizationAffiliation": {
+   "category": "Base.Entities",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Parameters": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Patient": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration",
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PaymentNotice": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "PaymentReconciliation": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Person": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PlanDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "workflow",
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    4,
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "Practitioner": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PractitionerRole": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Procedure": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Provenance": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Questionnaire": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "QuestionnaireResponse": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "RelatedPerson": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RequestGroup": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchDefinition": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchElementDefinition": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchStudy": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ResearchSubject": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RiskAssessment": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "RiskEvidenceSynthesis": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Schedule": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration",
+    "workflow"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SearchParameter": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ServiceRequest": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "diagnostics",
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Slot": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration",
+    "workflow"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Specimen": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SpecimenDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureMap": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Subscription": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Substance": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceNucleicAcid": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstancePolymer": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceProtein": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceReferenceInformation": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceSourceMaterial": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceSpecification": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SupplyDelivery": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "SupplyRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Task": {
+   "category": "Base.Workflow",
+   "modules": [
+    "workflow"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event",
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request",
+    "Event"
+   ]
+  },
+  "TerminologyCapabilities": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestScript": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ValueSet": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VerificationResult": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VisionPrescription": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "workflow",
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  }
+ },
+ "R4B": {
+  "Account": {
+   "category": "Financial.General",
+   "modules": [
+    "administration",
+    "financial"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ActivityDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "AdministrableProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AdverseEvent": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AllergyIntolerance": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Appointment": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "AppointmentResponse": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "AuditEvent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Basic": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Binary": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BiologicallyDerivedProduct": {
+   "category": "Base.Entities",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BodyStructure": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Bundle": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CapabilityStatement": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CarePlan": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CareTeam": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CatalogEntry": {
+   "category": "Foundation.Documents",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ChargeItem": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ChargeItemDefinition": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Citation": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Claim": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ClaimResponse": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ClinicalImpression": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ClinicalUseDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CodeSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Communication": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CommunicationRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CompartmentDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Composition": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ConceptMap": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Condition": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Consent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Contract": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Coverage": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CoverageEligibilityRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CoverageEligibilityResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DetectedIssue": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Device": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "administration",
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    3,
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceMetric": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "DeviceUseStatement": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DiagnosticReport": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DocumentManifest": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DocumentReference": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Encounter": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Endpoint": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EnrollmentRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "EnrollmentResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EpisodeOfCare": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EventDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Evidence": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EvidenceReport": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EvidenceVariable": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ExampleScenario": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ExplanationOfBenefit": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "FamilyMemberHistory": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Flag": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Goal": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GraphDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Group": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GuidanceResponse": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "HealthcareService": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ImagingStudy": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Immunization": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ImmunizationEvaluation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "ImmunizationRecommendation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ImplementationGuide": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Ingredient": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "InsurancePlan": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Invoice": {
+   "category": "Financial.Billing",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Library": {
+   "category": "Base.Management",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Linkage": {
+   "category": "Foundation.Other",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "List": {
+   "category": "Base.Management",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Location": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ManufacturedItemDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Measure": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "MeasureReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Media": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Medication": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications",
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    4,
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationAdministration": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationDispense": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationKnowledge": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationRequest": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "MedicationStatement": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicinalProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MessageDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MessageHeader": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MolecularSequence": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NamingSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NutritionOrder": {
+   "category": "Clinical.Care Provision",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "NutritionProduct": {
+   "category": "Base.Entities",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Observation": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ObservationDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "OperationDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "OperationOutcome": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Organization": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "OrganizationAffiliation": {
+   "category": "Base.Entities",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PackagedProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Parameters": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Patient": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration",
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PaymentNotice": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "PaymentReconciliation": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Person": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PlanDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "Practitioner": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PractitionerRole": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Procedure": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Provenance": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Questionnaire": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "QuestionnaireResponse": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "RegulatedAuthorization": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RelatedPerson": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RequestGroup": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchDefinition": {
+   "category": null,
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": null,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchElementDefinition": {
+   "category": null,
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": null,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchStudy": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ResearchSubject": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RiskAssessment": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Schedule": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SearchParameter": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ServiceRequest": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Slot": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Specimen": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SpecimenDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureMap": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Subscription": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubscriptionStatus": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubscriptionTopic": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Substance": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SupplyDelivery": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "SupplyRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Task": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event",
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request",
+    "Event"
+   ]
+  },
+  "TerminologyCapabilities": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestScript": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ValueSet": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VerificationResult": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VisionPrescription": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  }
+ },
+ "R5": {
+  "Account": {
+   "category": "Financial.General",
+   "modules": [
+    "administration",
+    "financial"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ActivityDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "ActorDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AdministrableProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AdverseEvent": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "AllergyIntolerance": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Appointment": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "AppointmentResponse": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ArtifactAssessment": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "AuditEvent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Basic": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Binary": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BiologicallyDerivedProduct": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BiologicallyDerivedProductDispense": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "BodyStructure": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Bundle": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CapabilityStatement": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "CarePlan": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CareTeam": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ChargeItem": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ChargeItemDefinition": {
+   "category": "Financial.General",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Citation": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Claim": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ClaimResponse": {
+   "category": "Financial.Billing",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ClinicalImpression": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ClinicalUseDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "CodeSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Communication": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CommunicationRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CompartmentDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Composition": {
+   "category": "Foundation.Documents",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ConceptMap": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Condition": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ConditionDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Consent": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Contract": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Coverage": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "CoverageEligibilityRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "CoverageEligibilityResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DetectedIssue": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Device": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceAssociation": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "administration",
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    3,
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceDispense": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "DeviceMetric": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "DeviceRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "DeviceUsage": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DiagnosticReport": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "DocumentReference": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "foundation",
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    1,
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Encounter": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EncounterHistory": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Endpoint": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EnrollmentRequest": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "EnrollmentResponse": {
+   "category": "Financial.Support",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EpisodeOfCare": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "EventDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Evidence": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EvidenceReport": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "EvidenceVariable": {
+   "category": "Specialized.Evidence-Based Medicine",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ExampleScenario": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ExplanationOfBenefit": {
+   "category": "Financial.General",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "FamilyMemberHistory": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Flag": {
+   "category": "Base.Management",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "FormularyItem": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GenomicStudy": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Goal": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GraphDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Group": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "GuidanceResponse": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "HealthcareService": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ImagingSelection": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "ImagingStudy": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Immunization": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ImmunizationEvaluation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "ImmunizationRecommendation": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "ImplementationGuide": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Ingredient": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "InsurancePlan": {
+   "category": "Financial.General",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "InventoryItem": {
+   "category": "Clinical.Request & Response",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "InventoryReport": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Invoice": {
+   "category": "Financial.Billing",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Library": {
+   "category": "Base.Management",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Linkage": {
+   "category": "Foundation.Other",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "List": {
+   "category": "Base.Management",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Location": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ManufacturedItemDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Measure": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "MeasureReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Medication": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications",
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    4,
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationAdministration": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationDispense": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicationKnowledge": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MedicationRequest": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "MedicationStatement": {
+   "category": "Clinical.Medications",
+   "modules": [
+    "medications"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "MedicinalProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "MessageDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "MessageHeader": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "MolecularSequence": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NamingSystem": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "NutritionIntake": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "NutritionOrder": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "NutritionProduct": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Observation": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ObservationDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "OperationDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "OperationOutcome": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Organization": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "OrganizationAffiliation": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PackagedProductDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Parameters": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Patient": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration",
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    3,
+    4
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PaymentNotice": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "PaymentReconciliation": {
+   "category": "Financial.Payment",
+   "modules": [
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Permission": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Person": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PlanDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "Practitioner": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "PractitionerRole": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Procedure": {
+   "category": "Clinical.Summary",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Provenance": {
+   "category": "Foundation.Security",
+   "modules": [
+    "secpriv"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": []
+  },
+  "Questionnaire": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 5,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": [
+    "Definition"
+   ]
+  },
+  "QuestionnaireResponse": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 4,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "RegulatedAuthorization": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RelatedPerson": {
+   "category": "Base.Individuals",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RequestOrchestration": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalreasoning"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": []
+  },
+  "Requirements": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "ResearchStudy": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ResearchSubject": {
+   "category": "Specialized.Public Health & Research",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "RiskAssessment": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "Schedule": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SearchParameter": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "ServiceRequest": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary",
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Slot": {
+   "category": "Base.Workflow",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Specimen": {
+   "category": "Clinical.Diagnostics",
+   "modules": [
+    "diagnostics"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SpecimenDefinition": {
+   "category": "Specialized.Definitional Artifacts",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureDefinition": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "conformance"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "StructureMap": {
+   "category": "Foundation.Conformance",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "Subscription": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubscriptionStatus": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubscriptionTopic": {
+   "category": "Foundation.Other",
+   "modules": [
+    "foundation"
+   ],
+   "moduleLevels": [
+    1
+   ],
+   "suggestedLevel": 1,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Substance": {
+   "category": "Base.Entities",
+   "modules": [
+    "administration"
+   ],
+   "moduleLevels": [
+    3
+   ],
+   "suggestedLevel": 3,
+   "fmm": 2,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceDefinition": {
+   "category": "Specialized.Medication Definition",
+   "modules": [
+    "medication-definition"
+   ],
+   "moduleLevels": [
+    5
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceNucleicAcid": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstancePolymer": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceProtein": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceReferenceInformation": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SubstanceSourceMaterial": {
+   "category": "Specialized.Medication Definition",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "SupplyDelivery": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "SupplyRequest": {
+   "category": "Clinical.Request & Response",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 4,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  },
+  "Task": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event",
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request",
+    "Event"
+   ]
+  },
+  "TerminologyCapabilities": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestPlan": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 0,
+   "standardsStatus": "draft",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "TestReport": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "TestScript": {
+   "category": "Specialized.Quality Reporting & Testing",
+   "modules": [
+    "implsupport"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 5,
+   "fmm": 4,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Definition"
+   ],
+   "workflowPatternPage": []
+  },
+  "Transport": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Event",
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Event"
+   ]
+  },
+  "ValueSet": {
+   "category": "Foundation.Terminology",
+   "modules": [
+    "terminology"
+   ],
+   "moduleLevels": [
+    2
+   ],
+   "suggestedLevel": 2,
+   "fmm": 5,
+   "standardsStatus": "normative",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VerificationResult": {
+   "category": "Base.Workflow",
+   "modules": [],
+   "moduleLevels": [],
+   "suggestedLevel": 3,
+   "fmm": 1,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [],
+   "workflowPatternPage": []
+  },
+  "VisionPrescription": {
+   "category": "Clinical.Care Provision",
+   "modules": [
+    "clinicalsummary",
+    "financial"
+   ],
+   "moduleLevels": [
+    4
+   ],
+   "suggestedLevel": 4,
+   "fmm": 3,
+   "standardsStatus": "trial-use",
+   "workflowPatternPackage": [
+    "Request"
+   ],
+   "workflowPatternPage": [
+    "Request"
+   ]
+  }
+ }
+}

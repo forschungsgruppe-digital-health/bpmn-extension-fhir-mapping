@@ -3,20 +3,99 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BPMN Extension Demo — myext</title>
+    <title>BPMN FHIR Mapping – Demo</title>
   </head>
   <body>
-    <header class="toolbar">
-      <strong>myext</strong>
-      <span class="hint">Select the task → edit the <code>Annotation (myext)</code> group → Download to see the XML.</span>
-      <span class="spacer"></span>
-      <button id="load-example" type="button">Load example</button>
-      <button id="download" type="button">Download .bpmn</button>
+    <header class="app-header">
+      <div class="app-header__title">
+        <span class="app-header__icon" aria-hidden="true">FM</span>
+        <h1>BPMN FHIR Mapping</h1>
+      </div>
+      <p class="app-header__subtitle">Annotate process models with HL7 FHIR resources and profiles</p>
+      <div class="app-header__actions">
+        <label class="field">
+          <span>Example</span>
+          <select id="sample-select" title="Choose an example diagram"></select>
+        </label>
+        <div class="field versions" role="group" aria-labelledby="fhir-versions-label">
+          <span id="fhir-versions-label">FHIR versions</span>
+          <span id="fhir-versions" class="versions__buttons"></span>
+        </div>
+        <label class="toggle" title="Draw the FM badge on annotated elements">
+          <input id="toggle-badges" type="checkbox" />
+          <span>Badges</span>
+        </label>
+        <label class="toggle" title="Generate BPMN text annotations that summarise the mappings">
+          <input id="toggle-comments" type="checkbox" />
+          <span>Comments</span>
+        </label>
+      </div>
     </header>
+
+    <div class="toolbar" role="toolbar" aria-label="Diagram and export">
+      <button id="btn-open" type="button">Open BPMN…</button>
+      <input id="file-input" type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
+      <button id="btn-save" type="button">Save BPMN</button>
+      <span class="toolbar__separator" aria-hidden="true"></span>
+      <label class="toolbar__field">
+        <span>Export for</span>
+        <select id="export-version" title="FHIR version of the FHIR XML export: one of the active versions. The ConceptMap contains the mappings of all versions."></select>
+      </label>
+      <button id="btn-export-fhir" type="button" class="primary">Export FHIR XML</button>
+      <button id="btn-export-conceptmap" type="button">Export ConceptMap (experimental)</button>
+      <output id="status" class="toolbar__status" aria-live="polite"></output>
+    </div>
+
+    <aside class="demo-notice" role="note" aria-label="Demo notice">
+      <span class="demo-notice__badge">DEMO ONLY</span>
+      <p class="demo-notice__text">
+        <strong>Not for production use.</strong> This extension is an AI-generated working basis
+        (<em>vibe coding</em>) and has not been reviewed line by line; do not use it in any clinical setting.
+        All examples are synthetic; do not enter patient data.
+        <strong>Opening this page requests the FHIR R4 package (5 MB) from <code>packages2.fhir.org</code>,
+        which redirects to <code>packages-cdn.fhir.org</code>. These servers see your IP address.</strong>
+        The same happens when you switch on R4B (14 MB) or R5 (17 MB), open the example with two FHIR
+        versions, or load a package in the properties panel. A request names the package; nothing from the
+        diagram is sent. An index of each package is kept in this browser, so it is requested only once.
+      </p>
+    </aside>
+
     <main class="content">
-      <div id="canvas"></div>
-      <div id="properties"></div>
+      <div class="diagram">
+        <div class="diagram__canvas">
+          <div id="canvas" aria-label="BPMN diagram"></div>
+          <div id="packages" class="packages" role="status" hidden>
+            <progress id="packages-progress" class="packages__progress" aria-label="Loading FHIR packages"></progress>
+            <span id="packages-text"></span>
+            <button id="packages-retry" type="button">Retry</button>
+          </div>
+        </div>
+        <div id="findings" class="findings"></div>
+      </div>
+      <div id="properties" aria-label="Properties panel"></div>
     </main>
+
+    <dialog id="export-dialog" class="export-dialog" aria-labelledby="export-title">
+      <header class="export-dialog__header">
+        <h2 id="export-title">Export</h2>
+        <p id="export-summary" class="export-dialog__summary"></p>
+      </header>
+      <section class="export-dialog__warnings" aria-labelledby="export-warnings-title">
+        <h3 id="export-warnings-title">Warnings</h3>
+        <p id="export-no-warnings" class="export-dialog__empty">The export reported no warnings.</p>
+        <ul id="export-warnings"></ul>
+      </section>
+      <section class="export-dialog__preview" aria-labelledby="export-preview-title">
+        <h3 id="export-preview-title">Preview</h3>
+        <pre id="export-preview" tabindex="0"></pre>
+      </section>
+      <footer class="export-dialog__actions">
+        <button id="export-download" type="button" class="primary">Download</button>
+        <button id="export-copy" type="button">Copy</button>
+        <button id="export-close" type="button">Close</button>
+      </footer>
+    </dialog>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

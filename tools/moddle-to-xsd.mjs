@@ -9,18 +9,22 @@
 // cross-element rules) that XSD cannot express.
 //
 // Usage:
-//   node tools/moddle-to-xsd.mjs                 # write <descriptor>.xsd next to the descriptor
+//   node tools/moddle-to-xsd.mjs                 # write the current schema
 //   node tools/moddle-to-xsd.mjs --check         # exit 1 if the on-disk XSD is stale (CI drift guard)
-//   node tools/moddle-to-xsd.mjs --descriptor extension/model/other.json
+//   node tools/moddle-to-xsd.mjs --descriptor extension/src/moddle/other.json
+//   node tools/moddle-to-xsd.mjs --output path/to/output.xsd
 //
 // Supported descriptor subset (the common case; anything else is warned about):
 //   - types with "superClass": ["Element"] (top-level extension elements)
 //   - isAttr properties        -> XSD attributes (optional; "required" is a lint concern)
 //   - isBody property          -> simpleContent text (or mixed content if combined with children)
 //   - typed child properties   -> element refs to the referenced type's global element
-//   - isMany                   -> maxOccurs="unbounded"
+//   - one child property       -> xsd:sequence; isMany -> maxOccurs="unbounded"
+//   - several child properties -> repeatable xsd:choice, so children are accepted
+//                                 in any order, as bpmn-moddle reads them
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const XSD_NS = 'http://www.w3.org/2001/XMLSchema';
 
@@ -77,17 +81,40 @@ export function generateXsd(descriptor) {
     return s + '/>';
   };
 
-  const childLine = (owner, p) => {
-    const maxOccurs = p.isMany ? 'unbounded' : '1';
+  const childLine = (owner, p, occurs) => {
+    const bounds = occurs ? ` minOccurs="0" maxOccurs="${p.isMany ? 'unbounded' : '1'}"` : '';
     if (declared.has(p.type)) {
-      return `      <xsd:element ref="${prefix}:${declared.get(p.type)}" minOccurs="0" maxOccurs="${maxOccurs}"/>`;
+      return `      <xsd:element ref="${prefix}:${declared.get(p.type)}"${bounds}/>`;
     }
     if (PRIMITIVES[p.type]) {
       // primitive-valued child element (text content under its own tag)
-      return `      <xsd:element name="${p.name}" type="${PRIMITIVES[p.type]}" minOccurs="0" maxOccurs="${maxOccurs}"/>`;
+      return `      <xsd:element name="${p.name}" type="${PRIMITIVES[p.type]}"${bounds}/>`;
     }
     warnings.push(`${owner}.${p.name}: unknown element type "${p.type}" -> xsd:any (lax)`);
-    return `      <xsd:any namespace="##any" processContents="lax" minOccurs="0" maxOccurs="${maxOccurs}"/>`;
+    return `      <xsd:any namespace="##any" processContents="lax"${bounds}/>`;
+  };
+
+  // The content model of a type's child elements.
+  //
+  // bpmn-moddle reads child elements in ANY order (it only writes them in
+  // descriptor order), so the XSD must not be stricter than the reader: a type
+  // with several child properties gets a repeatable choice, which accepts the
+  // children interleaved in any order. The price is that a choice cannot cap a
+  // single-valued (non-isMany) child at one occurrence; that is reported as a
+  // warning and left to the lint plugin. A type with one child property keeps
+  // a plain sequence, where the cardinality is exact.
+  const childGroup = (owner, children) => {
+    if (children.length === 1) {
+      return ['    <xsd:sequence>', childLine(owner, children[0], true), '    </xsd:sequence>'];
+    }
+    for (const c of children.filter((c) => !c.isMany)) {
+      warnings.push(`${owner}.${c.name}: single-valued child in an any-order choice -> maxOccurs not enforced by the XSD`);
+    }
+    return [
+      '    <xsd:choice minOccurs="0" maxOccurs="unbounded">',
+      ...children.map((c) => childLine(owner, c, false)),
+      '    </xsd:choice>'
+    ];
   };
 
   const out = [];
@@ -130,9 +157,7 @@ export function generateXsd(descriptor) {
       // text + child elements -> mixed content
       warnings.push(`type ${t.name}: has both body and child elements -> emitted as mixed content`);
       out.push(`  <xsd:complexType name="t${t.name}" mixed="true">`);
-      out.push('    <xsd:sequence>');
-      for (const c of children) out.push(childLine(t.name, c));
-      out.push('    </xsd:sequence>');
+      out.push(...childGroup(t.name, children));
       for (const a of attrs) out.push(attrLine(a, '    '));
       out.push('  </xsd:complexType>');
     } else if (body) {
@@ -148,9 +173,7 @@ export function generateXsd(descriptor) {
     } else if (children.length) {
       // child elements + attributes
       out.push(`  <xsd:complexType name="t${t.name}">`);
-      out.push('    <xsd:sequence>');
-      for (const c of children) out.push(childLine(t.name, c));
-      out.push('    </xsd:sequence>');
+      out.push(...childGroup(t.name, children));
       for (const a of attrs) out.push(attrLine(a, '    '));
       out.push('  </xsd:complexType>');
     } else {
@@ -171,21 +194,25 @@ export function generateXsd(descriptor) {
 }
 
 // ---- CLI ---------------------------------------------------------------
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const check = args.includes('--check');
   const dIdx = args.indexOf('--descriptor');
+  const oIdx = args.indexOf('--output');
   const descriptorPath =
     dIdx >= 0 && args[dIdx + 1]
       ? args[dIdx + 1]
-      : fileURLToPath(new URL('../extension/model/myExtension.json', import.meta.url));
+      : fileURLToPath(new URL('../extension/src/moddle/fhir-mapping.json', import.meta.url));
+  const outPath =
+    oIdx >= 0 && args[oIdx + 1]
+      ? args[oIdx + 1]
+      : dIdx >= 0
+        ? descriptorPath.replace(/\.json$/, '.xsd')
+        : fileURLToPath(new URL('../schema/fhir-mapping.xsd', import.meta.url));
 
   const descriptor = JSON.parse(readFileSync(descriptorPath, 'utf8'));
   const { xsd, warnings } = generateXsd(descriptor);
   warnings.forEach((w) => console.error(`warning: ${w}`));
-
-  const outPath = descriptorPath.replace(/\.json$/, '.xsd');
 
   if (check) {
     let current = '';

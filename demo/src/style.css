@@ -1,8 +1,38 @@
+/* The demo toggles parts with the hidden attribute; keep it authoritative. */
+[hidden] {
+  display: none !important;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:root {
+  /* bpmn.io design tokens (diagram-js palette, properties panel). */
+  --surface: hsl(225, 10%, 97%);
+  --border: hsl(225, 10%, 75%);
+  --divider: hsl(225, 10%, 85%);
+  --text: hsl(225, 10%, 15%);
+  --text-dim: hsl(225, 10%, 35%);
+  --accent: hsl(205, 100%, 35%);
+  --accent-hover: hsl(205, 100%, 28%);
+  --accent-tint: hsl(205, 100%, 97%);
+  --focus: hsl(205, 100%, 50%);
+  --danger: hsl(360, 70%, 40%);
+  --header: hsl(225, 18%, 16%);
+  --header-text: hsl(225, 10%, 92%);
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text);
+  background: #fff;
 }
 
 body {
@@ -10,58 +40,535 @@ body {
   flex-direction: column;
 }
 
-.toolbar {
+.app-header select,
+.toolbar button,
+.toolbar select,
+.packages button,
+.export-dialog button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ─── Header ───────────────────────────────────────────── */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px 16px;
+  background: var(--header);
+  color: var(--header-text);
+}
+
+.app-header__title {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-bottom: 1px solid #ccc;
-  background: #fafafa;
-  font-size: 13px;
+  gap: 10px;
 }
 
-.toolbar .hint {
-  color: #555;
+.app-header__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--header-text);
+  color: var(--header);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.toolbar code {
-  background: #eee;
-  padding: 1px 4px;
+.app-header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.app-header__subtitle {
+  margin: 0;
+  flex: 1 1 200px;
+  color: hsl(225, 10%, 72%);
+}
+
+.app-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.field,
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.field select {
+  max-width: 260px;
+  padding: 3px 6px;
+  border: 1px solid hsl(225, 10%, 45%);
   border-radius: 3px;
+  background: hsl(225, 18%, 22%);
+  color: var(--header-text);
 }
 
-.toolbar .spacer {
-  flex: 1;
+.versions__buttons {
+  display: inline-flex;
 }
 
-.toolbar button {
-  padding: 5px 12px;
-  border: 1px solid #1a5dab;
-  background: #1a5dab;
-  color: #fff;
-  border-radius: 4px;
+.versions__buttons button {
+  padding: 3px 8px;
+  border: 1px solid hsl(225, 10%, 45%);
+  background: hsl(225, 18%, 22%);
+  color: var(--header-text);
+  font: inherit;
   cursor: pointer;
-  font-size: 13px;
 }
 
-.toolbar button:hover {
-  background: #154a89;
+.versions__buttons button + button {
+  margin-left: -1px;
 }
 
+.versions__buttons button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.versions__buttons button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.versions__buttons button[aria-pressed='true'] {
+  background: var(--header-text);
+  color: var(--header);
+  font-weight: 600;
+}
+
+.versions__buttons button[aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
+
+.versions__buttons button[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* The default for new mappings, when several versions are on. */
+.versions__buttons button[data-default] {
+  text-decoration: underline;
+}
+
+/* ─── Toolbar ──────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface);
+}
+
+.toolbar__separator {
+  width: 1px;
+  height: 20px;
+  background: var(--divider);
+}
+
+.toolbar__status {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--text-dim);
+}
+
+.toolbar__status--error {
+  color: var(--danger);
+}
+
+.toolbar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.toolbar select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
+}
+
+.toolbar button,
+.packages button,
+.export-dialog button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toolbar button:hover,
+.packages button:hover,
+.export-dialog button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.packages button[aria-disabled='true'] {
+  border-color: var(--border);
+  color: var(--text);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.toolbar button.primary,
+.export-dialog button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.toolbar button.primary:hover,
+.export-dialog button.primary:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.export-dialog button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  text-decoration: underline;
+}
+
+/* ─── FHIR packages under way ──────────────────────────── */
+/* Over the canvas: the page does not move when the loading begins or ends. */
+.packages {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 8px hsla(225, 20%, 20%, 0.2);
+  transform: translateX(-50%);
+  /* From the browser's cache the packages are there at once; do not flash. */
+  animation: packages-appear 0s 200ms both;
+}
+
+@keyframes packages-appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+.packages__progress {
+  flex: none;
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.packages--failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ─── Notice ───────────────────────────────────────────── */
+.demo-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--accent-tint);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.demo-notice__badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.demo-notice__text {
+  margin: 0;
+}
+
+.demo-notice code,
+.export-dialog code {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: hsla(225, 10%, 15%, 0.07);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+/* ─── Modeler ──────────────────────────────────────────── */
 .content {
   flex: 1;
   display: flex;
   min-height: 0;
 }
 
-#canvas {
+.diagram {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
+.diagram__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+#canvas {
+  height: 100%;
+}
+
+/* The findings list scrolls inside. Collapsed, only its header is left. On a low
+   screen it gives way: the palette needs 360 pixels and does not scroll. */
+.findings {
+  flex: none;
+  height: 200px;
+  max-height: max(100% - 360px, 120px);
+  border-top: 1px solid var(--divider);
+}
+
+.findings--collapsed {
+  height: auto;
+}
+
 #properties {
-  width: 320px;
-  border-left: 1px solid #ccc;
+  flex: none;
+  width: 360px;
+  border-left: 1px solid var(--divider);
   overflow: auto;
   background: #fff;
+}
+
+/* ─── Export dialog ────────────────────────────────────── */
+.export-dialog {
+  width: min(900px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.export-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.export-dialog::backdrop {
+  background: hsla(225, 18%, 16%, 0.45);
+}
+
+.export-dialog__header,
+.export-dialog__warnings,
+.export-dialog__preview,
+.export-dialog__actions {
+  padding: 10px 16px;
+}
+
+.export-dialog__header {
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface);
+}
+
+.export-dialog h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+
+.export-dialog h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.export-dialog__summary,
+.export-dialog__empty {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.export-dialog__warnings {
+  flex: none;
+  max-height: 30vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--divider);
+}
+
+.export-dialog__warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.export-dialog__warnings li {
+  margin: 3px 0;
+  line-height: 1.45;
+}
+
+.export-dialog__preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  overflow: hidden;
+}
+
+.export-dialog__preview pre {
+  flex: 1;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--divider);
+  border-radius: 3px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.export-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface);
+}
+
+/* ─── Narrow screens ───────────────────────────────────── */
+/* The panel does not fit beside the diagram: stack them and scroll the page. */
+@media (max-width: 900px) {
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .app-header {
+    gap: 6px 16px;
+  }
+
+  .app-header__subtitle,
+  .toolbar__separator {
+    display: none;
+  }
+
+  .app-header__actions {
+    gap: 6px 12px;
+  }
+
+  .field select {
+    max-width: min(260px, 60vw);
+  }
+
+  .toolbar__status {
+    flex-basis: 100%;
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .demo-notice {
+    display: block;
+    line-height: 1.4;
+  }
+
+  .demo-notice__badge {
+    float: left;
+    margin-right: 8px;
+  }
+
+  .content {
+    flex: none;
+    flex-direction: column;
+  }
+
+  /* Lower than the screen, so that there is room beside it to scroll the page:
+     a drag on the canvas moves the diagram. */
+  .diagram {
+    flex: none;
+  }
+
+  .diagram__canvas {
+    flex: none;
+    height: clamp(260px, 60vh, 600px);
+  }
+
+  /* The header of the list wraps here and takes a third of it. */
+  .findings:not(.findings--collapsed) {
+    height: 280px;
+    max-height: none;
+  }
+
+  #properties {
+    width: auto;
+    min-height: 240px;
+    overflow: visible;
+    border-top: 1px solid var(--divider);
+    border-left: 0;
+  }
+}
+
+/* On a phone the palette would take a third of the width: make it a bar above
+   the diagram. fit-diagram.js leaves room for either form. */
+@media (max-width: 500px) {
+  #canvas .djs-palette {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  #canvas .djs-palette .djs-palette-entries {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #canvas .djs-palette .group {
+    display: contents;
+  }
+
+  #canvas .djs-palette .separator {
+    display: none;
+  }
 }

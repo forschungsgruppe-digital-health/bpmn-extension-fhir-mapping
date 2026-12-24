@@ -1,0 +1,40 @@
+{
+  "fhirVersions": [
+    "4.0.1"
+  ],
+  "registry": "https://packages2.fhir.org/packages",
+  "kinds": [
+    "resource",
+    "profile"
+  ],
+  "targetTypes": [
+    "bpmn:Process",
+    "bpmn:Participant",
+    "bpmn:Lane",
+    "bpmn:Task",
+    "bpmn:UserTask",
+    "bpmn:ServiceTask",
+    "bpmn:SendTask",
+    "bpmn:ReceiveTask",
+    "bpmn:ManualTask",
+    "bpmn:ScriptTask",
+    "bpmn:BusinessRuleTask",
+    "bpmn:CallActivity",
+    "bpmn:SubProcess",
+    "bpmn:ExclusiveGateway",
+    "bpmn:ParallelGateway",
+    "bpmn:InclusiveGateway",
+    "bpmn:EventBasedGateway",
+    "bpmn:ComplexGateway",
+    "bpmn:DataObjectReference",
+    "bpmn:DataStoreReference",
+    "bpmn:DataInput",
+    "bpmn:DataOutput",
+    "bpmn:StartEvent",
+    "bpmn:IntermediateThrowEvent",
+    "bpmn:IntermediateCatchEvent",
+    "bpmn:BoundaryEvent",
+    "bpmn:EndEvent",
+    "bpmn:SequenceFlow"
+  ]
+}

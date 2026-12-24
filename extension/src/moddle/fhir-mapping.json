@@ -1,0 +1,17 @@
+{
+  "name": "FhirMapping",
+  "uri": "https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1",
+  "prefix": "fm",
+  "version": "0.1.0",
+  "xml": {
+    "tagAlias": "lowerCase"
+  },
+  "types": [
+    {
+      "name": "GeneratedComment",
+      "superClass": [
+        "Element"
+      ]
+    }
+  ]
+}

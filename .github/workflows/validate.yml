@@ -2,48 +2,210 @@ name: validate
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
+  # No base-branch filter: stacked pull requests (base = another feature
+  # branch) are validated too. No job here may have an `if` that can skip it:
+  # GitHub counts a skipped job as a passed check.
   pull_request:
+  # release-please.yml calls it as the job `verify`. Its checks are then named
+  # `verify / validate` and so on. The call needs no secrets.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer event of the same pull request cancels the older run. Every other
+# run gets a group of its own (the run id), so each commit on dev and main
+# keeps its result. In a called run the github context is the caller's, so it
+# gets a group of its own too and never waits for or cancels its caller.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  validate:
+  # The gate jobs are this repository's own; `npm run validate` runs the same
+  # checks locally (docs/continuous-integration.md#what-a-copy-may-change).
+  #
+  # Never name one of them `validate`: that is the check for the ruleset on
+  # main to require, and only the job at the end may report it. Today the
+  # ruleset requires "build-and-test (22)", "build-and-test (24)" and
+  # "BPMN conformance & conventions": do not rename these jobs or change the
+  # matrix before it is changed.
+  build-and-test:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+    strategy:
+      matrix:
+        node-version: [22, 24]
 
-      - uses: actions/setup-node@v6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '22'
+          # No step pushes with git, so the token does not stay on disk, where
+          # an install script or a test could read it.
+          persist-credentials: false
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        id: install
+        run: npm ci --legacy-peer-deps
 
-      - name: Install xmllint
-        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Lint BPMN and FHIR mapping rules
+        run: npm run lint:bpmn
 
-      - name: Lint valid examples (must pass)
-        run: npm run lint:valid
-
-      - name: Lint invalid examples (negative test, must fail)
+      - name: Reject invalid BPMN fixtures
         run: |
           if npm run lint:invalid; then
-            echo "::error::invalid examples unexpectedly passed lint — a rule is not firing"
+            echo "::error::invalid examples unexpectedly passed lint"
             exit 1
-          else
-            echo "invalid examples correctly rejected"
           fi
 
-      - name: Moddle round-trip
-        run: npm run roundtrip
+      - name: Run tests with the coverage gate (80 %)
+        run: npm run test:coverage
 
-      - name: XSD core conformance
-        run: npm run xsd
+      - name: Build demo app
+        run: npm run build
 
-      - name: Extension XSD up to date (drift guard)
-        run: npm run xsd:gen:check
+      # The release packs on the Node.js of .nvmrc, the job below runs on
+      # Node.js 22 only: so the release tools are tested on both here.
+      - name: Test the release tools and workflows (npm run test:tools)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:tools
 
-      - name: XSD extension conformance (BPMN core + extension)
-        run: npm run xsd:ext
+      # Only when a variable turns publishing on
+      # (docs/publishing.md#2-run-the-publish-check). In a release run this
+      # comes before the tag. It runs even if a step above failed, so that one
+      # run reports everything.
+      - name: Publish check (npm run publish:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (vars.NPM_PUBLISH != '' || vars.GH_PACKAGES_PUBLISH != '') }}
+        env:
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+          GH_PACKAGES_PUBLISH: ${{ vars.GH_PACKAGES_PUBLISH }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: npm run publish:check
 
-      - name: Package conventions
-        run: npm run conventions
+  conformance:
+    name: BPMN conformance & conventions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        id: install
+        run: npm ci --legacy-peer-deps
+
+      - name: Ensure xmllint is available (for XSD validation)
+        run: |
+          if command -v xmllint >/dev/null 2>&1; then
+            xmllint --version
+            exit 0
+          fi
+
+          # GitHub-hosted images can contain third-party APT repositories with
+          # stale indexes. Refresh only Ubuntu sources so an unrelated mirror
+          # cannot prevent installing the XSD validator.
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+            -o Dir::Etc::sourceparts=/dev/null \
+            -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends libxml2-utils
+
+      # Blocking gate: the same `npm run validate` that the pre-push hook runs —
+      # package conventions, release version consistency, the tests of the
+      # release tools and workflows, BPMN lint, negative fixtures, moddle
+      # roundtrip, generated-XSD drift guard, extension XSD validation,
+      # namespace consistency and the Vitest suite. (BPMN-core XSD validation
+      # inside it is informational by design — the standard BPMN20.xsd cannot
+      # validate extension content; see the tools.) Its last step, the panel
+      # test, uses the Google Chrome of the runner image.
+      - name: Full gate (npm run validate)
+        run: npm run validate
+
+      # Blocking gate: the exported golden files, the ConceptMaps in the example
+      # diagrams and the published FHIR resources are valid against the FHIR
+      # XML schema. The schema is not part of the repository; the tool
+      # downloads it from hl7.org into this directory on first use, so the
+      # cache keeps the check independent of that server. An older cache is
+      # restored as well: the tool downloads only what is missing in it.
+      - name: Restore the FHIR XML schema
+        id: fhir-xsd
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
+          key: fhir-xsd-${{ hashFiles('tools/validate-fhir-xml.mjs') }}
+          restore-keys: fhir-xsd-
+
+      # Exit code 3 means that a schema is not in the cache and could not be
+      # downloaded, and that every document of the other releases is valid:
+      # the documents of that release were not checked, for a reason outside
+      # the change. That is a warning. An invalid document (1), also next to a
+      # missing schema, and a check that cannot run (2) fail the job.
+      - name: Validate FHIR XML against the FHIR XML schema
+        id: fhir-xml
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          status=0
+          node tools/validate-fhir-xml.mjs || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "schemas=complete" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$status" -eq 3 ]; then
+            echo "::warning::A FHIR XML schema could not be downloaded from hl7.org, so not all FHIR XML was validated in this run."
+            exit 0
+          fi
+          exit "$status"
+
+      # Saved only after a run that had every schema and found nothing: a cache
+      # is never replaced under its key, so one without the schema of a release
+      # would make every later run depend on hl7.org for it.
+      - name: Save the FHIR XML schema
+        if: ${{ !cancelled() && steps.fhir-xml.outputs.schemas == 'complete' && steps.fhir-xsd.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
+          key: ${{ steps.fhir-xsd.outputs.cache-primary-key }}
+
+      # Blocking gate: no high or critical advisory in any dependency of the
+      # root lockfile, development dependencies included. The result depends
+      # on the advisory database of the day and not only on the change, so it
+      # is not part of `npm run validate`. It runs after a failed gate as
+      # well, so that one run reports both.
+      - name: Audit dependencies (npm audit)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --audit-level=high
+
+  # The check for the ruleset on main to require: green only if every job
+  # above succeeded. needs must list every other job of this workflow. GitHub
+  # counts a skipped job as passed, so `always()` makes this one run, and
+  # fail, when a job above failed or was cancelled.
+  validate:
+    needs: [build-and-test, conformance]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # Checks out nothing and calls no API: it only reads the results.
+    permissions: {}
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::Not every job of this workflow succeeded; see the results above."
+            exit 1
+          fi

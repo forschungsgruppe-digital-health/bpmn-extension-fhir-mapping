@@ -1,0 +1,207 @@
+/**
+ * FHIR XML serialiser for the resources the export writes.
+ *
+ * Input is a FHIR resource in its JSON form (a plain object with
+ * `resourceType`); output is FHIR XML as described at
+ * https://hl7.org/fhir/R4/xml.html:
+ *
+ * - the root element is named after the resource type and carries the default
+ *   namespace `http://hl7.org/fhir`;
+ * - primitive values are `value` attributes, never text content;
+ * - elements are written in the order of the StructureDefinition, taken from
+ *   the facts of the FHIR core package (JSON key order is ignored);
+ * - repeating elements are repeated siblings;
+ * - extensions on primitives (JSON `_name`) are merged into the element;
+ * - an inline resource (`Bundle.entry.resource`, `contained`) is wrapped in
+ *   its element;
+ * - empty values are left out.
+ *
+ * The serialiser knows every resource and datatype of the release. It throws on
+ * anything else instead of guessing an order, and on XHTML narrative. It has no
+ * DOM dependency and its output is deterministic.
+ *
+ * @module export/xml/serialize
+ */
+
+import { escapeXmlAttribute } from '../../core/xml.js';
+
+/** @typedef {import('../../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
+
+const FHIR_NAMESPACE = 'http://hl7.org/fhir';
+
+/** What `FhirReleaseFacts.getXmlElements()` calls an XML attribute and an inline resource. */
+const ATTRIBUTE = '@';
+const INLINE_RESOURCE = 'Resource';
+
+function isEmpty(value) {
+  if (value === undefined || value === null || value === '') return true;
+  if (Array.isArray(value)) return value.every(isEmpty);
+  if (typeof value === 'object') return Object.values(value).every(isEmpty);
+  return false;
+}
+
+function isPrimitiveType(type) {
+  return /^[a-z]/.test(type);
+}
+
+function primitiveText(value, path) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  throw new TypeError(`FHIR XML: ${path} must be a string, number or boolean.`);
+}
+
+/**
+ * Serialise a FHIR resource to FHIR XML.
+ *
+ * @param {object} resource - FHIR resource in JSON form; `resourceType` is required.
+ * @param {object} options - Options.
+ * @param {FhirReleaseFacts} options.facts - Facts of the FHIR release the resource is
+ *   written for: `await catalog.getReleaseFacts('R4')`.
+ * @param {boolean} [options.xmlDeclaration=true] - Whether to start with `<?xml …?>`.
+ * @param {string} [options.indent='  '] - Indentation per level.
+ * @returns {string} FHIR XML, ending with a line break.
+ * @throws {TypeError} When `options.facts` is missing, the release does not define the
+ *   resource type or one of its elements, or a value has the wrong JSON type.
+ * @example
+ * ```js
+ * import { toFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
+ *
+ * const facts = await catalog.getReleaseFacts('R4');
+ * toFhirXml({ resourceType: 'Bundle', type: 'collection' }, { facts });
+ * // <?xml version="1.0" encoding="UTF-8"?>
+ * // <Bundle xmlns="http://hl7.org/fhir">
+ * //   <type value="collection"/>
+ * // </Bundle>
+ * ```
+ * @category FHIR export
+ */
+export function toFhirXml(resource, options) {
+  const { facts, xmlDeclaration = true, indent = '  ' } = options || {};
+  if (typeof facts?.getXmlElements !== 'function') {
+    throw new TypeError('toFhirXml() needs options.facts, the facts of the FHIR release: await catalog.getReleaseFacts(version).');
+  }
+  const lines = [];
+
+  function writeResource(value, depth, path, namespace) {
+    const type = value?.resourceType;
+    if (typeof type !== 'string' || !type) {
+      throw new TypeError(`FHIR XML: ${path} is not a resource (resourceType is missing).`);
+    }
+    if (!facts.resourceTypes.includes(type)) {
+      throw new TypeError(`FHIR XML: FHIR ${facts.fhirVersion} has no resource type "${type}".`);
+    }
+    writeComplex(type, type, value, depth, type, namespace);
+  }
+
+  function writeComplex(name, type, value, depth, path, namespace) {
+    const order = facts.getXmlElements(type);
+    if (!order) {
+      throw new TypeError(`FHIR XML: the structure of "${type}" (at ${path}) is not known.`);
+    }
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError(`FHIR XML: ${path} must be an object.`);
+    }
+
+    for (const key of Object.keys(value)) {
+      if (key === 'resourceType') continue;
+      const elementName = key.startsWith('_') ? key.slice(1) : key;
+      const elementType = order.get(elementName);
+      if (!elementType) {
+        throw new TypeError(`FHIR XML: unknown element "${key}" at ${path} (type ${type}).`);
+      }
+      if (key.startsWith('_') && !isPrimitiveType(elementType)) {
+        throw new TypeError(`FHIR XML: "${key}" at ${path} is only allowed for primitive elements.`);
+      }
+    }
+
+    let attributes = namespace ? ` xmlns="${namespace}"` : '';
+    for (const [elementName, elementType] of order) {
+      if (elementType === ATTRIBUTE && !isEmpty(value[elementName])) {
+        const text = primitiveText(value[elementName], `${path}.${elementName}`);
+        attributes += ` ${elementName}="${escapeXmlAttribute(text)}"`;
+      }
+    }
+
+    const pad = indent.repeat(depth);
+    const mark = lines.length;
+    lines.push(`${pad}<${name}${attributes}>`);
+
+    for (const [elementName, elementType] of order) {
+      if (elementType === ATTRIBUTE) continue;
+      writeElement(elementName, elementType, value[elementName], value[`_${elementName}`], depth + 1, `${path}.${elementName}`);
+    }
+
+    if (lines.length === mark + 1) {
+      lines[mark] = `${pad}<${name}${attributes}/>`;
+    } else {
+      lines.push(`${pad}</${name}>`);
+    }
+  }
+
+  function writePrimitive(name, value, extension, depth, path) {
+    const pad = indent.repeat(depth);
+    const hasValue = !isEmpty(value);
+    const hasExtension = !isEmpty(extension);
+    if (!hasValue && !hasExtension) return;
+
+    let attributes = '';
+    if (hasExtension && !isEmpty(extension.id)) {
+      attributes += ` id="${escapeXmlAttribute(primitiveText(extension.id, `${path}.id`))}"`;
+    }
+    if (hasValue) {
+      attributes += ` value="${escapeXmlAttribute(primitiveText(value, path))}"`;
+    }
+
+    const children = hasExtension ? (extension.extension || []).filter(item => !isEmpty(item)) : [];
+    if (!children.length) {
+      lines.push(`${pad}<${name}${attributes}/>`);
+      return;
+    }
+    lines.push(`${pad}<${name}${attributes}>`);
+    children.forEach((child, index) => {
+      writeComplex('extension', 'Extension', child, depth + 1, `${path}.extension[${index}]`);
+    });
+    lines.push(`${pad}</${name}>`);
+  }
+
+  function writeElement(name, type, value, primitiveExtension, depth, path) {
+    if (isEmpty(value) && isEmpty(primitiveExtension)) return;
+
+    if (type === 'xhtml') {
+      throw new TypeError(`FHIR XML: XHTML content (${path}) is not supported by this serialiser.`);
+    }
+
+    if (isPrimitiveType(type)) {
+      if (Array.isArray(value) || Array.isArray(primitiveExtension)) {
+        const values = Array.isArray(value) ? value : [];
+        const extensions = Array.isArray(primitiveExtension) ? primitiveExtension : [];
+        const length = Math.max(values.length, extensions.length);
+        for (let index = 0; index < length; index += 1) {
+          writePrimitive(name, values[index], extensions[index], depth, `${path}[${index}]`);
+        }
+      } else {
+        writePrimitive(name, value, primitiveExtension, depth, path);
+      }
+      return;
+    }
+
+    const items = Array.isArray(value) ? value : [value];
+    items.forEach((item, index) => {
+      if (isEmpty(item)) return;
+      const itemPath = Array.isArray(value) ? `${path}[${index}]` : path;
+      if (type === INLINE_RESOURCE) {
+        const pad = indent.repeat(depth);
+        lines.push(`${pad}<${name}>`);
+        writeResource(item, depth + 1, itemPath);
+        lines.push(`${pad}</${name}>`);
+      } else {
+        writeComplex(name, type, item, depth, itemPath);
+      }
+    });
+  }
+
+  if (xmlDeclaration) lines.push('<?xml version="1.0" encoding="UTF-8"?>');
+  writeResource(resource, 0, 'resource', FHIR_NAMESPACE);
+  return `${lines.join('\n')}\n`;
+}

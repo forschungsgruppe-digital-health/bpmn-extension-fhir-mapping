@@ -1,0 +1,72 @@
+# Dependabot version updates: weekly pull requests into `dev` for the two npm
+# lockfiles and for the actions in .github/workflows/. See "Dependency updates
+# and pinned actions" in CONTRIBUTING.md.
+#
+# The commit types cause no release and no changelog entry.
+#
+# Security updates (a repository setting, not this file) ignore `target-branch`
+# and open against the default branch; change the base of such a pull request to
+# `dev` before merging it.
+version: 2
+updates:
+  # The root lockfile: the root, the extension, the lint plugin and the demo.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    # Change a range only when the new version is outside it; otherwise the pull
+    # request updates the lockfile alone. The peer ranges of the extension are a
+    # promise to its users: widen them by hand.
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # These have to fit together, so they arrive as one pull request.
+      bpmn-io:
+        patterns:
+          - 'bpmn-js'
+          - 'bpmn-js-properties-panel'
+          - '@bpmn-io/*'
+          - 'bpmn-moddle'
+          - 'bpmnlint'
+      # `@vitest/browser-playwright` works only with the same version of `vitest`.
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+      typedoc:
+        patterns:
+          - 'typedoc'
+          - 'typedoc-*'
+
+  # The documentation site has a lockfile of its own.
+  - package-ecosystem: npm
+    directory: /docs-site
+    target-branch: dev
+    schedule:
+      interval: weekly
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docs-site:
+        patterns:
+          - '*'
+
+  # Every action is pinned to a commit with its release in a comment;
+  # Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - '*'

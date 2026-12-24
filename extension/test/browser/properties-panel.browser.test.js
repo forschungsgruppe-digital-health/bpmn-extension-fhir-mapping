@@ -1,0 +1,194 @@
+// The properties panel, used the way a person uses it: a real bpmn-js modeler
+// with the real properties panel in a real browser, wired like the README and
+// demo/src/main.js. The catalog is the real one, filled from the index of the
+// FHIR R4 core package in test/fixtures/fhir/; a request to the network fails
+// the test.
+//
+// Never replace bpmn-js, the panel packages or a part of this extension with
+// a mock or a stub here. A mock still passes when the real panel no longer
+// shows the group. The jsdom suites in test/properties-panel/ cover the many
+// single cases; this file proves that the whole works in a browser.
+//
+// Run it with `npm run test:panel` (vitest.browser.config.js).
+import 'bpmn-js/dist/assets/diagram-js.css';
+import 'bpmn-js/dist/assets/bpmn-js.css';
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
+import '../../src/properties-panel/properties-panel.css';
+
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import diagramXML from '../../../examples/valid/minimal-valid.bpmn?raw';
+import { isGeneratedComment } from '../../src/diagram/index.js';
+import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../../src/modeler/index.js';
+import { getMappings } from '../../src/services/MappingHelper.js';
+import { addMapping } from '../../src/services/MappingModeling.js';
+import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
+
+// In the diagram: Task_1 is mapped to Observation, End_1 has no mapping.
+const OBSERVATION = '<code value="Observation" />';
+const SERVICE_REQUEST = '<code value="ServiceRequest" />';
+
+let modeler;
+let container;
+
+async function noNetwork(url) {
+  throw new Error(`unexpected network request: ${url}`);
+}
+
+beforeEach(async () => {
+  container = document.createElement('div');
+  container.innerHTML = '<div style="height: 400px"></div><div></div>';
+  document.body.append(container);
+  const [ canvas, panel ] = container.children;
+
+  modeler = new BpmnModeler({
+    container: canvas,
+    propertiesPanel: { parent: panel },
+    additionalModules: [
+      BpmnPropertiesPanelModule,
+      BpmnPropertiesProviderModule,
+      createDefaultFhirMappingModule({}, { indexes: [ r4CoreIndex ], fetch: noNetwork })
+    ],
+    moddleExtensions: { fm: FhirMappingModdleDescriptor }
+  });
+  // A warning means that the modeler did not understand some of the data.
+  const { warnings } = await modeler.importXML(diagramXML);
+  expect(warnings).toEqual([]);
+  await modeler.get('fhirMappingServices').ready();
+});
+
+afterEach(() => {
+  // Closes the context pad. If it is open, it fails after destroy().
+  modeler.get('selection').select(null);
+  modeler.destroy();
+  container.remove();
+});
+
+const exportXML = async () => (await modeler.saveXML({ format: true })).xml;
+const shape = (id) => modeler.get('elementRegistry').get(id);
+const mappings = () => [ ...container.querySelectorAll('[data-group-id="group-fhir-mapping"] .fm-mapping') ];
+
+/** The panel renders with a delay, so wait for the element. */
+async function find(selector) {
+  await expect.poll(() => container.querySelector(selector), { message: `${selector} is not in the panel` }).not.toBeNull();
+  return container.querySelector(selector);
+}
+
+/** Selects an element and opens the group of the extension in the panel. */
+async function openGroup(elementId) {
+  modeler.get('selection').select(shape(elementId));
+  await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
+  await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-entries.open');
+}
+
+describe('the FHIR mapping group in a real modeler', () => {
+  it('shows the mapping of the selected element and its badge', async () => {
+    await openGroup('Task_1');
+
+    const header = await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header-title');
+    expect(header.textContent).toBe('FHIR mapping');
+    await expect.poll(() => mappings().map(mapping => mapping.querySelector('.fm-mapping__type').textContent))
+      .toEqual([ 'Observation' ]);
+    expect((await find('[data-entry-id="fhir-mapping-packages"]')).textContent).toContain('hl7.fhir.r4.core');
+
+    // A real browser lays the badge out: it has a size and sits on the task.
+    const badge = modeler.get('elementRegistry').getGraphics('Task_1').querySelector('.fm-badge');
+    expect(badge).not.toBeNull();
+    expect(badge.getBoundingClientRect().width).toBeGreaterThan(0);
+  });
+
+  it('adds a mapping from the search, as one undo step', async () => {
+    const original = await exportXML();
+    expect(original).not.toContain(SERVICE_REQUEST);
+    await openGroup('End_1');
+    expect(mappings()).toHaveLength(0);
+
+    await userEvent.click(await find('[data-entry-id="fhir-mapping"] .fm-add-button'));
+    await userEvent.fill(await find('.fm-search__input'), 'ServiceRequest');
+    await expect.poll(() => container.querySelector('.fm-result .fm-code')?.textContent).toBe('ServiceRequest');
+    await userEvent.click(container.querySelector('.fm-result'));
+
+    await expect.poll(() => mappings()).toHaveLength(1);
+    const xml = await exportXML();
+    expect(xml).toContain(SERVICE_REQUEST);
+    expect(xml).toContain(OBSERVATION);
+    expect(xml).toContain('<code value="bpmn:EndEvent" />');
+    expect(modeler.get('elementRegistry').getGraphics('End_1').querySelector('.fm-badge')).not.toBeNull();
+
+    modeler.get('commandStack').undo();
+    expect(await exportXML()).toBe(original);
+    await expect.poll(() => mappings()).toHaveLength(0);
+  });
+
+  it('removes a mapping and keeps the rest of the diagram', async () => {
+    const original = await exportXML();
+    expect(original).toContain(OBSERVATION);
+    await openGroup('Task_1');
+    await expect.poll(() => mappings()).toHaveLength(1);
+
+    await userEvent.click(await find('.fm-mapping button[aria-label^="Remove mapping"]'));
+
+    await expect.poll(() => mappings()).toHaveLength(0);
+    const xml = await exportXML();
+    expect(xml).not.toContain('ConceptMap');
+    expect(xml).toContain('<bpmn:task id="Task_1" name="Record synthetic observation">');
+
+    modeler.get('commandStack').undo();
+    expect(await exportXML()).toBe(original);
+  });
+
+  it('marks a mapping whose package is not loaded, and still edits it', async () => {
+    const end = shape('End_1');
+    addMapping(end, {
+      resourceType: 'ServiceRequest', fhirVersion: '4.0.1', packageName: 'example.not.loaded', packageVersion: '1.0.0'
+    }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    await openGroup('End_1');
+
+    const mark = await find('.fm-mapping .fm-mapping__unresolved');
+    expect(mark.textContent).toBe('Package not loaded');
+    // Laid out and visible: the words are there for everybody, not only a colour.
+    expect(mark.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(getComputedStyle(mark).visibility).toBe('visible');
+
+    await userEvent.click(await find('.fm-mapping .fm-mapping__edit'));
+    await userEvent.selectOptions(await find('.fm-mapping select'), 'output');
+    await expect.poll(async () => await exportXML()).toContain('example.not.loaded');
+    await expect.poll(() => getMappings(end)[0].role).toBe('output');
+    expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).not.toBeNull();
+
+    // The mapping of Task_1 comes from the loaded core package.
+    modeler.get('selection').select(shape('Task_1'));
+    await expect.poll(() => mappings().map(mapping => mapping.querySelector('.fm-mapping__type').textContent))
+      .toEqual([ 'Observation' ]);
+    expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).toBeNull();
+  });
+
+  it('shows the mappings as generated comments and removes them again', async () => {
+    const original = await exportXML();
+    const comments = () => modeler.get('elementRegistry').getAll()
+      .filter(element => isGeneratedComment(element.businessObject));
+    await openGroup('Task_1');
+    const toggle = await find('[data-entry-id="fhir-mapping-show-as-comment"] .bio-properties-panel-toggle-switch__slider');
+
+    await userEvent.click(toggle);
+
+    await expect.poll(() => comments()).toHaveLength(1);
+    const [ comment ] = comments();
+    expect(comment.businessObject.text).toContain('FHIR: Observation');
+    // Laid out by the browser: the comment has a size and does not cover the task.
+    const task = shape('Task_1');
+    expect(comment.width).toBeGreaterThan(0);
+    expect(comment.height).toBeGreaterThan(0);
+    const overlaps = comment.x < task.x + task.width && task.x < comment.x + comment.width
+      && comment.y < task.y + task.height && task.y < comment.y + comment.height;
+    expect(overlaps).toBe(false);
+    expect(await exportXML()).toContain('<fm:generatedComment />');
+
+    await userEvent.click(toggle);
+
+    await expect.poll(() => comments()).toHaveLength(0);
+    expect(await exportXML()).toBe(original);
+  });
+});

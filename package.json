@@ -1,44 +1,100 @@
 {
-  "name": "bpmn-js-my-extension",
-  "version": "0.1.0",
-  "description": "Template for a custom BPMN 2.0 / bpmn.io extension with automated conformance checks.",
+  "name": "bpmn-extension-fhir-mapping-workspace",
+  "private": true,
   "type": "module",
+  "description": "HL7 FHIR resource and profile mapping targets for BPMN process models",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git"
+  },
+  "homepage": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme",
+  "bugs": {
+    "url": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues"
+  },
+  "scripts": {
+    "dev": "npm run --workspace=demo dev --",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "test:panel": "npm run test:panel --workspace=extension",
+    "lint:bpmn": "node tools/lint-bpmn.mjs",
+    "lint:valid": "npm run lint:bpmn",
+    "lint:invalid": "bpmnlint \"examples/invalid/**/*.bpmn\"",
+    "check:invalid": "node tools/check-invalid-fixtures.mjs",
+    "check:roundtrip": "node tools/moddle-roundtrip.mjs",
+    "check:xsd": "bash tools/validate-xsd.sh",
+    "xsd:gen": "node tools/moddle-to-xsd.mjs",
+    "xsd:gen:check": "node tools/moddle-to-xsd.mjs --check",
+    "xsd:ext": "node tools/validate-xsd-ext.mjs",
+    "check:packages": "node tools/check-package-conventions.mjs",
+    "versions": "node tools/check-versions.mjs",
+    "publish:check": "node tools/check-publish.mjs",
+    "release:changes": "node tools/release-changes.mjs",
+    "release:sync": "node tools/release-sync.mjs",
+    "test:tools": "node --test \"tools/test/**/*.test.mjs\"",
+    "check:namespace": "node tools/check-namespace-consistency.mjs",
+    "check:fhir-xml": "node tools/validate-fhir-xml.mjs",
+    "check:fhir-names": "node tools/check-fhir-resource-names.mjs",
+    "fhir:fixtures": "node tools/generate-fhir-fixtures.mjs",
+    "fhir:fixtures:check": "node tools/generate-fhir-fixtures.mjs --check",
+    "fhir:smoke": "node tools/fhir-registry-smoke.mjs",
+    "docs:defaults": "node tools/generate-config-defaults.mjs",
+    "docs:defaults:check": "node tools/generate-config-defaults.mjs --check",
+    "docs:namespace": "node tools/generate-namespace-docs.mjs",
+    "docs:namespace:check": "node tools/generate-namespace-docs.mjs --check",
+    "docs:namespace:stage": "node tools/generate-namespace-docs.mjs --stage",
+    "docs:fhir": "node tools/generate-conformance-resources.mjs",
+    "docs:fhir:check": "node tools/generate-conformance-resources.mjs --check",
+    "docs:versions": "node tools/generate-version-matrix.mjs",
+    "docs:versions:check": "node tools/generate-version-matrix.mjs --check",
+    "check:conformance": "npm run lint:bpmn && npm run check:invalid && npm run check:roundtrip && npm run xsd:gen:check && npm run xsd:ext && npm run check:xsd && npm run docs:defaults:check && npm run docs:namespace:check && npm run docs:fhir:check && npm run check:namespace",
+    "docs:api": "typedoc",
+    "docs:types": "node tools/check-doc-types.mjs",
+    "docs:gate": "npm run docs:api && node tools/check-api-docs.mjs",
+    "docs:install": "npm --prefix docs-site install",
+    "docs:dev": "npm run docs:api && npm run docs:namespace:check && npm run docs:namespace:stage && npm run docs:versions && npm --prefix docs-site run dev",
+    "docs:build": "npm run docs:api && npm run xsd:gen:check && npm run docs:defaults:check && npm run docs:namespace:check && npm run docs:fhir:check && npm run docs:namespace:stage && npm run docs:versions && npm --prefix docs-site run build",
+    "docs:preview": "npm --prefix docs-site run preview",
+    "docs:links": "node tools/check-site-links.mjs",
+    "preview:docker": "docker compose up --build --detach --wait && docker compose port preview 8080",
+    "preview:docker:down": "docker compose down",
+    "validate": "npm run check:packages && npm run versions && npm run test:tools && npm run check:fhir-names && npm run check:conformance && npm test && npm run test:panel",
+    "verify": "npm run validate",
+    "template:status": "node tools/template-status.mjs",
+    "template:update": "node tools/template-update.mjs",
+    "hooks:install": "node tools/setup-hooks.mjs",
+    "prepare": "node tools/setup-hooks.mjs"
+  },
+  "workspaces": [
+    "extension",
+    "demo",
+    "extension/lint/bpmnlint-plugin-fhir-mapping"
+  ],
+  "devDependencies": {
+    "@testing-library/preact": "^3.2.4",
+    "@types/fhir": "^0.0.41",
+    "@types/node": "^22.10.0",
+    "@vitest/browser-playwright": "^4.1.12",
+    "@vitest/coverage-v8": "^4.1.12",
+    "bpmn-moddle": "^10.0.0",
+    "bpmnlint": "^12.2.0",
+    "jsdom": "^27.4.0",
+    "playwright": "^1.66.1",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-coverage": "^4.0.3",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typescript": "~5.9",
+    "vitest": "^4.1.12"
+  },
   "license": "MIT",
   "engines": {
     "node": ">=22"
   },
-  "workspaces": [
-    "extension/lint/bpmnlint-plugin-myext",
-    "demo"
-  ],
-  "files": [
-    "extension"
-  ],
-  "scripts": {
-    "lint:valid": "bpmnlint \"examples/valid/**/*.bpmn\"",
-    "lint:invalid": "bpmnlint \"examples/invalid/**/*.bpmn\"",
-    "roundtrip": "node tools/moddle-roundtrip.mjs",
-    "xsd": "bash tools/validate-xsd.sh",
-    "xsd:gen": "node tools/moddle-to-xsd.mjs",
-    "xsd:gen:check": "node tools/moddle-to-xsd.mjs --check",
-    "xsd:ext": "node tools/validate-xsd-ext.mjs",
-    "conventions": "node tools/check-package-conventions.mjs",
-    "validate": "npm run lint:valid && npm run roundtrip && npm run xsd && npm run conventions",
-    "demo": "npm --prefix demo run dev",
-    "demo:build": "npm --prefix demo run build"
-  },
-  "peerDependencies": {
-    "bpmn-js": ">=17",
-    "diagram-js": ">=14",
-    "@bpmn-io/properties-panel": ">=3",
-    "bpmn-js-properties-panel": ">=5"
-  },
-  "peerDependenciesMeta": {
-    "@bpmn-io/properties-panel": { "optional": true },
-    "bpmn-js-properties-panel": { "optional": true }
-  },
-  "devDependencies": {
-    "bpmn-moddle": "^9.0.1",
-    "bpmnlint": "^11.0.0"
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.0.0 || ^24.0.0",
+      "onFail": "error"
+    }
   }
 }

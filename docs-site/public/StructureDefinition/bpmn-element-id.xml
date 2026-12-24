@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StructureDefinition xmlns="http://hl7.org/fhir">
+  <id value="bpmn-element-id"/>
+  <url value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id"/>
+  <name value="BpmnElementId"/>
+  <title value="BPMN element id"/>
+  <status value="draft"/>
+  <publisher value="Technische Universität Dresden, Forschungsgruppe Digital Health"/>
+  <contact>
+    <telecom>
+      <system value="url"/>
+      <value value="https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"/>
+    </telecom>
+  </contact>
+  <description value="Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap."/>
+  <fhirVersion value="4.0.1"/>
+  <kind value="complex-type"/>
+  <abstract value="false"/>
+  <context>
+    <type value="element"/>
+    <expression value="DataRequirement"/>
+  </context>
+  <context>
+    <type value="element"/>
+    <expression value="ConceptMap.group.element"/>
+  </context>
+  <type value="Extension"/>
+  <baseDefinition value="http://hl7.org/fhir/StructureDefinition/Extension"/>
+  <derivation value="constraint"/>
+  <differential>
+    <element id="Extension">
+      <path value="Extension"/>
+      <short value="BPMN element id"/>
+      <definition value="Id of the BPMN element that this FHIR element was generated from: a data object or data store on a data requirement, the mapped element on an element of a ConceptMap."/>
+      <min value="0"/>
+      <max value="1"/>
+    </element>
+    <element id="Extension.extension">
+      <path value="Extension.extension"/>
+      <max value="0"/>
+    </element>
+    <element id="Extension.url">
+      <path value="Extension.url"/>
+      <fixedUri value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/bpmn-element-id"/>
+    </element>
+    <element id="Extension.value[x]">
+      <path value="Extension.value[x]"/>
+      <min value="1"/>
+      <type>
+        <code value="string"/>
+      </type>
+    </element>
+  </differential>
+</StructureDefinition>

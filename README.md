@@ -1,342 +1,420 @@
-# BPMN Extension Template
+# BPMN Extension FHIR Mapping
 
-> **Not for production use — AI-generated working basis.** This repository is
-> being turned into the
-> [BPMN Extension FHIR Mapping](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/pulls).
-> That extension was created by *vibe coding* with an AI coding agent, not by
-> *augmented coding*: the code, tests and documentation were generated largely
-> autonomously and have not been reviewed line by line by a human developer.
-> It is a working basis and an internal test of the research group. Do not use
-> it in production or in any clinical setting.
->
-> The extension is not on this branch yet; until its pull requests are merged,
-> the text below is that of the template.
+[![CI](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml/badge.svg)](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/actions/workflows/validate.yml)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 
-A GitHub template repository for building, validating, and publishing your own
-**custom BPMN 2.0 / [bpmn.io](https://bpmn.io) extension**. It ships a working
-example extension, positive and negative validation fixtures, deterministic
-check tools, agent skills, and CI workflows so that conformance is enforced
-automatically from the first commit.
+`@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` is a
+[bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
+[HL7 FHIR](https://hl7.org/fhir/) resource types and profiles as *mapping
+targets*: this task produces an `Observation`, this data object is a
+`DocumentReference` conforming to a given profile.
 
-> Use this repo as a GitHub template (green **Use this template** button), then
-> rename the placeholder extension (`myext` / `MyExtension`) to your own.
->
-> **New to bpmn.io?** Read [`docs/concepts.md`](docs/concepts.md) first — it
-> explains what a BPMN extension *is*, what each library (bpmn-js, bpmn-moddle,
-> bpmnlint, diagram-js) does, and how the XSD and the moddle descriptor divide
-> the work. The rest of this README assumes those terms.
+The mappings are stored in the BPMN file as a FHIR `ConceptMap`, in standard BPMN 2.0
+`extensionElements`. BPMN tools that do not know the extension keep the model
+intact, and FHIR tools can read the mappings.
 
-**Where to start:** [`docs/concepts.md`](docs/concepts.md) (what a BPMN extension
-*is* & how the libraries fit) → [Using the template](#using-the-template) (how to
-build one) → [Modeling playground](#modeling-playground-demo) (see it run) →
-[`extension/`](extension/) (where your code goes).
+> **Not for production use — AI-generated working basis.** This extension was
+> created by *vibe coding* with an AI coding agent, not by *augmented coding*:
+> the code, tests and documentation were generated largely autonomously and
+> have not been reviewed line by line by a human developer. The repository is
+> a working basis and an internal test of the research group. Do not use it in
+> production or in any clinical setting.
 
----
+> **Status: early development.** No version has been published. The XML format is
+> [decided](docs/adr/0009-store-mappings-as-conceptmap.md); the API and the
+> FHIR export may still change. See [Status](#status) for what exists today.
 
-## Anatomy of a BPMN extension
+> **Research software — synthetic data only.** Do not commit or submit real
+> patient data to this repository; all examples and tests use synthetic data.
+> See [SECURITY.md](SECURITY.md).
 
-A bpmn.io extension is made of a few independent parts. Only the first is
-strictly required; the rest are added as your use case needs them.
+## Status
 
-| Part | Required? | Location | What it does |
-|------|-----------|----------|--------------|
-| **Moddle model descriptor** | Yes | `extension/model/*.json` | Declares the data your extension stores in the BPMN XML (a namespace, prefix, and typed properties). This is what makes your custom data readable and writable. |
-| **Lint plugin** | Recommended | `extension/lint/bpmnlint-plugin-myext/` | Custom [bpmnlint](https://github.com/bpmn-io/bpmnlint) rules that enforce the *semantics* of your data — constraints the XSD cannot express. |
-| **bpmn-js modules** | Optional | `extension/src/` | Editor/viewer behaviour: custom renderer, palette entries, context-pad actions, modeling rules, properties-panel groups. Injected via `additionalModules`. Ships a sample properties-panel provider you can run in the [demo](#modeling-playground-demo). |
-| **Examples** | Recommended | `examples/` | Abstract diagrams that exercise the extension, used as test fixtures. |
+| Capability | State |
+|---|---|
+| Repository scaffold, conformance tools, CI, release automation | available |
+| Mappings stored as a FHIR `ConceptMap` in the BPMN file | available ([format decision](docs/adr/0009-store-mappings-as-conceptmap.md)) |
+| `fm:` moddle descriptor for the marker of generated comments, and generated XML Schema | available |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (seven rules) |
+| Programmatic read/write helpers with undo/redo; mappings survive copy, paste and change of the element type | available |
+| Configuration: FHIR versions, packages, annotatable BPMN element types | available |
+| FHIR extensions on a mapping, including cross-version backports | available |
+| FHIR catalog that loads the configured FHIR packages and scans them for resource types, profiles and extensions (R4, R4B, R5 and implementation guides) | available ([reference](extension/src/fhir/README.md)) |
+| Loading from an npm-compatible FHIR registry in the browser, with a persistent cache, or scanning at build time for offline use | available |
+| Properties panel with search over the loaded FHIR packages | available |
+| Filtering and grouping by what the packages state: category, workflow pattern, maturity, standards status, package | available |
+| Several FHIR versions at the same time, also on one BPMN element | available |
+| "FM" badge and generated BPMN comments that make mappings visible and printable | available |
+| One-call setup `createDefaultFhirMappingModule()` with runtime FHIR version switching | available |
+| FHIR export (`PlanDefinition` bundle as objects or FHIR XML; R5 experimental) | available ([rules and limits](docs/export.md)) |
+| Export of all mappings of a diagram as one `ConceptMap` | experimental |
+| Demo modeler with all of the above | available ([`demo/`](demo/README.md)) |
+| Documentation site with generated API reference; GitHub Pages preview on every push to `dev` | available ([preview of `dev`](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/)) |
 
-### How the pieces fit together
+## Install
 
-Your three authored parts each teach a different layer of the toolchain about
-your data, and the validation tools each cover a different slice of the file.
-The crux: the **moddle descriptor** defines the *shape* of your data, the
-**lint plugin** enforces its *semantics*, and the **BPMN20.xsd never touches it
-at all** (it validates the `bpmn:` core only). For the per-library background
-behind this picture, see [`docs/concepts.md`](docs/concepts.md).
+No release exists yet. Releases will go to npmjs.com and to GitHub Packages; the
+first ones are release candidates, which npm installs only by their tag:
 
-```mermaid
-flowchart TB
-  subgraph AUTHOR["What you author — extension/"]
-    M["Moddle descriptor<br/>model/*.json (required)"]
-    L["bpmnlint plugin<br/>lint/ (recommended)"]
-    S["bpmn-js modules<br/>src/ (optional)"]
-  end
-
-  subgraph FILE["A .bpmn diagram"]
-    C["BPMN core elements<br/>bpmn: namespace"]
-    E["Your data under extensionElements<br/>myext: namespace"]
-  end
-
-  M -->|"defines the shape of"| E
-  L -->|"validates semantics of"| E
-  S -->|"renders / edits"| E
-
-  C -->|"checked by"| XSD["BPMN20.xsd<br/>(core only)"]
-  E -.->|"NOT covered — processContents=lax"| XSD
-  E -->|"checked by"| RT["moddle round-trip"]
+```bash
+npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
 ```
 
-### How the data lives in the XML
+`bpmn-js`, `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` are peer
+dependencies supplied by your application. The package is ESM-only, ships its
+sources without a build step, and has no runtime dependencies.
 
-Custom data is attached under the standard `bpmn:extensionElements` of any
-element, in **your own namespace** — never the `bpmn:` namespace. The example
-descriptor defines an `Annotation` element with a `category` attribute and
-nested `note` children:
+## Quick start
+
+`createDefaultFhirMappingModule()` returns one bpmn-js module with the FHIR
+catalog (FHIR R4 by default), the **FHIR mapping** group of the properties
+panel, the "FM" badge and the generated comments. With the defaults, the first
+use [downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it).
+Register the moddle descriptor next to it:
+
+```js
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import {
+  createDefaultFhirMappingModule,
+  FhirMappingModdleDescriptor
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
+
+const modeler = new BpmnModeler({
+  container: '#canvas',
+  propertiesPanel: { parent: '#properties' },
+  additionalModules: [
+    BpmnPropertiesPanelModule,
+    BpmnPropertiesProviderModule,
+    createDefaultFhirMappingModule()
+  ],
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
+});
+```
+
+The first argument takes [`createMappingConfig()`](#configuration) overrides,
+the second display and catalog options:
+
+```js
+createDefaultFhirMappingModule(
+  { fhirVersion: '4.3.0', kinds: ['resource', 'profile', 'extension'] },
+  { showComments: true }
+);
+```
+
+The user switches FHIR versions in the properties panel. In code, name the
+active ones; mappings already in the diagram keep the version they were created
+with:
+
+```js
+await modeler.get('fhirMappingServices').setFhirVersions(['R4', 'R5']); // the first is the default
+```
+
+Export FHIR XML:
+
+```js
+import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
+
+const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  catalog: modeler.get('fhirMappingServices').catalog
+});
+```
+
+`…/modeler` and `…/properties-panel` import the bpmn-js properties-panel
+libraries and need a bundler (Vite, webpack, Rollup, esbuild). The main entry
+point, `…/fhir` and `…/export` also load in plain Node.js; this is why
+`createDefaultFhirMappingModule` is not exported from the main entry point.
+
+### FHIR packages: what is downloaded and how to avoid it
+
+The extension contains no FHIR content and no list of resource types. It scans
+FHIR packages for what can be selected and exported
+([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). **With the
+defaults, the browser of every user downloads the core package of each active
+FHIR version on first use:**
+
+| FHIR version | Package | Download | Index kept in the browser |
+|---|---|---|---|
+| R4 (default) | `hl7.fhir.r4.core` 4.0.1 | 4.5 MB | 635 kB |
+| R4B | `hl7.fhir.r4b.core` 4.3.0 | 14.4 MB | 644 kB |
+| R5 | `hl7.fhir.r5.core` 5.0.0 | 17.1 MB | 603 kB |
+
+- The requests go to `packages2.fhir.org`, which redirects to
+  `packages-cdn.fhir.org`. These third-party servers see the name of the package
+  and the IP address of the user. Nothing from the diagram is sent. A content
+  security policy has to allow both hosts.
+- The index is kept in the browser's IndexedDB, so a package is downloaded once.
+  `cache: false` turns that off.
+
+To avoid every request to a third party, scan the packages when you build your
+application:
+
+```js
+// vite.config.js
+import { fhirMappingVitePlugin } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite';
+export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] })] };
+
+// application
+import indexes from 'virtual:fdh-fhir-packages';
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: false });
+```
+
+`autoLoad: false` forbids requests the user does not ask for, and
+`showPackages: false` removes the form with which a user can load a further
+package. Without Vite, the command `fdh-fhir-index` does the same. Alternatively,
+point `registry` in the configuration to a server of your own. Details:
+[`extension/src/fhir/README.md`](extension/src/fhir/README.md#build-time-indexing).
+
+### Read and edit mappings in code
+
+Edits go through the bpmn-js command stack, so they can be undone:
+
+```js
+import {
+  addMapping, updateMapping, removeMapping, getMappings
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
+const element = modeler.get('elementRegistry').get('Task_1');
+
+const mapping = addMapping(element, {
+  resourceType: 'Observation',
+  fhirVersion: '4.0.1',
+  packageName: 'hl7.fhir.r4.core',
+  packageVersion: '4.0.1',
+  role: 'output',
+  elements: [
+    { path: 'Observation.status', value: 'final' },
+    { path: 'Observation.code', system: 'https://example.invalid/fhir/CodeSystem/synthetic-codes', value: 'SYN-001' }
+  ]
+}, ctx);
+
+// One element for several FHIR versions: a list is added in one undo step.
+addMapping(element, ['4.0.1', '5.0.0'].map(fhirVersion => ({ resourceType: 'Task', fhirVersion })), ctx);
+
+updateMapping(element, mapping.id, { label: 'Blood pressure' }, ctx);
+getMappings(element); // plain objects, new on every call: compare them by id
+removeMapping(element, mapping.id, ctx);
+```
+
+`role` is `'input'` or `'output'`. Only mappings of activities and events have one.
+
+An application that uses neither the properties panel nor the diagram module adds
+`FhirMappingCopyModule` from the main entry point to `additionalModules`. Without it,
+bpmn-js drops the mappings when a user copies an element or changes its type.
+
+### Configuration
+
+The defaults are FHIR R4 (`4.0.1`, package `hl7.fhir.r4.core`), resource types
+and profiles, and a [default list of annotatable BPMN element types](extension/src/config/mapping-config.json).
+`createMappingConfig()` merges your settings into them:
+
+```js
+import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const config = createMappingConfig({
+  fhirVersions: ['R4', 'R5'],           // both core packages; the first is the default
+  packages: ['de.basisprofil.r4@1.5.0'], // loaded in addition
+  kinds: ['resource', 'profile', 'extension'],
+  includeTypes: ['bpmn:MessageFlow'],
+  excludeTypes: ['bpmn:SequenceFlow']
+});
+```
+
+### Public API by entry point
+
+| Entry point | Names |
+|---|---|
+| `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
+| `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
+| `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
+| `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |
+| main entry point | `FhirMappingModdleDescriptor`, the mapping helpers above, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
+
+The parts can be composed without the default module:
+`createFhirMappingModule({ catalog: createFhirCatalog({ config }), config })`.
+
+## XML format
+
+The mappings of a BPMN element are one FHIR `ConceptMap` in its
+`extensionElements`, in the form of FHIR R4
+([ADR-0009](docs/adr/0009-store-mappings-as-conceptmap.md)). From
+[`examples/valid/lab-order.bpmn`](examples/valid/lab-order.bpmn), shortened:
 
 ```xml
-<bpmn:task id="Task_1" name="Reviewed task">
+<bpmn:serviceTask id="Task_Analyse" name="Analyse specimen">
   <bpmn:extensionElements>
-    <myext:annotation category="quality" reviewed="true">
-      <myext:note author="example">Looks good.</myext:note>
-    </myext:annotation>
+    <ConceptMap xmlns="http://hl7.org/fhir">
+      <!-- left out: declaration of the properties role, label and package -->
+      <status value="draft" />
+      <group>
+        <source value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/CodeSystem/bpmn-element-types" />
+        <target value="http://hl7.org/fhir/resource-types" />
+        <targetVersion value="4.0.1" />
+        <element>
+          <code value="bpmn:ServiceTask" />
+          <target id="fm-map-3">
+            <!-- left out: role, label and package, each as an extension -->
+            <code value="Observation" />
+            <equivalence value="relatedto" />
+            <product>
+              <property value="Observation.meta.profile" />
+              <value value="https://example.invalid/fhir/StructureDefinition/synthetic-lab-observation" />
+            </product>
+            <product>
+              <property value="Observation.status" />
+              <value value="final" />
+            </product>
+          </target>
+        </element>
+      </group>
+    </ConceptMap>
   </bpmn:extensionElements>
-</bpmn:task>
+</bpmn:serviceTask>
 ```
 
-The matching moddle descriptor (`extension/model/myExtension.json`):
+- One `target` is one mapping. Mappings for another FHIR version are in another `group`.
+- FHIR tools can read the `ConceptMap`. Do not register a moddle descriptor for the
+  FHIR namespace: bpmn-moddle would drop what the descriptor does not declare.
+- A `ConceptMap` of another tool, with another `source`, is left alone.
+- Files with elements `fm:mappings`, from before this form, are not read.
 
-```json
-{
-  "name": "MyExtension",
-  "uri": "http://example.com/schema/my-extension/1.0",
-  "prefix": "myext",
-  "types": [
-    {
-      "name": "Annotation",
-      "superClass": ["Element"],
-      "properties": [
-        { "name": "category", "type": "String", "isAttr": true },
-        { "name": "reviewed", "type": "Boolean", "isAttr": true, "default": false },
-        { "name": "note", "type": "Note", "isMany": true }
-      ]
-    }
-  ]
-}
-```
+The lint plugin checks the stored mappings: the `ConceptMap` has the form of FHIR R4
+and fits its BPMN element; every mapping has a target and a valid `id`, unique in the
+element; roles and element paths are valid; a FHIR extension has a URL and is listed once; a
+reference to a terminology annotation names an annotation of the same element.
 
-Key descriptor conventions: types that hang off `extensionElements` use
-`"superClass": ["Element"]`; XML attributes use `"isAttr": true`; repeatable
-children use `"isMany": true`; element text uses `"isBody": true`.
+The namespace `https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1`
+(prefix `fm`) has one element, `fm:generatedComment`. It marks a
+`bpmn:TextAnnotation` as generated from mappings. The moddle descriptor
+[`extension/src/moddle/fhir-mapping.json`](extension/src/moddle/fhir-mapping.json)
+is its source of truth; the XML Schema [`schema/fhir-mapping.xsd`](schema/README.md)
+is generated from it.
 
----
+## Compatibility with bpmn-extension-medical-terminology
+
+This extension is designed to be used together with
+[bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
+(`mt:` namespace). Both store their data side by side in the same
+`bpmn:extensionElements`, and neither depends on the other. A statement about an
+element of the target can point at an `mt:Annotation` on the same BPMN element
+(`annotationRef`), so that a FHIR resource used as a mapping target can be
+typed semantically, for example an `Observation` with a particular code. See
+[`examples/valid/terminology-and-fhir-mapping.bpmn`](examples/valid/terminology-and-fhir-mapping.bpmn).
+Editing mappings never changes `mt:` data; the tests and the roundtrip gate
+check that both survive together. The properties panel offers the `mt:`
+annotations of an element for binding, and the export writes the bound coding.
+
+The terminology package is published to GitHub Packages only and is not
+installed in this repository: tests and demo use a copy of its moddle
+descriptor and pre-annotated diagrams. See
+[`demo/README.md`](demo/README.md#use-with-bpmn-extension-medical-terminology).
 
 ## Repository layout
 
-```
-.
-├── AGENTS.md                  # canonical agent context (read by 30+ tools)
-├── CLAUDE.md                  # imports AGENTS.md
-├── CONTRIBUTING.md            # dev workflow + Conventional Commits + releases
-├── LICENSE                    # MIT
-├── .bpmnlintrc                # lint config: recommended + your plugin + moddle ext
-├── package.json               # validation scripts + conventions
-├── release-please-config.json # SemVer release automation (Release Please v4)
-├── .release-please-manifest.json
-├── docs/
-│   ├── concepts.md            # primer: what an extension is + how the libs fit
-│   └── adr/                   # architecture decision records (TEMPLATE.md)
-├── extension/                 # >>> YOUR extension goes here <<<
-│   ├── model/
-│   │   ├── myExtension.json    # moddle descriptor (rename me) — source of truth
-│   │   └── myExtension.xsd     # generated from the descriptor (npm run xsd:gen)
-│   ├── lint/
-│   │   └── bpmnlint-plugin-myext/
-│   │       ├── index.js
-│   │       └── rules/annotation-requires-category.js
-│   └── src/                    # optional bpmn-js modules
-│       ├── index.js            # the additionalModules entry
-│       └── MyExtPropertiesProvider.js  # sample properties-panel group
-├── demo/                       # interactive modeler playground (private, not published)
-│   ├── index.html
-│   ├── vite.config.js          # base path comes from $BASE_PATH (for Pages)
-│   └── src/main.js             # Modeler wired to the descriptor + src module
-├── examples/
-│   ├── valid/                  # positive fixtures — must pass lint
-│   └── invalid/                # negative fixtures — must fail lint
-├── tools/
-│   ├── validate-xsd.sh         # BPMN-core XSD validation (xmllint)
-│   ├── moddle-roundtrip.mjs    # fromXML -> toXML with extension registered
-│   ├── moddle-to-xsd.mjs       # generate extension XSD from the descriptor
-│   ├── validate-xsd-ext.mjs    # validate examples vs BPMN core + extension XSD
-│   └── check-package-conventions.mjs
-├── skills/                     # agent skills (vendor-neutral)
-│   ├── bpmn-conformance/
-│   ├── moddle-extension-review/
-│   ├── bpmn-naming-publishing/
-│   └── architecture-review/
-├── .devcontainer/             # reproducible dev env / Codespaces (modeler preinstalled)
-└── .github/workflows/
-    ├── validate.yml            # runs all checks on push / PR
-    ├── pages.yml               # builds demo/ → GitHub Pages
-    └── release-please.yml      # SemVer release PR + npm publish on merge
-```
+| Path | Purpose |
+|---|---|
+| `extension/` | Published package: `src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/` |
+| `schema/` | XML Schema of the `fm:` namespace, generated from the moddle descriptor |
+| `demo/` | Private bpmn-js demo (npm workspace, not published); loads FHIR packages at run time |
+| `examples/valid/`, `examples/invalid/` | Positive and negative BPMN fixtures |
+| `tools/` | Deterministic conformance and packaging checks |
+| `docs/` | Architecture, decisions, requirements, research, bpmn.io primer |
+| `docs-site/` | Documentation site (Astro + Starlight), including the published FHIR extensions of the export |
+| `docker/`, `compose.yaml` | Local Docker preview of the documentation site and the demo |
+| `skills/` | Agent skills that orchestrate the checks |
 
----
-
-## Using the template
-
-1. **Create your repo** from this template and clone it.
-2. **Install dependencies:** `npm install` (Node 22+; an `engines` field enforces
-   this). It also pulls the bpmn-js UI stack and Vite via the `demo/` workspace —
-   that is expected, not bloat (the published package ships only `extension/`).
-3. **Rename the placeholder** everywhere: `myext` → your prefix,
-   `MyExtension` → your name, and rename
-   `extension/lint/bpmnlint-plugin-myext/` accordingly. Set a stable, owned
-   `uri` in the descriptor.
-4. **Model your data** in `extension/model/<your>.json`.
-5. **Write rules** in the lint plugin for any constraint the XSD cannot check.
-6. **Add fixtures:** a positive diagram in `examples/valid/` and a deliberately
-   broken one in `examples/invalid/` for every rule you add.
-7. **Run the full check:** `npm run validate`.
-8. *(Optional)* add bpmn-js modules under `extension/src/` for editor behaviour.
-9. *(Optional)* `npm run xsd:gen` to emit `extension/model/<name>.xsd` for
-   XSD-native consumers, and `npm run xsd:ext` to validate the examples against
-   BPMN core **and** that extension XSD.
-
----
-
-## Modeling playground (demo)
-
-`demo/` is an interactive bpmn-js modeler for trying the extension **by hand**:
-open a diagram, select the task, edit the `Annotation (myext)` group in the
-properties panel, and download the XML to see your custom data. It wires the
-**real** descriptor (`moddleExtensions` — the *data* layer) and the sample
-`extension/src/` module (`additionalModules` — the *UI* layer), so it exercises
-your actual artifacts, not copies. See [`docs/concepts.md`](docs/concepts.md) for
-what each slot does.
+## Development
 
 ```bash
-npm install     # installs the demo too (it is a workspace)
-npm run demo    # vite dev server → http://localhost:5173
+npm install --legacy-peer-deps
+npm run verify     # packages + versions + no FHIR content + conformance + tests
+npm run dev        # demo modeler
 ```
 
-Three surfaces, one `demo/` build:
+Node.js 22 or 24. `xmllint` (libxml2) is needed for the XSD checks. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-| Surface | How | Good for |
-|---------|-----|----------|
-| **Local** | `npm run demo` | day-to-day authoring |
-| **Dev container / Codespaces** | open in a container — `.devcontainer/` installs deps and auto-starts the modeler on a forwarded port | zero-setup contribution / live walkthrough |
-| **GitHub Pages** | `.github/workflows/pages.yml` builds `demo/` and publishes a static site; enable **Settings → Pages → Source: GitHub Actions** | a permanent public "try it" link |
+## Documentation
 
-The playground is a **private, non-published** workspace (excluded from the npm
-package) and is **not** a pass/fail gate — the deterministic checks remain the
-source of truth. Its bundle is public when deployed, so keep only
-abstract/synthetic diagrams in `examples/`.
+The documentation site is built from [`docs-site/`](docs-site/) and
+[published to GitHub Pages](CONTRIBUTING.md#documentation-site-and-github-pages):
 
----
+- Release site: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/>
+- Preview of `dev`: <https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/preview/dev/>
 
-## Validation pipeline
+It covers getting started, configuration, the properties panel, the diagram
+badge and comments, FHIR packages, network and privacy, the FHIR export, use with
+bpmn-extension-medical-terminology, the XML schema and namespace, and a
+generated API reference. Build it locally with `npm run docs:install` and
+`npm run docs:build`.
 
-| Stage | Command | What it proves |
-|-------|---------|----------------|
-| Lint (positive) | `npm run lint:valid` | Valid diagrams satisfy `bpmnlint:recommended` + your rules. |
-| Lint (negative) | `npm run lint:invalid` | Broken diagrams **are** rejected — proves your rules fire. CI inverts the exit code. |
-| Round-trip | `npm run roundtrip` | Custom extension data parses and serialises through `bpmn-moddle` without warnings or loss. |
-| XSD core | `npm run xsd` | The standard BPMN structure validates against the official `BPMN20.xsd`. |
-| Conventions | `npm run conventions` | `package.json` follows bpmn.io naming/publishing rules. |
-| XSD extension *(opt-in)* | `npm run xsd:ext` | Example diagrams validate against `BPMN20.xsd` **and** a generated extension XSD — the **structure** of your custom data. |
+To look at the site and the demo without Node.js on the host, start the local
+preview in Docker:
 
-`npm run validate` chains the common subset. `xsd:ext` is **not** in that chain
-(it needs the generated XSD and only checks structure); run it on its own when
-you want XSD-level validation of the extension data.
+```bash
+npm run preview:docker        # or: docker compose up --build --detach --wait
+npm run preview:docker:down   # or: docker compose down
+```
 
-> **Important scope boundary.** Out of the box the XSD step validates the **BPMN
-> core only**. Elements under `<extensionElements>` are parsed with
-> `processContents="lax"`, so a stock validator does **not** check your custom
-> data, and there is no official, freely runnable OMG conformance CLI. Your
-> extension's correctness is established by the **round-trip** and the **lint
-> plugin** — never read "XSD core passed" as "extension valid".
->
-> **Optional extension XSD.** If you (or your consumers) want XSD-native
-> validation of the custom data too, `npm run xsd:gen` derives an XSD from the
-> moddle descriptor (`extension/model/<name>.xsd`) and `npm run xsd:ext`
-> validates the examples against `BPMN20.xsd` + that XSD in one pass (via a
-> driver schema; `BPMN20.xsd` is never patched). It is **generated from the
-> descriptor** — the single source of truth — so the two cannot drift, and a
-> built-in self-check fails loudly if the `lax` wildcard ever skips your schema.
-> It still only covers **structure**; required attributes and cross-element
-> rules stay in the lint plugin. See [`docs/concepts.md`](docs/concepts.md).
+It serves the tree of the checked-out branch at
+<http://localhost:8090/bpmn-extension-fhir-mapping/>, with the demo under
+`/demo/` and the API reference under `/api/`. This is a preview on your machine,
+bound to `127.0.0.1`, not a deployment; see
+[CONTRIBUTING.md](CONTRIBUTING.md#local-preview-in-docker).
 
-The tools are the source of truth: the pass/fail decision is deterministic and
-made by `bpmnlint`, `bpmn-moddle`, and `xmllint` — not by a language model. The
-agent skills only orchestrate and explain them, which keeps the workflow
-reliable and independent of any particular agent or model.
+In the repository:
 
----
+- [Requirements catalogue](docs/requirements.md)
+- [Architecture (arc42)](docs/ARCHITECTURE.md)
+- [Architecture decision records](docs/adr/)
+- [Research and related work](docs/research/README.md)
+- [FHIR export: correspondence rules, warnings and limits](docs/export.md)
+- [What a BPMN extension is and how the bpmn.io libraries fit](docs/concepts.md)
+- [XML Schema](schema/README.md)
 
-## Continuous integration
+## Funding
 
-- **`validate.yml`** runs on every push to `main` and every pull request:
-  installs deps and `xmllint`, then runs the positive lint, the negative lint
-  (asserting failure), the round-trip, the XSD core check, the extension-XSD
-  drift guard (`xsd:gen:check`) and dual conformance (`xsd:ext`), and the
-  conventions check.
-- **`pages.yml`** builds the `demo/` playground (`vite build`) and deploys it to
-  GitHub Pages on every push to `main`. Enable it once under
-  **Settings → Pages → Source: GitHub Actions**; it is independent of the
-  validation and release workflows.
-- **`release-please.yml`** runs on every push to `main`: it maintains a release
-  PR from your Conventional Commits and, once that PR is merged, tags the
-  release and publishes to npm with provenance. Add an `NPM_TOKEN` secret first.
+This extension was developed as part of the research project
+**[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**, a Digital Progress
+Hub of the German
+[Medical Informatics Initiative (MII)](https://www.medizininformatik-initiative.de/).
 
----
+This work is funded by the German Federal Ministry of Research, Technology and
+Space (Bundesministerium für Forschung, Technologie und Raumfahrt, BMFTR) under
+grant number **01ZZ2506A** (01/2026 – 12/2029). The responsibility for the content
+of this publication lies with the authors.
 
-## Versioning & publishing
+**Förderhinweis:** Dieses Artefakt ist im Rahmen des Verbundprojekts **MiHUB –
+Medical Informatics Hub** als Teil der **Medizininformatik-Initiative (MII)**
+entstanden. Das diesem Repository zugrunde liegende Vorhaben wurde mit Mitteln des
+Bundesministeriums für Forschung, Technologie und Raumfahrt (BMFTR) unter dem
+Förderkennzeichen 01ZZ2506A gefördert. Die Verantwortung für den Inhalt dieser
+Veröffentlichung liegt bei den Autor:innen.
 
-Versioning follows [SemVer](https://semver.org/) and is automated by
-[Release Please](https://github.com/googleapis/release-please) (manifest config
-in `release-please-config.json` + `.release-please-manifest.json`). You do not
-bump versions by hand — your **commit types** drive the next version:
+<p>
+  <img src="https://mihubx.de/wp-content/uploads/2025/06/BMFTR.png" width="260" alt="Gefördert durch: Bundesministerium für Forschung, Technologie und Raumfahrt">
+  <img src="https://mihubx.de/wp-content/uploads/2026/01/FortschrittsHubs_rgb_mihub.png" width="200" alt="Digitale FortschrittsHubs Gesundheit – MiHUB">
+</p>
 
-| Commit | Release effect |
-|--------|----------------|
-| `fix:` | PATCH |
-| `feat:` | MINOR |
-| `feat!:` / `BREAKING CHANGE:` | MAJOR (MINOR while pre-1.0) |
+- Project: <https://mihubx.de/mihub/>
+- Funding record: [Förderkatalog des Bundes, FKZ 01ZZ2506A](https://foerderportal.bund.de/foekat/jsp/SucheAction.do?actionMode=view&fkz=01ZZ2506A)
+- Funder: BMFTR ([ROR 04pz7b180](https://ror.org/04pz7b180))
 
-The flow: merge Conventional Commits → Release Please opens a release PR
-(bumping `package.json` + manifest, writing `CHANGELOG.md`) → merge it → the
-release is tagged and published. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for
-the commit convention and the rationale behind in-workflow publishing.
+## Contact
 
-One release bumps **all** of the extension's artifacts to the same version — via
-`extra-files` in `release-please-config.json` it updates the lint-plugin
-`package.json`, the moddle descriptor's `version`, and the generated XSD,
-alongside the root `package.json`. The namespace `uri` (`…/1.0`) is **not**
-bumped: it is the *data-format contract* version, changed by hand only when you
-intentionally break the format. See
-[ADR-0001](docs/adr/0001-versioning-and-release-please.md).
-
-Follow bpmn.io naming conventions so the ecosystem can discover your package
-(enforced by `npm run conventions`):
-
-- bpmn-js modules: name starts with **`bpmn-js-`**.
-- lint plugins: name starts with **`bpmnlint-plugin-`**.
-- Declare `bpmn-js` / `diagram-js` as **`peerDependencies`**, never hard deps.
-- If `extension/src/` uses the properties panel, also declare
-  `@bpmn-io/properties-panel` and `bpmn-js-properties-panel` as **optional**
-  peers (this template's `package.json` shows the pattern).
-- Ship **ES modules** (`"type": "module"`), set a `license`.
-
----
-
-## Agent skills
-
-The `skills/` directory contains portable `SKILL.md` capabilities that work
-across compatible coding agents (Claude Code, Codex, Cursor, and others). Each
-skill wraps the deterministic tools above:
-
-- **bpmn-conformance** — run the full conformance pipeline and report per stage.
-- **moddle-extension-review** — review a model descriptor for structure and namespace hygiene.
-- **bpmn-naming-publishing** — check packaging/naming before release.
-- **architecture-review** — multi-axis code & architecture review (correctness, readability, architecture, security, performance), vendored from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) (MIT).
-
-`AGENTS.md` is the single source of project context; `CLAUDE.md` imports it (and
-other agents — Cursor, Codex — can be pointed at the same file), so you maintain
-guidance once.
-
----
+Technische Universität Dresden, Faculty of Business and Economics, research group
+[Digital Health](https://tu-dresden.de/bu/wirtschaft/winf/digital-health):
+[digital-health@tu-dresden.de](mailto:digital-health@tu-dresden.de). Please report
+bugs and requests as an
+[issue](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues).
 
 ## License
 
-MIT. Replace the placeholder in `LICENSE` with your name and year.
+MIT — see [LICENSE](LICENSE). bpmn-js is distributed under the bpmn.io license,
+which requires the bpmn.io watermark to stay visible in applications built on
+it; see <https://bpmn.io/license/>. FHIR® is a registered trademark of Health
+Level Seven International.

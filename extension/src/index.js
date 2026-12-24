@@ -1,16 +1,250 @@
-import MyExtPropertiesProvider from './MyExtPropertiesProvider.js';
+/**
+ * HL7 FHIR mapping targets for BPMN process models.
+ *
+ * This package is a bpmn.io extension. It annotates BPMN elements with the FHIR
+ * resource types and profiles they map to. The mappings of an element are
+ * stored in the BPMN file as a FHIR ConceptMap.
+ *
+ * The public surface of this entry point has three core layers, plus the most
+ * used names of the FHIR catalog and the FHIR export:
+ *
+ * 1. **XML schema** — {@link FhirMappingModdleDescriptor}, the moddle descriptor of the
+ *    `fm:` namespace, which marks generated comments. The ConceptMap needs no
+ *    descriptor.
+ * 2. **Model access** — {@link getMappings}, {@link addMapping},
+ *    {@link updateMapping} and {@link removeMapping} read and edit the
+ *    mappings of a BPMN element; edits are undoable.
+ * 3. **Configuration** — {@link createMappingConfig} merges user settings
+ *    (FHIR version, packages, annotatable BPMN types) into the defaults.
+ *
+ * Package subpath entry points:
+ *
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping` — main barrel (this page)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler` — `createDefaultFhirMappingModule()`, the one-call setup of catalog, properties panel, badge and comments
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/moddle` — raw JSON moddle descriptor
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel` — bpmn-js UI: `createFhirMappingModule()` and the properties-panel module
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — `FM` badge and generated-comment diagram module
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR export (`PlanDefinition` bundle as objects or FHIR XML)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css` — stylesheet for the properties panel
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/types` — standalone TypeScript declarations
+ *
+ * The bpmn-js user interface is not re-exported here: it imports the
+ * properties-panel libraries, which resolve only through a bundler, and this
+ * entry point stays loadable in plain Node.js (for example for the export).
+ * Import `createDefaultFhirMappingModule` from the `modeler` subpath, or
+ * `createFhirMappingModule` from the `properties-panel` subpath.
+ *
+ * @packageDocumentation
+ *
+ * @categoryDescription XML schema
+ * The bpmn-moddle extension descriptor defining the `fm:` namespace.
+ *
+ * @categoryDescription Mappings
+ * Reading and editing the FHIR mappings of a BPMN element.
+ *
+ * @categoryDescription Configuration
+ * Defaults (FHIR R4, annotatable BPMN element types) and user configuration.
+ *
+ * @categoryDescription FHIR export
+ * Export of the annotated model as FHIR `PlanDefinition` / `ActivityDefinition`
+ * resources. The complete export API lives in the `…/export` entry point.
+ * @categoryDescription FHIR catalog
+ * The searchable catalog of FHIR resource types, profiles and extensions, and
+ * loading FHIR packages from a registry. Full API: the `…/fhir` entry point.
+ *
+ * @categoryDescription Core types
+ * Shared data shapes and contracts, including the FHIR catalog contract.
+ */
+
+import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { type: 'json' };
 
 /**
- * The OPTIONAL bpmn-js editor module for this extension, injected via
- * `additionalModules`. It adds a properties-panel group for authoring the
- * <myext:annotation> data. The extension data is valid with or without this
- * module — the moddle descriptor and the lint plugin are what define and
- * enforce it. This only changes the editing experience.
+ * A moddle element as produced by bpmn-moddle.
  *
- * A real extension can add more here: a custom renderer, palette entries,
- * context-pad actions, or modeling rules.
+ * @typedef {import('./core/types.js').ModdleElement} ModdleElement
  */
-export default {
-  __init__: ['myExtPropertiesProvider'],
-  myExtPropertiesProvider: ['type', MyExtPropertiesProvider]
-};
+
+/**
+ * The moddle factory injected by bpmn-js as the `moddle` service.
+ *
+ * @typedef {import('./core/types.js').Moddle} Moddle
+ */
+
+/**
+ * A bpmn-js diagram element.
+ *
+ * @typedef {import('./core/types.js').DiagramElement} DiagramElement
+ */
+
+/**
+ * The part of the bpmn-js `modeling` service used for edits.
+ *
+ * @typedef {import('./core/types.js').Modeling} Modeling
+ */
+
+/**
+ * bpmn-js services passed to the editing functions.
+ *
+ * @typedef {import('./core/types.js').MappingContext} MappingContext
+ */
+
+/**
+ * One FHIR mapping of a BPMN element.
+ *
+ * @typedef {import('./core/types.js').FhirMappingData} FhirMappingData
+ */
+
+/**
+ * A FHIR extension that applies to the target of a mapping.
+ *
+ * @typedef {import('./core/types.js').FhirExtensionData} FhirExtensionData
+ */
+
+/**
+ * A statement about one element of the target of a mapping.
+ *
+ * @typedef {import('./core/types.js').ElementMappingData} ElementMappingData
+ */
+
+/**
+ * One selectable resource type, profile or extension of a FHIR catalog.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogEntry} FhirCatalogEntry
+ */
+
+/**
+ * Search and filter criteria for a FHIR catalog.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogQuery} FhirCatalogQuery
+ */
+
+/**
+ * A searchable collection of FHIR resource types, profiles and extensions.
+ *
+ * @typedef {import('./core/types.js').FhirCatalog} FhirCatalog
+ */
+
+/**
+ * A search result: the definitions of one canonical URL in every FHIR version searched.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogMatch} FhirCatalogMatch
+ */
+
+/**
+ * The values the content of a catalog can be filtered by, with counts.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogFacets} FhirCatalogFacets
+ */
+
+/**
+ * Load state of a catalog, of its FHIR versions and of each package they need.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogLoadState} FhirCatalogLoadState
+ */
+
+/**
+ * Asynchronous key-value store for package indexes.
+ *
+ * @typedef {import('./core/types.js').FhirPackageCache} FhirPackageCache
+ */
+
+/**
+ * What the core package of a FHIR release says about the types it defines.
+ *
+ * @typedef {import('./core/types.js').FhirReleaseFacts} FhirReleaseFacts
+ */
+
+/**
+ * Name and version of a FHIR package.
+ *
+ * @typedef {import('./core/types.js').FhirPackageRef} FhirPackageRef
+ */
+
+/**
+ * Resolved configuration of the extension.
+ *
+ * @typedef {import('./core/types.js').FhirMappingConfig} FhirMappingConfig
+ */
+
+/**
+ * User-supplied configuration accepted by {@link createMappingConfig}.
+ *
+ * @typedef {import('./core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides
+ */
+
+/**
+ * bpmn-moddle extension descriptor of the `fm:` XML namespace. Its only type,
+ * `fm:GeneratedComment`, marks the comments that the extension generates.
+ * Register it under `moddleExtensions: { fm: FhirMappingModdleDescriptor }`.
+ *
+ * Do not register a descriptor for the FHIR namespace: the mappings are read
+ * and written as generic elements.
+ *
+ * @type {object}
+ * @category XML schema
+ */
+export const FhirMappingModdleDescriptor = fhirMappingModdleDescriptorJson;
+
+/**
+ * Package version. Release Please keeps the descriptor's `version` field in
+ * step with `package.json`, so it is read from there.
+ *
+ * @type {string}
+ * @category XML schema
+ */
+export const version = fhirMappingModdleDescriptorJson.version;
+
+/** @category Mappings */
+export {
+  FM_TYPES,
+  getConceptMaps,
+  getMappings,
+  getMapping,
+  hasMappings,
+  getUsedMappingIds,
+  isValidMappingId,
+  createMappingId
+} from './services/MappingHelper.js';
+
+/** @category Mappings */
+export {
+  addMapping,
+  updateMapping,
+  removeMapping
+} from './services/MappingModeling.js';
+
+/** @category Mappings */
+export { FhirMappingCopyModule } from './concept-map/copy-module.js';
+
+/** @category Configuration */
+export { hasMappingRole } from './core/roles.js';
+
+/** @category Configuration */
+export {
+  DEFAULT_MAPPING_CONFIG,
+  FHIR_CORE_PACKAGES,
+  createMappingConfig,
+  isMappingTarget
+} from './config/mapping-config.js';
+
+/** @category FHIR export */
+export {
+  exportFhir,
+  exportFhirXml,
+  exportFhirXmlFromBpmnXml,
+  exportConceptMap,
+  toFhirXml
+} from './export/index.js';
+/**
+ * The most used names of the FHIR package layer; the full API is the
+ * `…/fhir` entry point.
+ *
+ * @category FHIR catalog
+ */
+export {
+  SUPPORTED_FHIR_VERSIONS,
+  createFhirCatalog,
+  isFhirPackageError,
+  loadFhirPackage
+} from './fhir/index.js';

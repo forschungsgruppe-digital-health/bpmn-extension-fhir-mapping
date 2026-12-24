@@ -1,0 +1,15 @@
+# Normalize line endings of all text files in the repository to LF.
+* text=auto
+
+# Shell scripts and git hooks run inside the Linux dev container (bind-mounted
+# from the host checkout), in CI and in Docker. Keep them LF-only even on
+# Windows checkouts with core.autocrlf=true: with CRLF, `sh` aborts at
+# `set -eu` ("Illegal option -") and the demo auto-start
+# (.devcontainer/start-demo.sh) never runs.
+*.sh text eol=lf
+.githooks/* text eol=lf
+
+# The generator (tools/moddle-to-xsd.mjs) writes LF, and the drift guard
+# (npm run xsd:gen:check) compares the committed XSD with its output. Keep the
+# XSD LF-only in every checkout so that only real drift reports STALE.
+*.xsd text eol=lf

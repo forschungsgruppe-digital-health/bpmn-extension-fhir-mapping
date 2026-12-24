@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StructureDefinition xmlns="http://hl7.org/fhir">
+  <id value="mapping-target-extension"/>
+  <url value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/mapping-target-extension"/>
+  <name value="MappingTargetExtension"/>
+  <title value="Extension of the mapping target"/>
+  <status value="draft"/>
+  <publisher value="Technische Universität Dresden, Forschungsgruppe Digital Health"/>
+  <contact>
+    <telecom>
+      <system value="url"/>
+      <value value="https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping"/>
+    </telecom>
+  </contact>
+  <description value="Canonical URL of a FHIR extension that applies to the resource described here. It says that the extension is used, not which value it has."/>
+  <fhirVersion value="4.0.1"/>
+  <kind value="complex-type"/>
+  <abstract value="false"/>
+  <context>
+    <type value="element"/>
+    <expression value="DataRequirement"/>
+  </context>
+  <context>
+    <type value="element"/>
+    <expression value="ActivityDefinition"/>
+  </context>
+  <type value="Extension"/>
+  <baseDefinition value="http://hl7.org/fhir/StructureDefinition/Extension"/>
+  <derivation value="constraint"/>
+  <differential>
+    <element id="Extension">
+      <path value="Extension"/>
+      <short value="Extension of the mapping target"/>
+      <definition value="Canonical URL of a FHIR extension that applies to the resource described here. It says that the extension is used, not which value it has."/>
+      <min value="0"/>
+      <max value="*"/>
+    </element>
+    <element id="Extension.extension">
+      <path value="Extension.extension"/>
+      <max value="0"/>
+    </element>
+    <element id="Extension.url">
+      <path value="Extension.url"/>
+      <fixedUri value="https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/mapping-target-extension"/>
+    </element>
+    <element id="Extension.value[x]">
+      <path value="Extension.value[x]"/>
+      <min value="1"/>
+      <type>
+        <code value="canonical"/>
+        <targetProfile value="http://hl7.org/fhir/StructureDefinition/StructureDefinition"/>
+      </type>
+    </element>
+  </differential>
+</StructureDefinition>

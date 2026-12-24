@@ -1,24 +1,182 @@
-# Your custom BPMN extension
+# @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
 
-Author your extension here. The parts:
+A [bpmn.io](https://bpmn.io) extension that annotates BPMN 2.0 elements with
+[HL7 FHIR](https://hl7.org/fhir/) resource types and profiles as mapping
+targets. The mappings of an element are stored as a FHIR `ConceptMap` in its standard
+BPMN `extensionElements`.
 
-- `model/` — the moddle descriptor (JSON) that defines the data your extension
-  persists into the BPMN XML. This is the **required** core and the single
-  source of truth. (`model/*.xsd` is *generated* from it by `npm run xsd:gen`
-  for optional XSD-native validation — never hand-edit it.)
-- `lint/bpmnlint-plugin-myext/` — custom bpmnlint rules that enforce the
-  semantics of your extension data.
-- `src/` — *optional* bpmn-js modules (custom renderer, palette entries,
-  context-pad actions, modeling rules, properties-panel groups). These change
-  the editor/viewer behaviour but are not needed for the data to be valid.
-  Ships a sample: `index.js` (the `additionalModules` entry) +
-  `MyExtPropertiesProvider.js` (a properties-panel group for editing the
-  annotation). Try it live with the [`demo/`](../demo/) playground (`npm run demo`).
-  Learn the pattern from the canonical bpmn.io examples:
-  [custom-meta-model](https://github.com/bpmn-io/bpmn-js-examples/tree/main/custom-meta-model)
-  (the descriptor) and
-  [properties-panel-extension](https://github.com/bpmn-io/bpmn-js-examples/tree/main/properties-panel-extension)
-  (this provider).
+> **Not for production use — AI-generated working basis.** This extension was
+> created by *vibe coding* with an AI coding agent, not by *augmented coding*:
+> the code, tests and documentation were generated largely autonomously and
+> have not been reviewed line by line by a human developer. It is a working
+> basis and an internal test of the research group. Do not use it in
+> production or in any clinical setting.
 
-Rename `myext` / `myExtension` everywhere to your own prefix and name.
-See the root `README.md` for the full anatomy and workflow.
+> **Status: early development.** The package is not published yet, and its API and
+> FHIR export may still change. See the
+> [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
+> for the current status.
+
+## Use
+
+One call wires the FHIR catalog (FHIR R4 by default), the **FHIR mapping** group
+of the properties panel, the `FM` badge and the generated comments. With the
+defaults, the first use
+[downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it):
+
+```js
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import {
+  createDefaultFhirMappingModule,
+  FhirMappingModdleDescriptor
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
+
+const modeler = new BpmnModeler({
+  container: '#canvas',
+  propertiesPanel: { parent: '#properties' },
+  additionalModules: [
+    BpmnPropertiesPanelModule,
+    BpmnPropertiesProviderModule,
+    createDefaultFhirMappingModule()
+  ],
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
+});
+
+// Other FHIR versions at runtime, the default first; the open panel follows.
+await modeler.get('fhirMappingServices').setFhirVersions(['R5', 'R4']);
+```
+
+`createDefaultFhirMappingModule(config?, options?)`: `config` takes the
+overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`,
+`packages`, `registry`, `kinds`, `targetTypes`, `includeTypes`, `excludeTypes`);
+`options` takes `showBadges`, `showComments`, `showMappings`, `showPackages`,
+`searchDebounceMs`, `searchLimit`, and for the catalog `catalog`, `fetch`,
+`cache`, `autoLoad`, `indexes`, `onError`, `loadTimeout`. The service
+`fhirMappingServices` has `config`, `catalog`, `ready()`,
+`setFhirVersions(versions)`, `setFhirVersion(version)` and
+`setConfig(config, { catalog }?)`. `ready()` waits until nothing is loading any
+more, for example before an export.
+
+### FHIR packages: what is downloaded and how to avoid it
+
+The package contains no FHIR content; it scans FHIR packages for what can be
+selected and exported. **With the defaults, the browser of every user downloads
+the core package of each active FHIR version on first use** (R4 4.5 MB, R4B
+14.4 MB, R5 17.1 MB) and keeps the compact index (about 0.6 MB) in IndexedDB. The
+requests go to `packages2.fhir.org`, which redirects to `packages-cdn.fhir.org`.
+These third-party servers see the name of the package and the user's IP address;
+nothing from the diagram is sent. A content security policy has to allow both
+hosts.
+
+To avoid every request to a third party, scan the packages when you build the
+application:
+
+```js
+// vite.config.js
+import { fhirMappingVitePlugin } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite';
+export default { plugins: [fhirMappingVitePlugin({ fetchPackages: ['hl7.fhir.r4.core@4.0.1'] })] };
+
+// application
+import indexes from 'virtual:fdh-fhir-packages';
+createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: false });
+```
+
+`autoLoad: false` forbids requests the user does not ask for;
+`showPackages: false` removes the form that loads a further package. Or point
+`registry` in the configuration to a server of your own. Without Vite, `npx fdh-fhir-index --out-dir src/fhir-packages --fetch hl7.fhir.r4.core@4.0.1`
+writes the same as files. See the
+[reference](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
+
+### Read and edit mappings
+
+Edits are undoable:
+
+```js
+import { addMapping, getMappings, updateMapping } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
+
+const ctx = { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') };
+const mapping = addMapping(element, { resourceType: 'Observation', role: 'output' }, ctx);
+addMapping(element, [{ resourceType: 'Task' }, { resourceType: 'Patient' }], ctx); // one undo step
+updateMapping(element, mapping.id, { label: 'Synthetic finding' }, ctx);
+getMappings(element); // plain objects, new on every call: compare them by id
+```
+
+`role` is `'input'` or `'output'`. Set it only at activities and events. Mappings are
+elements of the FHIR namespace: do not register a moddle descriptor for it. An
+application without the properties panel and the diagram module adds
+`FhirMappingCopyModule` to `additionalModules`, so that mappings survive copy, paste
+and a change of the element type.
+
+Export FHIR XML (one-way; reports what it cannot represent):
+
+```js
+import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
+
+const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
+  catalog: modeler.get('fhirMappingServices').catalog
+});
+```
+
+## Exports of the main entry point
+
+| Group | Names |
+|---|---|
+| `fm:` namespace | `FhirMappingModdleDescriptor`, `version`, `FM_TYPES` |
+| Reading | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `getUsedMappingIds`, `hasMappingRole` |
+| Editing | `addMapping`, `updateMapping`, `removeMapping`, `createMappingId`, `isValidMappingId`, `FhirMappingCopyModule` |
+| Configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` |
+| FHIR catalog | `createFhirCatalog`, `loadFhirPackage`, `isFhirPackageError`, `SUPPORTED_FHIR_VERSIONS` |
+| FHIR export | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml` |
+
+## Entry points
+
+| Import | Content |
+|---|---|
+| `.` | Moddle descriptor, mapping helpers, configuration, and the most used names of `./fhir` and `./export`. Loads in plain Node.js |
+| `./modeler` | Composition root: `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`. Needs a bundler |
+| `./moddle` | Raw JSON moddle descriptor |
+| `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
+| `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
+| `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
+| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
+| `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
+| `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |
+| `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |
+| `./properties-panel.css` | Stylesheet for the properties panel |
+| `./types` | TypeScript declarations, including the `FhirCatalog` contract |
+
+The package is ESM-only, ships its sources without a build step, and has no
+runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
+`@bpmn-io/properties-panel` are peer dependencies.
+
+## Supported environments
+
+- **Node.js.** The package is tested with Node.js 22 and 24.
+- **Browsers.** Current Chrome, Edge, Firefox and Safari. The platform features
+  the code uses exist from Chrome and Edge 103, Firefox 113 and Safari 16.4;
+  the automated tests run in the current Google Chrome only.
+- **Without a bundler** the browser has to import JSON modules with import
+  attributes: Chrome and Edge 123, Firefox 138, Safari 17.2.
+- **Without `DecompressionStream`** a FHIR package cannot be unpacked in the
+  browser. Scan the packages at build time (`./vite` or `fdh-fhir-index`); the
+  browser then neither downloads nor unpacks anything.
+
+The page
+[Supported environments](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/supported-environments/)
+of the documentation lists each feature with its browser versions and says what
+happens where one is missing.
+
+## Funding
+
+This package is developed in **[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**,
+a joint project of the German Medical Informatics Initiative (MII). It is funded by the
+German Federal Ministry of Research, Technology and Space (BMFTR) under grant number
+**01ZZ2506A**. See the
+[funding notice](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#funding)
+in the repository README.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
