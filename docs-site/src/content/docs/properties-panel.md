@@ -108,7 +108,7 @@ The configured packages load by themselves. The panel can be used at any time:
 | State | What the panel shows |
 | --- | --- |
 | Loading | The packages with **loading…**. The search answers with what is there, says that packages are still loading, and repeats itself when one arrives: text, filters and the selected result stay |
-| Loaded | Every package with its FHIR version and number of definitions |
+| Loaded | Every package with its FHIR version, its number of definitions and, below it, the licence the package declares (**no licence declared** when it states none; see [Licensing](/licensing/#what-the-panel-shows)) |
 | Failed | The reason, and **Retry**, in the package list and in an open search. What did load can be used |
 | Not requested | With `autoLoad: false`: **Load FHIR packages** |
 

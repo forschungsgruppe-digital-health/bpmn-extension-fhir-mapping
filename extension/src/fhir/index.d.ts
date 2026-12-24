@@ -102,6 +102,11 @@ export interface FhirPackageIndex {
   fhirVersion: string;
   title?: string;
   canonical?: string;
+  /**
+   * The licence the `package.json` of the package declares, as written there; empty when it
+   * declares none. Absent in an index created before the licence was recorded.
+   */
+  license?: string;
   dependencies?: Record<string, string>;
   kinds: ReadonlyArray<FhirCatalogKind>;
   definitions: ReadonlyArray<FhirDefinition>;
@@ -237,6 +242,8 @@ export interface FhirCatalogPackage {
   version: string;
   fhirVersion: string;
   entries?: number;
+  /** The licence the package declares; empty when it declares none, absent when not recorded. */
+  license?: string;
   /** `registry`: from the registry or its cache; `added`: an index the application supplied. */
   source?: 'registry' | 'added';
 }

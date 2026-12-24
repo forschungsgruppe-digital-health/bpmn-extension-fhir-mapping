@@ -44,7 +44,7 @@ export function getLoadState(catalog) {
  * The packages a catalog holds.
  *
  * @param {FhirCatalog | undefined} catalog - FHIR catalog.
- * @returns {Array<{ name: string, version: string, fhirVersion?: string, entries?: number }>} The packages.
+ * @returns {Array<{ name: string, version: string, fhirVersion?: string, entries?: number, license?: string }>} The packages.
  */
 export function listPackages(catalog) {
   return typeof catalog?.listPackages === 'function' ? catalog.listPackages() : [];

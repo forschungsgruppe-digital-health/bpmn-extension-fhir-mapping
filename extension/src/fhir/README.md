@@ -350,7 +350,9 @@ with the packages of the default registry and Node.js 22 on an Apple silicon lap
 
 It holds the definitions (what can be selected), the elements of every type in
 order, with types, targets and bindings, and the codes of the value sets that
-`code` elements are bound to. `formatVersion` (`FHIR_PACKAGE_INDEX_FORMAT`) states
+`code` elements are bound to. `license` is the licence the package declares in
+its `package.json`, or an empty string when it declares none; an index created
+before it was recorded has no such member. `formatVersion` (`FHIR_PACKAGE_INDEX_FORMAT`) states
 the form; an index of another format is rejected with a message that says how to
 create it again. Indexes are deeply frozen, because catalogs share them.
 

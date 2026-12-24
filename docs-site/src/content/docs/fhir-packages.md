@@ -261,4 +261,7 @@ cross-version package; the mapping then has the `resourceType` `Basic` and the p
 
 ## Licences of FHIR content
 
-FHIR packages remain under the terms of their publishers; see [Licensing](/licensing/).
+FHIR packages remain under the terms of their publishers. A package index records the
+licence the package declares in its `package.json`: `license` is that text, or an empty string
+when the package declares none. `catalog.listPackages()` returns it with each package, and the
+properties panel shows it in the package list. See [Licensing](/licensing/#what-the-panel-shows).
