@@ -1,6 +1,6 @@
 {
   "name": "bpmn-extension-fhir-mapping",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
 
   // Install xmllint (for the xsd / xsd:ext checks) and all workspace deps,
   // exactly as locked in package-lock.json (the same command CI uses).
