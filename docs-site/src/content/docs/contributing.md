@@ -202,7 +202,7 @@ After a release, bring `main` back into `dev` with `npm run release:sync`, and r
 [version matrix](/version-matrix/):
 
 ```bash
-npm run docs:versions -- --refresh   # reads the published versions; needs the gh CLI
+npm run docs:versions -- --refresh   # reads npmjs.com and GitHub Packages; needs the gh CLI
 ```
 
 Commit `docs-site/published-versions.json` and the regenerated page.

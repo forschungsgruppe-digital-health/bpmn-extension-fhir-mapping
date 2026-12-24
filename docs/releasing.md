@@ -77,8 +77,9 @@ with every push to `main`. If no change
    [approve the version on npmjs.com](publishing.md#approve-a-staged-version).
 5. **Bring the release back:** `npm run release:sync`, then
    `npm run validate && git push origin dev`. If a version conflicts, keep the
-   one from `main`. Then refresh the version matrix of the site:
-   `npm run docs:versions -- --refresh`.
+   one from `main`. Then refresh the version matrix of the site, which reads
+   both registries: `npm run docs:versions -- --refresh`. Commit
+   `docs-site/published-versions.json` and the page.
 
 ## Release candidates
 
