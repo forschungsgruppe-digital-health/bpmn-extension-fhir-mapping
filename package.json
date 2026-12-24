@@ -82,7 +82,7 @@
     "bpmn-js-native-copy-paste": "^0.3.0",
     "bpmn-moddle": "^10.0.0",
     "bpmnlint": "^12.2.0",
-    "jsdom": "^27.4.0",
+    "jsdom": "^31.3.0",
     "playwright": "^1.66.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-coverage": "^4.0.3",
