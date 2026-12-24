@@ -8,7 +8,9 @@ cd bpmn-extension-fhir-mapping
 npm install --legacy-peer-deps
 ```
 
-Use Node.js 22 or later. The XSD checks need `xmllint` (libxml2; on
+Use Node.js 22 or 24. CI tests these two, and `devEngines` in `package.json`
+lists them, so npm stops on any other version. A test fails if the two lists
+differ. The XSD checks need `xmllint` (libxml2; on
 Debian/Ubuntu `apt-get install libxml2-utils`). `npm install` points git at the
 committed hooks in `.githooks/` (pre-commit: conformance and package checks for
 the staged file types; pre-push: `npm run verify`).

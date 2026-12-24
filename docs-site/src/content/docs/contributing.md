@@ -18,7 +18,7 @@ This page is the working guide for changing the repository. It expands the repos
 
 ## Getting the repository running
 
-- **Node.js 22 or later.**
+- **Node.js 22 or 24.** npm stops on any other version, because no check runs on it.
 - **`xmllint`** (from `libxml2-utils` on Debian and Ubuntu) for the XSD validation steps.
 
 ```bash title="Clone and install"
