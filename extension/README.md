@@ -156,9 +156,9 @@ runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
 This package is developed in **[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**,
 a joint project of the German Medical Informatics Initiative (MII). It is funded by the
 German Federal Ministry of Research, Technology and Space (BMFTR) under grant number
-**01ZZ2506A**. The
-[repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#project-context)
-describes the project.
+**01ZZ2506A**. See the
+[funding notice](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#funding)
+in the repository README.
 
 ## License
 
