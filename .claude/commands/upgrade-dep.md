@@ -38,7 +38,8 @@ library ships raw ESM (no build step). The central upgrade risk is
 
 4. **Testing**
    - `npm run verify` (runs `check:packages` + `check:versions` +
-     `check:conformance` + `npm test`). This is the gate; the narrower commands
+     `check:fhir-names` + `check:conformance` + `npm test` +
+     `npm run test:panel`, which needs Google Chrome). This is the gate; the narrower commands
      below are for iterating, not a substitute.
    - Narrower: `npm test` (Vitest), `npm run check:packages`,
      `npm run check:versions` (release version lockstep, including the

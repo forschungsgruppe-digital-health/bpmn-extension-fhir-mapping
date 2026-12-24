@@ -177,6 +177,7 @@ graph LR
     V --> FN["check:fhir-names"]
     V --> CF["check:conformance"]
     V --> T["npm test (Vitest)"]
+    V --> TP["test:panel (properties panel in a browser)"]
     CF --> L["lint:bpmn"]
     CF --> I["check:invalid"]
     CF --> RT["check:roundtrip"]
