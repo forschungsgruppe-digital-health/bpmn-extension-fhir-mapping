@@ -151,6 +151,23 @@ The package is ESM-only, ships its sources without a build step, and has no
 runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
 `@bpmn-io/properties-panel` are peer dependencies.
 
+## Supported environments
+
+- **Node.js.** The package is tested with Node.js 22 and 24.
+- **Browsers.** Current Chrome, Edge, Firefox and Safari. The platform features
+  the code uses exist from Chrome and Edge 103, Firefox 113 and Safari 16.4;
+  the automated tests run in the current Google Chrome only.
+- **Without a bundler** the browser has to import JSON modules with import
+  attributes: Chrome and Edge 123, Firefox 138, Safari 17.2.
+- **Without `DecompressionStream`** a FHIR package cannot be unpacked in the
+  browser. Scan the packages at build time (`./vite` or `fdh-fhir-index`); the
+  browser then neither downloads nor unpacks anything.
+
+The page
+[Supported environments](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/supported-environments/)
+of the documentation lists each feature with its browser versions and says what
+happens where one is missing.
+
 ## Funding
 
 This package is developed in **[MiHUB – Medical Informatics Hub](https://mihubx.de/mihub/)**,

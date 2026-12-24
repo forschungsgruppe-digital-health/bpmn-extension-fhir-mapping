@@ -5,7 +5,8 @@ description: How FHIR specification and implementation-guide packages are loaded
 
 The catalog answers one question for the rest of the extension: *which FHIR resource types,
 profiles and extensions can a BPMN element be mapped to?* It lives in the `…/fhir` entry
-point, has no dependencies and runs in browsers and in Node.js 22. The design is recorded in
+point, has no dependencies and runs in browsers and in Node.js
+([Supported environments](/supported-environments/)). The design is recorded in
 [ADR-0007](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0007-no-fhir-content-scan-packages.md)
 (no FHIR content, packages are scanned),
 [ADR-0008](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0008-several-fhir-versions-at-once.md)

@@ -29,6 +29,12 @@ function matrixMajors(workflow) {
   return values.length > 0 && values.every(value => /^\d+$/.test(value)) ? values.map(Number) : null;
 }
 
+/** The majors of the one sentence "tested with Node.js 22 and 24" (or "22, 24 and 26") of a page, or null. */
+function statedMajors(text) {
+  const found = [ ...text.matchAll(/tested with Node\.js ((?:\d+, )*\d+(?: and \d+)?)/g) ];
+  return found.length === 1 ? found[0][1].split(/, | and /).map(Number) : null;
+}
+
 describe('Node.js versions', () => {
   const manifest = JSON.parse(read('package.json'));
   const runtime = manifest.devEngines?.runtime;
@@ -52,6 +58,16 @@ describe('Node.js versions', () => {
     expect(`${lowest}.`.startsWith(`${floor}.`), `engines.node (>=${floor}) and the first range of devEngines (^${lowest})`).toBe(true);
   });
 
+  // The statement of supported environments (NFR-07) names the same majors.
+  it.each([
+    'docs-site/src/content/docs/supported-environments.md',
+    'extension/README.md'
+  ])('%s names exactly the majors of devEngines as tested', (file) => {
+    const majors = statedMajors(read(file));
+    expect(majors, 'a sentence of the form "tested with Node.js 22 and 24"').not.toBeNull();
+    expect([ ...majors ].sort()).toEqual([ ...supported ].sort());
+  });
+
   it('the readers accept the documented forms and reject others', () => {
     expect(devEnginesMajors('^22.0.0 || ^24.0.0')).toEqual([ 22, 24 ]);
     expect(devEnginesMajors('^24')).toEqual([ 24 ]);
@@ -65,5 +81,11 @@ describe('Node.js versions', () => {
     expect(matrixMajors('        node-version: [22.x]\n')).toBeNull();
     expect(matrixMajors('        node-version: [22]\n        node-version: [24]\n')).toBeNull();
     expect(matrixMajors('          node-version: 22\n')).toBeNull();
+
+    expect(statedMajors('It is tested with Node.js 22 and 24 in CI.')).toEqual([ 22, 24 ]);
+    expect(statedMajors('tested with Node.js 22, 24 and 26')).toEqual([ 22, 24, 26 ]);
+    expect(statedMajors('tested with Node.js 24')).toEqual([ 24 ]);
+    expect(statedMajors('needs Node.js 22')).toBeNull();
+    expect(statedMajors('tested with Node.js 22. Also tested with Node.js 24.')).toBeNull();
   });
 });
