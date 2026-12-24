@@ -82,8 +82,11 @@ its field or press Enter.
   are any; a binding whose annotation no longer exists is marked.
 
 A mapping does not depend on the catalog. Its FHIR version, package or resource type may be
-in no loaded package: it is listed and can be edited all the same, and the editor says that
-the package is not loaded.
+in no loaded package: it is listed and can be edited all the same. The list marks it with
+**Package not loaded**, or with **FHIR version not loaded** when the mapping names no package
+and no loaded package is written for its FHIR version; the editor shows *(not loaded)* next
+to the package or the version. Nothing is marked while packages are still loading. Load the
+package under [FHIR packages](#loading-a-fhir-package) and the mark goes away.
 
 ## FHIR versions
 

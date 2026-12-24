@@ -110,6 +110,34 @@ export function getEntryLabel(entry) {
 }
 
 /**
+ * What of a mapping the loaded packages do not cover. Such a mapping stays
+ * valid and editable: the diagram is the record, the catalog only helps to
+ * pick. The panel says so instead of dropping or changing it.
+ *
+ * Nothing is unresolved while packages are loading: the package may still
+ * arrive. A mapping that names a package is judged by the name alone, as a
+ * newer version of the package describes the same types.
+ *
+ * @param {{ packageName?: string, fhirVersion?: string }} mapping - Mapping of a BPMN element.
+ * @param {ReadonlyArray<{ name: string, fhirVersion?: string }>} packages - The loaded packages
+ *   (`listPackages()`).
+ * @param {{ status?: string }} [loadState] - Load state of the catalog.
+ * @returns {'package' | 'fhirVersion' | undefined} `package` when the package of the mapping is
+ *   not loaded; `fhirVersion` when the mapping names no package and no loaded package is written
+ *   for its FHIR version; nothing otherwise.
+ */
+export function getUnresolvedPart(mapping, packages, loadState) {
+  if (loadState?.status === 'loading') return undefined;
+  if (mapping.packageName) {
+    const name = mapping.packageName.toLowerCase();
+    return packages.some(pkg => pkg.name.toLowerCase() === name) ? undefined : 'package';
+  }
+  // A catalog may list packages without their FHIR version; then nobody can tell.
+  if (!mapping.fhirVersion || packages.some(pkg => !pkg.fhirVersion)) return undefined;
+  return packages.some(pkg => isSameFhirRelease(pkg.fhirVersion, mapping.fhirVersion)) ? undefined : 'fhirVersion';
+}
+
+/**
  * Build a catalog query. Empty criteria are left out, so that an empty filter
  * means "no restriction".
  *

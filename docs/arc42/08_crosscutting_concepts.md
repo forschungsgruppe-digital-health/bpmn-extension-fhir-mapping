@@ -111,7 +111,8 @@ A profile inherits category and pattern from the resource type it constrains, as
 its own FHIR release defines it. The values a user can filter by are counted from
 the loaded packages (`facets()`); the code has no list of them. A mapping whose
 package is not loaded stays valid: the diagram is the record, the catalog only
-helps to pick.
+helps to pick. The panel marks such a mapping in the list and in its editor
+(FHIR-14).
 
 ## FHIR versions
 

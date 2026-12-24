@@ -7,12 +7,12 @@ import {
   getFhirVersionName,
   getMappedVersionNames
 } from '../../diagram/generated-comment.js';
-import { getActiveFhirVersions } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
 import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
-import { getTargetReleases } from '../catalog-utils.js';
+import { getTargetReleases, getUnresolvedPart } from '../catalog-utils.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
 import {
   FHIR_MAPPING_ENTRY_ID,
@@ -51,7 +51,8 @@ export function hasDanglingAnnotationRef(mapping, annotationIds) {
  * result is mapped; that adds one mapping per version in one step. Existing
  * mappings do not depend on the catalog: they are listed and can be edited
  * while packages are loading, when loading failed, and when their type or
- * FHIR version is in no loaded package.
+ * FHIR version is in no loaded package. A mapping whose package, or whose FHIR
+ * version, is not loaded is marked in the list with a tag that says so.
  *
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
@@ -91,7 +92,8 @@ export function MappingListEntry(props) {
   const focusAfterRender = useFocusRestore(rootRef);
 
   // Loaded packages, switched versions and a replaced catalog change what can be searched.
-  useCatalogState(catalog, eventBus);
+  const { loadState } = useCatalogState(catalog, eventBus);
+  const packages = listPackages(catalog);
   const activeVersions = getActiveFhirVersions(catalog);
   const stillActive = chosenVersions.filter(fhirVersion => activeVersions.includes(fhirVersion));
   // Until the user chooses, new mappings are made for the default version.
@@ -218,6 +220,8 @@ export function MappingListEntry(props) {
     // Mappings of one type for several versions need the version to be told apart.
     const fullName = hasSeveralVersions && version ? `${name} (${version})` : name;
     const dangling = hasDanglingAnnotationRef(mapping, annotationIds);
+    // Without a catalog nobody knows what is loaded.
+    const unresolved = catalog ? getUnresolvedPart(mapping, packages, loadState) : undefined;
     const extensionCount = mapping.extensions.length;
     const elementCount = mapping.elements.length;
     const detailsId = `${id}-${index}-details`;
@@ -253,6 +257,17 @@ export function MappingListEntry(props) {
           'aria-label': translate('Warning: an element mapping refers to a missing terminology annotation'),
           title: translate('An element mapping refers to a missing terminology annotation')
         }, '⚠'),
+        // In words: a colour alone would not say it, and not to everybody.
+        unresolved && h('span', {
+          class: 'fm-tag fm-mapping__unresolved',
+          title: unresolved === 'package'
+            ? translate('The package {package} is not loaded. The mapping stays as it is and can be edited.', {
+              package: `${mapping.packageName}${mapping.packageVersion ? `@${mapping.packageVersion}` : ''}`
+            })
+            : translate('No package for FHIR {version} is loaded. The mapping stays as it is and can be edited.', {
+              version: mapping.fhirVersion
+            })
+        }, translate(unresolved === 'package' ? 'Package not loaded' : 'FHIR version not loaded')),
         !isExpanded && (extensionCount > 0 || elementCount > 0) && h('span', { class: 'fm-mapping__counts' },
           [
             extensionCount > 0 && translate('{count} extension(s)', { count: extensionCount }),

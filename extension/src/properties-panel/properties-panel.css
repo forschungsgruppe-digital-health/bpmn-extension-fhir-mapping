@@ -123,6 +123,12 @@
   font-weight: 600;
 }
 
+/* A mapping the loaded packages do not cover; the tag says so in words. */
+.fhir-mapping .fm-mapping__unresolved {
+  border-color: var(--fm-warning);
+  color: var(--fm-warning);
+}
+
 .fhir-mapping button.fm-chip {
   min-width: 24px;
   min-height: 24px;

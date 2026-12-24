@@ -1185,6 +1185,61 @@ describe('FHIR mapping properties panel', () => {
       expect(context.errors).toEqual([]);
     });
 
+    // FHIR-14: the diagram is the record; the list says what the catalog cannot resolve.
+    it('marks a mapping whose package or FHIR version is not loaded in the list, in words', async () => {
+      const context = createContext({ catalog: createFixtureCatalog() });
+      addMapping(context.element, [
+        { resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1' },
+        { resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'Example.Not.Loaded', packageVersion: '1.0.0', label: 'Unloaded package' },
+        { resourceType: 'SyntheticFutureThing', fhirVersion: '9.9.9', label: 'Unloaded version' },
+        { resourceType: 'Observation', fhirVersion: '4.0.1', label: 'No package named' },
+        { resourceType: 'Patient' }
+      ], context.ctx);
+      const view = render(h(MappingListEntry, { element: context.element }));
+      const marks = () => [ ...view.container.querySelectorAll('.fm-mapping') ]
+        .map(row => row.querySelector('.fm-mapping__unresolved')?.textContent ?? null);
+
+      expect(marks()).toEqual([ null, 'Package not loaded', 'FHIR version not loaded', null, null ]);
+      const [ byPackage, byVersion ] = view.container.querySelectorAll('.fm-mapping__unresolved');
+      expect(byPackage.title).toBe('The package Example.Not.Loaded@1.0.0 is not loaded. The mapping stays as it is and can be edited.');
+      expect(byVersion.title).toBe('No package for FHIR 9.9.9 is loaded. The mapping stays as it is and can be edited.');
+      // Text, not colour alone, and nothing that hides it from a screen reader.
+      expect(byPackage.getAttribute('aria-hidden')).toBeNull();
+      expect(byPackage.getAttribute('role')).toBeNull();
+
+      // Still editable, and the editor names the same part.
+      fireEvent.click(screen.getByRole('button', { name: 'Edit mapping SyntheticFutureThing (9.9.9)' }));
+      expect(screen.getByText('(not loaded)').parentElement.textContent).toBe('9.9.9 (not loaded)');
+      fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
+      expect(mappingsOf(context)[2].role).toBe('output');
+      expect(marks()).toEqual([ null, 'Package not loaded', 'FHIR version not loaded', null, null ]);
+    });
+
+    it('marks nothing while packages load, and the package once loading is over', async () => {
+      const catalog = createStubCatalog({ packages: [] });
+      const listeners = new Set();
+      let state = { status: 'loading', versions: [], packages: [] };
+      Object.assign(catalog, {
+        getLoadState: () => state,
+        subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); }
+      });
+      const { view } = await renderWithMapping({ packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1' }, { catalog });
+      expect(view.container.querySelector('.fm-mapping__unresolved')).toBeNull();
+
+      state = { status: 'failed', versions: [], packages: [] };
+      await act(async () => { listeners.forEach(listener => listener()); });
+      expect(view.container.querySelector('.fm-mapping__unresolved').textContent).toBe('Package not loaded');
+    });
+
+    it('marks nothing without a catalog: nobody knows what is loaded', () => {
+      const context = createContext();
+      addMapping(context.element, { resourceType: 'Observation', packageName: 'example.not.loaded' }, context.ctx);
+      delete serviceState.current.fhirMappingServices;
+      const view = render(h(MappingListEntry, { element: context.element }));
+      expect(view.container.querySelectorAll('.fm-mapping')).toHaveLength(1);
+      expect(view.container.querySelector('.fm-mapping__unresolved')).toBeNull();
+    });
+
     it('hides the extension search when the configuration loads no extensions', async () => {
       await renderWithMapping({}, { config: createMappingConfig() });
       openEditor();

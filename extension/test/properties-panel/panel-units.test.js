@@ -7,6 +7,7 @@ import {
   buildCatalogQuery,
   getResultSummary,
   getTargetReleases,
+  getUnresolvedPart,
   groupCatalogEntries,
   keepOfferedValues
 } from '../../src/properties-panel/catalog-utils.js';
@@ -163,6 +164,33 @@ describe('catalog query and grouping', () => {
     expect(getResultSummary(5, 12)).toEqual({
       template: 'Showing {count} of {total} results', replacements: { count: 5, total: 12 }
     });
+  });
+});
+
+describe('what the loaded packages do not cover (FHIR-14)', () => {
+  const R4 = { name: 'hl7.fhir.r4.core', version: '4.0.1', fhirVersion: '4.0.1' };
+  const IG = { name: 'example.synthetic.ig', version: '1.2.3', fhirVersion: '4.0.1' };
+
+  it('judges a named package by its name, whatever its version and spelling', () => {
+    expect(getUnresolvedPart({ packageName: 'Example.Synthetic.IG', fhirVersion: '4.0.1' }, [ R4, IG ])).toBeUndefined();
+    expect(getUnresolvedPart({ packageName: 'example.other.ig', fhirVersion: '4.0.1' }, [ R4, IG ])).toBe('package');
+    expect(getUnresolvedPart({ packageName: 'example.other.ig' }, [])).toBe('package');
+  });
+
+  it('judges a mapping without a package by its FHIR release', () => {
+    expect(getUnresolvedPart({ fhirVersion: '4.0' }, [ R4 ])).toBeUndefined();
+    expect(getUnresolvedPart({ fhirVersion: 'R4' }, [ R4 ])).toBeUndefined();
+    expect(getUnresolvedPart({ fhirVersion: '5.0.0' }, [ R4 ])).toBe('fhirVersion');
+    expect(getUnresolvedPart({ fhirVersion: '9.9.9' }, [ R4 ])).toBe('fhirVersion');
+    expect(getUnresolvedPart({ fhirVersion: '4.0.1' }, [])).toBe('fhirVersion');
+    expect(getUnresolvedPart({}, [ R4 ])).toBeUndefined();
+  });
+
+  it('says nothing while packages load or when a catalog does not state the FHIR version of a package', () => {
+    expect(getUnresolvedPart({ packageName: 'example.other.ig' }, [ R4 ], { status: 'loading' })).toBeUndefined();
+    expect(getUnresolvedPart({ fhirVersion: '5.0.0' }, [ R4 ], { status: 'loading' })).toBeUndefined();
+    expect(getUnresolvedPart({ packageName: 'example.other.ig' }, [ R4 ], { status: 'failed' })).toBe('package');
+    expect(getUnresolvedPart({ fhirVersion: '5.0.0' }, [ R4, { name: 'example.silent', version: '1.0.0' } ])).toBeUndefined();
   });
 });
 
