@@ -59,6 +59,7 @@ npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the e
 npm run check:fhir-hl7      # validate the same files with the HL7 FHIR validator (needs Java; downloads the pinned validator, 200 MB, and its FHIR packages once; not part of validate, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
+npm run fhir:smoke:browser  # extension/test/network/: load packages from the real registries in a browser, which applies CORS (not part of validate; FHIR_REGISTRY=<url> tests a registry of your own)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
