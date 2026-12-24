@@ -6,7 +6,7 @@ its details.
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
-| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate and the demo build. `BPMN conformance & conventions`: `npm run validate`, the FHIR XML check, `npm audit`, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
+| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate, the demo build, the tests of the release tools, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. `BPMN conformance & conventions`, on Node 22: `npm run validate`, the FHIR XML check and `npm audit`. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
 | `pr-title.yml` | every pull request | Checks the [form of the title](../CONTRIBUTING.md#pull-requests). |
 | `release-please.yml` | every push to `main` | Runs the same checks, then updates the release pull request or, after its merge, makes the [release](releasing.md). |
 | `pages.yml` | every push to `main`, or by hand | Publishes the [documentation site](../CONTRIBUTING.md#documentation-site-and-github-pages), the API reference and the demo. |

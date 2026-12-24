@@ -143,7 +143,7 @@ describe('validate.yml', () => {
     expect(on).toMatch(/^ {2}push:\n {4}branches: \[dev, main\]$/m);
   });
 
-  it('runs `npm run validate`, the publish check and the audit in one job', () => {
+  it('runs `npm run validate` and the audit in one job', () => {
     const { scripts } = readJson('package.json');
     // A fixed list: a part dropped from the script fails here.
     expect(scripts.validate.split('&&').map(part => part.trim())).toEqual([
@@ -152,19 +152,24 @@ describe('validate.yml', () => {
     ]);
     expect(scripts.verify).toBe('npm run validate');
     const runs = [...gate.conformance.text.matchAll(/^ {8}run: (npm .+)$/gm)].map(match => match[1]);
-    expect(runs).toEqual([
-      'npm ci --legacy-peer-deps', 'npm run validate', 'npm run publish:check', 'npm audit --audit-level=high'
-    ]);
-    // The publish check runs only once a variable turns a registry on, and gets both.
-    const check = gate.conformance.text.slice(gate.conformance.text.indexOf('- name: Publish check'));
-    expect(check).toMatch(/^ {8}if: .*\(vars\.NPM_PUBLISH != '' \|\| vars\.GITHUB_PACKAGES_PUBLISH != ''\) \}\}$/m);
-    expect(check).toMatch(/^ {10}NPM_PUBLISH: \$\{\{ vars\.NPM_PUBLISH \}\}\n {10}GITHUB_PACKAGES_PUBLISH: \$\{\{ vars\.GITHUB_PACKAGES_PUBLISH \}\}$/m);
+    expect(runs).toEqual(['npm ci --legacy-peer-deps', 'npm run validate', 'npm audit --audit-level=high']);
   });
 
-  it('keeps the coverage gate and the demo build on every Node.js version', () => {
-    const runs = [...gate['build-and-test'].text.matchAll(/^ {8}run: (npm .+)$/gm)].map(match => match[1]);
-    expect(runs).toEqual(['npm ci --legacy-peer-deps', 'npm run lint:bpmn', 'npm run test:coverage', 'npm run build']);
-    expect(gate['build-and-test'].text).toMatch(/^ {10}if npm run lint:invalid; then$/m);
+  it('keeps the coverage gate, the demo build, the tool tests and the publish check on every Node.js version', () => {
+    // The release packs on the Node.js of .nvmrc and the job above runs on one
+    // version only, so the release tools and the publish check run here.
+    const job = gate['build-and-test'].text;
+    const runs = [...job.matchAll(/^ {8}run: (npm .+)$/gm)].map(match => match[1]);
+    expect(runs).toEqual([
+      'npm ci --legacy-peer-deps', 'npm run lint:bpmn', 'npm run test:coverage', 'npm run build',
+      'npm run test:tools', 'npm run publish:check'
+    ]);
+    expect(job).toMatch(/^ {10}if npm run lint:invalid; then$/m);
+    expect(job).toMatch(/^ {10}node-version: \$\{\{ matrix\.node-version \}\}$/m);
+    // The publish check runs only once a variable turns a registry on, and gets both.
+    const check = job.slice(job.indexOf('- name: Publish check'));
+    expect(check).toMatch(/^ {8}if: .*\(vars\.NPM_PUBLISH != '' \|\| vars\.GITHUB_PACKAGES_PUBLISH != ''\) \}\}$/m);
+    expect(check).toMatch(/^ {10}NPM_PUBLISH: \$\{\{ vars\.NPM_PUBLISH \}\}\n {10}GITHUB_PACKAGES_PUBLISH: \$\{\{ vars\.GITHUB_PACKAGES_PUBLISH \}\}$/m);
   });
 });
 
@@ -193,6 +198,9 @@ describe('the release configuration', () => {
 
   it('pins no version and merges no release pull requests', () => {
     // A version is forced with a Release-As footer (docs/releasing.md#release-candidates).
+    // Without `separate-pull-requests`, Release Please separates them by itself
+    // while the configuration has one package, so the title of the release
+    // pull request follows `pull-request-title-pattern` and names the version.
     const text = JSON.stringify(config);
     for (const key of ['release-as', 'prerelease-type', 'versioning', 'plugins', 'separate-pull-requests', 'draft']) {
       expect(text, key).not.toContain(`"${key}"`);

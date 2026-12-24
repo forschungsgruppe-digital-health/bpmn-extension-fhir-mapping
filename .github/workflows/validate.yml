@@ -52,6 +52,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci --legacy-peer-deps
 
       - name: Lint BPMN and FHIR mapping rules
@@ -69,6 +70,24 @@ jobs:
 
       - name: Build demo app
         run: npm run build
+
+      # The release packs on the Node.js of .nvmrc, the job below runs on
+      # Node.js 22 only: so the release tools are tested on both here.
+      - name: Test the release tools and workflows (npm run test:tools)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:tools
+
+      # Only when a variable turns publishing on
+      # (docs/publishing.md#2-run-the-publish-check). In a release run this
+      # comes before the tag. It runs even if a step above failed, so that one
+      # run reports everything.
+      - name: Publish check (npm run publish:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (vars.NPM_PUBLISH != '' || vars.GITHUB_PACKAGES_PUBLISH != '') }}
+        env:
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+          GITHUB_PACKAGES_PUBLISH: ${{ vars.GITHUB_PACKAGES_PUBLISH }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: npm run publish:check
 
   conformance:
     name: BPMN conformance & conventions
@@ -115,18 +134,6 @@ jobs:
       # test, uses the Google Chrome of the runner image.
       - name: Full gate (npm run validate)
         run: npm run validate
-
-      # Only when a variable turns publishing on
-      # (docs/publishing.md#2-run-the-publish-check). In a release run this
-      # comes before the tag. Like the audit below, it runs even if the gate
-      # failed, so that one run reports everything.
-      - name: Publish check (npm run publish:check)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && (vars.NPM_PUBLISH != '' || vars.GITHUB_PACKAGES_PUBLISH != '') }}
-        env:
-          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
-          GITHUB_PACKAGES_PUBLISH: ${{ vars.GITHUB_PACKAGES_PUBLISH }}
-          REPO_PRIVATE: ${{ github.event.repository.private }}
-        run: npm run publish:check
 
       # Blocking gate: the exported golden files, the ConceptMaps in the example
       # diagrams and the published FHIR resources are valid against the FHIR
