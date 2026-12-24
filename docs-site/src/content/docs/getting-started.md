@@ -195,6 +195,7 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | `…/vite` | Vite plugin that exposes the scanned FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
 | `…/vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript; add `/// <reference types="…/vite/client" />` | — |
 | `…/export` | FHIR export — see [FHIR export](/export/) | yes |
+| `…/i18n` | German texts of the user interface and `createTranslateModule` — see [Translations](/translations/) | yes |
 | `…/moddle` | Raw JSON moddle descriptor | yes |
 | `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
 | `…/types` | TypeScript declarations | — |

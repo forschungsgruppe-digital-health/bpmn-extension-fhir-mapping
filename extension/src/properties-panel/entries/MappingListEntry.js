@@ -2,6 +2,7 @@ import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
+import { isMappingRole } from '../../core/roles.js';
 import {
   getCanonicalShortName,
   getFhirVersionName,
@@ -250,7 +251,7 @@ export function MappingListEntry(props) {
       h('div', { class: 'fm-mapping__meta' },
         version && h('span', { class: 'fm-tag' }, version),
         mapping.profile && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
-        mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
+        mapping.role && h('span', { class: 'fm-tag' }, isMappingRole(mapping.role) ? translate(mapping.role) : mapping.role),
         dangling && h('span', {
           class: 'fm-warning',
           role: 'img',

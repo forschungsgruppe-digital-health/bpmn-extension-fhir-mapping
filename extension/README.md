@@ -142,6 +142,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
 | `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
 | `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
+| `./i18n` | Translations of the user interface: the German texts `de`, and `createTranslateModule(...dictionaries)` for the bpmn-js `translate` service. Loads in plain Node.js |
 | `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |
 | `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |
 | `./properties-panel.css` | Stylesheet for the properties panel |

@@ -89,6 +89,14 @@ or point `registry` to a server of its own. See
 [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/)
 in the documentation.
 
+## German
+
+Open the demo with `?lang=de` in the address, and the group **FHIR mapping**, the badge title
+and the messages of the extension are German. The demo's own texts and those of bpmn-js stay
+English. See
+[Translations](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/translations/)
+in the documentation.
+
 ## Findings: trial of bpm-plus-diagnostics
 
 The demo tries out
