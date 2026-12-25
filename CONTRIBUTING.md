@@ -331,8 +331,7 @@ These are unchanged copies from the template, so fix problems there first:
 `release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`, and
 in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
 `check-versions.mjs` and `check-package-conventions.mjs` with the files of
-`tools/lib/` they use. `npm run test:tools` runs the template's tests of them
-(one case of `tools/test/node-versions.test.mjs` is changed, and says why);
+`tools/lib/` they use. `npm run test:tools` runs the template's tests of them;
 `npm test` covers what is specific to this repository
 (`extension/test/tools/`).
 

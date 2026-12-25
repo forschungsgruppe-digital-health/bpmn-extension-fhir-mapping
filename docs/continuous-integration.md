@@ -67,7 +67,8 @@ It shares the release process of the template, not every file.
 - **The tag:** `fhir-mapping-v1.2.3`.
 - **`"prerelease": true`,** see [Release candidates](releasing.md#release-candidates).
 - `pages.yml`, `docs-preview.yml`, `registry-smoke.yml` and `dependabot.yml`.
-- **`.npmrc`,** see [Node.js versions](#nodejs-versions).
+- **`.npmrc`:** it also sets `legacy-peer-deps`
+  ([Setup](../CONTRIBUTING.md#setup)).
 
 **As in the template:**
 
@@ -104,8 +105,9 @@ like any other. Two kinds need more:
 If `pr-title` rejects a title, write `chore(deps): …`.
 
 `ignore` in `.github/dependabot.yml` lists the updates that do not fit here, each
-with its reason: a major of `@types/node` above the oldest supported Node.js, and
-a jsdom that needs a newer Node.js 22 or 24 than the other tools.
+with its reason: a major of `@types/node` above the oldest supported Node.js, a
+jsdom that needs a newer Node.js 22 or 24 than the other tools, and a TypeScript
+that TypeDoc does not support.
 
 ### npm audit
 
@@ -120,6 +122,23 @@ what it is, then take the first of these that works:
    the old version.
 
 Do not lower the level. If there is no fixed version, open an issue first.
+
+CI does not audit `docs-site/`, which has a lockfile of its own; Dependabot
+reports its advisories. `cd docs-site && npm audit` lists them.
+
+Known today:
+
+- **`overrides` in `docs-site/package.json`:** svgo 4.1.0, which comes with Astro,
+  asks for css-select 6 and css-what 7, and both have advisories without a fix in
+  these majors. The entry installs css-select 7 and css-what 8 instead
+  ([svgo#2349](https://github.com/svg/svgo/issues/2349)). Remove it when a new
+  svgo asks for them itself.
+- **minimatch 10**, in both lockfiles through TypeDoc: two moderate advisories,
+  fixed only in minimatch 11. An override is no way out, because TypeDoc 0.28.20
+  stops with minimatch 11 (`mini.matchOne is not a function`,
+  [typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)). TypeDoc
+  runs only when the documentation is built, on patterns from this repository.
+  Update TypeDoc when a release supports minimatch 11.
 
 ### FHIR XML schema
 
@@ -180,8 +199,9 @@ The root `package.json` has two limits:
 - **`engines.node`** is the oldest version, `>=22`. The published package names
   no Node.js version.
 
-`.npmrc` does not set `engine-strict`, unlike the template: a dependency of the
-demo declares Node.js 24, and `npm ci` would stop on Node.js 22.
+`.npmrc` sets `engine-strict`, as the template does, so npm also stops when an
+installed dependency does not support the Node.js in use. Vite needs Node.js
+22.12, so install on 22.12 or later.
 
 `.nvmrc` holds the version this repository runs on (24): the release, the Pages
 workflows, `template-status.yml` and the dev container use it. A run of
