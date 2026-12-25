@@ -130,6 +130,7 @@ export default defineConfig({
           { label: 'Is this package for me?', link: '/' },
           { label: 'Getting started', link: '/getting-started/' },
           { label: 'With medical terminology', link: '/compatibility/' },
+          { label: 'With Camunda Modeler', link: '/camunda-modeler/' },
           { label: 'Supported environments', link: '/supported-environments/' }
         ] },
         { label: 'Configuration & use', items: [

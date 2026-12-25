@@ -22,5 +22,6 @@ the data of an execution platform: `camunda-7.bpmn` with `camunda:`,
 - `extension/test/modeler/camunda-coexistence.integration.test.js` opens them
   in bpmn-js with the moddle descriptors of Camunda, the devDependencies
   `camunda-bpmn-moddle` and `zeebe-bpmn-moddle`.
-- They are the diagrams for a trial by hand in Camunda Modeler. The automated
+- They are the diagrams for a trial by hand in Camunda Modeler, with the
+  checklist in `docs-site/src/content/docs/camunda-modeler.md`. The automated
   test does not replace it: Camunda Modeler adds behaviors of its own.
