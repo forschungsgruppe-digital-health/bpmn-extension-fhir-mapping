@@ -16,8 +16,14 @@
 
 import { collectTypeFacts, getDefinitionVersion, toCatalogRecord } from './catalog-entries.js';
 import { CATALOG_KINDS, countFacets, searchRecords } from './catalog-search.js';
-import { assertFhirPackageIndex } from './package.js';
-import { getFhirReleaseKey, getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
+import { assertFhirPackageIndex, getPackageFhirVersion } from './package.js';
+import {
+  getFhirReleaseKey,
+  getFhirVersionOfCorePackage,
+  isFhirCorePackageName,
+  isPossibleCoreVersion,
+  normalizeFhirVersion
+} from './versions.js';
 
 /** @typedef {import('../core/types.js').FhirCatalogEntry} FhirCatalogEntry */
 /** @typedef {import('../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
@@ -33,7 +39,8 @@ import { getFhirReleaseKey, getFhirVersionOfCorePackage, normalizeFhirVersion } 
  * @typedef {object} FhirCatalogPackage - Entry of `listPackages()`.
  * @property {string} name - Package name.
  * @property {string} version - Package version.
- * @property {string} fhirVersion - FHIR version of the package.
+ * @property {string} fhirVersion - FHIR version of the package; empty when it depends on a core
+ *   package whose FHIR version is not known.
  * @property {number} [entries] - Number of catalog entries the package contributes.
  * @property {string} [license] - The licence the package declares; empty when it declares none,
  *   absent when the index does not record it.
@@ -84,7 +91,8 @@ import { getFhirReleaseKey, getFhirVersionOfCorePackage, normalizeFhirVersion } 
  * not depend on when a package was added.
  *
  * @param {object} options - Options.
- * @param {string} options.fhirVersion - FHIR version assumed for packages that state none.
+ * @param {string} options.fhirVersion - FHIR version assumed for packages that state none and name
+ *   no core package that contradicts it.
  * @param {ReadonlyArray<FhirCatalogKind>} options.kinds - Kinds a package contributes unless `add()` says otherwise.
  * @param {ReadonlyArray<string>} [options.order] - Names of packages in the order of their precedence.
  * @returns {CatalogStore} The store.
@@ -116,13 +124,24 @@ export function createCatalogStore({ fhirVersion: assumed, kinds: defaultKinds, 
       || (keyOf(a.index.name) < keyOf(b.index.name) ? -1 : 1));
   }
 
+  /**
+   * The FHIR version of a package whose index states none. An index of an
+   * earlier version of this extension may name a core package all the same.
+   */
+  function findVersion(index) {
+    const read = getPackageFhirVersion(index);
+    if (read) return read;
+    const cores = [index.name, ...Object.keys(index.dependencies ?? {})].filter(isFhirCorePackageName);
+    return !cores.length || cores.some(name => isPossibleCoreVersion(name, assumed)) ? assumed : '';
+  }
+
   /** The records of every release. A release takes nothing from another one. */
   function getRecords() {
     if (records) return records;
     const found = new Map();
-    for (const { index, kinds } of sorted()) {
+    for (const { info, index, kinds } of sorted()) {
       for (const definition of index.definitions) {
-        const fhirVersion = getDefinitionVersion(definition, index, assumed);
+        const fhirVersion = getDefinitionVersion(definition, index, info.fhirVersion);
         const release = getFhirReleaseKey(fhirVersion);
         if (!found.has(release)) found.set(release, []);
         found.get(release).push({ definition, index, fhirVersion, offered: kinds.includes(definition.kind) });
@@ -170,7 +189,7 @@ export function createCatalogStore({ fhirVersion: assumed, kinds: defaultKinds, 
       const info = {
         name: index.name,
         version: index.version,
-        fhirVersion: normalizeFhirVersion(index.fhirVersion) ?? (index.fhirVersion || assumed),
+        fhirVersion: normalizeFhirVersion(index.fhirVersion) ?? (index.fhirVersion || findVersion(index)),
         entries: index.definitions.filter(definition => offered.includes(definition.kind)).length,
         ...(typeof index.license === 'string' ? { license: index.license } : {}),
         source
@@ -197,9 +216,9 @@ export function createCatalogStore({ fhirVersion: assumed, kinds: defaultKinds, 
 
     findDefining(type, version) {
       const release = getFhirReleaseKey(version);
-      return sorted().map(held => held.index).find(index => index.definitions.some(definition =>
+      return sorted().find(({ info, index }) => index.definitions.some(definition =>
         definition.kind === 'resource' && definition.type === type
-          && getFhirReleaseKey(getDefinitionVersion(definition, index, assumed)) === release));
+          && getFhirReleaseKey(getDefinitionVersion(definition, index, info.fhirVersion)) === release))?.index;
     },
 
     list() {

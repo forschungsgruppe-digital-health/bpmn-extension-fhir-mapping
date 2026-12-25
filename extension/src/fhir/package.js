@@ -10,7 +10,7 @@ import { FhirPackageError } from './FhirPackageError.js';
 import { readTarArchive } from './tar.js';
 import { sortDefinitions, summarizeStructureDefinition } from './definitions.js';
 import { SCANNED_RESOURCE_TYPES, StructureCollector } from './structures.js';
-import { getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
+import { isSupportedFhirVersion, normalizeFhirVersion, readCorePackageVersion } from './versions.js';
 
 /** @typedef {import('./definitions.js').FhirDefinition} FhirDefinition */
 /** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
@@ -119,8 +119,13 @@ export function isScannedFile(head) {
 
 /**
  * Derive the FHIR version of a package from its `package.json`: `fhirVersions`
- * (or the older `fhir-version-list`), else the version of a core package
- * dependency, else the package's own name when it is a core package.
+ * (or the older `fhir-version-list`), else that of the package itself when it
+ * is a core package, else that of a core package it depends on.
+ *
+ * The version of a core package is the FHIR version it defines, also for a
+ * release other than R4, R4B and R5: `hl7.fhir.r3.core` 3.0.2 gives `3.0.2`.
+ * When its version does not say it (`latest`, `3.0.x`), the FHIR version is not
+ * known.
  *
  * @param {object} manifest - Parsed `package.json` of a FHIR package.
  * @returns {string} The FHIR version, or an empty string when undeterminable.
@@ -130,14 +135,13 @@ export function getPackageFhirVersion(manifest) {
   const listed = manifest?.fhirVersions ?? manifest?.['fhir-version-list'];
   const first = Array.isArray(listed) ? listed.find(value => normalizeFhirVersion(value)) : undefined;
   if (first) return /** @type {string} */ (normalizeFhirVersion(first));
-  const own = getFhirVersionOfCorePackage(manifest?.name);
+  const own = readCorePackageVersion(manifest?.name, manifest?.version);
   if (own) return own;
   const dependencies = manifest?.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {};
-  for (const name of Object.keys(dependencies)) {
-    const version = getFhirVersionOfCorePackage(name);
-    if (version) return version;
-  }
-  return '';
+  const versions = /** @type {string[]} */ (Object.entries(dependencies)
+    .map(([name, version]) => readCorePackageVersion(name, version)).filter(Boolean));
+  // Of several core packages, one of a supported release speaks for the package.
+  return versions.find(isSupportedFhirVersion) ?? versions[0] ?? '';
 }
 
 /**
@@ -196,7 +200,7 @@ function buildIndex(manifest, definitions, { structures, valueSets }, options) {
   if (!name || !version) {
     throw new FhirPackageError('The FHIR package does not state its name and version.', { kind: 'format' });
   }
-  let fhirVersion = getPackageFhirVersion({ ...manifest, name });
+  let fhirVersion = getPackageFhirVersion({ ...manifest, name, version });
   if (!fhirVersion) {
     // Last resort: the version most definitions were written for.
     const votes = new Map();

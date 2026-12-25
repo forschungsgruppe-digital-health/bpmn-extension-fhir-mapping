@@ -42,8 +42,8 @@ import {
   getFhirVersionOfCorePackage,
   isFhirCorePackageName,
   isSameFhirRelease,
-  normalizeFhirVersion,
-  normalizeFhirVersions
+  normalizeFhirVersions,
+  readCorePackageVersion
 } from '../fhir/versions.js';
 import { isPackageName, readPackageReference, readRegistryUrl } from '../fhir/package-reference.js';
 import defaults from './mapping-config.json' with { type: 'json' };
@@ -95,16 +95,12 @@ function unique(values) {
  * mapping and every export would state a wrong version.
  */
 function readCoreVersion({ name, version }) {
-  const known = getFhirVersionOfCorePackage(name);
+  const known = readCorePackageVersion(name, version);
   if (known || !isFhirCorePackageName(name)) return known;
-  const stated = normalizeFhirVersion(version);
-  if (!stated || getFhirRelease(stated)) {
-    throw new TypeError(
-      `The FHIR version of the core package ${name}@${version} is not known. `
-        + 'Name it in fhirVersions, for example fhirVersions: ["6.0.0-ballot3"], or give the package the full version of its release.'
-    );
-  }
-  return stated;
+  throw new TypeError(
+    `The FHIR version of the core package ${name}@${version} is not known. `
+      + 'Name it in fhirVersions, for example fhirVersions: ["6.0.0-ballot3"], or give the package the full version of its release.'
+  );
 }
 
 /** The active FHIR versions: as configured, else those of the listed core packages, else the default. */

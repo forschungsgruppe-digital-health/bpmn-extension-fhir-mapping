@@ -264,6 +264,19 @@ describe('createFhirPackageIndex / getPackageFhirVersion', () => {
     [{ 'fhir-version-list': ['4.0.1'] }, '4.0.1'],
     [{ name: 'hl7.fhir.r5.core' }, '5.0.0'],
     [{ dependencies: { 'hl7.terminology.r4': '7.0.0', 'hl7.fhir.r4b.core': '4.3.0' } }, '4.3.0'],
+    // the version of a core package outside the release table is its FHIR version
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.2' } }, '3.0.2'],
+    [{ name: 'hl7.fhir.r6.core', version: '6.0.0-ballot3' }, '6.0.0-ballot3'],
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.x', 'hl7.fhir.r6.core': '6.0.0-ballot3' } }, '6.0.0-ballot3'],
+    [{ fhirVersions: ['3.0.1'], dependencies: { 'hl7.fhir.r3.core': '3.0.2' } }, '3.0.1'],
+    // a release of the table comes first, as before
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.2', 'hl7.fhir.r4.core': '4.0.1' } }, '4.0.1'],
+    // nothing is made up when the version does not say it, or contradicts the name
+    [{ dependencies: { 'hl7.fhir.r3.core': 'latest' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.x' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': '4.0.1' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': null, 'hl7.fhir.r3.corexml': '3.0.2' } }, ''],
+    [{ name: 'hl7.fhir.r6.core', version: 'current' }, ''],
     [{ name: 'example.unknown' }, ''],
     [undefined, '']
   ])('derives the FHIR version of %j', (manifest, expected) => {

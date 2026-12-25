@@ -438,7 +438,7 @@ export function createFhirCatalog(options = {}) {
   /** The package held by the catalog that describes a FHIR release. */
   function findHeld(fhirVersion, corePackage) {
     return store.findIndex(index => (corePackage ? index.name === corePackage : isFhirCoreIndex(index))
-      && isSameFhirRelease(index.fhirVersion || config.fhirVersion, fhirVersion));
+      && isSameFhirRelease(store.find(index.name)?.fhirVersion, fhirVersion));
   }
 
   function assertVersion(fhirVersion, caller) {

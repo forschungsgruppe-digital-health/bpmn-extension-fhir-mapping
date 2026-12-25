@@ -273,8 +273,8 @@
  *   Resolves with `undefined` when none has the URL.
  * @property {() => Array<{ name: string, version: string, fhirVersion: string }>} listPackages
  *   Lists the packages the catalog holds at the moment, without waiting for
- *   those that are loading. Each names its FHIR version: the panel compares it
- *   with that of a mapping.
+ *   those that are loading. Each names its FHIR version, empty when it is not
+ *   known: the panel compares it with that of a mapping.
  * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} [facets]
  *   Lists the values the content can be filtered by, with counts.
  * @property {string} [fhirVersion] - The first active FHIR version: the default

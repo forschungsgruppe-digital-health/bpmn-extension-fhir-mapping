@@ -266,6 +266,19 @@ await catalog.setFhirVersions(['R5']);                 // R4 stays loaded, but i
 selectable as well. For the one-call setup see
 [Switch the FHIR version at runtime](/configuration/#switch-the-fhir-version-at-runtime).
 
+The FHIR version of a package is read from its `package.json`:
+
+1. `fhirVersions`, or `fhir-version-list` in an older package.
+2. The core package it depends on. The version of a core package is the FHIR version it
+   defines, also for a release without a label: a package that depends on
+   `hl7.fhir.r3.core` 3.0.2 is written for `3.0.2`.
+3. The version that most of its definitions state.
+
+A package that gives no hint at all counts for the first FHIR version of the configuration.
+One that names a core package but not which version (`latest`, `3.0.x`) does not, unless the
+configured version can be the one of that core package: it is listed with an empty
+`fhirVersion`, and definitions that state no version themselves are not offered.
+
 ## Classification
 
 A long list can be grouped and filtered by what each `StructureDefinition` states. The
