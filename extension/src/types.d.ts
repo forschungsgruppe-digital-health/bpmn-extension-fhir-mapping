@@ -199,15 +199,25 @@ export interface FhirCatalogLookupOptions {
  * `search`, `get` and `listPackages` are required. A catalog that loads
  * packages has the other members, too. One without `getLoadState` counts as
  * ready; one without `getReleaseFacts` cannot serve the export.
+ *
+ * A FHIR version may be given in any spelling (`R4`, `4.0`, `4.0.1`). `search`
+ * and `get` reject only when the catalog cannot answer, not when nothing is found.
  */
 export interface FhirCatalog {
-  /** One result per canonical URL, whatever number of FHIR versions defines it. */
+  /**
+   * One result per canonical URL, whatever number of FHIR versions defines it; the best match of
+   * a `text` first. `total` is the number of results before `limit`.
+   */
   search(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<{ entries: FhirCatalogMatch[]; total: number }>;
-  /** The definition of the first of `fhirVersions` (by default the active versions) that has one. */
+  /**
+   * The definition of the first of `fhirVersions` (by default the active versions) that has one,
+   * else `undefined`. A `|version` suffix of the URL is ignored.
+   */
   get(
     url: string,
     options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }
   ): Promise<FhirCatalogEntry | undefined>;
+  /** The packages the catalog holds at the moment, each with its FHIR version. */
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
   /** The values the content can be filtered by, with counts. */
   facets?(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;
