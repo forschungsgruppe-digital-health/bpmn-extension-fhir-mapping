@@ -64,6 +64,41 @@ export function isFhirDateTime(value) {
 }
 
 /**
+ * Whether a text can be a canonical URL. FHIR allows no white space in one.
+ *
+ * @param {string} text - Text without surrounding spaces.
+ * @returns {boolean} `true` for a text without white space.
+ * @internal
+ */
+export function isCanonical(text) {
+  return !/\s/.test(text);
+}
+
+/**
+ * The canonical URL of a profile or an extension a mapping names. One that is
+ * not valid is reported and left out.
+ *
+ * @param {string | undefined} url - The URL as the mapping has it.
+ * @param {string} subject - What it belongs to, for the warning.
+ * @param {object} context - Where it belongs.
+ * @param {string} context.label - Id of the mapping, for the warning.
+ * @param {string} context.elementId - Id of the BPMN element.
+ * @param {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} context.warn - Warning sink.
+ * @returns {string | undefined} The URL, or `undefined` without a valid one.
+ * @internal
+ */
+export function toCanonical(url, subject, { label, elementId, warn }) {
+  const text = clean(url);
+  if (!text || isCanonical(text)) return text;
+  warn({
+    code: WARNING_CODES.INVALID_CANONICAL,
+    elementId,
+    message: `Mapping ${label}: the ${subject} "${text}" contains white space, which FHIR does not allow in a canonical URL; it is not exported.`
+  });
+  return undefined;
+}
+
+/**
  * Write the FHIR extensions a mapping names as FHIR extensions.
  *
  * The mapping names an extension definition that applies to the mapping
@@ -73,12 +108,13 @@ export function isFhirDateTime(value) {
  * extension's canonical URL as `valueCanonical`.
  *
  * @param {FhirMappingData} mapping - Mapping data.
+ * @param {Parameters<typeof toCanonical>[2]} context - Where it belongs, for the warnings.
  * @returns {object[]} FHIR `Extension` elements.
  * @internal
  */
-export function targetExtensions(mapping) {
+export function targetExtensions(mapping, context) {
   return (mapping.extensions || [])
-    .map(extension => clean(extension.url))
+    .map(extension => toCanonical(extension.url, 'FHIR extension', context))
     .filter(Boolean)
     .map(url => ({ url: EXPORT_EXTENSION_URLS.targetExtension, valueCanonical: url }));
 }
@@ -290,15 +326,16 @@ export function buildDataRequirement({ mapping, type, typeFacts, annotations, el
     }
   }
 
-  const extension = targetExtensions(mapping);
+  const extension = targetExtensions(mapping, { label, elementId, warn });
   if (sourceElementId) {
     extension.unshift({ url: EXPORT_EXTENSION_URLS.elementId, valueString: sourceElementId });
   }
 
+  const profile = toCanonical(mapping.profile, 'profile', { label, elementId, warn });
   return {
     extension,
     type,
-    profile: mapping.profile ? [mapping.profile] : [],
+    profile: profile ? [profile] : [],
     mustSupport: [...new Set(mustSupport)],
     codeFilter,
     dateFilter
@@ -428,14 +465,14 @@ export function buildActivityDefinition({
   return {
     resourceType: 'ActivityDefinition',
     id,
-    extension: targetExtensions(mapping),
+    extension: targetExtensions(mapping, { label, elementId, warn }),
     url,
     identifier: [identifier],
     title,
     status,
     date,
     kind,
-    profile: mapping.profile,
+    profile: toCanonical(mapping.profile, 'profile', { label, elementId, warn }),
     code,
     dynamicValue
   };

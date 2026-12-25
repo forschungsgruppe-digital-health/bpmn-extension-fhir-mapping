@@ -35,8 +35,10 @@ import {
   EXPORT_EXTENSION_URLS,
   buildActivityDefinition,
   buildDataRequirement,
+  isCanonical,
   isFhirDateTime,
-  reportRest
+  reportRest,
+  toCanonical
 } from './mapping-translation.js';
 import { createIdRegistry } from './ids.js';
 import { UNSUPPORTED_GATEWAYS, analyseScope, getGatewayRule } from './scope-analysis.js';
@@ -169,7 +171,7 @@ function readLane(lane, inherited, lanes) {
     const actorId = actionId(run.sourceId(lane));
     const option = types.length
       ? types.map(type => ({ type, role: name ? { text: name } : undefined }))
-      : [{ role: { text: name || lane.id } }];
+      : [{ role: { text: name || clean(lane.id) || actorId } }];
     actors.push({ id: actorId, title: name, option });
     participants = [{ actorId }];
   } else if (types.length) {
@@ -424,7 +426,8 @@ function applyMappings(node, action, { settings, run, process, activityDefinitio
     const isInput = readsResource(node, mapping, `${label} (${type})`, warn);
 
     if (!isInput && pattern === 'definition') {
-      const reference = (mapping.elements || []).find(({ path, value }) => path === `${type}.url` && clean(value));
+      const urls = (mapping.elements || []).filter(({ path, value }) => path === `${type}.url` && clean(value));
+      const reference = urls.find(({ value }) => isCanonical(clean(value)));
       if (!release.definitionTargets.includes(type)) {
         warn({
           code: WARNING_CODES.DEFINITION_NOT_REFERENCEABLE,
@@ -435,7 +438,9 @@ function applyMappings(node, action, { settings, run, process, activityDefinitio
         warn({
           code: WARNING_CODES.DEFINITION_WITHOUT_CANONICAL,
           elementId: node.id,
-          message: `Mapping ${label}: to reference the ${type} from the action, add an element mapping for ${type}.url with the canonical URL as value. The target is exported as an output requirement.`
+          message: urls.length
+            ? `Mapping ${label}: the canonical URL "${clean(urls[0].value)}" of the ${type} contains white space, which FHIR does not allow. The target is exported as an output requirement.`
+            : `Mapping ${label}: to reference the ${type} from the action, add an element mapping for ${type}.url with the canonical URL as value. The target is exported as an output requirement.`
         });
       } else if (action.definitionCanonical) {
         warn({
@@ -811,10 +816,12 @@ function profilesOf(process, { settings, run }) {
     for (const mapping of processMappings) {
       if (settings.targetOf(mapping).type === 'PlanDefinition' && mapping.profile) {
         run.checkVersion(mapping, process);
-        profile.push(mapping.profile);
+        const label = mapping.id || '(no id)';
+        const canonical = toCanonical(mapping.profile, 'profile', { label, elementId: process.id, warn: run.warn });
+        if (canonical) profile.push(canonical);
         reportRest({ ...mapping, profile: undefined }, {
-          subject: `Process mapping ${mapping.id || '(no id)'}`,
-          written: 'the profile is exported (meta.profile)',
+          subject: `Process mapping ${label}`,
+          written: `the profile ${canonical ? 'is' : 'can be'} exported (meta.profile)`,
           elementId: process.id,
           warn: run.warn
         });

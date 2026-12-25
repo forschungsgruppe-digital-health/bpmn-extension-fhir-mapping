@@ -696,6 +696,71 @@ describe('exportFhir – mappings', () => {
     }]);
   });
 
+  describe('a canonical URL with white space', () => {
+    const BASE = 'https://example.invalid/fhir/';
+
+    it('is not the definition of an action', async () => {
+      const { plan, warnings } = await run(task({
+        id: 'm1', resourceType: 'PlanDefinition', role: 'output', label: 'The plan',
+        elements: [{ path: 'PlanDefinition.url', value: `${BASE}Plan Definition/x` }]
+      }));
+      expect(plan.action[0].definitionCanonical).toBeUndefined();
+      expect(plan.action[0].output).toEqual([expect.objectContaining({ type: 'PlanDefinition', mustSupport: ['url'] })]);
+      expect(codes(warnings)).toEqual(['definition-without-canonical', 'element-value-not-exported']);
+      expect(warnings[0]).toMatchObject({
+        elementId: 'T',
+        message: expect.stringContaining(`the canonical URL "${BASE}Plan Definition/x" of the PlanDefinition contains white space`)
+      });
+    });
+
+    it('does not take the place of a valid one', async () => {
+      const { plan, warnings } = await run(task({
+        id: 'm1', resourceType: 'Questionnaire', role: 'output',
+        elements: [{ path: 'Questionnaire.url', value: `${BASE}a b` }, { path: 'Questionnaire.url', value: `${BASE}ab` }]
+      }));
+      expect(plan.action[0].definitionCanonical).toBe(`${BASE}ab`);
+      expect(codes(warnings)).toEqual(['mapping-partly-exported']);
+      expect(warnings[0].message).toContain(`Not exported: Questionnaire.url (value "${BASE}a b").`);
+    });
+
+    it.each([
+      ['a DataRequirement', 'Observation', ({ plan }) => {
+        const [{ profile, extension }] = plan.action[0].output;
+        return { profile, extension };
+      }],
+      ['an ActivityDefinition', 'ServiceRequest', ({ resources }) => {
+        const { profile, extension } = resources.find(resource => resource.resourceType === 'ActivityDefinition');
+        return { profile, extension };
+      }]
+    ])('is left out of the profile and the extensions of %s', async (_, resourceType, contentOf) => {
+      const result = await run(task({
+        id: 'm1', resourceType, role: 'output', profile: `${BASE}a profile`,
+        extensions: [{ url: `${BASE}an extension` }, { url: `${BASE}extension` }]
+      }));
+      expect(contentOf(result)).toEqual({
+        profile: undefined,
+        extension: [{ url: EXPORT_EXTENSION_URLS.targetExtension, valueCanonical: `${BASE}extension` }]
+      });
+      expect(result.warnings).toEqual([
+        { code: 'invalid-canonical', elementId: 'T', message: expect.stringContaining(`the FHIR extension "${BASE}an extension" contains white space`) },
+        { code: 'invalid-canonical', elementId: 'T', message: expect.stringContaining(`the profile "${BASE}a profile" contains white space`) }
+      ]);
+    });
+
+    it('is not a profile of the PlanDefinition', async () => {
+      const { plan, warnings } = await run(processXml(`
+        ${mappings([
+          { id: 'm1', resourceType: 'PlanDefinition', profile: `${BASE}a profile`, label: 'The plan' },
+          { id: 'm2', resourceType: 'PlanDefinition', profile: `${BASE}profile` }
+        ])}<bpmn:task id="A" />`));
+      expect(plan.meta).toEqual({ profile: [`${BASE}profile`] });
+      expect(warnings.map(({ code, message }) => [code, message.slice(0, message.indexOf(' "'))])).toEqual([
+        ['invalid-canonical', 'Mapping m1: the profile'],
+        ['mapping-partly-exported', 'Process mapping m1: only the profile can be exported (meta.profile). Not exported: label']
+      ]);
+    });
+  });
+
   const terminology = `<mt:annotations>
       <mt:annotation id="ann-1" text="Synthetic sign">
         <mt:coding system="https://example.invalid/cs" version="1" code="S-1" display="Synthetic sign" />
@@ -857,6 +922,22 @@ describe('exportFhir – mappings', () => {
     expect(findAction(r5.plan, 'A').participant).toEqual([{ actorId: 'L1' }]);
     expect(findAction(r5.plan, 'B').participant).toEqual([{ actorId: 'L2' }]);
     expect(codes(r5.warnings)).toEqual(['experimental-fhir-release']);
+  });
+
+  it('names a lane without name and id by its derived id in R5', async () => {
+    const { plan, warnings } = await run(processXml(`
+      <bpmn:laneSet>
+        <bpmn:lane><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
+        <bpmn:lane id="L2" /><bpmn:lane name="Office" />
+      </bpmn:laneSet>
+      <bpmn:task id="A" />`), { fhirVersion: 'R5' });
+    expect(plan.actor).toEqual([
+      { id: 'Lane-1', option: [{ role: { text: 'Lane-1' } }] },
+      { id: 'L2', option: [{ role: { text: 'L2' } }] },
+      { id: 'Lane-2', title: 'Office', option: [{ role: { text: 'Office' } }] }
+    ]);
+    expect(plan.action[0].participant).toEqual([{ actorId: 'Lane-1' }]);
+    expect(codes(warnings)).toEqual(['experimental-fhir-release', 'element-without-id', 'element-without-id']);
   });
 
   it('applies a PlanDefinition profile on the process and reports mappings it has no rule for', async () => {

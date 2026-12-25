@@ -39,6 +39,7 @@ export const WARNING_CODES = Object.freeze({
   DEFINITION_WITHOUT_CANONICAL: 'definition-without-canonical',
   DEFINITION_NOT_REFERENCEABLE: 'definition-not-referenceable',
   MULTIPLE_DEFINITIONS: 'multiple-definitions',
+  INVALID_CANONICAL: 'invalid-canonical',
   ACTIVITY_KIND_NOT_ALLOWED: 'activity-kind-not-allowed',
   ELEMENT_VALUE_NOT_EXPORTED: 'element-value-not-exported',
   ELEMENT_MAPPING_NOT_EXPORTED: 'element-mapping-not-exported',

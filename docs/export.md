@@ -193,7 +193,7 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 
 | Target | Role | FHIR |
 |---|---|---|
-| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns (`definition-without-canonical`) and writes an output requirement. The action takes nothing else from the mapping: label, profile, FHIR extensions and all other element mappings are reported (`mapping-partly-exported`) |
+| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it, or with white space in it, the export warns (`definition-without-canonical`) and writes an output requirement. The action takes nothing else from the mapping: label, profile, FHIR extensions and all other element mappings are reported (`mapping-partly-exported`) |
 | Definition pattern, any other type (`EventDefinition`, `Measure`, `OperationDefinition`, …) | not `input` | `action.output` as `DataRequirement`, with the warning `definition-not-referenceable`: `action.definitionCanonical` does not allow the type |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
@@ -275,7 +275,9 @@ A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
   flow nodes get `participant.actorId`. A lane mapped to a participant type
   (`Patient`, `Practitioner`, `PractitionerRole`, `RelatedPerson`, `Device`,
   `CareTeam`, `Group`, `HealthcareService`, `Location`, `Organization`) gets
-  that `type` in the actor's `option`.
+  that `type` in the actor's `option`. The name of the lane
+  is the `role.text` of the `option`; a lane with neither a name nor such a
+  mapping has its id there.
 - **R4, R4B**: `action.participant.type` is required and its value set has only
   patient, practitioner, related-person and device. Only a lane mapped to `Patient`,
   `Practitioner`, `RelatedPerson` or `Device` is exported
@@ -381,6 +383,7 @@ codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 | `data-mapping-not-connected` | Mapped data object or store without data association to an exported activity |
 | `mapping-without-type` | Mapping without `resourceType` whose profile the catalog does not know |
 | `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
+| `invalid-canonical` | Canonical URL of a profile or of a FHIR extension with white space inside, which FHIR does not allow: left out |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping, or its value or code system, without a slot in the target; a value next to an `annotationRef`; a path without an element |
 | `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
