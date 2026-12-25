@@ -26,6 +26,14 @@
     "invalidLink": true,
     "notDocumented": true
   },
+  "intentionallyNotExported": [
+    "CreateFhirCatalogOptions",
+    "FhirPackageCatalog",
+    "FhirPackageError",
+    "FhirPackageErrorKind",
+    "FhirPackageIndex",
+    "LoadFhirPackageOptions"
+  ],
   "requiredToBeDocumented": [
     "Class",
     "Function",
@@ -40,13 +48,10 @@
   "skipErrorChecking": true,
   "defaultCategory": "Core types",
   "categoryOrder": [
-    "Getting started",
     "Configuration",
     "Mappings",
-    "FHIR packages",
-    "Properties panel",
-    "Diagram",
-    "Export",
+    "FHIR catalog",
+    "FHIR export",
     "XML schema",
     "Core types",
     "*"

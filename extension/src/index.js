@@ -49,6 +49,7 @@
  * @categoryDescription FHIR export
  * Export of the annotated model as FHIR `PlanDefinition` / `ActivityDefinition`
  * resources. The complete export API lives in the `…/export` entry point.
+ *
  * @categoryDescription FHIR catalog
  * The searchable catalog of FHIR resource types, profiles and extensions, and
  * loading FHIR packages from a registry. Full API: the `…/fhir` entry point.
@@ -138,9 +139,33 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  */
 
 /**
+ * One value a catalog can be filtered by, with its count.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogFacetValue} FhirCatalogFacetValue
+ */
+
+/**
+ * Options of the lookups of a catalog: cancelling, and waiting for packages.
+ *
+ * @typedef {import('./core/types.js').FhirCatalogLookupOptions} FhirCatalogLookupOptions
+ */
+
+/**
  * Load state of a catalog, of its FHIR versions and of each package they need.
  *
  * @typedef {import('./core/types.js').FhirCatalogLoadState} FhirCatalogLoadState
+ */
+
+/**
+ * Load state of one FHIR version of a catalog.
+ *
+ * @typedef {import('./core/types.js').FhirVersionLoadState} FhirVersionLoadState
+ */
+
+/**
+ * Load state of one package of a catalog.
+ *
+ * @typedef {import('./core/types.js').FhirPackageLoadState} FhirPackageLoadState
  */
 
 /**
@@ -153,6 +178,30 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  * What the core package of a FHIR release says about the types it defines.
  *
  * @typedef {import('./core/types.js').FhirReleaseFacts} FhirReleaseFacts
+ */
+
+/**
+ * What a FHIR release says about one resource type or data type.
+ *
+ * @typedef {import('./core/types.js').FhirTypeFacts} FhirTypeFacts
+ */
+
+/**
+ * What a FHIR release says about one element of a type.
+ *
+ * @typedef {import('./core/types.js').FhirElementFacts} FhirElementFacts
+ */
+
+/**
+ * One type that an element of a FHIR type allows.
+ *
+ * @typedef {import('./core/types.js').FhirElementType} FhirElementType
+ */
+
+/**
+ * The value set an element is bound to, and how strongly.
+ *
+ * @typedef {import('./core/types.js').FhirElementBinding} FhirElementBinding
  */
 
 /**
@@ -171,6 +220,24 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  * User-supplied configuration accepted by {@link createMappingConfig}.
  *
  * @typedef {import('./core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides
+ */
+
+/**
+ * Options accepted by the export functions.
+ *
+ * @typedef {import('./export/index.js').FhirExportOptions} FhirExportOptions
+ */
+
+/**
+ * Result of {@link exportFhir}.
+ *
+ * @typedef {import('./export/index.js').FhirExportResult} FhirExportResult
+ */
+
+/**
+ * A construct the export could not represent, or a decision it took that the user should know about.
+ *
+ * @typedef {import('./export/index.js').ExportWarning} ExportWarning
  */
 
 /**
@@ -236,12 +303,10 @@ export {
   exportConceptMap,
   toFhirXml
 } from './export/index.js';
-/**
- * The most used names of the FHIR package layer; the full API is the
- * `…/fhir` entry point.
- *
- * @category FHIR catalog
- */
+
+// The most used names of the FHIR package layer; the full API is the `…/fhir`
+// entry point.
+/** @category FHIR catalog */
 export {
   SUPPORTED_FHIR_VERSIONS,
   createFhirCatalog,

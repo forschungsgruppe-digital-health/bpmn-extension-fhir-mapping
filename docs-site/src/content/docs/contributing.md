@@ -35,23 +35,29 @@ staged file types; pre-push: `npm run validate`).
 
 ## The quality gate
 
-`npm run validate` is the required local gate and is what CI runs (`npm run verify` is the same).
+`npm run validate` is the required local gate (`npm run verify` is the same).
 
 | Step | Script | Proves |
 | --- | --- | --- |
 | Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
 | Version consistency | `versions` | one version across all release artefacts |
 | Release tools | `test:tools` | the release workflow and its tools keep what a release relies on |
+| FHIR names | `check:fhir-names` | the published code holds no list of FHIR resource types; it reads them from the FHIR packages |
 | BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN rules and those for the mappings |
 | Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` is rejected by exactly the rule it names |
 | Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
 | Schema drift | `xsd:gen:check` | the committed XSD of the `fm:` namespace matches the descriptor |
 | Schema validation | `xsd:ext` | fixtures are valid against BPMN core plus the extension XSD |
 | BPMN core XSD | `check:xsd` | informational |
-| Generated pages | `docs:defaults:check`, `docs:namespace:check` | the generated documentation pages match the code |
+| Generated pages | `docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check` | the generated documentation pages match the code |
 | Namespace | `check:namespace` | one namespace across descriptor, schema, fixtures and documents |
 | Tests | `npm test` | behaviour (Vitest) |
 | Panel test | `test:panel` | the properties panel works in a real bpmn-js modeler in a browser, without mocks |
+
+CI runs this gate on every pull request, and more: the tests on Node.js 22 and 24 with a
+coverage threshold, the demo build, the exported FHIR XML against the FHIR XML schema and the
+HL7 validator, and `npm audit`. See
+[`docs/continuous-integration.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/continuous-integration.md).
 
 :::caution
 "XSD passed" is not "extension valid". The schema checks structure; the lint rules check
@@ -89,7 +95,7 @@ After changing `extension/src/config/mapping-config.json`, run `npm run docs:def
 | --- | --- |
 | `docs/` | Architecture (arc42), ADRs, requirements, research — read on GitHub |
 | `docs-site/` | This site (Astro + Starlight). Not an npm workspace; it has its own lockfile |
-| `docs-site/src/content/docs/` | Hand-written pages, plus three generated ones |
+| `docs-site/src/content/docs/` | Hand-written pages, plus the generated ones listed below |
 | `extension/src/index.js` | The JSDoc the API reference is generated from |
 
 Generated pages — do not edit them by hand:
@@ -98,6 +104,7 @@ Generated pages — do not edit them by hand:
 | --- | --- | --- |
 | [Default configuration](/configuration/defaults/) | `npm run docs:defaults` | `mapping-config.json`, `mapping-config.js` |
 | [Namespace v1](/ns/fhir-mapping/v1/) | `npm run docs:namespace` | moddle descriptor |
+| The pages under *FHIR extensions of the export*, for example [`bpmn-element-id`](/StructureDefinition/bpmn-element-id/) | `npm run docs:fhir` | `tools/generate-conformance-resources.mjs`, the export, the BPMN metamodel |
 | [Version matrix](/version-matrix/) | `npm run docs:versions` | release tags, lockfile, `docs-site/published-versions.json` |
 | [API reference](/api/) | `npm run docs:api` (TypeDoc) | JSDoc of the public entry point |
 

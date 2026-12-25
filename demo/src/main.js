@@ -29,9 +29,9 @@ import {
   FHIR_MAPPING_TRANSLATIONS
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n';
 
-// bpmn-extension-medical-terminology is published to GitHub Packages only and
-// is NOT a dependency of this demo. Its moddle descriptor (a copy kept with
-// the extension's test fixtures, see demo/README.md) is registered so that
+// bpmn-extension-medical-terminology is NOT a dependency of this demo. Its
+// moddle descriptor (a copy kept with the extension's test fixtures, see
+// demo/README.md) is registered so that
 // `mt:` data in the examples is typed, round-trips, and can be bound to a FHIR
 // element with `annotationRef`. The terminology editor itself is not here.
 import medicalTerminologyModdle from '../../extension/test/fixtures/medical-terminology.moddle.json';

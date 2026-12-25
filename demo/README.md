@@ -142,9 +142,8 @@ What the trial has shown so far:
 ## Use with bpmn-extension-medical-terminology
 
 [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology)
-(`mt:` namespace) is published to GitHub Packages only, which needs an
-authenticated registry. **It is therefore not a dependency of this demo, and
-its terminology editor is not part of it.**
+(`mt:` namespace) is a package of its own. **It is not a dependency of this
+demo, and its terminology editor is not part of it.**
 
 What the demo does show is that the data of both coexists:
 

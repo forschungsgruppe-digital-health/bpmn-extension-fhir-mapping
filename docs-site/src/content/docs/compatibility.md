@@ -90,10 +90,11 @@ const modeler = new BpmnModeler({
 });
 ```
 
-`TerminologyModdleDescriptor` is the export name on the `dev` branch of
-bpmn-extension-medical-terminology at the time of writing; check its
-[documentation](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/)
-for the modules and names of the version you install.
+bpmn-extension-medical-terminology is on npmjs.com, so far as release candidates only. npm
+installs these by their tag, as in `npm install <package>@rc`; the tag `latest` is an empty
+placeholder. `TerminologyModdleDescriptor` is the name that 1.0.0-rc.4 exports. For its modules
+and for the names in other versions, see its
+[documentation](https://forschungsgruppe-digital-health.github.io/bpmn-extension-medical-terminology/).
 
 ## What works together
 
@@ -109,9 +110,8 @@ for the modules and names of the version you install.
 
 ### How this is verified
 
-bpmn-extension-medical-terminology is published to GitHub Packages only, which needs an
-authenticated registry. It is therefore **not installed** in this repository. The tests and
-the [demo](/demo/) register a verbatim copy of its moddle descriptor and use pre-annotated,
+bpmn-extension-medical-terminology is **not installed** in this repository. The tests and the
+[demo](/demo/) register a verbatim copy of its moddle descriptor and use pre-annotated,
 synthetic diagrams. That checks the data format: round trip, `annotationRef`, the panel's
 binding, the export. The demo does not contain the terminology editor, and the two
 extensions' modules have **not been run together in one modeler** by this project's

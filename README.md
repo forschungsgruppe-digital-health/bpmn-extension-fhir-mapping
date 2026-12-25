@@ -308,9 +308,8 @@ Editing mappings never changes `mt:` data; the tests and the roundtrip gate
 check that both survive together. The properties panel offers the `mt:`
 annotations of an element for binding, and the export writes the bound coding.
 
-The terminology package is published to GitHub Packages only and is not
-installed in this repository: tests and demo use a copy of its moddle
-descriptor and pre-annotated diagrams. See
+The terminology package is not installed in this repository: tests and demo use
+a copy of its moddle descriptor and pre-annotated diagrams. See
 [`demo/README.md`](demo/README.md#use-with-bpmn-extension-medical-terminology).
 
 ## Repository layout

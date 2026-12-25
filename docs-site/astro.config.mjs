@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightTypeDoc from 'starlight-typedoc';
 import { readFileSync } from 'node:fs';
@@ -59,7 +60,7 @@ export default defineConfig({
   base: SITE_BASE,
   trailingSlash: 'always',
   markdown: {
-    rehypePlugins: [rehypeBaseLinks]
+    processor: unified({ rehypePlugins: [rehypeBaseLinks] })
   },
 
   integrations: [
@@ -102,16 +103,23 @@ export default defineConfig({
             defaultCategory: 'Core types',
             // Keep in step with typedoc.json.
             categoryOrder: [
-              'Getting started',
               'Configuration',
               'Mappings',
-              'FHIR packages',
-              'Properties panel',
-              'Diagram',
-              'Export',
+              'FHIR catalog',
+              'FHIR export',
               'XML schema',
               'Core types',
               '*'
+            ],
+            // Types of the `…/fhir` entry point, which has no reference pages: the page
+            // "FHIR packages" describes them. Keep in step with typedoc.json.
+            intentionallyNotExported: [
+              'CreateFhirCatalogOptions',
+              'FhirPackageCatalog',
+              'FhirPackageError',
+              'FhirPackageErrorKind',
+              'FhirPackageIndex',
+              'LoadFhirPackageOptions'
             ]
           }
         })
