@@ -204,14 +204,31 @@ function findFreePosition(target, comment, elementRegistry, containerBounds, roo
     }
   }
 
+  // Only these can overlap a position that is tried; one pixel more for the rounding.
+  const { left, top } = getBounds(candidates[0], comment, COMMENT_PADDING, BADGE_RADIUS);
+  const { right, bottom } = getBounds(candidates.at(-1), comment, COMMENT_PADDING, BADGE_RADIUS);
+  const searched = { left: left - 1, top: top - 1, right: right + 1, bottom: bottom + 1 };
+  const nearby = obstacles.filter(obstacle => overlaps(searched, obstacle));
+
   candidates.sort((first, second) => first.cost - second.cost);
 
-  const found = candidates.find(candidate =>
-    fitsInContainer(candidate, comment, containerBounds)
-      && !obstacles.some(obstacle => overlaps(candidate, comment, obstacle))
-      && hasClearAssociationPath(target, anchor, candidate, comment, pathObstacles)
-  );
+  const found = candidates.find(candidate => {
+    const bounds = getBounds(candidate, comment, COMMENT_PADDING, BADGE_RADIUS);
+    return fitsInContainer(candidate, comment, containerBounds)
+      && !nearby.some(obstacle => overlaps(bounds, obstacle))
+      && hasClearAssociationPath(target, anchor, candidate, comment, pathObstacles);
+  });
   return found && { x: found.x, y: found.y };
+}
+
+/**
+ * `list.some(test)` that moves the item found to the front of the list: what is
+ * in the way of one position is mostly in the way of the next one as well.
+ */
+function someLatestFirst(list, test) {
+  const index = list.findIndex(test);
+  if (index > 0) list.unshift(...list.splice(index, 1));
+  return index >= 0;
 }
 
 function getContainerBounds(target) {
@@ -274,9 +291,7 @@ function fitsInContainer(position, comment, bounds) {
     && commentBounds.bottom <= bounds.bottom;
 }
 
-function overlaps(position, comment, obstacle) {
-  const bounds = getBounds(position, comment, COMMENT_PADDING, BADGE_RADIUS);
-
+function overlaps(bounds, obstacle) {
   if (obstacle.waypoints) {
     return connectionIntersectsBounds(obstacle.waypoints, bounds);
   }
@@ -304,7 +319,7 @@ function hasClearAssociationPath(target, anchor, position, comment, obstacles) {
     height: comment.height
   });
 
-  return !obstacles.some(obstacle =>
+  return !someLatestFirst(obstacles, obstacle =>
     obstacle.waypoints
       ? connectionIntersectsSegment(
         obstacle.waypoints,
