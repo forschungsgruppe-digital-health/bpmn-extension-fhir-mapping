@@ -147,6 +147,7 @@ graph TB
 | Mapping selection (`mapping-selection.js`) | Choose the mappings of the release that is written; find the type and workflow pattern of their targets |
 | ConceptMap (`concept-map.js`) | Collect the mappings of all elements and FHIR versions in one `ConceptMap`, with the functions of `concept-map/`; write out the codes of terminology annotations |
 | Release profile (`release-profile.js`) | Derive the differences between R4, R4B and R5 from the release facts of the core package; fail when the package is missing |
+| Warning codes (`warning-codes.js`) | The one list of the codes of the warnings, which are public |
 | XML serialiser (`xml/serialize.js`) | Element order from the release facts, primitives as attributes, escaping, deterministic output |
 
 ## Level 2: generated comments (`diagram/`)

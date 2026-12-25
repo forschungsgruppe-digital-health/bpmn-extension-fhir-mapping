@@ -6,12 +6,14 @@
  */
 
 import { clean } from './bpmn-reader.js';
+import { WARNING_CODES } from './warning-codes.js';
 import { CODING_TYPES, getElementTypes } from '../fhir/element-types.js';
 
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 /** @typedef {import('./bpmn-reader.js').TerminologyAnnotation} TerminologyAnnotation */
 /** @typedef {import('./release-profile.js').ReleaseProfile} ReleaseProfile */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 const EXTENSION_BASE =
   'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/StructureDefinition/';
@@ -101,7 +103,7 @@ function describeContent({ value, valueType, system, annotationRef }) {
  * @param {string} context.subject - The mapping, for the message.
  * @param {string} context.written - What is written, for the message.
  * @param {string} context.elementId - Id of the BPMN element.
- * @param {(warning: { code: string, elementId?: string, message: string }) => void} context.warn - Warning sink.
+ * @param {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} context.warn - Warning sink.
  * @returns {void}
  * @internal
  */
@@ -115,7 +117,7 @@ export function reportRest({ resourceType, label, profile, extensions = [], elem
   ].filter(Boolean);
   if (!parts.length) return;
   warn({
-    code: 'mapping-partly-exported',
+    code: WARNING_CODES.MAPPING_PARTLY_EXPORTED,
     elementId,
     message: `${subject}: only ${written}. Not exported: ${parts.join('; ')}.`
   });
@@ -153,7 +155,7 @@ function toCoding({ system, value, valueType }) {
  * @param {ReleaseProfile} context.release - Release profile.
  * @param {string} context.label - Id of the mapping, for the warning.
  * @param {string} context.elementId - Id of the BPMN element.
- * @param {(warning: { code: string, elementId?: string, message: string }) => void} context.warn - Warning sink.
+ * @param {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} context.warn - Warning sink.
  * @returns {{ path: string, value?: string, system?: string, valueType?: string }} The prepared
  *   statement; without `valueType` when the type is not known.
  */
@@ -165,7 +167,7 @@ function prepareStatement(element, { type, typeFacts, release, label, elementId,
   const path = typedPath.replace(/\[x\]|\.ofType\([\w.]+\)/g, '');
   if (!path) {
     warn({
-      code: 'element-mapping-not-exported',
+      code: WARNING_CODES.ELEMENT_MAPPING_NOT_EXPORTED,
       elementId,
       message: `Mapping ${label}: the path "${stated}" names no element of ${type}; the statement${describeContent(element)} is not exported.`
     });
@@ -176,7 +178,7 @@ function prepareStatement(element, { type, typeFacts, release, label, elementId,
   const types = element.valueType ? [element.valueType] : getElementTypes(getType, `${type}.${typedPath}`);
   if (types.length > 1 && value && !system && !element.annotationRef) {
     warn({
-      code: 'value-type-ambiguous',
+      code: WARNING_CODES.VALUE_TYPE_AMBIGUOUS,
       elementId,
       message: `Mapping ${label}: ${element.path} can be ${types.join(', ')}. The mapping does not state the type of the value "${value}"; it is exported as a plain code or text.`
     });
@@ -199,20 +201,20 @@ function resolveAnnotation({ annotationRef, path }, { value, system }, { annotat
   const isCoded = Boolean(annotation?.codings.length);
   if (!annotation) {
     warn({
-      code: 'annotation-not-found',
+      code: WARNING_CODES.ANNOTATION_NOT_FOUND,
       elementId,
       message: `Mapping ${label}: no mt:Annotation with id "${annotationRef}" on the same BPMN element (path ${path}).`
     });
   } else if (!isCoded) {
     warn({
-      code: 'annotation-without-coding',
+      code: WARNING_CODES.ANNOTATION_WITHOUT_CODING,
       elementId,
       message: `Mapping ${label}: mt:Annotation "${annotationRef}" has no coding with a code (path ${path}).`
     });
   }
   if (value) {
     warn({
-      code: 'element-value-not-exported',
+      code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
       elementId,
       message: `Mapping ${label}: ${path} has both annotationRef and value; the value "${value}"${system ? ` (code system ${system})` : ''} is not exported.`
     });
@@ -242,7 +244,7 @@ function resolveAnnotation({ annotationRef, path }, { value, system }, { annotat
  * @param {string} [input.sourceElementId] - Id to record in the `bpmn-element-id`
  *   extension (set for data objects and data stores).
  * @param {ReleaseProfile} input.release - Release profile.
- * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
+ * @param {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} input.warn - Warning sink.
  * @returns {object} FHIR `DataRequirement`.
  * @internal
  */
@@ -273,14 +275,14 @@ export function buildDataRequirement({ mapping, type, typeFacts, annotations, el
       dateFilter.push({ path, valueDateTime: value });
       if (system) {
         warn({
-          code: 'element-value-not-exported',
+          code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
           elementId,
           message: `Mapping ${label}: ${element.path} is of type ${valueType}; its code system ${system} has no place in a dateFilter and is not exported.`
         });
       }
     } else {
       warn({
-        code: 'element-value-not-exported',
+        code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
         elementId,
         message: `Mapping ${label}: the value "${value}" of ${element.path} (type ${valueType}${system ? `, code system ${system}` : ''}) has no place in a DataRequirement; only the path is exported (mustSupport).`
       });
@@ -344,7 +346,7 @@ function fhirPathLiteral(value, valueType) {
  * @param {string} input.status - Publication status.
  * @param {string} [input.date] - Value for `date`.
  * @param {ReleaseProfile} input.release - Release profile.
- * @param {(warning: { code: string, elementId?: string, message: string }) => void} input.warn - Warning sink.
+ * @param {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} input.warn - Warning sink.
  * @returns {object} FHIR `ActivityDefinition`.
  * @internal
  */
@@ -358,7 +360,7 @@ export function buildActivityDefinition({
   function setCode(concept, element) {
     if (code) {
       warn({
-        code: 'element-mapping-not-exported',
+        code: WARNING_CODES.ELEMENT_MAPPING_NOT_EXPORTED,
         elementId,
         message: `Mapping ${label}: ActivityDefinition.code is already set; ${element.path}${describeContent(element)} is not exported.`
       });
@@ -377,7 +379,7 @@ export function buildActivityDefinition({
         setCode({ coding: annotationCodings(annotation), text: annotation.text }, element);
       } else if (annotation) {
         warn({
-          code: 'element-mapping-not-exported',
+          code: WARNING_CODES.ELEMENT_MAPPING_NOT_EXPORTED,
           elementId,
           message: `Mapping ${label}: the terminology binding of ${element.path} has no place in an ActivityDefinition (only <Type>.code is supported).`
         });
@@ -387,7 +389,7 @@ export function buildActivityDefinition({
 
     if (!value) {
       warn({
-        code: 'element-mapping-not-exported',
+        code: WARNING_CODES.ELEMENT_MAPPING_NOT_EXPORTED,
         elementId,
         message: `Mapping ${label}: ${element.path} has no value; an ActivityDefinition cannot record a path alone.`
       });
@@ -403,7 +405,7 @@ export function buildActivityDefinition({
     const literal = system && valueType !== 'code' ? undefined : fhirPathLiteral(value, valueType);
     if (literal === undefined) {
       warn({
-        code: 'element-value-not-exported',
+        code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
         elementId,
         message: `Mapping ${label}: the value "${value}" of ${element.path} (${[valueType && `type ${valueType}`, system && `code system ${system}`].filter(Boolean).join(', ')}) cannot be written as a FHIRPath literal and is not exported.`
       });
@@ -417,7 +419,7 @@ export function buildActivityDefinition({
     kind = type;
   } else {
     warn({
-      code: 'activity-kind-not-allowed',
+      code: WARNING_CODES.ACTIVITY_KIND_NOT_ALLOWED,
       elementId,
       message: `Mapping ${label}: ${type} is not in the ActivityDefinition.kind value set of FHIR ${release.release}; kind is omitted.`
     });

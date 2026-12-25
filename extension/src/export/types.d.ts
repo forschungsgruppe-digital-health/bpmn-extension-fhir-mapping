@@ -5,6 +5,7 @@
 export type {
   BpmnXmlReader,
   ExportWarning,
+  ExportWarningCode,
   FhirExportOptions,
   FhirExportResult,
   FhirResource,

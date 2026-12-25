@@ -353,7 +353,9 @@ The differences below are not written down in the code:
 
 ## Warnings
 
-Every warning is `{ code, elementId?, message }`.
+Every warning is `{ code, elementId?, message }`. In TypeScript, `code` has the
+type `ExportWarningCode`, the union of the codes below; a new version can add
+codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 
 | Code | Meaning |
 |---|---|
