@@ -21,9 +21,18 @@ modeler.get('fhirMappingBadgeRenderer').setVisible(false);
 modeler.get('fhirMappingCommentVisibility').setVisible(true);
 ```
 
-Each of the two services has `isVisible()` and `setVisible(boolean)`. They fire
-`fhirMapping.badges.changed` and `fhirMapping.comments.changed` (`{ visible }`) on the event
-bus; the switches in the [properties panel](/properties-panel/) use the same services.
+Both services have `isVisible()` and `setVisible(boolean)`, and the switches in the
+[properties panel](/properties-panel/) use them. What `setVisible()` does is not the same:
+
+| | `fhirMappingBadgeRenderer` | `fhirMappingCommentVisibility` |
+| --- | --- | --- |
+| `setVisible()` changes | The view | The diagram: the comments are added to the BPMN XML or removed from it |
+| Undo | No step | One step |
+| In a viewer | Works | Throws an error, because a viewer cannot edit the diagram |
+| Event on the event bus, with `{ visible }` | `fhirMapping.badges.changed`, after `setVisible()` | `fhirMapping.comments.changed`, after `setVisible()`, undo, redo and every import |
+
+So switch the comments only when the user wants to change the diagram. In TypeScript both have
+the type `FhirMappingVisibilityService`; a later breaking release gives each a type of its own.
 
 ## "FM" badge
 

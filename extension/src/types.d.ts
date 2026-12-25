@@ -442,9 +442,26 @@ export interface FhirMappingModuleOptions extends Partial<FhirMappingPropertiesC
   config?: FhirMappingConfigOverrides | FhirMappingConfig;
 }
 
-/** bpmn-js services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`. */
+/**
+ * The bpmn-js services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`. They have
+ * the same methods, but `setVisible()` does not do the same:
+ *
+ * - `fhirMappingBadgeRenderer` changes the view only. The BPMN XML stays as it is, there is no
+ *   undo step, and it works in a viewer as well.
+ * - `fhirMappingCommentVisibility` edits the diagram: it adds the comments to the BPMN XML or
+ *   removes them, as one undo step. In a viewer it throws an `Error`.
+ *
+ * Do not write code that treats one like the other. A later breaking release gives each a type
+ * of its own.
+ */
 export interface FhirMappingVisibilityService {
+  /** Whether the badges are drawn, or whether the comments are part of the diagram. */
   isVisible(): boolean;
+  /**
+   * Shows or hides the badges or the comments; does nothing when they already are.
+   *
+   * @throws {Error} From `fhirMappingCommentVisibility` in a viewer, which cannot edit the diagram.
+   */
   setVisible(visible: boolean): void;
 }
 
