@@ -39,9 +39,10 @@ platform features the code uses and the first browser version that has each of t
 - Edge means the Edge that is built on Chromium (79 and later); it has the version numbers
   of Chrome.
 - Chrome 103 to 123 end `AbortSignal.timeout()` with an `AbortError` instead of a
-  `TimeoutError`. A signal of that kind that you pass to `loadFhirPackage()` yourself is
-  reported there as cancelled (`aborted`), not as `timeout`. The time limit of the catalog
-  (`loadTimeout`) is reported as `timeout` everywhere.
+  `TimeoutError`. A signal of that kind that you pass to `loadFhirPackage()` or to a
+  query of the catalog yourself is reported there as cancelled (`aborted`), not as
+  `timeout`. The time limit of the catalog (`loadTimeout`) is reported as `timeout`
+  everywhere.
 - The sources import JSON files with import attributes. A bundler resolves them when you
   build your application; the entry points `…/modeler` and `…/properties-panel` need a
   bundler anyway. Only an application that loads the package unbundled needs the versions

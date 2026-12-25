@@ -14,7 +14,7 @@
  */
 
 import { DEFAULT_MAPPING_CONFIG } from '../config/mapping-config.js';
-import { isTimeout, untilAborted } from './abort.js';
+import { createAbortError, isTimeout, untilAborted } from './abort.js';
 import { FhirPackageError, isFhirPackageError } from './FhirPackageError.js';
 import { canVerifyChecksum, getPublishedChecksum, readVerifiedArchive } from './integrity.js';
 import { getPackageCacheKey, isPackageCache, readCachedIndex, writeCachedIndex } from './package-cache.js';
@@ -114,9 +114,24 @@ function resolveFetch(fetchImpl) {
 }
 
 function cancelled(reason, details) {
-  return isTimeout(reason)
-    ? new FhirPackageError('The FHIR package request timed out.', { kind: 'timeout', ...details, cause: reason })
-    : new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause: reason });
+  return createAbortError('The FHIR package request', reason, details);
+}
+
+/**
+ * The error of a request that was ended by the caller's signal, or by a time
+ * limit or signal of the caller's own `fetch`.
+ *
+ * @param {any} cause - What the request, or reading its answer, was rejected with.
+ * @param {AbortSignal | undefined} signal - Signal of the caller.
+ * @param {{ url: string, packageName: string, packageVersion?: string }} details - The request.
+ * @returns {FhirPackageError | undefined} The error; `undefined` when the request failed for another reason.
+ */
+function findAbortError(cause, signal, details) {
+  const own = isTimeout(cause) || (!signal?.aborted && cause?.name === 'AbortError');
+  if (!own && !signal?.aborted) return undefined;
+  return createAbortError(
+    `The request to the FHIR package registry ${new URL(details.url).host}`, own ? cause : signal?.reason, details
+  );
 }
 
 async function request(url, { fetchImpl, signal, packageName, packageVersion }) {
@@ -126,16 +141,8 @@ async function request(url, { fetchImpl, signal, packageName, packageVersion }) 
   try {
     response = await fetchImpl(url, { signal, redirect: 'follow' });
   } catch (cause) {
-    const host = new URL(url).host;
-    // AbortSignal.timeout() aborts with a TimeoutError as reason.
-    const timedOut = isTimeout(cause) || isTimeout(signal?.reason);
-    if (!timedOut && (signal?.aborted || cause?.name === 'AbortError')) {
-      throw new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause });
-    }
-    if (timedOut) {
-      throw new FhirPackageError(`The FHIR package registry ${host} did not respond in time.`, { kind: 'timeout', ...details, cause });
-    }
-    throw new FhirPackageError(`The FHIR package registry ${host} could not be reached.`, { kind: 'network', ...details, cause });
+    throw findAbortError(cause, signal, details)
+      || new FhirPackageError(`The FHIR package registry ${new URL(url).host} could not be reached.`, { kind: 'network', ...details, cause });
   }
   if (!response.ok) {
     const label = packageVersion ? `${packageName}@${packageVersion}` : packageName;
@@ -209,7 +216,7 @@ export function compareFhirPackageVersions(a, b) {
  * @param {AbortSignal} [options.signal] - Cancels the request.
  * @returns {Promise<{ name: string, latest?: string, versions: FhirPackageVersionInfo[] }>}
  *   The versions and the registry's `latest` tag.
- * @throws {FhirPackageError} `not-found`, `network`, `http`, `aborted`, `format` or `argument`.
+ * @throws {FhirPackageError} `not-found`, `network`, `http`, `aborted`, `timeout`, `format` or `argument`.
  * @category FHIR packages
  */
 export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl, signal } = {}) {
@@ -230,9 +237,10 @@ async function fetchListing({ name, registry, fetch: fetchImpl, signal }) {
   try {
     listing = await response.json();
   } catch (cause) {
-    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
-      kind: signal?.aborted ? 'aborted' : 'format', packageName: name, url, cause
-    });
+    throw findAbortError(cause, signal, { packageName: name, url })
+      || new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
+        kind: 'format', packageName: name, url, cause
+      });
   }
   const published = listing?.versions && typeof listing.versions === 'object' ? listing.versions : null;
   if (!published) {

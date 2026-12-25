@@ -559,6 +559,13 @@ describe('createFhirCatalog – review regressions', () => {
     await expect(catalog.search({}, { signal: controller.signal })).rejects.toMatchObject({ kind: 'aborted' });
   });
 
+  it('reports a query that ran into the time limit of the caller as a timeout', async () => {
+    const catalog = createFhirCatalog({ config, fetch: stalled, loadTimeout: 0 });
+    const expected = { name: 'FhirPackageError', kind: 'timeout', message: 'The FHIR catalog query timed out.' };
+    await expect(catalog.search({ text: 'patient' }, { signal: AbortSignal.timeout(5) })).rejects.toMatchObject(expected);
+    await expect(catalog.getReleaseFacts('R4', { signal: AbortSignal.timeout(5) })).rejects.toMatchObject(expected);
+  });
+
   it('bounds the initial registry loads, so that a stalled registry ends as a load error', async () => {
     const onError = vi.fn();
     const catalog = createFixtureCatalog({ config, fetch: stalled, loadTimeout: 30, onError });

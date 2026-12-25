@@ -115,11 +115,13 @@ object with the same contract can take its place.
   `crypto.subtle`, that is, one served over plain http. The checksum comes from the same
   registry as the file: it does not prove who published the package.
 - **Errors and limits.** A failure is a `FhirPackageError` with a `kind` (`not-found`,
-  `network`, `http`, `aborted`, `timeout`, `too-large`, `integrity`, `format`, …). A download is limited
-  to 64 MiB, the unpacked archive to 512 MiB and one file to 32 MiB by default. A configured
-  package that fails, or that does not arrive within `loadTimeout` (300 s by default), does
-  not break the catalog; the load state and `getLoadErrors()` report it, and `retry()` tries
-  again. An archive that is not the package that was asked for is rejected.
+  `network`, `http`, `aborted`, `timeout`, `too-large`, `integrity`, `format`, …). Whatever you
+  pass a `signal` to fails with `timeout` when the signal comes from `AbortSignal.timeout()`,
+  and with `aborted` when your code cancelled it. A download is limited to 64 MiB, the
+  unpacked archive to 512 MiB and one file to 32 MiB by default. A configured package that
+  fails, or that does not arrive within `loadTimeout` (300 s by default), does not break the
+  catalog; the load state and `getLoadErrors()` report it, and `retry()` tries again. An
+  archive that is not the package that was asked for is rejected.
 - **Several packages.** Within one FHIR release, the core package wins when two packages define
   the same URL, then the configured packages in their order, then the others by name.
 - **Dependencies of a package are not loaded.** An implementation guide lists the packages

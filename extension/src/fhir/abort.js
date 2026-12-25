@@ -1,8 +1,11 @@
 /**
- * Waiting for a promise no longer than a caller does.
+ * Work that ends when an `AbortSignal` says so: waiting no longer than a
+ * caller does, and the error for it.
  *
  * @module fhir/abort
  */
+
+import { FhirPackageError } from './FhirPackageError.js';
 
 /**
  * Settle with `promise`, or reject as soon as `signal` aborts. The promise
@@ -21,6 +24,22 @@ export function untilAborted(promise, signal, createError) {
     promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
     if (signal.aborted) onAbort();
     else signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * The error for work that a signal ended. This is the one place that tells a
+ * timeout (`kind: 'timeout'`) from a cancellation (`kind: 'aborted'`).
+ *
+ * @param {string} subject - What ended, as the start of a sentence: `The FHIR package request`.
+ * @param {unknown} reason - Why it ended: the reason of the signal, or what the aborted call was rejected with.
+ * @param {{ packageName?: string, packageVersion?: string, url?: string }} [details] - What the error relates to.
+ * @returns {FhirPackageError} The error, with `reason` as its cause.
+ */
+export function createAbortError(subject, reason, details) {
+  const timedOut = isTimeout(reason);
+  return new FhirPackageError(`${subject} ${timedOut ? 'timed out' : 'was cancelled'}.`, {
+    kind: timedOut ? 'timeout' : 'aborted', ...details, cause: reason
   });
 }
 

@@ -9,7 +9,7 @@
  * @module fhir/integrity
  */
 
-import { isTimeout } from './abort.js';
+import { createAbortError } from './abort.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { toByteStream } from './tar.js';
 
@@ -104,9 +104,7 @@ export async function readVerifiedArchive(source, expected, { maxBytes = 0, sign
   /** @type {unknown} */
   let stopped;
   const onAbort = () => {
-    stopped ||= isTimeout(signal?.reason)
-      ? fail('timeout', 'Reading the FHIR package timed out.', signal?.reason)
-      : fail('aborted', 'Reading the FHIR package was cancelled.', signal?.reason);
+    stopped ||= createAbortError('Reading the FHIR package', signal?.reason);
     reader.cancel(stopped).catch(() => {});
   };
   if (signal?.aborted) onAbort();

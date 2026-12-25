@@ -6,6 +6,7 @@
  * @module fhir/tar
  */
 
+import { createAbortError } from './abort.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { createPacer } from './pace.js';
 
@@ -88,9 +89,7 @@ async function openArchive(source, { maxBytes, signal }) {
   };
 
   const onAbort = () => {
-    state.error ||= signal?.reason?.name === 'TimeoutError'
-      ? fail('timeout', 'Reading the FHIR package timed out.', signal.reason)
-      : fail('aborted', 'Reading the FHIR package was cancelled.', signal?.reason);
+    state.error ||= createAbortError('Reading the FHIR package', signal?.reason);
     raw.cancel(state.error).catch(() => {});
   };
   if (signal?.aborted) onAbort();

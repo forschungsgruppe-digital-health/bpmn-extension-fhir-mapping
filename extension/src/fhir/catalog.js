@@ -5,7 +5,7 @@
  */
 
 import { createMappingConfig } from '../config/mapping-config.js';
-import { untilAborted } from './abort.js';
+import { createAbortError, untilAborted } from './abort.js';
 import { CATALOG_KINDS } from './catalog-search.js';
 import { createCatalogStore } from './catalog-store.js';
 import { FhirPackageError } from './FhirPackageError.js';
@@ -62,8 +62,9 @@ import {
  *   Finds entries, one result per canonical URL whatever number of FHIR
  *   versions defines it. Waits while packages of the versions searched are
  *   loading, at most until `signal` aborts (the promise then rejects with a
- *   `FhirPackageError` of kind `aborted`); `wait: false` answers at once from
- *   the packages that are there. `total` counts the results before `limit`.
+ *   `FhirPackageError` of kind `timeout` for `AbortSignal.timeout()`, otherwise
+ *   of kind `aborted`); `wait: false` answers at once from the packages that
+ *   are there. `total` counts the results before `limit`.
  * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} facets
  *   The values the content can be filtered by, with the number of results for
  *   each. `query` and `options` as for `search`; `limit` has no effect.
@@ -379,6 +380,7 @@ export function createFhirCatalog(options = {}) {
   function loadWithinTime({ reference, source }) {
     if (!loadTimeout) return source.load();
     const signal = AbortSignal.timeout(loadTimeout);
+    // Always a timeout, whatever the reason of the signal is called: Chrome up to 123 says AbortError.
     return untilAborted(source.load(signal), signal, cause => new FhirPackageError(
       `${reference.name}@${reference.version}: the FHIR package was not loaded within ${loadTimeout} ms.`,
       { kind: 'timeout', packageName: reference.name, packageVersion: reference.version, cause }
@@ -416,7 +418,7 @@ export function createFhirCatalog(options = {}) {
     }
   }
 
-  const cancelled = cause => new FhirPackageError('The FHIR catalog query was cancelled.', { kind: 'aborted', cause });
+  const cancelled = reason => createAbortError('The FHIR catalog query', reason);
 
   /** Wait until no package of these FHIR versions is loading, but no longer than the caller does. */
   async function settled(signal, versions) {

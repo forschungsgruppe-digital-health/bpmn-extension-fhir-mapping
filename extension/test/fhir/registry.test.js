@@ -249,6 +249,41 @@ describe('loadFhirPackage', () => {
     await expect(reading).rejects.toMatchObject({ kind: 'timeout' });
   });
 
+  describe('while the version listing is read', () => {
+    /** A `fetch` whose answer arrives, but whose body ends with the reason of the signal. */
+    const stalledBody = async (_requested, { signal }) => new Response(new ReadableStream({
+      start(controller) {
+        signal?.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+      }
+    }));
+
+    it.each([
+      ['listFhirPackageVersions', signal => listFhirPackageVersions({ name: NAME, fetch: stalledBody, signal })],
+      ['resolveFhirPackageVersion', signal => resolveFhirPackageVersion({ name: NAME, fetch: stalledBody, signal })],
+      ['loadFhirPackage', signal => loadFhirPackage({ name: NAME, fetch: stalledBody, signal })]
+    ])('%s tells a timeout from a cancellation', async (_name, call) => {
+      await expect(call(AbortSignal.timeout(5))).rejects.toMatchObject({
+        kind: 'timeout', packageName: NAME, message: expect.stringMatching(/timed out\.$/), cause: { name: 'TimeoutError' }
+      });
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 5);
+      await expect(call(controller.signal)).rejects.toMatchObject({
+        kind: 'aborted', packageName: NAME, message: expect.stringMatching(/was cancelled\.$/)
+      });
+    });
+
+    it('recognises the time limit of an own fetch', async () => {
+      const limited = (requested, init) => stalledBody(requested, { ...init, signal: AbortSignal.timeout(5) });
+      await expect(listFhirPackageVersions({ name: NAME, fetch: limited })).rejects.toMatchObject({ kind: 'timeout' });
+    });
+
+    it('still reports a listing that cannot be read as such', async () => {
+      const broken = async () => new Response('<html>not a listing</html>');
+      await expect(listFhirPackageVersions({ name: NAME, fetch: broken, signal: new AbortController().signal }))
+        .rejects.toMatchObject({ kind: 'format', message: `The registry returned an unreadable version listing for ${NAME}.` });
+    });
+  });
+
   it('reports a missing fetch implementation', async () => {
     vi.stubGlobal('fetch', undefined);
     await expect(loadFhirPackage({ name: NAME, version: '1.2.3' })).rejects.toMatchObject({ kind: 'unsupported' });
