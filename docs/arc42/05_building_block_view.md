@@ -33,7 +33,7 @@ graph TB
         CORE["core/<br/>contracts, roles"]
         CM["concept-map/<br/>storage format"]
         CFG["config/<br/>defaults, createMappingConfig"]
-        SVC["services/<br/>MappingHelper, MappingModeling"]
+        SVC["services/<br/>MappingHelper, MappingModeling,<br/>FhirMappingServices"]
         FHIR["fhir/<br/>package loader, scanner, catalog, release facts"]
         PANEL["properties-panel/<br/>provider, entries"]
         DIAG["diagram/<br/>badge, generated comments"]
@@ -50,17 +50,17 @@ graph TB
     IDX --> FHIR
     IDX --> EXP
     ROOT --> PANEL
-    ROOT --> DIAG
     ROOT --> FHIR
-    ROOT --> CFG
+    ROOT --> MODDLE
     SVC --> CM
+    SVC --> CFG
     CM --> CORE
     SVC --> BJS
     PANEL --> SVC
     PANEL --> FHIR
     PANEL --> CFG
     PANEL --> PP
-    PANEL -.->|"event names"| DIAG
+    PANEL -->|"createFhirMappingModule"| DIAG
     DIAG --> SVC
     DIAG --> BJS
     EXP --> SVC
@@ -93,10 +93,11 @@ graph TB
   (`versions.js`); both also use `core/`.
 - Only `concept-map/` knows how a mapping looks in the file. Everything else works
   with plain mapping data.
-- `services/` depends on `core/`, `concept-map/` and the bpmn-js services passed in
-  (`moddle`, `modeling`); it imports nothing from bpmn-js. The exception is
-  `FhirMappingServices`, which assembles the bpmn-js module and is exported from
-  `./properties-panel`.
+- `services/` depends on `core/`, `concept-map/`, `config/`, the FHIR versions of
+  `fhir/` and the bpmn-js services passed in (`moddle`, `modeling`, `eventBus`). It
+  imports nothing from bpmn-js and nothing from the blocks of the user interface; a
+  test guards this. `createFhirMappingModule()`, which joins `FhirMappingServices`,
+  the panel and the diagram in one bpmn-js module, is part of `properties-panel/`.
 - `properties-panel/`, `diagram/` and `modeler/` are the only blocks that
   depend on bpmn-js and the properties-panel libraries at module level. They
   edit mappings only through `services/`. `index.js` imports none of them, so

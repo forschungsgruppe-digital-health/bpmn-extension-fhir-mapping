@@ -22,7 +22,7 @@
 import { createFhirCatalog } from '../fhir/catalog.js';
 import { createIndexedDbPackageCache } from '../fhir/package-cache.js';
 import fhirMappingModdleDescriptorJson from '../moddle/fhir-mapping.json' with { type: 'json' };
-import { createFhirMappingModule } from '../services/FhirMappingServices.js';
+import { createFhirMappingModule } from '../properties-panel/module.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
