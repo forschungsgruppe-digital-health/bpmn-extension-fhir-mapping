@@ -248,89 +248,39 @@ export function checkSiteLinks(
 
   for (const page of pages) {
     const pageName = relative(root, page);
-    const route = pageRoute(root, page, base);
+    const pageUrl = `${siteOrigin}${pageRoute(root, page, base)}`;
     const html = readFileSync(page, 'utf8');
 
     for (const [, rawTarget] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (/^(?:mailto:|tel:|data:|javascript:|\/\/)/i.test(rawTarget)) continue;
 
-      if (/^https?:/i.test(rawTarget)) {
-        let externalUrl;
-        try {
-          externalUrl = new URL(rawTarget);
-        } catch {
-          record(broken, rawTarget, pageName);
-          continue;
-        }
-
-        if (checkRepoTarget(externalUrl, repoUrl, repoRoot, pageName, broken, missingFragments)) {
-          continue;
-        }
-
-        if (externalUrl.origin !== siteOrigin) {
-          continue;
-        }
-
-        if (externalUrl.pathname !== base && !externalUrl.pathname.startsWith(`${base}/`)) {
-          if (!isKnownForeignSitePath(externalUrl.pathname, base)) {
-            record(unprefixed, `${rawTarget} -> ${externalUrl.pathname}`, pageName);
-          }
-          continue;
-        }
-
-        const resolvedSiteTarget = targetFile(root, externalUrl.pathname, base);
-        if (!resolvedSiteTarget) {
-          record(broken, `${rawTarget} -> ${externalUrl.pathname}`, pageName);
-          continue;
-        }
-
-        if (externalUrl.hash && resolvedSiteTarget.endsWith('.html')) {
-          let fragment;
-          try {
-            fragment = decodeURIComponent(externalUrl.hash.slice(1));
-          } catch {
-            record(broken, rawTarget, pageName);
-            continue;
-          }
-          const targetHtml = readFileSync(resolvedSiteTarget, 'utf8');
-          const ids = new Set([...targetHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
-          if (!ids.has(fragment)) {
-            record(missingFragments, `${rawTarget} -> #${fragment}`, pageName);
-          }
-        }
-        continue;
-      }
-
-      if (
-        rawTarget.startsWith('/') &&
-        rawTarget !== base &&
-        !rawTarget.startsWith(`${base}/`)
-      ) {
-        record(unprefixed, rawTarget, pageName);
-        continue;
-      }
-
       let url;
       try {
-        url = new URL(rawTarget, `https://site.invalid${route}`);
+        url = new URL(rawTarget, pageUrl);
       } catch {
         record(broken, rawTarget, pageName);
         continue;
       }
 
-      if (url.origin !== 'https://site.invalid') continue;
-      if (url.pathname !== base && !url.pathname.startsWith(`${base}/`)) {
-        record(unprefixed, `${rawTarget} -> ${url.pathname}`, pageName);
+      if (checkRepoTarget(url, repoUrl, repoRoot, pageName, broken, missingFragments)) continue;
+      if (url.origin !== siteOrigin) continue;
+
+      if (!isUnder(url.pathname, base)) {
+        // Another site on the same host is only meant when the link names the host.
+        const isAbsolute = /^https?:/i.test(rawTarget);
+        if (!isAbsolute || !isKnownForeignSitePath(url.pathname, base)) {
+          record(unprefixed, rawTarget.startsWith(url.pathname) ? rawTarget : `${rawTarget} -> ${url.pathname}`, pageName);
+        }
         continue;
       }
 
-      const resolved = targetFile(root, url.pathname, base);
-      if (!resolved) {
+      const target = targetFile(root, url.pathname, base);
+      if (!target) {
         record(broken, `${rawTarget} -> ${url.pathname}`, pageName);
         continue;
       }
 
-      if (url.hash && resolved.endsWith('.html')) {
+      if (url.hash && target.endsWith('.html')) {
         let fragment;
         try {
           fragment = decodeURIComponent(url.hash.slice(1));
@@ -338,8 +288,7 @@ export function checkSiteLinks(
           record(broken, rawTarget, pageName);
           continue;
         }
-        const targetHtml = readFileSync(resolved, 'utf8');
-        const ids = new Set([...targetHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+        const ids = new Set([...readFileSync(target, 'utf8').matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
         if (!ids.has(fragment)) {
           record(missingFragments, `${rawTarget} -> #${fragment}`, pageName);
         }
