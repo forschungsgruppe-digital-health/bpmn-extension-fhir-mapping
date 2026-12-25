@@ -20,6 +20,10 @@ import {
   FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import {
+  BADGES_CHANGED_EVENT,
+  COMMENTS_CHANGED_EVENT
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+import {
   exportConceptMap,
   exportFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
@@ -28,6 +32,7 @@ import {
   createTranslateModule,
   FHIR_MAPPING_TRANSLATIONS
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n';
+import { FHIR_MAPPING_ERROR_EVENT } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 
 // bpmn-extension-medical-terminology is NOT a dependency of this demo. Its
 // moddle descriptor (a copy kept with the extension's test fixtures, see
@@ -189,7 +194,7 @@ function syncToggles() {
 badgeToggle.addEventListener('change', () => badges.setVisible(badgeToggle.checked));
 commentToggle.addEventListener('change', () => comments.setVisible(commentToggle.checked));
 // The same switches exist in the properties panel; follow them.
-eventBus.on([ 'fhirMapping.badges.changed', 'fhirMapping.comments.changed', 'import.done' ], syncToggles);
+eventBus.on([ BADGES_CHANGED_EVENT, COMMENTS_CHANGED_EVENT, 'import.done' ], syncToggles);
 
 // ─── Export ──────────────────────────────────────────────────
 
@@ -261,7 +266,7 @@ function selectElement(id) {
 
 // ─── Status ──────────────────────────────────────────────────
 
-eventBus.on('fhirMapping.error', ({ operation, error }) => {
+eventBus.on(FHIR_MAPPING_ERROR_EVENT, ({ operation, error }) => {
   setStatus(`FHIR mapping (${operation}): ${error?.message || 'unknown error'}`, { error: true });
 });
 

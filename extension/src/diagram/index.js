@@ -14,8 +14,8 @@
  */
 
 import { FhirMappingCopyModule } from '../concept-map/copy-module.js';
-import FhirMappingBadgeRenderer, { BADGES_CHANGED_EVENT } from './FhirMappingBadgeRenderer.js';
-import FhirMappingCommentVisibility, { COMMENTS_CHANGED_EVENT } from './FhirMappingCommentVisibility.js';
+import FhirMappingBadgeRenderer from './FhirMappingBadgeRenderer.js';
+import FhirMappingCommentVisibility from './FhirMappingCommentVisibility.js';
 
 /**
  * @typedef {object} FhirMappingDiagramModuleDefinition - bpmn-js module for `FM` badges and generated comments.
@@ -42,7 +42,7 @@ const FhirMappingDiagramModule = {
 
 export default FhirMappingDiagramModule;
 
-export { BADGES_CHANGED_EVENT, COMMENTS_CHANGED_EVENT };
+export { BADGES_CHANGED_EVENT, COMMENTS_CHANGED_EVENT } from './events.js';
 
 export {
   GENERATED_COMMENT_TYPE,

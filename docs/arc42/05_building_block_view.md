@@ -60,6 +60,7 @@ graph TB
     PANEL --> FHIR
     PANEL --> CFG
     PANEL --> PP
+    PANEL -.->|"event names"| DIAG
     DIAG --> SVC
     DIAG --> BJS
     EXP --> SVC

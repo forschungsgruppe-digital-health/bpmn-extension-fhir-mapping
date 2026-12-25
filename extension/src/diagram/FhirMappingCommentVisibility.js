@@ -1,11 +1,9 @@
 import { COMPLETE_COMMAND, SET_VISIBLE_COMMAND, registerCommentCommands } from './comment-commands.js';
 import { getCommentTargets, getGeneratedComments, getGeneratedCommentsOf } from './comment-targets.js';
+import { COMMENTS_CHANGED_EVENT } from './events.js';
 import GeneratedCommentBehavior from './GeneratedCommentBehavior.js';
 import GeneratedCommentFactory from './GeneratedCommentFactory.js';
 import GeneratedCommentState from './GeneratedCommentState.js';
-
-/** bpmn-js EventBus event fired when generated comments are shown or hidden. */
-export const COMMENTS_CHANGED_EVENT = 'fhirMapping.comments.changed';
 
 /**
  * Global switch for the BPMN comments generated from FHIR mappings.
