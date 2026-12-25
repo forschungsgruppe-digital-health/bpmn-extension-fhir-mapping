@@ -192,11 +192,11 @@ The panel detects optional capabilities at runtime:
 | Capability | Effect in the panel |
 | --- | --- |
 | `loadPackage({ name, version })` | The form that loads a package is shown |
-| `kinds` | The search offers only these kinds |
+| `kinds` | The search offers only these kinds, as far as `kinds` of the [configuration](/configuration/) includes them; without the member, those of the configuration |
 | `facets(query)` | The filters, with values and counts |
 | `getLoadState()`, `subscribe(listener)` | The load state is shown and followed; without them the catalog counts as ready |
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
-| `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them |
+| `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them. Without `fhirVersions` the versions of the packages count, and without those the ones of the configuration |
 | `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
 
 ## Accessibility

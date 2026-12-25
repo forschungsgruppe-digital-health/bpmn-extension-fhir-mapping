@@ -5,7 +5,7 @@ import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
 import { getFhirVersionName } from '../../diagram/generated-comment.js';
 import { isPackageName } from '../../fhir/package-reference.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
-import { getActiveFhirVersions, getLoadState, listPackages } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, getLoadState, listPackages } from '../../services/catalog-state.js';
 import {
   FHIR_MAPPING_ERROR_EVENT,
   FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
@@ -119,7 +119,7 @@ export function PackagesEntry(props) {
   const { message: error, panelError, setProblem } = usePackageProblem(id, findings, eventBus);
   useShowEntry(id, { rootRef, focus: [ '.fm-packages__load input', 'button' ] });
 
-  const active = getActiveFhirVersions(catalog);
+  const active = getActiveFhirVersions(catalog, config);
   const isActive = fhirVersion => active.some(other => isSameFhirRelease(other, fhirVersion));
   const packages = listPackageItems(catalog, loadState);
   const canSwitch = typeof catalog?.setFhirVersions === 'function' && loadState.versions.length > 0;
@@ -131,7 +131,7 @@ export function PackagesEntry(props) {
 
   async function toggleVersion(fhirVersion) {
     // What is active now, not when this was rendered: clicks can follow quickly.
-    const current = getActiveFhirVersions(catalog);
+    const current = getActiveFhirVersions(catalog, config);
     const next = current.includes(fhirVersion)
       ? current.filter(other => other !== fhirVersion)
       : [ ...current, fhirVersion ];
@@ -156,11 +156,11 @@ export function PackagesEntry(props) {
     if (!Number.isSafeInteger(loaded.entries)) return translate('Loaded {name}@{version}.', loaded);
     if (!loaded.entries) {
       return translate('Loaded {name}@{version}, but it has no definitions of the configured kinds ({kinds}).', {
-        ...loaded, kinds: config.kinds.join(', ')
+        ...loaded, kinds: getAvailableKinds(catalog, config).join(', ')
       });
     }
     const message = translate('Loaded {name}@{version}: {count} definition(s).', { ...loaded, count: loaded.entries });
-    return !loaded.fhirVersion || getActiveFhirVersions(catalog).some(other => isSameFhirRelease(other, loaded.fhirVersion))
+    return !loaded.fhirVersion || getActiveFhirVersions(catalog, config).some(other => isSameFhirRelease(other, loaded.fhirVersion))
       ? message
       : `${message} ${translate('Switch on {version} to use them.', { version: getFhirVersionName(loaded.fhirVersion) })}`;
   }
@@ -263,7 +263,7 @@ export function PackagesEntry(props) {
     }
     return h('div', { class: 'fm-filter-row fm-versions' },
       h('span', { class: 'fm-filter-row__label' }, label),
-      h('div', { class: 'fm-chips' }, (active.length ? active : config.fhirVersions).map(fhirVersion =>
+      h('div', { class: 'fm-chips' }, active.map(fhirVersion =>
         h('span', { class: 'fm-tag', title: translate('FHIR {version}', { version: fhirVersion }) },
           getFhirVersionName(fhirVersion)
         )

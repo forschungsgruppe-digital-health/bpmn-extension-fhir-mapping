@@ -107,7 +107,9 @@ graph TB
   `FhirCatalog` contract. The panel converts a catalog entry with
   `toFhirMappingData` / `toFhirExtensionData` of `fhir/`, uses its functions
   for FHIR versions and categories, and does without the optional members of the
-  contract when a catalog lacks them (`services/catalog-state.js`).
+  contract when a catalog lacks them (`services/catalog-state.js`). Which FHIR
+  versions are active and which kinds can be searched is decided there as well,
+  from the catalog and the configuration.
 - `export/` must run without a DOM and without bpmn-js: it works on the moddle
   tree.
 - Nothing depends on bpmn-extension-medical-terminology.

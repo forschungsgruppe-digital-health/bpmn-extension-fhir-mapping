@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createFhirMappingServices } from '../../src/services/FhirMappingServices.js';
-import { getActiveFhirVersions, getLoadState, listPackages } from '../../src/services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, getLoadState, listPackages } from '../../src/services/catalog-state.js';
 import { createCommandStack } from '../helpers/command-stack.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createStubCatalog } from '../helpers/stub-catalog.js';
@@ -127,5 +127,22 @@ describe('what may be assumed about a catalog', () => {
       { name: 'c', version: '1' }
     ] }))).toEqual(['4.0.1']);
     expect(getActiveFhirVersions({ fhirVersions: ['R5', '4.0'] })).toEqual(['5.0.0', '4.0.1']);
+  });
+
+  it('takes the active FHIR versions from the catalog, and from the configuration when it does not say', () => {
+    const config = { fhirVersions: ['4.3.0', '5.0.0'] };
+    expect(getActiveFhirVersions({ fhirVersions: ['R4'] }, config)).toEqual(['4.0.1']);
+    expect(getActiveFhirVersions(createStubCatalog(), config)).toEqual(['4.0.1']);
+    for (const catalog of [undefined, createStubCatalog({ packages: [] }), createStubCatalog({ packages: [{ name: 'c', version: '1' }] })]) {
+      expect(getActiveFhirVersions(catalog, config)).toEqual(['4.3.0', '5.0.0']);
+    }
+  });
+
+  it('offers the kinds the catalog holds, as far as the configuration does', () => {
+    const kinds = ['resource', 'profile'];
+    expect(getAvailableKinds({ kinds: ['extension', 'profile'] }, { kinds })).toEqual(['profile']);
+    expect(getAvailableKinds({ kinds: ['resource', 'profile', 'extension'] }, { kinds })).toEqual(kinds);
+    // one that does not say holds everything
+    for (const catalog of [undefined, createStubCatalog(), { kinds: [] }]) expect(getAvailableKinds(catalog, { kinds })).toEqual(kinds);
   });
 });

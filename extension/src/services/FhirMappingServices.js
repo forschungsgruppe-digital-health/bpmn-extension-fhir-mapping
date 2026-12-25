@@ -30,7 +30,8 @@ import { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from './events.js';
  *   "load package" form; `version` is `latest` when the user gives none. A
  *   result with `name`, `version`, `fhirVersion` and `entries` is reported to the user.
  * @property {ReadonlyArray<'resource'|'profile'|'extension'>} [kinds] - Entry
- *   kinds the catalog holds; the search offers only these.
+ *   kinds the catalog holds; the search offers only these, as far as the
+ *   configuration includes them.
  */
 
 /**
