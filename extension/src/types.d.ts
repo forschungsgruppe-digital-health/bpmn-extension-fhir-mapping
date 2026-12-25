@@ -575,6 +575,7 @@ export type ExportWarningCode =
   | 'definition-without-canonical'
   | 'definition-not-referenceable'
   | 'multiple-definitions'
+  | 'invalid-canonical'
   | 'activity-kind-not-allowed'
   | 'element-value-not-exported'
   | 'element-mapping-not-exported'

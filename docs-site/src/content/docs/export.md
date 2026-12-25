@@ -145,6 +145,7 @@ warning names the BPMN element it is about. In TypeScript, `code` has the type
 | `lane-not-exported` | Lane that cannot be a participant in R4 / R4B, or whose participant no action gets |
 | `mapping-not-exported` | Mapping on an element the export has no rule for |
 | `mapping-partly-exported` | Mapping of which only the canonical URL, the participant type or the profile is exported; the message lists the rest |
+| `invalid-canonical` | Canonical URL of a profile or of a FHIR extension with white space inside: left out |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
 | `value-type-ambiguous` | Value of an element with a choice of types, without a stated type: exported as a plain code or text |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
