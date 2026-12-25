@@ -270,6 +270,10 @@
             "link": "/api/type-aliases/fhircatalogmatch/"
           },
           {
+            "label": "FhirResource",
+            "link": "/api/type-aliases/fhirresource/"
+          },
+          {
             "label": "FM_TYPES",
             "link": "/api/variables/fm_types/"
           },
