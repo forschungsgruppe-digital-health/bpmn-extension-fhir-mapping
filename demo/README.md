@@ -25,7 +25,7 @@ npm test --workspace=demo        # the demo's own tests
 
 | Control | What it does |
 |---|---|
-| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own example for two FHIR versions, or an empty diagram. The referral pathway has mappings of all three workflow patterns, FHIR extensions, statements about FHIR elements and an `annotationRef` |
+| **Example** | Loads one of the synthetic diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own example for two FHIR versions, or an empty diagram. **Reload** opens the example again, without your changes. After you opened a file of your own, the list names no example. The referral pathway has mappings of all three workflow patterns, FHIR extensions, statements about FHIR elements and an `annotationRef` |
 | **FHIR versions** | Switches R4, R4B and R5 on and off; several can be on at once. Calls `modeler.get('fhirMappingServices').setFhirVersions([…])`. The first active version (underlined) is the default for new mappings, and the last one cannot be switched off. The properties panel has the same buttons; both follow each other. Mappings in the diagram keep the version they were created with |
 | **Badges**, **Comments** | Show or hide the `FM` badges and the generated BPMN comments. The same switches are in the properties panel; both follow each other |
 | **Open BPMN…**, **Save BPMN** | Open a `.bpmn` file from disk; download the current diagram. When a file cannot be shown, for example because it has no diagram layout, the open diagram stays and the message says why |

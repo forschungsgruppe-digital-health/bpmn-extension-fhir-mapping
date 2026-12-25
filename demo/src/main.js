@@ -54,21 +54,15 @@ import terminologyAndMapping from '../../examples/valid/terminology-and-fhir-map
 import minimal from '../../examples/valid/minimal-valid.bpmn?raw';
 
 const SAMPLES = {
-  'referral-pathway': {
-    label: 'Referral pathway — mappings, extensions, element mappings, mt: binding',
-    xml: referralPathway
-  },
-  'lab-order': { label: 'Laboratory order — profile and cross-version extension', xml: labOrder },
-  'terminology-and-fhir-mapping': {
-    label: 'Vital sign — mt: annotation bound with annotationRef',
-    xml: terminologyAndMapping
-  },
+  'referral-pathway': { label: 'Referral pathway', xml: referralPathway },
+  'lab-order': { label: 'Laboratory order', xml: labOrder },
+  'terminology-and-fhir-mapping': { label: 'Vital sign with terminology', xml: terminologyAndMapping },
   'two-fhir-versions': {
-    label: 'Two FHIR versions — tasks mapped for R4 and R5 at once',
+    label: 'Two FHIR versions (R4, R5)',
     xml: twoFhirVersions,
     fhirVersions: [ '4.0.1', '5.0.0' ]
   },
-  minimal: { label: 'Minimal — one mapping', xml: minimal },
+  minimal: { label: 'Minimal: one mapping', xml: minimal },
   empty: { label: 'Empty diagram' }
 };
 
@@ -127,6 +121,7 @@ let fileName = 'diagram.bpmn';
 
 // ─── Diagram: examples, open, save ───────────────────────────
 
+/** @returns {Promise<boolean>} Whether the diagram was opened. */
 async function openDiagram(xml, name) {
   try {
     const { warnings } = xml === undefined ? await modeler.createDiagram() : await importOrKeepDiagram(modeler, xml);
@@ -139,15 +134,28 @@ async function openDiagram(xml, name) {
       console.warn('BPMN import warnings', warnings);
       findingsList.expand();
     }
+    return true;
   } catch (error) {
     console.error('Failed to open the diagram', error);
     setStatus(`Could not open ${name}: ${error.message}. The open diagram stays.`, { error: true });
     findingsList.expand();
+    return false;
   }
 }
 
-async function openSample(key) {
-  const sample = SAMPLES[key] || SAMPLES['referral-pathway'];
+const sampleSelect = $('#sample-select');
+const reloadButton = $('#btn-reload-sample');
+
+/** Show in the list which example is open; without a key, none of them. */
+function showSample(key = '') {
+  sampleSelect.value = key;
+  reloadButton.disabled = !key;
+}
+
+async function openSample(chosen) {
+  const key = Object.hasOwn(SAMPLES, chosen) ? chosen : 'referral-pathway';
+  const sample = SAMPLES[key];
+  showSample(key);
   await openDiagram(sample.xml, sample.xml === undefined ? 'diagram.bpmn' : `${key}.bpmn`);
   // An example for certain FHIR versions switches them on; that loads their core packages.
   if (sample.fhirVersions) await versionControls.activate(sample.fhirVersions);
@@ -161,17 +169,18 @@ function download(content, name, type = 'application/xml') {
   URL.revokeObjectURL(link.href);
 }
 
-const sampleSelect = $('#sample-select');
 for (const [ key, sample ] of Object.entries(SAMPLES)) {
   sampleSelect.append(new Option(sample.label, key));
 }
 sampleSelect.addEventListener('change', () => openSample(sampleSelect.value));
+// Choosing the entry the list already shows is no change.
+reloadButton.addEventListener('click', () => openSample(sampleSelect.value));
 
 $('#btn-open').addEventListener('click', () => $('#file-input').click());
 $('#file-input').addEventListener('change', async (event) => {
   const [ file ] = event.target.files;
   event.target.value = '';
-  if (file) await openDiagram(await file.text(), file.name);
+  if (file && await openDiagram(await file.text(), file.name)) showSample();
 });
 
 $('#btn-save').addEventListener('click', async () => {
