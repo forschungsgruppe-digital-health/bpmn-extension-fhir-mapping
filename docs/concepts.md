@@ -218,8 +218,8 @@ that of the `fm:` namespace — the rules for the mappings stay in the lint plug
 After the first release, two versions of the extension meet each other's files.
 An older installation opens a diagram from a newer one, and the other way round.
 Some changes then lose data or change what a stored file means. That cannot be
-repaired later, because the older versions are already in use. No release has
-been published yet, so today all of this is still free.
+repaired later, because the older versions are already in use. Release
+candidates count too: diagrams saved with one stay in use.
 
 The two parts of the format behave differently:
 
