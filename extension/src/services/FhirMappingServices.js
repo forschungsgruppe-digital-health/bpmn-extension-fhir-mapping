@@ -1,8 +1,8 @@
 /**
- * Wiring of the FHIR mapping UI into bpmn-js: the `fhirMappingServices`
- * service that holds the FHIR catalog and the mapping configuration, and the
- * module factory that bundles it with the properties-panel and diagram
- * modules.
+ * The `fhirMappingServices` service: the FHIR catalog and the mapping
+ * configuration of one modeler, and the methods that change them at runtime.
+ * `createFhirMappingModule()` in `properties-panel/module.js` bundles it with
+ * the user interface.
  *
  * The catalog is injected. This module does not load FHIR packages itself, so
  * any object that implements the `FhirCatalog` contract can be used.
@@ -11,10 +11,8 @@
  */
 
 import { createMappingConfig, withFhirVersions } from '../config/mapping-config.js';
-import FhirMappingDiagramModule from '../diagram/index.js';
-import { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '../properties-panel/error-contract.js';
-import { createFhirMappingPropertiesPanelModule } from '../properties-panel/module.js';
 import { assertCatalog, getActiveFhirVersions, getLoadState } from './catalog-state.js';
+import { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from './events.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirCatalogLoadState} FhirCatalogLoadState */
@@ -60,25 +58,6 @@ import { assertCatalog, getActiveFhirVersions, getLoadState } from './catalog-st
  *   Replaces the whole configuration. The catalog for it is the given one,
  *   else a new one from `createCatalog`, else the current one with the FHIR
  *   versions of the configuration. Resolves like `setFhirVersions()`.
- */
-
-/**
- * Options of {@link createFhirMappingModule}.
- *
- * @typedef {object} FhirMappingModuleOptions - Catalog, configuration and display options.
- * @property {FhirCatalog & FhirCatalogLoading} [catalog] - FHIR catalog to
- *   search. Used as given: the FHIR versions it offers are the active ones.
- * @property {(config: Readonly<FhirMappingConfig>) => FhirCatalog & FhirCatalogLoading} [createCatalog]
- *   Creates the catalog for a configuration, when a modeler starts without
- *   `catalog` and in `setConfig()`. Gives every modeler its own catalog.
- * @property {FhirMappingConfigOverrides | FhirMappingConfig} [config] - Mapping
- *   configuration: user overrides or a configuration from `createMappingConfig()`.
- * @property {boolean} [showBadges=true] - Draw `FM` badges initially.
- * @property {boolean} [showComments=false] - Generate BPMN comments after import when the diagram has none.
- * @property {boolean} [showMappings=true] - Show the mapping list in the properties panel.
- * @property {boolean} [showPackages=true] - Show the FHIR versions and the package list.
- * @property {number} [searchDebounceMs=200] - Search delay after the last keystroke.
- * @property {number} [searchLimit=50] - Maximum number of search results requested.
  */
 
 const sameItems = (a, b) => a.length === b.length && a.every((item, position) => item === b[position]);
@@ -186,63 +165,5 @@ export function createFhirMappingServices({ catalog: supplied, createCatalog, co
       if (!destroyed) eventBus?.fire('propertiesPanel.providersChanged');
       return ready();
     }
-  };
-}
-
-/**
- * Create the bpmn-js module of the FHIR mapping extension: the
- * `fhirMappingServices` service, the "FHIR mapping" properties-panel group and
- * the diagram module (`FM` badges and generated comments).
- *
- * Pass the result to `additionalModules`, next to the moddle descriptor in
- * `moddleExtensions`. The properties-panel group appears when the host has a
- * bpmn-js properties panel; without one only the diagram features are active.
- *
- * @param {FhirMappingModuleOptions} [options] - Catalog, configuration and display options.
- * @returns {object} A bpmn-js module definition.
- * @throws {TypeError} When an option is malformed.
- * @example
- * ```js
- * import BpmnModeler from 'bpmn-js/lib/Modeler';
- * import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
- * import { FhirMappingModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
- * import { createFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
- *
- * const modeler = new BpmnModeler({
- *   container: '#canvas',
- *   propertiesPanel: { parent: '#properties' },
- *   additionalModules: [
- *     BpmnPropertiesPanelModule,
- *     BpmnPropertiesProviderModule,
- *     createFhirMappingModule({ catalog })
- *   ],
- *   moddleExtensions: { fm: FhirMappingModdleDescriptor }
- * });
- * ```
- * @category Services
- */
-export function createFhirMappingModule(options = {}) {
-  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
-    throw new TypeError('The FHIR mapping module options must be an object.');
-  }
-  const { catalog, createCatalog, config, ...display } = options;
-  if (createCatalog !== undefined && typeof createCatalog !== 'function') {
-    throw new TypeError('createCatalog must be a function that returns a FhirCatalog.');
-  }
-  assertCatalog(catalog);
-  const resolved = createMappingConfig(config ?? {});
-
-  /** Each modeler has its own services, also when several use the same module. */
-  function fhirMappingServices(eventBus) {
-    return createFhirMappingServices({ catalog, createCatalog, config: resolved, eventBus });
-  }
-  fhirMappingServices.$inject = [ 'eventBus' ];
-
-  return {
-    __depends__: [
-      FhirMappingDiagramModule,
-      createFhirMappingPropertiesPanelModule(display)
-    ],
-    fhirMappingServices: [ 'factory', fhirMappingServices ]
   };
 }

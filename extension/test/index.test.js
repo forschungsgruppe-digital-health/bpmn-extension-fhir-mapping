@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -156,6 +156,14 @@ export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMa
     const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
     expect(source).not.toMatch(/from '\.\/(properties-panel|diagram|modeler)\//);
     expect(source).not.toMatch(/FhirMappingServices/);
+  });
+
+  it('keeps the services free of the user interface', () => {
+    const directory = new URL('../src/services/', import.meta.url);
+    for (const file of readdirSync(directory).filter(name => name.endsWith('.js'))) {
+      expect(readFileSync(new URL(file, directory), 'utf8'), file)
+        .not.toMatch(/from '(\.\.\/(properties-panel|diagram|modeler)\/|bpmn-js|diagram-js|@bpmn-io\/)/);
+    }
   });
 
   it('exports the bpmn-js modules from the properties-panel, modeler and diagram subpaths', async () => {

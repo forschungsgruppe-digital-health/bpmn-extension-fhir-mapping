@@ -30,16 +30,4 @@ export const SHOW_AS_COMMENT_ENTRY_ID = 'fhir-mapping-show-as-comment';
  */
 export const FHIR_MAPPING_ERROR_EVENT = 'fhirMapping.error';
 
-/**
- * bpmn-js EventBus event fired when what the catalog offers changes: a package
- * is loading, was loaded, failed or was removed, the active FHIR versions were
- * switched, or the catalog was replaced. Payload:
- * `{ fhirVersions, loadState }`.
- *
- * It is fired once more after the user loaded a package in the properties
- * panel, then with the payload `{ package: { name, version } }`. A host whose
- * catalog has no `subscribe()` may fire it to refresh the panel.
- *
- * @category Properties panel
- */
-export const FHIR_MAPPING_PACKAGES_CHANGED_EVENT = 'fhirMapping.packages.changed';
+export { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '../services/events.js';

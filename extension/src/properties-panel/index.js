@@ -24,13 +24,11 @@
 
 export {
   default,
+  createFhirMappingModule,
   createFhirMappingPropertiesPanelModule
 } from './module.js';
 
-export {
-  createFhirMappingModule,
-  createFhirMappingServices
-} from '../services/FhirMappingServices.js';
+export { createFhirMappingServices } from '../services/FhirMappingServices.js';
 
 export {
   DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG,
