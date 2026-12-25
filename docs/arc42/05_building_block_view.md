@@ -163,7 +163,7 @@ graph TB
 | Command handlers (`comment-commands.js`) | The two command-stack handlers that work on all comments: show or hide them, complete missing ones |
 | Behaviour (`GeneratedCommentBehavior`) | Keep comments in step with edits, pastes and deletions, within the command that caused the change. Decides when a comment is due; changes the diagram through the factory only |
 | Factory (`GeneratedCommentFactory`) | Create, update and remove the annotation, its `fm:GeneratedComment` marker and its association for one element. The only part that calls `modeling`; registers the command that sets the text of one comment |
-| Queries, text and placement (`comment-targets.js`, `generated-comment.js`, `comment-placement.js`) | Which elements can carry a comment and which comments exist; the text and size of a comment; where it goes |
+| Queries, text and placement (`comment-targets.js`, `generated-comment.js`, `comment-placement.js`) | Which elements can carry a badge or a comment, which comments exist, and how a comment and its element find each other; the text and size of a comment; where it goes. The badge renderer asks here as well |
 
 The parts are composed in the constructor of the switch and are not bpmn-js
 services of their own, so the diagram module keeps its two services.

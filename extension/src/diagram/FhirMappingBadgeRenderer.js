@@ -1,6 +1,7 @@
 import { is } from 'bpmn-js/lib/util/ModelUtil.js';
 import { getMappings } from '../services/MappingHelper.js';
 import { BADGE_RADIUS, selectLongestConnectionSegment } from './comment-placement.js';
+import { getCommentTarget, isBadgeTarget } from './comment-targets.js';
 import { readDiagramOption } from './config.js';
 import { BADGES_CHANGED_EVENT } from './events.js';
 import { getMappedVersionNames, isGeneratedComment } from './generated-comment.js';
@@ -117,29 +118,13 @@ FhirMappingBadgeRenderer.prototype.setVisible = function(visible) {
   this._eventBus.fire(BADGES_CHANGED_EVENT, { visible: next });
 };
 
-FhirMappingBadgeRenderer.prototype._isBadgeTarget = function(element) {
-  if (!element || element.labelTarget) {
-    return false;
-  }
-
-  const isShape = !element.waypoints && Boolean(element.width);
-  const isConnection = Array.isArray(element.waypoints) && element.waypoints.length >= 2;
-  if (!isShape && !isConnection) {
-    return false;
-  }
-
-  return Boolean(
-    getMappings(element.businessObject).length || isGeneratedComment(element.businessObject)
-  );
-};
-
 FhirMappingBadgeRenderer.prototype.canRender = function(element) {
-  return this._visible && this._isBadgeTarget(element);
+  return this._visible && isBadgeTarget(element);
 };
 
 FhirMappingBadgeRenderer.prototype._refreshBadges = function() {
   this._elementRegistry.getAll()
-    .filter(element => this._isBadgeTarget(element))
+    .filter(isBadgeTarget)
     .forEach(element => {
       const gfx = this._elementRegistry.getGraphics(element);
       if (gfx) {
@@ -215,17 +200,6 @@ FhirMappingBadgeRenderer.prototype._createBadge = function(position, mappings) {
   group.append(title, circle, textNode);
   return group;
 };
-
-function getCommentTarget(annotation) {
-  const association = [ ...(annotation.incoming || []), ...(annotation.outgoing || []) ]
-    .find(connection => is(connection, 'bpmn:Association'));
-
-  if (!association) {
-    return undefined;
-  }
-
-  return association.source === annotation ? association.target : association.source;
-}
 
 /**
  * Badge centre on a connection: on the longest segment, 14 px before its

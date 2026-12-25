@@ -22,7 +22,11 @@ const MAX_SEARCH_STEPS_Y = 30;
 const HORIZONTAL_COST = 3;
 const CONNECTION_MIN_STEP_X = -2;
 
-function isConnection(element) {
+/**
+ * @param {object} [element] - Diagram element.
+ * @returns {boolean} Whether it is drawn as a line: it has at least two waypoints.
+ */
+export function isConnection(element) {
   return Array.isArray(element?.waypoints) && element.waypoints.length >= 2;
 }
 
