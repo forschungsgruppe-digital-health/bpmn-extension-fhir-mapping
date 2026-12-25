@@ -10,6 +10,7 @@ import { CATALOG_KINDS } from './catalog-search.js';
 import { createCatalogStore } from './catalog-store.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { assertFhirPackageIndex } from './package.js';
+import { readPackageReference } from './package-reference.js';
 import { createSourceResolver, isIndexReference, registrySource, suppliedSource } from './package-sources.js';
 import { createFhirReleaseFacts, getPackageType, isFhirCoreIndex } from './release-facts.js';
 import {
@@ -116,16 +117,6 @@ import {
  * @property {Promise<void> | undefined} run - The attempt under way; does not reject.
  * @property {Error | undefined} error - Why the last attempt failed.
  */
-
-function parseReference(reference) {
-  if (typeof reference === 'string') {
-    const at = reference.lastIndexOf('@');
-    return at > 0
-      ? { name: reference.slice(0, at), version: reference.slice(at + 1) }
-      : { name: reference, version: undefined };
-  }
-  return { name: reference?.name, version: reference?.version };
-}
 
 /**
  * Default time limit for loading one package. The core packages of three
@@ -574,7 +565,7 @@ export function createFhirCatalog(options = {}) {
     },
 
     async loadPackage(reference, loadOptions = {}) {
-      const parsed = parseReference(reference);
+      const parsed = readPackageReference(reference);
       if (typeof parsed.name !== 'string' || !parsed.name) {
         throw new FhirPackageError('loadPackage expects { name, version } or "name@version".', { kind: 'argument' });
       }

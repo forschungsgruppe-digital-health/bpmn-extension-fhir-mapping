@@ -43,6 +43,7 @@ import {
   isSameFhirRelease,
   normalizeFhirVersions
 } from '../fhir/versions.js';
+import { isPackageName, readPackageReference, readRegistryUrl } from '../fhir/package-reference.js';
 import defaults from './mapping-config.json' with { type: 'json' };
 
 /** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
@@ -62,7 +63,6 @@ export const FHIR_CORE_PACKAGES = Object.freeze(Object.fromEntries(
   FHIR_RELEASES.map(release => [release.fhirVersion, release.corePackage])
 ));
 
-const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const MODDLE_QNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z][A-Za-z0-9]*$/;
 const KNOWN_KEYS = new Set([
   'fhirVersions', 'fhirVersion', 'packages', 'registry', 'kinds', 'targetTypes', 'includeTypes', 'excludeTypes'
@@ -108,22 +108,13 @@ function addCorePackages(packages, fhirVersions) {
 }
 
 function resolvePackage(entry) {
-  let name;
-  let version;
-  if (typeof entry === 'string') {
-    const at = entry.lastIndexOf('@');
-    name = at > 0 ? entry.slice(0, at) : entry;
-    version = at > 0 ? entry.slice(at + 1) : '';
-  } else if (entry && typeof entry === 'object') {
-    ({ name, version } = entry);
-  }
-  if (typeof name !== 'string' || !PACKAGE_NAME_PATTERN.test(name)
-    || typeof version !== 'string' || !version.trim()) {
+  const { name, version } = readPackageReference(entry);
+  if (!isPackageName(name) || typeof version !== 'string' || !version) {
     throw new TypeError(
       'packages must contain { name, version } objects or "name@version" strings, for example "hl7.fhir.r4.core@4.0.1".'
     );
   }
-  return { name, version: version.trim() };
+  return { name, version };
 }
 
 function resolvePackages(value) {
@@ -137,25 +128,9 @@ function resolvePackages(value) {
 }
 
 function resolveRegistry(value) {
-  let url = null;
-  if (typeof value === 'string') {
-    try {
-      url = new URL(value.trim());
-    } catch {
-      url = null;
-    }
-  }
-  if (!url || !['http:', 'https:'].includes(url.protocol)) {
-    throw new TypeError('registry must be an http(s) URL.');
-  }
-  if (url.search || url.hash || url.username || url.password
-    || /[?#]/.test(value)) {
-    throw new TypeError(
-      'registry must be a base URL without query string, fragment or credentials.'
-    );
-  }
-  // Normalised base URL: package paths are appended as `${registry}/<name>/<version>`.
-  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+  const { url, problem } = readRegistryUrl(value);
+  if (url === undefined) throw new TypeError(problem);
+  return url;
 }
 
 function resolveKinds(value) {

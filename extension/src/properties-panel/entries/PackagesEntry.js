@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/ho
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
 import { getFhirVersionName } from '../../diagram/generated-comment.js';
+import { isPackageName } from '../../fhir/package-reference.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
 import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
 import {
@@ -16,8 +17,6 @@ import { useShowEntry } from '../useShowEntry.js';
 import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 import { FhirVersionChips } from './FhirVersionChips.js';
 import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
-
-const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
  * A package as the list shows it.
@@ -172,7 +171,7 @@ export function PackagesEntry(props) {
     const reference = { name: name.trim(), version: version.trim() || 'latest' };
     setStatus('');
 
-    if (!PACKAGE_NAME_PATTERN.test(reference.name)) {
+    if (!isPackageName(reference.name)) {
       setProblem({
         cause: 'package-name',
         message: translate('Enter a package name, for example hl7.fhir.us.core. The version is optional; without one the newest release is loaded.')

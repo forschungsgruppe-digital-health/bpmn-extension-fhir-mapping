@@ -33,7 +33,7 @@ configuration object is reported instead of being ignored.
 | `fhirVersions` | array of versions, for example `['R4', '5.0.0']` | The active FHIR versions. The first one is the default for new mappings and for the export |
 | `fhirVersion` | version, for example `4.0.1` | Short form of `fhirVersions` for a single version |
 | `packages` | array of `{ name, version }` or `"name@version"` | FHIR packages to load besides the core packages of the active versions |
-| `registry` | http(s) URL | Base URL of the npm-compatible FHIR package registry |
+| `registry` | http(s) URL without query string, fragment or credentials | Base URL of the npm-compatible FHIR package registry |
 | `kinds` | array of `resource`, `profile`, `extension` | Catalog entry kinds to load from the packages |
 | `targetTypes` | array of moddle type names | **Replaces** the annotatable BPMN element types |
 | `includeTypes` | array of moddle type names | **Adds** types to the defaults or to `targetTypes` |
@@ -65,6 +65,10 @@ createMappingConfig({
   ]
 });
 ```
+
+`catalog.loadPackage()` reads a package in the same way, and `loadFhirPackage()` a registry
+URL. The version can be an exact one (`5.4.1`), a wildcard (`5.4.x`) or `latest`; a package
+with any other text as its version is found only among the indexes your application supplies.
 
 For a version without a known core package, list the packages yourself. When you give no FHIR
 version, the core packages in `packages` decide which versions are active.

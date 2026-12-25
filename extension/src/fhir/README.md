@@ -204,6 +204,7 @@ that are not part of the public API:
 | `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
 | `catalog-search.js` | Pure filtering, ranking and counting of entries |
 | `versions.js` | The release table and the spelling of FHIR versions |
+| `package-reference.js` | What a package reference and a registry URL may look like, for the configuration as well |
 
 ### Entries
 
