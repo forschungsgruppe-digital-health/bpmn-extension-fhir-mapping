@@ -880,3 +880,37 @@ describe('generated comments – review regressions', () => {
     expect(get('A')).toBeDefined();
   });
 });
+
+// Both services have the type FhirMappingVisibilityService; the documentation says how they differ.
+describe('the switches of the badges and of the comments', () => {
+  /** Switch a service on or off as the host does; returns what that did. */
+  async function toggle(service, event) {
+    const before = await saveXML();
+    const events = [];
+    modeler.get('eventBus').on(event, ({ visible }) => events.push(visible));
+    modeler.get('commandStack').clear();
+    service.setVisible(!service.isVisible());
+    const result = { edits: (await saveXML()) !== before, undoable: modeler.get('commandStack').canUndo() };
+    if (result.undoable) modeler.get('commandStack').undo();
+    return { ...result, events: events.length };
+  }
+
+  it('change the view, and the diagram', async () => {
+    await createModeler();
+    map('A');
+    expect(await toggle(modeler.get('fhirMappingBadgeRenderer'), BADGES_CHANGED_EVENT))
+      .toEqual({ edits: false, undoable: false, events: 1 });
+    expect(await toggle(visibility(), COMMENTS_CHANGED_EVENT))
+      .toEqual({ edits: true, undoable: true, events: 2 });
+  });
+
+  it('work in a viewer, and throw there', async () => {
+    await createModeler({ Diagram: BpmnViewer });
+    const badges = modeler.get('fhirMappingBadgeRenderer');
+    badges.setVisible(false);
+    expect(badges.isVisible()).toBe(false);
+    expect(() => visibility().setVisible(true)).toThrow('requires a bpmn-js modeler');
+    // Nothing to do is no error.
+    expect(() => visibility().setVisible(false)).not.toThrow();
+  });
+});

@@ -11,9 +11,9 @@ export interface FhirMappingDiagramModuleDefinition {
   /** Modules it needs: the one that keeps mappings on copy and paste. */
   __depends__: object[];
   __init__: string[];
-  /** Badge renderer; the service is a `FhirMappingVisibilityService`. */
+  /** Badge renderer; the service is a `FhirMappingVisibilityService` whose `setVisible()` changes the view only. */
   fhirMappingBadgeRenderer: [string, Function];
-  /** Generated-comment switch; the service is a `FhirMappingVisibilityService`. */
+  /** Generated-comment switch; the service is a `FhirMappingVisibilityService` whose `setVisible()` edits the diagram. */
   fhirMappingCommentVisibility: [string, Function];
 }
 
@@ -21,9 +21,12 @@ export interface FhirMappingDiagramModuleDefinition {
 declare const FhirMappingDiagramModule: FhirMappingDiagramModuleDefinition;
 export default FhirMappingDiagramModule;
 
-/** bpmn-js EventBus event fired when badges are shown or hidden (`{ visible }`). */
+/** bpmn-js EventBus event fired when `setVisible()` shows or hides the badges (`{ visible }`). */
 export declare const BADGES_CHANGED_EVENT: string;
-/** bpmn-js EventBus event fired when generated comments are shown or hidden (`{ visible }`). */
+/**
+ * bpmn-js EventBus event fired when generated comments are shown or hidden, also by undo and redo,
+ * and after every import (`{ visible }`).
+ */
 export declare const COMMENTS_CHANGED_EVENT: string;
 /** Moddle type of the marker on a generated comment: `fm:GeneratedComment`. */
 export declare const GENERATED_COMMENT_TYPE: string;

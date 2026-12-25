@@ -21,8 +21,8 @@ import FhirMappingCommentVisibility from './FhirMappingCommentVisibility.js';
  * @typedef {object} FhirMappingDiagramModuleDefinition - bpmn-js module for `FM` badges and generated comments.
  * @property {object[]} __depends__ - Modules it needs: the one that keeps mappings on copy and paste.
  * @property {string[]} __init__ - Services initialized when the modeler starts.
- * @property {[string, Function]} fhirMappingBadgeRenderer - Badge renderer (`isVisible()`, `setVisible(boolean)`).
- * @property {[string, Function]} fhirMappingCommentVisibility - Generated-comment switch (`isVisible()`, `setVisible(boolean)`).
+ * @property {[string, Function]} fhirMappingBadgeRenderer - Badge renderer (`isVisible()`, `setVisible(boolean)`); changes the view only.
+ * @property {[string, Function]} fhirMappingCommentVisibility - Generated-comment switch (`isVisible()`, `setVisible(boolean)`); edits the diagram.
  */
 
 /**
