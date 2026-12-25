@@ -8,6 +8,9 @@ This extension is designed to be used together with
 (`mt:` namespace). The two packages are independent: **neither depends on the other**, and a
 diagram that contains the data of both loads in a tool that knows only one of them.
 
+For diagrams with the data of Camunda 7 or Camunda 8, see
+[Use with Camunda Modeler](/camunda-modeler/).
+
 ## Why combine them
 
 A resource type alone is often too coarse. "This task yields an `Observation`" says little;

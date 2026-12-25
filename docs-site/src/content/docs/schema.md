@@ -149,6 +149,9 @@ element is copied and pasted or changed into another type**, because it does not
 extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that;
 see [Getting started](/getting-started/#compose-the-parts-yourself).
 
+This concerns every application that is built on bpmn-js and does not load this extension, such as
+[Camunda Modeler](/camunda-modeler/).
+
 ### Copying between browser windows
 
 bpmn-js keeps what was copied in the modeler, so it cannot be pasted into another one.
