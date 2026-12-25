@@ -399,7 +399,7 @@ export interface FhirCatalogLoading {
    * `version`, `fhirVersion` and `entries` is reported to the user.
    */
   loadPackage?(ref: { name: string; version?: string }): Promise<unknown>;
-  /** Entry kinds the catalog holds; the search offers only these. */
+  /** Entry kinds the catalog holds; the search offers only these, as far as the configuration includes them. */
   kinds?: ReadonlyArray<FhirCatalogKind>;
 }
 

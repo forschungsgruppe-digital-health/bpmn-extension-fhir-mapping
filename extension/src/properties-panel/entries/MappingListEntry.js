@@ -8,7 +8,7 @@ import {
   getFhirVersionName,
   getMappedVersionNames
 } from '../../diagram/generated-comment.js';
-import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, listPackages } from '../../services/catalog-state.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
@@ -71,11 +71,7 @@ export function MappingListEntry(props) {
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
   const canSearch = typeof catalog?.search === 'function';
-  // The catalog knows which kinds it holds; the configuration is the fallback
-  // for catalogs that do not say.
-  const availableKinds = Array.isArray(catalog?.kinds) && catalog.kinds.length
-    ? config.kinds.filter(kind => catalog.kinds.includes(kind))
-    : config.kinds;
+  const availableKinds = getAvailableKinds(catalog, config);
   const searchOptions = { debounceMs: displayConfig.searchDebounceMs, limit: displayConfig.searchLimit };
 
   const [ addingFor, setAddingFor ] = useState(null);
@@ -92,7 +88,7 @@ export function MappingListEntry(props) {
   // Loaded packages, switched versions and a replaced catalog change what can be searched.
   const { loadState } = useCatalogState(catalog, eventBus);
   const packages = listPackages(catalog);
-  const activeVersions = getActiveFhirVersions(catalog);
+  const activeVersions = getActiveFhirVersions(catalog, config);
   const stillActive = chosenVersions.filter(fhirVersion => activeVersions.includes(fhirVersion));
   // Until the user chooses, new mappings are made for the default version.
   const targetVersions = stillActive.length ? stillActive : activeVersions.slice(0, 1);

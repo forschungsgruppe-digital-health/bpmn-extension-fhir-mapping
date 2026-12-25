@@ -1674,6 +1674,28 @@ describe('FHIR mapping properties panel', () => {
       expect(catalog.search.mock.calls.at(-1)[0].kinds).toEqual([ 'resource' ]);
     });
 
+    it('says which kinds can be searched when a loaded package has none of them', async () => {
+      const catalog = Object.assign(createStubCatalog({ loadable: true }), { kinds: [ 'resource' ] });
+      const context = createContext({ catalog });
+      render(h(PackagesEntry, { element: context.element }));
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.empty.ig', version: '1.0.0', entries: 0 });
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.empty.ig' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+      expect(await screen.findByText(/no definitions of the configured kinds \(resource\)\.$/)).toBeTruthy();
+    });
+
+    it('maps for the configured FHIR version when the catalog does not say which are active', async () => {
+      const task = { name: 'Task', type: 'Task', url: 'http://hl7.org/fhir/StructureDefinition/Task', kind: 'resource', package: {} };
+      const entries = [ '4.0.1', '5.0.0' ].map(fhirVersion => ({ ...task, fhirVersion }));
+      const catalog = createStubCatalog({ entries, packages: [ { name: 'synthetic.core', version: '1.0.0' } ] });
+      const context = createContext({ catalog, config: createMappingConfig({ fhirVersion: 'R5' }) });
+      render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+      fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+      fireEvent.keyDown(searchInput(), { key: 'Enter' });
+      expect(mappingsOf(context)).toMatchObject([ { resourceType: 'Task', fhirVersion: '5.0.0' } ]);
+    });
+
     it('refreshes an open search after a package was loaded', async () => {
       const context = createContext();
       render(h(MappingListEntry, { element: context.element }));
