@@ -33,6 +33,9 @@ const RELEASES = /** @type {Array<FhirRelease & { series: string[] }>} */ ([
 
 const VERSION_PATTERN = /^(\d+\.\d+)(\.\d+(?:-[0-9A-Za-z.-]+)?)?$/;
 
+/** How HL7 names the core package of a release, also of one that is not in the table. */
+const CORE_PACKAGE_PATTERN = /^hl7\.fhir\.r\d+[a-z]?\.core$/;
+
 /**
  * The supported FHIR releases, oldest first; `4.0.1` (R4) is the default. The
  * table names the core package of each release. What a release contains is
@@ -168,4 +171,15 @@ export function isSupportedFhirVersion(fhirVersion) {
  */
 export function getFhirVersionOfCorePackage(packageName) {
   return FHIR_RELEASES.find(release => release.corePackage === packageName)?.fhirVersion;
+}
+
+/**
+ * Test whether a package is the core package of a FHIR release, by its name.
+ * The release does not have to be in {@link FHIR_RELEASES}.
+ *
+ * @param {string} packageName - For example `hl7.fhir.r6.core`.
+ * @returns {boolean} `true` for a name of the form `hl7.fhir.r<n>.core`.
+ */
+export function isFhirCorePackageName(packageName) {
+  return CORE_PACKAGE_PATTERN.test(packageName);
 }
