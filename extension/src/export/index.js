@@ -34,7 +34,7 @@ import { writeOrderedFhirXml } from '../concept-map/fhir-nodes.js';
 import { BPMN_ELEMENT_TYPE_SYSTEM, CONCEPT_MAP_FHIR_VERSION } from '../concept-map/vocabulary.js';
 import { hasMappingRole } from '../core/roles.js';
 import { getMappings } from '../services/MappingHelper.js';
-import { clean, findPlainElements, is, isAny, walkBpmn } from './bpmn-reader.js';
+import { clean, findPlainElements, is, isAny, passesOverElements, walkBpmn } from './bpmn-reader.js';
 import { buildConceptMap } from './concept-map.js';
 import { createIdRegistry, toFhirId } from './ids.js';
 import { createTargetLookup, isForRelease, selectMappings } from './mapping-selection.js';
@@ -262,8 +262,8 @@ async function prepare(definitions, options = {}) {
   const output = createOutput(definitions, options);
   const { warn } = output.run;
 
-  const [firstPlain, ...morePlain] = findPlainElements(definitions);
-  if (firstPlain) {
+  if (passesOverElements(definitions)) {
+    const [firstPlain, ...morePlain] = findPlainElements(definitions);
     warn({
       code: WARNING_CODES.NOT_A_MODDLE_ELEMENT,
       elementId: firstPlain.id,
@@ -352,8 +352,9 @@ async function prepare(definitions, options = {}) {
  *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model:
  *   `modeler.getDefinitions()` in bpmn-js, or the `rootElement` returned by
- *   `BpmnModdle#fromXML`. The model is not changed. A copy without the methods
- *   of bpmn-moddle gives the warning `not-a-moddle-element`.
+ *   `BpmnModdle#fromXML`. The model is not changed. Activities, events
+ *   and gateways that are copies without the methods of bpmn-moddle are missing
+ *   in the output, with the warning `not-a-moddle-element`.
  * @param {FhirExportOptions} options - Export options; `catalog` is required.
  * @returns {Promise<FhirExportResult>} Generated resources and warnings.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
