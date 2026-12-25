@@ -73,7 +73,7 @@ import { toFhirXml } from './xml/serialize.js';
  *   `R4` or `4.0.1`, `R4B` or `4.3.0`, `R5` or `5.0.0`; for another release its
  *   full version. The default version of the catalog when omitted. The export to
  *   R5 and to any release outside `FHIR_RELEASES` is experimental.
- * @property {(type: string, mapping: object) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
+ * @property {(type: string, mapping: FhirMappingData) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
  *   Workflow pattern lookup; takes precedence over what the FHIR packages
  *   state. Return `undefined` to use the pattern of the packages.
  * @property {string} [canonicalBase] - Base of the canonical URLs of the
@@ -93,12 +93,19 @@ import { toFhirXml } from './xml/serialize.js';
  */
 
 /**
+ * A FHIR resource in JSON form: `resourceType` and the elements of that type.
+ *
+ * @typedef {{ resourceType: string, [element: string]: unknown }} FhirResource - Resource the export creates.
+ * @category FHIR export
+ */
+
+/**
  * Result of {@link exportFhir}.
  *
  * @typedef {object} FhirExportResult - Generated resources and warnings.
  * @property {string} fhirVersion - FHIR version of the output, for example `4.0.1`.
- * @property {object} bundle - `Bundle` of type `collection` containing all resources.
- * @property {object[]} resources - The resources of the bundle, in order.
+ * @property {FhirResource} bundle - `Bundle` of type `collection` containing all resources.
+ * @property {FhirResource[]} resources - The resources of the bundle, in order.
  * @property {ExportWarning[]} warnings - Warnings in the order they arose.
  * @category FHIR export
  */

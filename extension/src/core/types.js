@@ -28,9 +28,9 @@
  * The moddle factory injected by bpmn-js as the `moddle` service.
  *
  * @typedef {object} Moddle - Factory used to create BPMN and FHIR mapping moddle elements.
- * @property {(type: string, properties?: object) => ModdleElement} create
+ * @property {(type: string, properties?: Record<string, unknown>) => ModdleElement} create
  *   Creates a new element of the given namespaced type.
- * @property {(name: string, namespace: string, properties?: object) => ModdleElement} createAny
+ * @property {(name: string, namespace: string, properties?: Record<string, unknown>) => ModdleElement} createAny
  *   Creates a generic element of a namespace without descriptor; FHIR XML is stored this way.
  * @category Core types
  */
@@ -50,7 +50,7 @@
  * be undone and redone.
  *
  * @typedef {object} Modeling - Subset of the bpmn-js `modeling` service.
- * @property {(element: DiagramElement, moddleElement: ModdleElement, properties: object) => void} updateModdleProperties
+ * @property {(element: DiagramElement, moddleElement: ModdleElement, properties: Record<string, unknown>) => void} updateModdleProperties
  *   Updates properties of a moddle element through the command stack.
  * @category Core types
  */
@@ -114,7 +114,7 @@
  * @property {string} [packageName] - FHIR package the target was selected from.
  * @property {string} [packageVersion] - Version of that package.
  * @property {string} [label] - Display text.
- * @property {'input'|'output'} [role] - Whether the BPMN element uses the resource
+ * @property {'input'|'output'|(string & {})} [role] - Whether the BPMN element uses the resource
  *   (`input`) or creates, records or changes it (`output`). Only for activities
  *   and events. A code from a file that stands for neither is returned as it is.
  * @property {FhirExtensionData[]} [extensions] - FHIR extensions that apply to the target.
@@ -476,11 +476,11 @@
  * @typedef {object} FhirMappingConfig - Result of `createMappingConfig()`.
  * @property {ReadonlyArray<string>} fhirVersions - The active FHIR versions, the default first.
  * @property {string} fhirVersion - The first of `fhirVersions`: the default for new mappings and the export.
- * @property {FhirPackageRef[]} packages - FHIR packages to load, including the core packages of the active versions.
+ * @property {ReadonlyArray<FhirPackageRef>} packages - FHIR packages to load, including the core packages of the active versions.
  * @property {string} registry - Base URL of the npm-compatible FHIR package registry.
- * @property {Array<'resource'|'profile'|'extension'>} kinds - Definition kinds the packages contribute to the catalog.
- * @property {string[]} targetTypes - BPMN element types that can be annotated.
- * @property {string[]} excludeTypes - BPMN element types excluded even if a listed type matches by inheritance.
+ * @property {ReadonlyArray<'resource'|'profile'|'extension'>} kinds - Definition kinds the packages contribute to the catalog.
+ * @property {ReadonlyArray<string>} targetTypes - BPMN element types that can be annotated.
+ * @property {ReadonlyArray<string>} excludeTypes - BPMN element types excluded even if a listed type matches by inheritance.
  * @category Core types
  */
 
