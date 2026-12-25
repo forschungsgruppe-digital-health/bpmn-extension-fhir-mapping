@@ -18,6 +18,9 @@
  * @typedef {object} ModdleElement - Minimal shape shared by BPMN and FHIR mapping moddle elements.
  * @property {string} $type - Namespaced type name, for example `bpmn:Task`.
  * @property {ModdleElement} [$parent] - Owning element, maintained by the model.
+ * @property {(type: string) => boolean} [$instanceOf] - Tests the type, including what it
+ *   inherits from. Every element of bpmn-moddle has it, a copy made with JSON or
+ *   `structuredClone()` does not. The export and `isMappingTarget()` need it.
  * @category Core types
  */
 

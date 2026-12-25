@@ -55,6 +55,7 @@ export const WARNING_CODES = Object.freeze({
   CATALOG_LOOKUP_FAILED: 'catalog-lookup-failed',
   CANONICAL_BASE_DEFAULTED: 'canonical-base-defaulted',
   EXPERIMENTAL_FHIR_RELEASE: 'experimental-fhir-release',
+  NOT_A_MODDLE_ELEMENT: 'not-a-moddle-element',
   BPMN_PARSE_WARNING: 'bpmn-parse-warning'
 });
 

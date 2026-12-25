@@ -40,8 +40,8 @@ The five functions marked ● are also exported from the package root.
 | `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes, see [Ids and traceability](#ids-and-traceability) |
 
 `definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in
-bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`. The model is not
-changed. The functions need no DOM and produce the same output for the same
+bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`, not a copy made with JSON
+or `structuredClone()`. The model is not changed. The functions need no DOM and produce the same output for the same
 input (no timestamps, no random ids).
 
 ```js
@@ -394,6 +394,7 @@ codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 | `catalog-lookup-failed` | The catalog could not look up a profile or a type; the export uses only what the mapping itself states |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
 | `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
+| `not-a-moddle-element` | Elements that bpmn-moddle did not create, for example a model copied with JSON: the export cannot tell that a `bpmn:UserTask` is an activity, so activities, events and gateways among them are missing. One warning for the whole model, with the first of them |
 | `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
 
 ## Not exported, without warning

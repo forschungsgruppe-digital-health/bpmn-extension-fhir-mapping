@@ -13,6 +13,8 @@
 export interface ModdleElement {
   $type: string;
   $parent?: ModdleElement;
+  /** Tests the type of the element, including what it inherits from. Every element of bpmn-moddle has it. */
+  $instanceOf?: (type: string) => boolean;
   [key: string]: unknown;
 }
 
@@ -573,6 +575,7 @@ export type ExportWarningCode =
   | 'catalog-lookup-failed'
   | 'canonical-base-defaulted'
   | 'experimental-fhir-release'
+  | 'not-a-moddle-element'
   | 'bpmn-parse-warning';
 
 /** A construct the export could not represent, or a decision the user should know about. */
