@@ -15,7 +15,12 @@ import {
   readWorkflowPatterns,
   splitCategory
 } from '../../src/fhir/classification.js';
-import { getFhirReleaseKey, normalizeFhirVersions } from '../../src/fhir/versions.js';
+import {
+  getFhirReleaseKey,
+  isPossibleCoreVersion,
+  normalizeFhirVersions,
+  readCorePackageVersion
+} from '../../src/fhir/versions.js';
 import { FHIR_CORE_PACKAGES } from '../../src/config/mapping-config.js';
 
 describe('FHIR versions', () => {
@@ -62,6 +67,29 @@ describe('FHIR versions', () => {
     expect(getFhirReleaseKey('R4B')).toBe('4.3');
     expect(getFhirReleaseKey('x')).toBe('x');
     expect(getFhirReleaseKey(undefined)).toBe('');
+  });
+
+  it('reads the FHIR version of a core package from its name and version', () => {
+    expect(readCorePackageVersion('hl7.fhir.r4.core', 'latest')).toBe('4.0.1');
+    expect(readCorePackageVersion('hl7.fhir.r3.core', '3.0.2')).toBe('3.0.2');
+    for (const [name, version] of [
+      ['hl7.fhir.r3.core', 'latest'], ['hl7.fhir.r3.core', '3.0.x'], ['hl7.fhir.r3.core', undefined],
+      ['hl7.fhir.r3.core', '4.0.1'], ['example.synthetic.ig', '3.0.2'], [undefined, undefined]
+    ]) {
+      expect(readCorePackageVersion(name, version), `${name}@${version}`).toBeUndefined();
+    }
+  });
+
+  it('tells which FHIR versions a core package cannot have', () => {
+    const possible = [
+      ['hl7.fhir.r4.core', '4.0.1'], ['hl7.fhir.r6.core', '6.0.0-ballot3'], ['hl7.fhir.r3.core', '3.0.1'],
+      ['hl7.fhir.r2.core', '1.0.2'], ['hl7.fhir.r2b.core', '1.4.0'], ['hl7.fhir.r10.core', '10.0.0']
+    ];
+    const contradictory = [
+      ['hl7.fhir.r3.core', '4.0.1'], ['hl7.fhir.r4.core', '4.3.0'], ['hl7.fhir.r3.core', '6.0.0-ballot3'], ['hl7.fhir.r1.core', '10.0.0']
+    ];
+    for (const [name, version] of possible) expect(isPossibleCoreVersion(name, version), `${name} ${version}`).toBe(true);
+    for (const [name, version] of contradictory) expect(isPossibleCoreVersion(name, version), `${name} ${version}`).toBe(false);
   });
 
   it('names releases and recognises supported versions', () => {

@@ -222,7 +222,7 @@ export interface FhirCatalog {
     url: string,
     options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }
   ): Promise<FhirCatalogEntry | undefined>;
-  /** The packages the catalog holds at the moment, each with its FHIR version. */
+  /** The packages the catalog holds at the moment, each with its FHIR version, empty when it is not known. */
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
   /** The values the content can be filtered by, with counts. */
   facets?(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;

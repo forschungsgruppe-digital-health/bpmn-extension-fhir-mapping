@@ -243,6 +243,10 @@ export declare function createFhirPackageIndex(
 ): FhirPackageIndex;
 /** What a core package says about the types of its FHIR release. */
 export declare function createFhirReleaseFacts(index: FhirPackageIndex): FhirReleaseFacts;
+/**
+ * From `fhirVersions`, else the core package the manifest describes or depends on, also of a
+ * release that is not in `FHIR_RELEASES`; empty when none of them says it.
+ */
 export declare function getPackageFhirVersion(manifest: object | undefined): string;
 export declare function isFhirPackageIndex(value: unknown): value is FhirPackageIndex;
 export declare function getStructureDefinitionKind(resource: object | null | undefined): FhirCatalogKind | undefined;
@@ -256,6 +260,7 @@ export declare function summarizeStructureDefinition(
 export interface FhirCatalogPackage {
   name: string;
   version: string;
+  /** Empty when the package depends on a core package whose FHIR version is not known. */
   fhirVersion: string;
   entries?: number;
   /** The licence the package declares; empty when it declares none, absent when not recorded. */

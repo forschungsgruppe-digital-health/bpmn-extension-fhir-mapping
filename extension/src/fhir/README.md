@@ -110,6 +110,13 @@ await catalog.setFhirVersions(['R5', 'R4B']);        // loads R4B; R4 stays load
   asked for, by its full version (`6.0.0-ballot3`), and its core package has to be
   named in `packages`. Without `fhirVersions` the version is taken from there
   (`hl7.fhir.r6.core@6.0.0-ballot3`).
+- **Version of a package.** `fhirVersions` of its `package.json`; else the core
+  package it depends on, whose version is the FHIR version (`hl7.fhir.r3.core`
+  3.0.2 gives `3.0.2`); else what most of its definitions state. A package that
+  says nothing counts for the first configured version. One that names a core
+  package without a version that can be read (`latest`, `3.0.x`) counts for it only
+  if the two can belong together; otherwise `listPackages()` gives an empty
+  `fhirVersion`, and definitions without a version of their own are not offered.
 - **One result per URL.** The core resource types have the same URL in every
   release. A search result has the fields of the first active version that meets
   the criteria, and `releases` with the entry of every version searched.

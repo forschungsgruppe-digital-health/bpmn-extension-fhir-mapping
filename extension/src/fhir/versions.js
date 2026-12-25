@@ -34,7 +34,7 @@ const RELEASES = /** @type {Array<FhirRelease & { series: string[] }>} */ ([
 const VERSION_PATTERN = /^(\d+\.\d+)(\.\d+(?:-[0-9A-Za-z.-]+)?)?$/;
 
 /** How HL7 names the core package of a release, also of one that is not in the table. */
-const CORE_PACKAGE_PATTERN = /^hl7\.fhir\.r\d+[a-z]?\.core$/;
+const CORE_PACKAGE_PATTERN = /^hl7\.fhir\.r(\d+)[a-z]?\.core$/;
 
 /**
  * The supported FHIR releases, oldest first; `4.0.1` (R4) is the default. The
@@ -182,4 +182,37 @@ export function getFhirVersionOfCorePackage(packageName) {
  */
 export function isFhirCorePackageName(packageName) {
   return CORE_PACKAGE_PATTERN.test(packageName);
+}
+
+/**
+ * The FHIR version a core package defines, from its name and version. For a
+ * release that is not in the table it is the version of the package. This is
+ * the one place that reads it, for the configuration and for package indexes.
+ *
+ * @param {string} packageName - For example `hl7.fhir.r3.core`.
+ * @param {unknown} version - Version of the package, for example `3.0.2`.
+ * @returns {string | undefined} The FHIR version; `undefined` for any other package, and for a
+ *   core package whose version does not say it (`latest`, a wildcard, a version of another release).
+ */
+export function readCorePackageVersion(packageName, version) {
+  const known = getFhirVersionOfCorePackage(packageName);
+  if (known || !isFhirCorePackageName(packageName)) return known;
+  const stated = normalizeFhirVersion(version);
+  return isSupportedFhirVersion(/** @type {string} */ (stated)) ? undefined : stated;
+}
+
+/**
+ * Whether a FHIR version can be the one of a core package, as far as the name
+ * of the package tells: `hl7.fhir.r6.core` can be of any `6.` version.
+ *
+ * @param {string} packageName - Name of a core package.
+ * @param {string} fhirVersion - Full FHIR version.
+ * @returns {boolean} `false` when the two contradict each other.
+ */
+export function isPossibleCoreVersion(packageName, fhirVersion) {
+  const release = getFhirRelease(fhirVersion);
+  if (release) return release.corePackage === packageName;
+  const number = Number(CORE_PACKAGE_PATTERN.exec(packageName)?.[1]);
+  // The versions before R3 are one behind: R2 is 1.0.2.
+  return Number(fhirVersion.split('.')[0]) === (number < 3 ? number - 1 : number);
 }

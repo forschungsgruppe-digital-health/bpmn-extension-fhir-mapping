@@ -13,7 +13,8 @@ import {
   resourceDefinition,
   structureDefinition,
   syntheticIgResources,
-  tgz
+  tgz,
+  typeDefinition
 } from './helpers/packages.js';
 
 // Several FHIR versions in one catalog: search results, activation, load state.
@@ -321,6 +322,55 @@ describe('packages of a FHIR version that is not active', () => {
     expect(catalog.getLoadState()).toMatchObject({ status: 'ready', packages: [{ name: 'hl7.fhir.r4.core' }] });
     await catalog.setFhirVersions(['R4', 'R5']);
     expect((await catalog.search({ packages: ['example.guide'] })).total).toBe(2);
+  });
+
+  it('are listed for the version of the core package they depend on, also outside the release table', async () => {
+    const url = 'http://example.org/fhir/StructureDefinition/synthetic-task';
+    const profile = structureDefinition({ id: 'synthetic-task', name: 'SyntheticTask', type: 'Task', fhirVersion: undefined });
+    const dependent = version => createFhirPackageIndex(
+      { name: 'example.dependent', version: '1.0.0', dependencies: { 'hl7.fhir.r3.core': version } }, [profile]
+    );
+    const stored = { ...dependent('3.0.2'), fhirVersion: '' }; // as an earlier version of the extension kept it
+    for (const index of [dependent('3.0.2'), stored]) {
+      const catalog = createFixtureCatalog();
+      expect(catalog.addPackage(index)).toMatchObject({ fhirVersion: '3.0.2', entries: 1 });
+      expect(catalog.listPackages().find(({ name }) => name === 'example.dependent').fhirVersion).toBe('3.0.2');
+      expect(await catalog.get(url)).toBeUndefined(); // not a definition of R4
+      await catalog.setFhirVersions(['R4', '3.0.2']);
+      expect(await catalog.get(url)).toMatchObject({ name: 'SyntheticTask', fhirVersion: '3.0.2' });
+    }
+  });
+
+  it('are listed without a version when they name a core package but not its version', async () => {
+    const dependent = (name, core) => createFhirPackageIndex(
+      { name, version: '1.0.0', dependencies: { [core]: 'latest' } },
+      [structureDefinition({ id: name, name: 'SyntheticTask', type: 'Task', fhirVersion: undefined })]
+    );
+    const catalog = createFixtureCatalog();
+    expect(catalog.addPackage(dependent('example.r3', 'hl7.fhir.r3.core'))).toMatchObject({ fhirVersion: '', entries: 1 });
+    expect((await catalog.search({ text: 'SyntheticTask' })).total).toBe(0);
+    expect(catalog.getLoadState().versions.map(({ fhirVersion }) => fhirVersion)).toEqual(ALL);
+
+    // the configured version is taken where it can be the one of that core package
+    const future = createFhirCatalog({
+      config: { fhirVersions: ['6.0.0-ballot3'], packages: ['hl7.fhir.r6.core@latest'] }, fetch: noNetwork, autoLoad: false
+    });
+    expect(future.addPackage(dependent('example.r6', 'hl7.fhir.r6.core')).fhirVersion).toBe('6.0.0-ballot3');
+    expect(future.addPackage(dependent('example.r3', 'hl7.fhir.r3.core')).fhirVersion).toBe('');
+    expect((await future.search({ text: 'SyntheticTask' })).entries.map(entry => entry.package.name)).toEqual(['example.r6']);
+  });
+
+  it('answer for their own release only, when they are the core package of one', async () => {
+    const built = createFhirPackageIndex({ name: 'hl7.fhir.r3.core', version: '3.0.2' }, [
+      typeDefinition('Resource', [{ path: 'id', type: [{ code: 'id' }] }], { fhirVersion: undefined })
+    ]);
+    expect(built.fhirVersion).toBe('3.0.2');
+    const catalog = createFhirCatalog({
+      config: { fhirVersions: ['6.0.0-ballot3'], packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] }, fetch: noNetwork, autoLoad: false
+    });
+    catalog.addPackage({ ...built, fhirVersion: '' }); // as an earlier version of the extension kept it
+    await expect(catalog.getReleaseFacts('6.0.0-ballot3')).rejects.toMatchObject({ kind: 'missing-package' });
+    await expect(catalog.getReleaseFacts('3.0.2')).resolves.toMatchObject({ fhirVersion: '3.0.2', package: { name: 'hl7.fhir.r3.core' } });
   });
 
   it('take the first configured version when they state none', async () => {

@@ -13,8 +13,8 @@
  */
 
 import { FhirPackageError } from './FhirPackageError.js';
-import { assertFhirPackageIndex } from './package.js';
-import { getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
+import { assertFhirPackageIndex, getPackageFhirVersion } from './package.js';
+import { normalizeFhirVersion } from './versions.js';
 
 /** @typedef {import('../core/types.js').FhirReleaseFacts} FhirReleaseFacts */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
@@ -201,7 +201,7 @@ export function createFhirReleaseFacts(index) {
   const typeOf = path => (typeof path === 'string' ? getType(path.split('.')[0]) : undefined);
 
   return Object.freeze({
-    fhirVersion: normalizeFhirVersion(index.fhirVersion) || getFhirVersionOfCorePackage(index.name) || '',
+    fhirVersion: normalizeFhirVersion(index.fhirVersion) || getPackageFhirVersion(index),
     package: Object.freeze({ name: index.name, version: index.version }),
     resourceTypes,
     getType,
