@@ -40,7 +40,9 @@ import {
   FHIR_RELEASES,
   getFhirRelease,
   getFhirVersionOfCorePackage,
+  isFhirCorePackageName,
   isSameFhirRelease,
+  normalizeFhirVersion,
   normalizeFhirVersions
 } from '../fhir/versions.js';
 import { isPackageName, readPackageReference, readRegistryUrl } from '../fhir/package-reference.js';
@@ -84,11 +86,32 @@ function unique(values) {
   return [...new Set(values)];
 }
 
+/**
+ * The FHIR version of a listed core package; `undefined` for any other package.
+ *
+ * A release that is not in the table is read from the reference: the version of
+ * a core package is the FHIR version it defines. When the reference does not
+ * say it (`latest`, a wildcard), the default must not take its place: every
+ * mapping and every export would state a wrong version.
+ */
+function readCoreVersion({ name, version }) {
+  const known = getFhirVersionOfCorePackage(name);
+  if (known || !isFhirCorePackageName(name)) return known;
+  const stated = normalizeFhirVersion(version);
+  if (!stated || getFhirRelease(stated)) {
+    throw new TypeError(
+      `The FHIR version of the core package ${name}@${version} is not known. `
+        + 'Name it in fhirVersions, for example fhirVersions: ["6.0.0-ballot3"], or give the package the full version of its release.'
+    );
+  }
+  return stated;
+}
+
 /** The active FHIR versions: as configured, else those of the listed core packages, else the default. */
 function resolveFhirVersions({ fhirVersions, fhirVersion }, packages) {
   if (fhirVersions === undefined && fhirVersion === undefined) {
-    const listed = packages.map(pkg => getFhirVersionOfCorePackage(pkg.name)).filter(Boolean);
-    return listed.length ? listed : defaults.fhirVersions;
+    const listed = packages.map(readCoreVersion).filter(Boolean);
+    return listed.length ? normalizeFhirVersions(listed) : defaults.fhirVersions;
   }
   const single = fhirVersion === undefined ? undefined : normalizeFhirVersions([fhirVersion], 'fhirVersion')[0];
   if (fhirVersions === undefined) return [single];
@@ -163,7 +186,9 @@ function resolveTypes(name, value) {
  * - `packages` lists what is loaded besides, for example implementation
  *   guides. A core package may be listed to fix its place in the order or its
  *   version. When no FHIR version is given, the listed core packages decide
- *   which versions are active.
+ *   which versions are active. The core package of a release that is not in
+ *   {@link FHIR_CORE_PACKAGES} needs its full version for that
+ *   (`hl7.fhir.r6.core@6.0.0-ballot3`): it is the FHIR version.
  * - `registry` is trimmed and normalised to a base URL without trailing
  *   slash; a query string, fragment or credentials are rejected.
  * - `targetTypes` replaces the default annotatable types; `includeTypes` adds

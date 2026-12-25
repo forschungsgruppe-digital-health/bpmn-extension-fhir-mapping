@@ -108,7 +108,8 @@ await catalog.setFhirVersions(['R5', 'R4B']);        // loads R4B; R4 stays load
   state the full version of the release (`4.0.1` also for a package written for
   `4.0.0`). A release that is not in the table has no label: it is shown, and
   asked for, by its full version (`6.0.0-ballot3`), and its core package has to be
-  named in `packages`.
+  named in `packages`. Without `fhirVersions` the version is taken from there
+  (`hl7.fhir.r6.core@6.0.0-ballot3`).
 - **One result per URL.** The core resource types have the same URL in every
   release. A search result has the fields of the first active version that meets
   the criteria, and `releases` with the entry of every version searched.

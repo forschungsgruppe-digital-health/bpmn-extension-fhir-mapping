@@ -70,8 +70,19 @@ createMappingConfig({
 URL. The version can be an exact one (`5.4.1`), a wildcard (`5.4.x`) or `latest`; a package
 with any other text as its version is found only among the indexes your application supplies.
 
-For a version without a known core package, list the packages yourself. When you give no FHIR
-version, the core packages in `packages` decide which versions are active.
+For a version without a known core package, list the packages yourself.
+
+When you give no FHIR version, the core packages in `packages` decide which versions are
+active. That works for every core package of HL7, also for a release that is not in
+`FHIR_CORE_PACKAGES`: the version of a core package is the FHIR version it defines.
+
+```js
+createMappingConfig({ packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] }).fhirVersions;   // ['6.0.0-ballot3']
+```
+
+The version of such a package has to be the full one. With `latest` or a wildcard the
+FHIR version is not known, and you get a `TypeError` instead of a configuration for R4; name
+the version in `fhirVersions` then.
 
 The configuration lists the packages a catalog loads and scans when it is created: from the
 indexes your application supplies, from the cache, or from the `registry`. Further packages

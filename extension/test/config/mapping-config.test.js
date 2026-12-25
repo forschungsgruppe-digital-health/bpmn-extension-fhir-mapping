@@ -149,6 +149,40 @@ describe('createMappingConfig', () => {
     expect(createMappingConfig({ fhirVersion: '5.0.0', packages: ['example.synthetic.ig@0.0.1'] }).fhirVersion).toBe('5.0.0');
   });
 
+  it('reads the FHIR version of a core package of another release from its reference', () => {
+    // The version of a core package is the FHIR version it defines.
+    expect(createMappingConfig({ packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] })).toMatchObject({
+      fhirVersions: ['6.0.0-ballot3'], fhirVersion: '6.0.0-ballot3', packages: [{ name: 'hl7.fhir.r6.core', version: '6.0.0-ballot3' }]
+    });
+    expect(createMappingConfig({ packages: [{ name: 'hl7.fhir.r3.core', version: '3.0.2' }] }).fhirVersions).toEqual(['3.0.2']);
+    // in the order in which they are listed, as for the releases of the table
+    const several = createMappingConfig({ packages: ['hl7.fhir.r6.core@6.0.0-ballot3', 'example.synthetic.ig@1.2.3', 'hl7.fhir.r4.core@4.0.1'] });
+    expect(several.fhirVersions).toEqual(['6.0.0-ballot3', '4.0.1']);
+    expect(several.packages).toHaveLength(3);
+    // the same as naming the version
+    expect(createMappingConfig({ packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] }))
+      .toEqual(createMappingConfig({ fhirVersions: ['6.0.0-ballot3'], packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] }));
+  });
+
+  it('never guesses the FHIR version of a core package', () => {
+    for (const reference of [
+      'hl7.fhir.r6.core@latest', 'hl7.fhir.r6.core@6.x', 'hl7.fhir.r6.core@current', 'hl7.fhir.r6.core@6.0',
+      'hl7.fhir.r6.core@5.0.0' // the version of another release
+    ]) {
+      const listed = { packages: ['hl7.fhir.r4.core@4.0.1', reference] };
+      expect(() => createMappingConfig(listed), reference).toThrow(TypeError);
+      expect(() => createMappingConfig(listed), reference).toThrow(`The FHIR version of the core package ${reference} is not known. Name it in fhirVersions`);
+      // the way out the message names
+      expect(createMappingConfig({ ...listed, fhirVersions: ['6.0.0-ballot3'] }).fhirVersions).toEqual(['6.0.0-ballot3']);
+    }
+    // what is given explicitly wins, as for every other release
+    expect(createMappingConfig({ fhirVersion: 'R4', packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] })).toMatchObject({
+      fhirVersions: ['4.0.1'], packages: [{ name: 'hl7.fhir.r4.core' }, { name: 'hl7.fhir.r6.core' }]
+    });
+    // packages that only look similar are no core packages
+    expect(createMappingConfig({ packages: ['hl7.fhir.r6.examples@6.0.0-ballot3', 'example.hl7.fhir.r6.core@1.0.0'] }).fhirVersions).toEqual(['4.0.1']);
+  });
+
   it('normalises the registry to a trimmed base URL without trailing slash', () => {
     expect(createMappingConfig({ registry: ' https://registry.example.invalid/a/ ' }).registry)
       .toBe('https://registry.example.invalid/a');

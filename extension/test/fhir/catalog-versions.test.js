@@ -64,6 +64,22 @@ describe('several active FHIR versions', () => {
     ]);
   });
 
+  it('takes the version from a listed core package, also of a release that is not in the table', async () => {
+    const version = '6.0.0-ballot3';
+    const core = tgz(packageEntries(
+      { name: 'hl7.fhir.r6.core', version, fhirVersions: [version] },
+      [resourceDefinition('Resource', { fhirVersion: version, abstract: true }), resourceDefinition('SyntheticThing', { fhirVersion: version })]
+    ));
+    const { fetch, downloads } = fakeRegistry({ [`${REGISTRY}/hl7.fhir.r6.core/${version}`]: core });
+    const catalog = createFhirCatalog({ config: { packages: [`hl7.fhir.r6.core@${version}`] }, fetch });
+    await catalog.ready();
+    expect(downloads).toEqual([`${REGISTRY}/hl7.fhir.r6.core/${version}`]);
+    expect(catalog.fhirVersions).toEqual([version]);
+    const { entries: [thing] } = await catalog.search({ text: 'SyntheticThing' });
+    expect(toFhirMappingData(thing)).toMatchObject({ resourceType: 'SyntheticThing', fhirVersion: version, packageName: 'hl7.fhir.r6.core' });
+    expect(await catalog.getReleaseFacts()).toMatchObject({ fhirVersion: version });
+  });
+
   it('narrows search, get and facets to some of them', async () => {
     const catalog = createFixtureCatalog({ config: { fhirVersions: ALL, kinds: ['resource'] } });
     expect((await catalog.search({ fhirVersions: ['R5'] })).total).toBe(158);
