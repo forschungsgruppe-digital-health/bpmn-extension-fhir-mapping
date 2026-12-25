@@ -10,6 +10,9 @@ import labOrder from '../../examples/valid/lab-order.bpmn?raw';
 import minimal from '../../examples/valid/minimal-valid.bpmn?raw';
 
 const LAYOUT = /<bpmndi:BPMNDiagram[\s\S]*<\/bpmndi:BPMNDiagram>/;
+const START_BOUNDS = /<dc:Bounds x="160"[^>]*\/>/;
+const TASK_BOUNDS = /<dc:Bounds x="250"[^>]*\/>/;
+const EMPTY_LABEL = '<bpmndi:BPMNLabel><dc:Bounds /></bpmndi:BPMNLabel>';
 
 let modeler;
 let imports;
@@ -38,9 +41,13 @@ describe('opening a file', () => {
 
   it.each([
     [ 'without a layout', minimal.replace(LAYOUT, ''), /has no diagram layout \(bpmndi:BPMNDiagram\)/ ],
-    [ 'with a layout for nothing', minimal.replace('bpmnElement="Process_1"', 'bpmnElement="Unknown"'), /belongs to no process/ ],
-    [ 'with an empty layout', minimal.replace(LAYOUT, '<bpmndi:BPMNDiagram id="D" />'), /belongs to no process/ ],
-    [ 'with a shape without a size', minimal.replace(/<dc:Bounds x="250"[^>]*\/>/, '<dc:Bounds />'), /no size for the shape of Task_1/ ],
+    [ 'with an empty layout', minimal.replace(LAYOUT, '<bpmndi:BPMNDiagram id="D" />'), /has no diagram layout/ ],
+    [ 'with a layout, but without a process', minimal.replace(/<bpmn:process[\s\S]*<\/bpmn:process>/, ''), /has no process or collaboration/ ],
+    [ 'with a shape without a size', minimal.replace(TASK_BOUNDS, '<dc:Bounds />'), /no size for the name of Task_1/ ],
+    [ 'with a label without a size', minimal.replace(START_BOUNDS, `$&${EMPTY_LABEL}`), /no size for the name of Start_1/ ],
+    [ 'with a label of a flow without a size',
+      minimal.replace('id="Flow_1"', '$& name="Synthetic"').replace('<di:waypoint x="250" y="118" />', `$&${EMPTY_LABEL}`),
+      /no size for the name of Flow_1/ ],
     [ 'with broken XML', minimal.replace('</bpmn:definitions>', ''), /unparsable content/ ],
     [ 'that is no BPMN', '<?xml version="1.0"?><note>Synthetic</note>', /failed to parse document as <bpmn:Definitions>/ ]
   ])('%s keeps the open diagram and its undo steps', async (_, xml, message) => {
@@ -57,6 +64,21 @@ describe('opening a file', () => {
     expect(selected.at(-1)).toEqual([ 'Task_1' ]);
     modeler.get('commandStack').undo();
     expect(name()).toBe('Record synthetic observation');
+  });
+
+  // bpmn-js draws what it can and says in the warnings what it corrected or left out.
+  it.each([
+    [ 'names no process', minimal.replace(' bpmnElement="Process_1"', ''), 'correcting missing bpmnElement', 'Task_1' ],
+    [ 'names an unknown process', minimal.replace('bpmnElement="Process_1"', 'bpmnElement="Unknown"'), 'correcting missing bpmnElement', 'Task_1' ],
+    [ 'has a shape without bounds', minimal.replace(TASK_BOUNDS, ''), 'element <bpmn:Task id="Task_1" /> referenced by', 'End_1' ],
+    [ 'has an empty label that is not drawn', minimal.replace(TASK_BOUNDS, `$&${EMPTY_LABEL}`), undefined, 'Task_1' ]
+  ])('opens a file whose layout %s', async (_, xml, message, drawn) => {
+    const { warnings } = await importOrKeepDiagram(modeler, xml);
+    if (message) expect(warnings.map(warning => warning.message)).toContainEqual(expect.stringContaining(message));
+    else expect(warnings).toEqual([]);
+    expect(modeler.get('elementRegistry').get(drawn)).toBeDefined();
+    expect(modeler.get('commandStack').canUndo()).toBe(false);
+    expect(await save()).not.toContain('Changed');
   });
 
   it('opens a file with a shape that belongs to nothing, as an earlier build could save it', async () => {
