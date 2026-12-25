@@ -1,5 +1,6 @@
+import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it } from 'vitest';
-import { UNSUPPORTED_GATEWAYS, analyseScope } from '../../src/export/scope-analysis.js';
+import { UNSUPPORTED_GATEWAYS, analyseScope, getGatewayRule } from '../../src/export/scope-analysis.js';
 
 /**
  * The structuring algorithm on literal graphs: no XML, no moddle, no FHIR.
@@ -158,6 +159,24 @@ describe('analyseScope – converging gateways', () => {
     expect(ids(structure.ordered)).toEqual(['A']);
     expect(structure.liveEdges).toEqual([]);
     expect(warnings).toEqual([]);
+  });
+});
+
+describe('gateway table', () => {
+  it('has a rule for every gateway type of BPMN', () => {
+    const moddle = new BpmnModdle();
+    const types = Object.values(moddle.registry.typeMap)
+      .filter(({ isAbstract, superClass = [] }) => !isAbstract && superClass.includes('Gateway'))
+      .map(({ name }) => name);
+    const behaviors = Object.fromEntries(types.map(type => [
+      type, getGatewayRule(moddle.create(type)).selectionBehavior || UNSUPPORTED_GATEWAYS.includes(type)
+    ]));
+    expect(behaviors).toEqual({ [XOR]: 'exactly-one', [AND]: 'all', [OR]: true, 'bpmn:ComplexGateway': true, 'bpmn:EventBasedGateway': true });
+  });
+
+  it('allows nothing for a gateway of another type, and has no rule for other elements', () => {
+    expect(getGatewayRule(node('G', 'acme:VotingGateway'))).toEqual({});
+    expect(getGatewayRule(node('A'))).toBeUndefined();
   });
 });
 

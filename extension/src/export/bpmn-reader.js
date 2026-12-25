@@ -9,7 +9,7 @@
  * @module export/bpmn-reader
  */
 
-import { getTerminologyAnnotationElements, localName, terminologyChildren } from '../core/terminology.js';
+import { getTerminologyAnnotationElements, terminologyChildren } from '../core/terminology.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 
@@ -62,20 +62,6 @@ export function clean(value) {
   if (typeof value !== 'string') return undefined;
   const text = value.trim();
   return text || undefined;
-}
-
-/**
- * Whether a BPMN element is a generated comment (carries `fm:GeneratedComment`
- * or the equivalent marker of the terminology extension).
- *
- * @param {ModdleElement} element - BPMN element, usually a `bpmn:TextAnnotation`.
- * @returns {boolean} `true` for generated comments.
- * @internal
- */
-export function isGeneratedComment(element) {
-  return (element?.extensionElements?.values || []).some(
-    value => localName(value?.$type).toLowerCase() === 'generatedcomment'
-  );
 }
 
 /**

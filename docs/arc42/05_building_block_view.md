@@ -142,7 +142,7 @@ graph TB
 | Part | Responsibility |
 |---|---|
 | Model walker | Traverse the moddle tree; collect processes, flow nodes, flows and their mappings |
-| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
+| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Holds the table that says how each gateway type is exported. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
 | Translator (`plan-definition.js`) | Turn that structure, the lanes, the events and the mappings into `PlanDefinition`, `ActivityDefinition` and data requirements by workflow pattern; collect warnings |
 | Mapping selection (`mapping-selection.js`) | Choose the mappings of the release that is written; find the type and workflow pattern of their targets |
 | ConceptMap (`concept-map.js`) | Collect the mappings of all elements and FHIR versions in one `ConceptMap`, with the functions of `concept-map/`; write out the codes of terminology annotations |
