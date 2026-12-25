@@ -394,7 +394,7 @@ codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 | `catalog-lookup-failed` | The catalog could not look up a profile or a type; the export uses only what the mapping itself states |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
 | `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
-| `not-a-moddle-element` | Elements that bpmn-moddle did not create, for example a model copied with JSON: the export cannot tell that a `bpmn:UserTask` is an activity, so activities, events and gateways among them are missing. One warning for the whole model, with the first of them |
+| `not-a-moddle-element` | Elements that bpmn-moddle did not create, for example a model copied with JSON: the export cannot tell that a `bpmn:UserTask` is an activity, so activities, events and gateways among them are missing. One warning for the whole model, with the number of such elements and the id of the first. There is none when nothing is missing, for example when only the definitions element is a copy |
 | `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
 
 ## Not exported, without warning

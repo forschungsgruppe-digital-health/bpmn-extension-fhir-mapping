@@ -158,6 +158,60 @@ describe('exportFhir – resources and identity', () => {
     expect(mixed.resources[0].action.map(action => action.id)).toEqual(['Task-A', 'Task-B']);
   });
 
+  it('says nothing about a copy when no element is missing in the output', async () => {
+    const definitions = await parse(bpmn(linear));
+    const expected = await exportFhir(definitions, { catalog });
+    expect(expected.warnings).toEqual([]);
+
+    // Only the outer object is a copy.
+    expect(await exportFhir({ ...definitions }, { catalog })).toEqual(expected);
+
+    // The process and the sequence flows are recognised by their own type.
+    const [ process ] = definitions.rootElements;
+    const copy = (element, properties) => ({ $type: element.$type, id: element.id, name: element.name, ...properties });
+    const flowElements = process.flowElements.map(element => element.$type === 'bpmn:SequenceFlow'
+      ? copy(element, { sourceRef: element.sourceRef, targetRef: element.targetRef })
+      : element);
+    const partly = copy(definitions, {
+      targetNamespace: definitions.targetNamespace, rootElements: [ copy(process, { flowElements }) ]
+    });
+    expect(await exportFhir(partly, { catalog })).toEqual(expected);
+  });
+
+  it('warns about a copied element of every BPMN type it passes over, and of no other', async () => {
+    const moddle = new BpmnModdle();
+    const types = Object.keys(moddle.registry.typeMap).filter(type => type.startsWith('bpmn:')
+      && !moddle.registry.typeMap[type].isAbstract);
+    const isWarned = async (add) => {
+      const definitions = await parse(bpmn(linear));
+      add(definitions.rootElements);
+      const { warnings } = await exportFhir(definitions, { catalog });
+      return warnings.some(warning => warning.code === 'not-a-moddle-element');
+    };
+    const inherits = (type, ...bases) => bases.some(base => type !== base && moddle.create(type).$instanceOf(base));
+
+    const flowElements = types.filter(type => inherits(type, 'bpmn:FlowElement'));
+    const rootElements = types.filter(type => inherits(type, 'bpmn:RootElement'));
+    expect([ flowElements.length > 25, rootElements.length > 15 ]).toEqual([ true, true ]);
+    for (const type of flowElements) {
+      expect([ type, await isWarned(([ process ]) => process.flowElements.push({ $type: type, id: 'Copy' })) ])
+        .toEqual([ type, inherits(type, 'bpmn:FlowNode') ]);
+    }
+    const known = [ 'bpmn:Process', 'bpmn:Collaboration', 'bpmn:Choreography', 'bpmn:GlobalTask' ];
+    for (const type of rootElements) {
+      expect([ type, await isWarned(roots => roots.push({ $type: type, id: 'Copy' })) ])
+        .toEqual([ type, !known.includes(type) && inherits(type, ...known) ]);
+    }
+
+    // Nobody can tell what a type of another extension inherits from.
+    expect(await isWarned(roots => roots.push({ $type: 'acme:Pathway', id: 'Copy' }))).toBe(true);
+    expect(await isWarned(([ process ]) => process.flowElements.push({ $type: 'acme:Step', id: 'Copy' }))).toBe(true);
+    // Also in a sub-process.
+    expect(await isWarned(([ process ]) => process.flowElements.push(
+      moddle.create('bpmn:SubProcess', { id: 'Sub', flowElements: [ { $type: 'bpmn:Task', id: 'Copy' } ] })
+    ))).toBe(true);
+  });
+
   it('does not change the model and is deterministic', async () => {
     const moddle = createModdle();
     const { rootElement } = await moddle.fromXML(readExample('lab-order.bpmn'));
