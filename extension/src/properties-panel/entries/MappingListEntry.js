@@ -58,16 +58,16 @@ export function hasDanglingAnnotationRef(mapping, annotationIds) {
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
  * @param {string} [props.id] - Entry id.
+ * @param {import('../config.js').FhirMappingPropertiesConfig} [props.displayConfig] - Resolved display
+ *   options, from the provider; the defaults when omitted.
  */
 export function MappingListEntry(props) {
-  const { element, id = FHIR_MAPPING_ENTRY_ID } = props;
+  const { element, id = FHIR_MAPPING_ENTRY_ID, displayConfig = DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } = props;
   const moddle = useService('moddle');
   const modeling = useService('modeling');
   const translate = useService('translate');
   const eventBus = useService('eventBus', false);
   const services = useService('fhirMappingServices', false);
-  const propertiesConfig = useService('fhirMappingPropertiesConfig', false)
-    || DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG;
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
   const canSearch = typeof catalog?.search === 'function';
@@ -76,10 +76,7 @@ export function MappingListEntry(props) {
   const availableKinds = Array.isArray(catalog?.kinds) && catalog.kinds.length
     ? config.kinds.filter(kind => catalog.kinds.includes(kind))
     : config.kinds;
-  const searchOptions = {
-    debounceMs: propertiesConfig.searchDebounceMs ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchDebounceMs,
-    limit: propertiesConfig.searchLimit ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchLimit
-  };
+  const searchOptions = { debounceMs: displayConfig.searchDebounceMs, limit: displayConfig.searchLimit };
 
   const [ addingFor, setAddingFor ] = useState(null);
   const [ expandedId, setExpandedId ] = useState(null);

@@ -109,6 +109,16 @@ describe('createFhirMappingModule', () => {
     expect(entry('fhir-mapping-packages')).toBeNull();
   });
 
+  it('searches with the display options of the module', async () => {
+    const catalog = createStubCatalog();
+    await createModeler([ createFhirMappingModule({ catalog, searchDebounceMs: 0, searchLimit: 3 }) ]);
+    await select('A');
+    await openGroup();
+    button('+ Add mapping').click();
+    await vi.waitFor(() => expect(results()).toHaveLength(3));
+    expect(catalog.search.mock.lastCall[0].limit).toBe(3);
+  });
+
   it('adds a mapping from the panel, draws the badge, and undoes it', async () => {
     await createModeler([ createFhirMappingModule({ catalog: createStubCatalog(), searchDebounceMs: 0 }) ]);
     await select('A');
