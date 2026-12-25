@@ -403,11 +403,16 @@ export interface FhirCatalogLoading {
   kinds?: ReadonlyArray<FhirCatalogKind>;
 }
 
-/** Display options of the properties-panel group and the diagram module. */
+/** Display options of the properties-panel group. */
 export interface FhirMappingPropertiesConfig {
   showMappings: boolean;
   showPackages: boolean;
+  /**
+   * An option of the diagram module, which reads it here for one more minor release when it has
+   * none of its own. Give it to `createFhirMappingDiagramModule()` of `…/diagram`.
+   */
   showBadges: boolean;
+  /** An option of the diagram module, like `showBadges`. */
   showComments: boolean;
   searchDebounceMs: number;
   searchLimit: number;

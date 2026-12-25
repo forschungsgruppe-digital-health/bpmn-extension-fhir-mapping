@@ -7,6 +7,7 @@ import BpmnViewer from 'bpmn-js/lib/Viewer.js';
 import FhirMappingDiagramModule, {
   BADGES_CHANGED_EVENT,
   COMMENTS_CHANGED_EVENT,
+  createFhirMappingDiagramModule,
   getGeneratedCommentLines,
   isGeneratedComment
 } from '../../src/diagram/index.js';
@@ -912,5 +913,47 @@ describe('the switches of the badges and of the comments', () => {
     expect(() => visibility().setVisible(true)).toThrow('requires a bpmn-js modeler');
     // Nothing to do is no error.
     expect(() => visibility().setVisible(false)).not.toThrow();
+  });
+});
+
+describe('options of the diagram module', () => {
+  /** What the two services do after the import of a diagram with a mapping. */
+  async function show(...modules) {
+    await createModeler();
+    map('A');
+    const xml = await saveXML();
+    modeler.destroy();
+    await createModeler({ xml, modules });
+    return { badges: badge('A') !== null, comments: comments().length > 0 };
+  }
+
+  const panelConfig = config => ({ fhirMappingPropertiesConfig: [ 'value', config ] });
+
+  it('shows the badges and no comments by default', async () => {
+    expect(await show(FhirMappingDiagramModule)).toEqual({ badges: true, comments: false });
+    expect(await show(createFhirMappingDiagramModule())).toEqual({ badges: true, comments: false });
+  });
+
+  it('are given to the factory of the module, or as fhirMappingDiagramConfig', async () => {
+    const options = { showBadges: false, showComments: true };
+    expect(await show(createFhirMappingDiagramModule(options))).toEqual({ badges: false, comments: true });
+    expect(await show(FhirMappingDiagramModule, { fhirMappingDiagramConfig: [ 'value', options ] }))
+      .toEqual({ badges: false, comments: true });
+  });
+
+  it('win over those of the properties panel, which stay as a fallback for what is not given', async () => {
+    const old = panelConfig({ showBadges: false, showComments: true });
+    expect(await show(createFhirMappingDiagramModule({ showBadges: true, showComments: false }), old))
+      .toEqual({ badges: true, comments: false });
+    expect(await show(createFhirMappingDiagramModule({ showBadges: true }), old)).toEqual({ badges: true, comments: true });
+    expect(await show(createFhirMappingDiagramModule({ showBadges: undefined }), old)).toEqual({ badges: false, comments: true });
+  });
+
+  it('are checked', () => {
+    expect(() => createFhirMappingDiagramModule({ showBadges: 'no' })).toThrow(new TypeError('showBadges must be a boolean.'));
+    expect(() => createFhirMappingDiagramModule({ showBadge: false })).toThrow('showBadge');
+    for (const options of [ null, [], 'showBadges' ]) {
+      expect(() => createFhirMappingDiagramModule(options)).toThrow(TypeError);
+    }
   });
 });

@@ -111,7 +111,7 @@ import { createFhirCatalog, getFhirReleaseLabel } from '${name}/fhir';
 import { addMapping, exportConceptMap, type FhirMappingData } from '${name}';
 import { createDefaultFhirMappingModule, type FhirMappingServices } from '${name}/modeler';
 import panelModule, { createFhirMappingModule, createFhirMappingServices, FHIR_MAPPING_ERROR_EVENT, getTerminologyAnnotations } from '${name}/properties-panel';
-import diagramModule, { isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
+import diagramModule, { createFhirMappingDiagramModule, isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
 import { fhirMappingVitePlugin } from '${name}/vite';
 import indexes from 'virtual:fdh-fhir-packages';
 
@@ -130,7 +130,7 @@ const several: FhirMappingData[] = addMapping({} as any, [{ resourceType: 'Task'
 const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
 const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
 const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
-export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
+export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(), createFhirMappingDiagramModule({ showBadges: false }),
   FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(),
   exportConceptMap({ $type: 'bpmn:Definitions' }).then(({ xml }) => xml.length),
   exportFhirXml({ $type: 'bpmn:Definitions' }, { catalog: createFhirCatalog(), fhirVersion: 'R4' })];
@@ -202,6 +202,7 @@ export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMa
       'BADGES_CHANGED_EVENT',
       'COMMENTS_CHANGED_EVENT',
       'GENERATED_COMMENT_TYPE',
+      'createFhirMappingDiagramModule',
       'default',
       'getGeneratedCommentLines',
       'isGeneratedComment'

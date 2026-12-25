@@ -21,6 +21,20 @@ modeler.get('fhirMappingBadgeRenderer').setVisible(false);
 modeler.get('fhirMappingCommentVisibility').setVisible(true);
 ```
 
+What a diagram shows when it is opened is an option. The one-call setup and
+`createFhirMappingModule()` [take both options](/configuration/#where-the-configuration-goes);
+for the module alone there is a factory:
+
+```js
+import { createFhirMappingDiagramModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+
+createFhirMappingDiagramModule({ showBadges: true, showComments: false }); // the defaults
+```
+
+It provides the options as the bpmn-js service `fhirMappingDiagramConfig`. Before, the module
+read them from `fhirMappingPropertiesConfig`, the options of the properties panel. An option
+you do not give to the diagram module is still taken from there, for one minor release.
+
 Both services have `isVisible()` and `setVisible(boolean)`, and the switches in the
 [properties panel](/properties-panel/) use them. What `setVisible()` does is not the same:
 

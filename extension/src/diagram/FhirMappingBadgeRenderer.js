@@ -1,6 +1,7 @@
 import { is } from 'bpmn-js/lib/util/ModelUtil.js';
 import { getMappings } from '../services/MappingHelper.js';
 import { BADGE_RADIUS, selectLongestConnectionSegment } from './comment-placement.js';
+import { readDiagramOption } from './config.js';
 import { BADGES_CHANGED_EVENT } from './events.js';
 import { getMappedVersionNames, isGeneratedComment } from './generated-comment.js';
 
@@ -52,7 +53,7 @@ const BADGE_RENDER_PRIORITY = 1900;
  * @param {object} elementRegistry - The `elementRegistry` service.
  * @param {object} graphicsFactory - The `graphicsFactory` service.
  * @param {Function} translate - Host `translate(template, replacements)` service.
- * @param {object} [injector] - The injector, used to read `fhirMappingPropertiesConfig`.
+ * @param {object} [injector] - The injector, used to read the options of the module.
  */
 export default function FhirMappingBadgeRenderer(
   eventBus,
@@ -67,8 +68,7 @@ export default function FhirMappingBadgeRenderer(
   this._translate = translate;
   this._drawing = false;
 
-  const propertiesConfig = injector?.get('fhirMappingPropertiesConfig', false);
-  this._visible = Boolean(propertiesConfig?.showBadges ?? true);
+  this._visible = readDiagramOption(injector, 'showBadges');
 
   eventBus.on('render.shape', BADGE_RENDER_PRIORITY, (event, context) => {
     if (this._drawing || !this.canRender(context.element)) {

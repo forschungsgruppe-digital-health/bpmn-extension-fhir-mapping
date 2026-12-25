@@ -121,7 +121,9 @@ createDefaultFhirMappingModule(
 | `fetch`, `onError`, `loadTimeout` | — | Passed to [`createFhirCatalog`](/api/functions/createfhircatalog/) for the default catalog |
 
 When you compose the parts yourself, pass the same configuration to both:
-`createFhirCatalog({ config })` and `createFhirMappingModule({ catalog, config })`.
+`createFhirCatalog({ config })` and `createFhirMappingModule({ catalog, config })`. Without the
+properties panel, `showBadges` and `showComments` go to
+[`createFhirMappingDiagramModule()`](/diagram/).
 
 ## Switch the FHIR version at runtime
 
