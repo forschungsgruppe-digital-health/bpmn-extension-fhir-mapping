@@ -122,7 +122,7 @@ export function PackagesEntry(props) {
   const active = getActiveFhirVersions(catalog, config);
   const isActive = fhirVersion => active.some(other => isSameFhirRelease(other, fhirVersion));
   const packages = listPackageItems(catalog, loadState);
-  const canSwitch = typeof catalog?.setFhirVersions === 'function' && loadState.versions.length > 0;
+  const canSwitch = Boolean(catalog?.setFhirVersions) && loadState.versions.length > 0;
 
   function reportError(operation, problem) {
     eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: problem.error, operation });
@@ -289,7 +289,7 @@ export function PackagesEntry(props) {
         translate
       })
     ),
-    typeof catalog?.loadPackage === 'function' && h(Fragment, null,
+    catalog?.loadPackage && h(Fragment, null,
       h('form', {
         class: 'fm-packages__load',
         onSubmit: handleLoad,

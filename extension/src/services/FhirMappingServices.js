@@ -78,7 +78,7 @@ const sameItems = (a, b) => a.length === b.length && a.every((item, position) =>
  * @param {FhirMappingConfigOverrides | FhirMappingConfig} [options.config] - Mapping configuration.
  * @param {{ on: Function, fire: Function }} [options.eventBus] - The bpmn-js `eventBus` service.
  * @returns {FhirMappingServices} The services object.
- * @throws {TypeError} When the catalog has no `search` function or the configuration is malformed.
+ * @throws {TypeError} When the catalog does not follow the `FhirCatalog` contract or the configuration is malformed.
  * @category Services
  */
 export function createFhirMappingServices({ catalog: supplied, createCatalog, config: overrides, eventBus } = {}) {
@@ -119,7 +119,7 @@ export function createFhirMappingServices({ catalog: supplied, createCatalog, co
   }
 
   async function setFhirVersions(fhirVersions) {
-    if (typeof catalog?.setFhirVersions === 'function') {
+    if (catalog?.setFhirVersions) {
       await catalog.setFhirVersions(fhirVersions);
       return ready();
     }
@@ -155,7 +155,7 @@ export function createFhirMappingServices({ catalog: supplied, createCatalog, co
       if (replacement) {
         catalog = replacement;
         listen();
-      } else if (typeof catalog?.setFhirVersions === 'function') {
+      } else if (catalog?.setFhirVersions) {
         const switched = catalog.setFhirVersions(next.fhirVersions);
         // It takes effect at once, or the promise rejects and nothing changes.
         if (!sameItems(getActiveFhirVersions(catalog), next.fhirVersions)) return switched;

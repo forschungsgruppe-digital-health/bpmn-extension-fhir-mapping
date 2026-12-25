@@ -187,7 +187,7 @@ are required:
 A FHIR version can be given in any spelling (`R4`, `4.0`, `4.0.1`). Reject only when the catalog
 cannot answer, not when nothing is found: the panel shows the message to the user.
 
-The panel detects optional capabilities at runtime:
+Every other member is optional. A catalog without it works; the panel leaves out what needs it:
 
 | Capability | Effect in the panel |
 | --- | --- |
@@ -198,6 +198,13 @@ The panel detects optional capabilities at runtime:
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
 | `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them. Without `fhirVersions` the versions of the packages count, and without those the ones of the configuration |
 | `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
+
+The members are checked once, where you hand the catalog over: `createFhirMappingModule()`,
+`createFhirMappingServices()` and `setConfig()` throw a `TypeError` (`setConfig()` rejects with it)
+that names every required member that is missing and every optional one that is there but is not a
+function, or not an array in the case of `kinds` and `fhirVersions`. `undefined` and `null` count as
+missing. The panel then relies on the contract: the check calls no member, so it cannot tell whether
+the results have the documented form.
 
 ## Accessibility
 

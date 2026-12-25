@@ -455,4 +455,19 @@ describe('standalone modules', () => {
     await select('F2');
     await vi.waitFor(() => expect(entry('fhir-mapping')).not.toBeNull());
   });
+
+  it('checks the catalog of an application that provides the services itself', async () => {
+    const withCatalog = catalog => [
+      FhirMappingPropertiesPanelModule,
+      { fhirMappingServices: [ 'value', { catalog, config: DEFAULT_MAPPING_CONFIG } ] }
+    ];
+    const { search, get, listPackages } = createStubCatalog();
+    await expect(createModeler(withCatalog({ search, get }))).rejects.toThrow('listPackages() is missing');
+
+    await createModeler(withCatalog({ search, get, listPackages }));
+    await select('A');
+    await openGroup();
+    expect(button('+ Add mapping').disabled).toBe(false);
+    expect(entry('fhir-mapping-packages').textContent).toContain('synthetic.example.ig@0.1.0');
+  });
 });

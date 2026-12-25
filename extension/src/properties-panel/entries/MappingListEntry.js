@@ -70,7 +70,7 @@ export function MappingListEntry(props) {
   const services = useService('fhirMappingServices', false);
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
-  const canSearch = typeof catalog?.search === 'function';
+  const canSearch = Boolean(catalog);
   const availableKinds = getAvailableKinds(catalog, config);
   const searchOptions = { debounceMs: displayConfig.searchDebounceMs, limit: displayConfig.searchLimit };
 

@@ -100,7 +100,11 @@ comments marked by another extension (`mt:generatedComment`), are never changed.
 ## Catalog contract and classification
 
 The properties panel and the export depend on the `FhirCatalog` contract in
-`extension/src/core/types.js`, not on package loading. A catalog entry carries:
+`extension/src/core/types.js`, not on package loading. The members of a catalog
+are checked once, where the application hands it over (`assertCatalog()` in
+`services/catalog-state.js`): a required member that is missing, or an optional
+one of the wrong type, is a `TypeError` and not an empty list in the panel. A
+catalog entry carries:
 
 | Field | Source | Decision |
 |---|---|---|
