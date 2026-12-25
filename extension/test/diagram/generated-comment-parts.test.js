@@ -8,9 +8,11 @@ import { addMapping, removeMapping } from '../../src/services/MappingModeling.js
 import { getMappings } from '../../src/services/MappingHelper.js';
 import { isGeneratedComment } from '../../src/diagram/generated-comment.js';
 import {
+  getCommentTarget,
   getCommentTargets,
   getGeneratedComments,
   getGeneratedCommentsOf,
+  isBadgeTarget,
   isCommentTarget
 } from '../../src/diagram/comment-targets.js';
 import {
@@ -127,6 +129,22 @@ describe('comment targets', () => {
     expect(getGeneratedCommentsOf(diagram.task)).toEqual([ comment ]);
     expect(getGeneratedCommentsOf(other)).toEqual([]);
     expect(getGeneratedCommentsOf(undefined)).toEqual([]);
+  });
+
+  it('puts a badge on what has mappings and on its generated comment, which finds its target', () => {
+    const diagram = createDiagram();
+    addMapping(diagram.task, OBSERVATION, diagram.ctx);
+    const { comment, association } = attachComment(diagram, diagram.task, 'stale');
+    const note = addShape(diagram, 'Note_1', 'bpmn:TextAnnotation');
+
+    expect([ diagram.task, comment ].map(isBadgeTarget)).toEqual([ true, true ]);
+    expect([ note, association, { ...diagram.task, labelTarget: diagram.task }, undefined ].some(isBadgeTarget)).toBe(false);
+    expect(getCommentTarget(comment)).toBe(diagram.task);
+    // from the other end of the association as well, and not without one
+    comment.incoming.length = 0;
+    expect(getCommentTarget(comment)).toBeUndefined();
+    comment.outgoing.push({ source: comment, target: diagram.task });
+    expect(getCommentTarget(comment)).toBe(diagram.task);
   });
 });
 
