@@ -334,8 +334,8 @@ npm run verify     # packages + versions + no FHIR content + conformance + tests
 npm run dev        # demo modeler
 ```
 
-Node.js 22 or 24. `xmllint` (libxml2) is needed for the XSD checks. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Node.js 22 (22.12 or later) or 24. `xmllint` (libxml2) is needed for the XSD
+checks. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

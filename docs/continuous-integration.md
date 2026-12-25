@@ -194,14 +194,15 @@ pinned to two different commits.
 The root `package.json` has two limits:
 
 - **`devEngines`** lists the versions to work on this repository with,
-  `^22.0.0 || ^24.0.0`. npm stops on any other. The matrix of `build-and-test`
-  tests exactly these, and `npm run validate` fails if the two lists differ.
+  `^22.12.0 || ^24.0.0`. npm stops on any other. The matrix of `build-and-test`
+  tests a current version of each, and `npm run validate` fails if the two lists
+  name different major versions.
 - **`engines.node`** is the oldest version, `>=22`. The published package names
   no Node.js version.
 
 `.npmrc` sets `engine-strict`, as the template does, so npm also stops when an
-installed dependency does not support the Node.js in use. Vite needs Node.js
-22.12, so install on 22.12 or later.
+installed dependency does not support the Node.js in use. Vite and jsdom need
+Node.js 22.12, which is why the list in `devEngines` starts there.
 
 `.nvmrc` holds the version this repository runs on (24): the release, the Pages
 workflows, `template-status.yml` and the dev container use it. A run of

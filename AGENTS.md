@@ -4,7 +4,8 @@ This repository publishes one raw-ESM bpmn-js extension:
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`. It annotates
 BPMN 2.0 elements with HL7 FHIR resource types and profiles as mapping targets.
 Its source and tests live in `extension/`; the private integration demo lives in
-`demo/`. Repository language is English. Node.js 22 or 24, ES modules.
+`demo/`. Repository language is English. Node.js 22 (22.12 or later) or 24, ES
+modules.
 
 ## Quality gate
 

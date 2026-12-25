@@ -1,7 +1,7 @@
 // Guard for the Node.js versions to work on this repository with.
 //
 // `devEngines` in the root package.json lists them, one caret range per major
-// (`^22.0.0 || ^24.0.0`), with `onFail: error`: npm then stops on any other
+// (`^22.12.0 || ^24.0.0`), with `onFail: error`: npm then stops on any other
 // Node.js. CI has to test exactly these majors, in the `node-version` matrix
 // of validate.yml. `engines.node` stays an open floor (`>=22`), so that a
 // newer Node.js is not rejected by a rule that outlives this list.
@@ -41,7 +41,7 @@ describe('Node.js versions', () => {
   const supported = devEnginesMajors(runtime?.version);
 
   it('devEngines lists one caret range per major and makes npm stop on another Node.js', () => {
-    expect(supported, 'devEngines.runtime.version, e.g. "^22.0.0 || ^24.0.0"').not.toBeNull();
+    expect(supported, 'devEngines.runtime.version, e.g. "^22.12.0 || ^24.0.0"').not.toBeNull();
     expect([ runtime.name, runtime.onFail ]).toEqual([ 'node', 'error' ]);
   });
 
