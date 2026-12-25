@@ -59,6 +59,7 @@ FhirMappingPropertiesProvider.prototype.getGroups = function(element) {
         entries.push({
           id: FHIR_MAPPING_ENTRY_ID,
           component: MappingListEntry,
+          displayConfig: config,
           isEdited: () => hasMappings(element)
         });
       }
