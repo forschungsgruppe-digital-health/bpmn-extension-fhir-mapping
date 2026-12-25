@@ -46,6 +46,7 @@ import { showExport } from './export-dialog.js';
 import { connectExportFindings } from './export-findings.js';
 import { connectFhirVersions, describeVersion } from './fhir-versions.js';
 import { connectDiagramFit } from './fit-diagram.js';
+import { importOrKeepDiagram } from './open-diagram.js';
 import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
 import referralPathway from '../../examples/valid/referral-pathway.bpmn?raw';
 import labOrder from '../../examples/valid/lab-order.bpmn?raw';
@@ -76,6 +77,8 @@ const statusOutput = $('#status');
 
 function setStatus(message, { error = false } = {}) {
   statusOutput.textContent = message;
+  // The toolbar has one line for it and cuts it off at the end.
+  statusOutput.title = message;
   statusOutput.classList.toggle('toolbar__status--error', error);
 }
 
@@ -126,7 +129,7 @@ let fileName = 'diagram.bpmn';
 
 async function openDiagram(xml, name) {
   try {
-    const { warnings } = xml === undefined ? await modeler.createDiagram() : await modeler.importXML(xml);
+    const { warnings } = xml === undefined ? await modeler.createDiagram() : await importOrKeepDiagram(modeler, xml);
     fitDiagram();
     fileName = name;
     setStatus(warnings.length
@@ -138,7 +141,8 @@ async function openDiagram(xml, name) {
     }
   } catch (error) {
     console.error('Failed to open the diagram', error);
-    setStatus(`Could not open ${name}: ${error.message}`, { error: true });
+    setStatus(`Could not open ${name}: ${error.message}. The open diagram stays.`, { error: true });
+    findingsList.expand();
   }
 }
 
