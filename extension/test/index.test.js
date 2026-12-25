@@ -98,6 +98,25 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     }
   }, 60000);
 
+  it('compiles every published declaration file with skipLibCheck: false', () => {
+    const source = fileURLToPath(new URL('../src/', import.meta.url));
+    const files = readdirSync(source, { recursive: true }).map(String)
+      .filter(name => name.endsWith('.d.ts')).map(name => join(source, name));
+    for (const target of Object.values(packageJson.exports)) {
+      const types = typeof target === 'string' ? target : target.types;
+      if (types.endsWith('.d.ts')) expect(files).toContain(fileURLToPath(new URL(`../${types}`, import.meta.url)));
+    }
+    for (const [ module, moduleResolution ] of [ [ 'esnext', 'bundler' ], [ 'nodenext', 'nodenext' ] ]) {
+      const result = spawnSync(process.execPath, [
+        fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url)),
+        '--noEmit', '--strict', '--skipLibCheck', 'false', '--target', 'es2022',
+        '--module', module, '--moduleResolution', moduleResolution, ...files
+      ], { cwd: tmpdir(), encoding: 'utf8' });
+      expect(result.stdout + result.stderr, moduleResolution).toBe('');
+      expect(result.status, moduleResolution).toBe(0);
+    }
+  }, 120000);
+
   it('type-checks a strict TypeScript consumer of every subpath', () => {
     const directory = mkdtempSync(join(tmpdir(), 'fdh-fhir-types-'));
     try {
