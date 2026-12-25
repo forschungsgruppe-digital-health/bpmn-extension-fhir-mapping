@@ -39,17 +39,60 @@ import {
   reportRest
 } from './mapping-translation.js';
 import { createIdRegistry } from './ids.js';
-import { UNSUPPORTED_GATEWAYS, analyseScope } from './scope-analysis.js';
+import { UNSUPPORTED_GATEWAYS, analyseScope, getGatewayRule } from './scope-analysis.js';
 import { MAPPING_ROLES, isMappingRole } from '../core/roles.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
+/** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 /** @typedef {import('./scope-analysis.js').ScopeStructure} ScopeStructure */
+
+/**
+ * What an export reads: the checked options, the facts of the release and the
+ * mappings it uses. Settled before the first resource is built, and frozen.
+ *
+ * @typedef {object} ExportSettings - Settings of one export.
+ * @property {string} status - `status` of the generated resources.
+ * @property {string} [date] - `date` of the generated resources.
+ * @property {(type: string, id: string) => string} canonical - Canonical URL of a resource.
+ * @property {(value: string) => object} identifier - `Identifier` with an original BPMN id.
+ * @property {object} facts - Release facts, for the XML serialiser.
+ * @property {ReturnType<typeof import('./release-profile.js').createReleaseProfile>} release - What
+ *   the release to write can carry.
+ * @property {string} expressionLanguage - Language of a condition that names no media type.
+ * @property {boolean} includeTerminology - Whether `mt:` annotations are written to `action.code`.
+ * @property {ReadonlyArray<ModdleElement>} mappedElements - The elements with a mapping this
+ *   export uses, in document order.
+ * @property {(element: ModdleElement) => FhirMappingData[]} mappingsOf - The mappings of an
+ *   element that this export uses.
+ * @property {(mapping: FhirMappingData) => { type: string | undefined, typeFacts?: FhirTypeFacts, pattern: string | null }} targetOf
+ *   Resource type and workflow pattern of one of these mappings.
+ */
+
+/**
+ * What an export collects while it runs.
+ *
+ * @typedef {object} ExportRun - State of one export.
+ * @property {(warning: { code: string, elementId?: string, message: string }) => void} warn -
+ *   Report something, once.
+ * @property {object[]} warnings - What was reported, in this order.
+ * @property {(type: string, sourceId: string) => string} resourceId - A FHIR id that no other
+ *   resource of the type has.
+ * @property {(element: ModdleElement) => string} sourceId - Id of a BPMN element; one made from
+ *   type and position, and reported, when it has none.
+ * @property {(mapping: FhirMappingData, element: ModdleElement) => void} checkVersion - Report a
+ *   mapping of another release that is exported.
+ * @property {Set<ModdleElement>} consumed - The elements whose mappings a builder dealt with.
+ * @property {Map<string, string>} processUrls - Canonical URL by id of the process.
+ * @property {Map<ModdleElement, string>} participantNames - Name of the pool by process.
+ */
 
 /**
  * What the builders of one `PlanDefinition` share.
  *
  * @typedef {object} PlanContext - State of one `buildPlanDefinition` call.
- * @property {object} env - Export environment (see `export/index.js`).
+ * @property {ExportSettings} settings - What the export reads.
+ * @property {ExportRun} run - What the export collects.
  * @property {ModdleElement} process - The `bpmn:Process` being exported.
  * @property {(sourceId: string) => string} actionId - Ids that are unique
  *   within the `PlanDefinition` (actions and actors).
@@ -92,18 +135,19 @@ function laneName(lane) {
  *
  * @param {ModdleElement} lane - `bpmn:Lane`.
  * @param {object[]} inherited - Participants of the enclosing lane.
- * @param {{ env: object, actionId: Function, actors: object[], participantsByNode: Map<ModdleElement, object[]>, mappedLanes: MappedLane[] }} lanes
- *   Environment, id registry and the collections the lanes are read into.
+ * @param {{ settings: ExportSettings, run: ExportRun, actionId: Function, actors: object[], participantsByNode: Map<ModdleElement, object[]>, mappedLanes: MappedLane[] }} lanes
+ *   Settings and state of the export, id registry and the collections the lanes are read into.
  * @returns {void}
  */
 function readLane(lane, inherited, lanes) {
-  const { env, actionId, actors, participantsByNode, mappedLanes } = lanes;
-  const { release, warn } = env;
+  const { settings, run, actionId, actors, participantsByNode, mappedLanes } = lanes;
+  const { release } = settings;
+  const { warn } = run;
   const name = clean(lane.name);
   const types = [];
   const mappings = [];
-  for (const mapping of env.mappingsOf(lane)) {
-    const resolved = env.targetOf(mapping);
+  for (const mapping of settings.mappingsOf(lane)) {
+    const resolved = settings.targetOf(mapping);
     const code = release.participantTypes.get(resolved.type);
     if (code) {
       types.push(code);
@@ -116,11 +160,11 @@ function readLane(lane, inherited, lanes) {
       });
     }
   }
-  env.consumed.add(lane);
+  run.consumed.add(lane);
 
   let participants;
   if (release.hasActors) {
-    const actorId = actionId(env.sourceId(lane));
+    const actorId = actionId(run.sourceId(lane));
     const option = types.length
       ? types.map(type => ({ type, role: name ? { text: name } : undefined }))
       : [{ role: { text: name || lane.id } }];
@@ -153,13 +197,14 @@ function readLane(lane, inherited, lanes) {
  * Read the lanes of a process.
  *
  * @param {ModdleElement} process - `bpmn:Process`.
- * @param {{ env: object, actionId: Function }} context - Environment and id registry.
+ * @param {{ settings: ExportSettings, run: ExportRun, actionId: Function }} context - Settings and
+ *   state of the export, and the id registry.
  * @returns {{ actors: object[], participantsByNode: Map<ModdleElement, object[]>, mappedLanes: MappedLane[] }}
  *   `PlanDefinition.actor`, the participants of every flow node a lane lists, and
  *   the lanes with a participant type.
  */
-function readLanes(process, { env, actionId }) {
-  const lanes = { env, actionId, actors: [], participantsByNode: new Map(), mappedLanes: [] };
+function readLanes(process, { settings, run, actionId }) {
+  const lanes = { settings, run, actionId, actors: [], participantsByNode: new Map(), mappedLanes: [] };
   for (const laneSet of process.laneSets || []) {
     for (const lane of laneSet.lanes || []) readLane(lane, [], lanes);
   }
@@ -174,8 +219,9 @@ function readLanes(process, { env, actionId }) {
  * @param {PlanContext} ctx - Shared state, after the actions are built.
  * @returns {void}
  */
-function reportLanes(mappedLanes, { env, usedParticipants }) {
-  const { release, targetOf, checkVersion, warn } = env;
+function reportLanes(mappedLanes, { settings, run, usedParticipants }) {
+  const { release, targetOf } = settings;
+  const { checkVersion, warn } = run;
   for (const { lane, participants, mappings } of mappedLanes) {
     if (!release.hasActors && !usedParticipants.has(participants)) {
       warn({
@@ -208,10 +254,9 @@ function traceExtensions(element, release) {
   return extension;
 }
 
-function newAction(element, { env, actionId }) {
-  const { release } = env;
+function newAction(element, { settings: { release }, run, actionId }) {
   return {
-    id: actionId(env.sourceId(element)),
+    id: actionId(run.sourceId(element)),
     extension: traceExtensions(element, release),
     linkId: release.hasLinkId ? clean(element.id) : undefined,
     title: clean(element.name),
@@ -259,8 +304,8 @@ function expressionOf(release, language, text, description) {
 
 // ── events and conditions ────────────────────────────────
 
-function conditionOf(flow, source, env) {
-  const { release, warn } = env;
+function conditionOf(flow, source, { settings, run }) {
+  const { release } = settings;
   const expression = flow.conditionExpression;
   const body = clean(expression?.body);
   const name = clean(flow.name);
@@ -268,16 +313,16 @@ function conditionOf(flow, source, env) {
     const language = clean(expression.language);
     const isMediaType = Boolean(language) && /^[a-z]+\/[A-Za-z0-9.+-]+$/.test(language);
     if (language && !isMediaType) {
-      warn({
+      run.warn({
         code: 'expression-language-not-exported',
         elementId: flow.id,
-        message: `The condition expression names the language "${language}", which is not a media type. It is not exported; the expression is written with the language ${env.expressionLanguage} (option expressionLanguage).`
+        message: `The condition expression names the language "${language}", which is not a media type. It is not exported; the expression is written with the language ${settings.expressionLanguage} (option expressionLanguage).`
       });
     }
-    const mediaType = isMediaType ? language : env.expressionLanguage;
+    const mediaType = isMediaType ? language : settings.expressionLanguage;
     return { kind: 'applicability', expression: expressionOf(release, mediaType, body, name) };
   }
-  if (name && isAny(source, ['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway'])) {
+  if (name && getGatewayRule(source)?.labelIsCondition) {
     return { kind: 'applicability', expression: expressionOf(release, 'text/plain', name) };
   }
   return undefined;
@@ -353,16 +398,17 @@ function readsResource(node, mapping, label, warn) {
   return role === 'input';
 }
 
-function applyMappings(node, action, { env, process, activityDefinitions }) {
-  const { release, warn } = env;
-  const mappings = env.mappingsOf(node);
+function applyMappings(node, action, { settings, run, process, activityDefinitions }) {
+  const { release } = settings;
+  const { warn } = run;
+  const mappings = settings.mappingsOf(node);
   if (!mappings.length) return;
-  env.consumed.add(node);
+  run.consumed.add(node);
   const annotations = readTerminologyAnnotations(node);
 
   for (const mapping of mappings) {
     const label = mapping.id || '(no id)';
-    const { type, typeFacts, pattern } = env.targetOf(mapping);
+    const { type, typeFacts, pattern } = settings.targetOf(mapping);
     if (!type) {
       warn({
         code: 'mapping-without-type',
@@ -371,7 +417,7 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
       });
       continue;
     }
-    env.checkVersion(mapping, node);
+    run.checkVersion(mapping, node);
 
     const isInput = readsResource(node, mapping, `${label} (${type})`, warn);
 
@@ -423,11 +469,11 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
           message: `Mapping ${label}: the action already has a definition; ${type} is exported as an output requirement.`
         });
       } else {
-        const resourceId = env.resourceId(
+        const resourceId = run.resourceId(
           'ActivityDefinition',
-          `${env.sourceId(process)}-${env.sourceId(node)}-${mapping.id || type}`
+          `${run.sourceId(process)}-${run.sourceId(node)}-${mapping.id || type}`
         );
-        const url = env.canonical('ActivityDefinition', resourceId);
+        const url = settings.canonical('ActivityDefinition', resourceId);
         activityDefinitions.push(buildActivityDefinition({
           mapping,
           type,
@@ -437,11 +483,11 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
           id: resourceId,
           url,
           identifier: clean(process.id) && clean(node.id)
-            ? env.identifier(`${process.id}/${node.id}/${mapping.id || type}`)
+            ? settings.identifier(`${process.id}/${node.id}/${mapping.id || type}`)
             : undefined,
           title: clean(mapping.label) || clean(node.name),
-          status: env.status,
-          date: env.date,
+          status: settings.status,
+          date: settings.date,
           release,
           warn
         }));
@@ -458,16 +504,17 @@ function applyMappings(node, action, { env, process, activityDefinitions }) {
   }
 }
 
-function applyDataAssociations(node, action, env) {
-  const { release, warn } = env;
+function applyDataAssociations(node, action, { settings, run }) {
+  const { release } = settings;
+  const { warn } = run;
   function add(reference, direction) {
     if (!reference || typeof reference !== 'object') return;
-    const mappings = env.mappingsOf(reference);
+    const mappings = settings.mappingsOf(reference);
     if (!mappings.length) return;
-    env.consumed.add(reference);
+    run.consumed.add(reference);
     const annotations = readTerminologyAnnotations(reference);
     for (const mapping of mappings) {
-      const { type, typeFacts } = env.targetOf(mapping);
+      const { type, typeFacts } = settings.targetOf(mapping);
       if (!type) {
         warn({
           code: 'mapping-without-type',
@@ -476,7 +523,7 @@ function applyDataAssociations(node, action, env) {
         });
         continue;
       }
-      env.checkVersion(mapping, reference);
+      run.checkVersion(mapping, reference);
       const requirement = buildDataRequirement({
         mapping, type, typeFacts, annotations, elementId: reference.id, sourceElementId: reference.id, release, warn
       });
@@ -496,12 +543,13 @@ function applyDataAssociations(node, action, env) {
 // ── one flow node → one action ───────────────────────────
 
 function buildNodeAction(node, isGroup, ctx) {
-  const { env, participantsByNode, usedParticipants } = ctx;
-  const { release, warn } = env;
+  const { settings, run, participantsByNode, usedParticipants } = ctx;
+  const { release } = settings;
+  const { warn } = run;
   const action = newAction(node, ctx);
   action.description = getDocumentation(node);
 
-  if (env.includeTerminology) {
+  if (settings.includeTerminology) {
     const concepts = readTerminologyAnnotations(node)
       .filter(annotation => annotation.codings.length)
       .map(annotation => ({ coding: annotation.codings.map(coding => ({ ...coding })), text: annotation.text }));
@@ -525,17 +573,19 @@ function buildNodeAction(node, isGroup, ctx) {
     warnThrowDefinitions(node, warn);
   }
 
-  if (is(node, 'bpmn:Gateway')) {
-    if (isGroup) {
-      action.groupingBehavior = 'logical-group';
-      action.selectionBehavior = is(node, 'bpmn:ExclusiveGateway') ? 'exactly-one' : 'all';
-    } else if (isAny(node, UNSUPPORTED_GATEWAYS)) {
-      warn({
-        code: 'unsupported-gateway',
-        elementId: node.id,
-        message: `${node.$type} has no agreed PlanDefinition encoding; it is exported as a plain action without selection behaviour.`
-      });
-    }
+  const gatewayRule = getGatewayRule(node);
+  if (isGroup) {
+    action.groupingBehavior = 'logical-group';
+    action.selectionBehavior = gatewayRule.selectionBehavior;
+  } else if (gatewayRule && !gatewayRule.selectionBehavior) {
+    const reason = isAny(node, UNSUPPORTED_GATEWAYS)
+      ? `${node.$type} has no agreed PlanDefinition encoding`
+      : `The export does not know the gateway type ${node.$type}`;
+    warn({
+      code: 'unsupported-gateway',
+      elementId: node.id,
+      message: `${reason}; it is exported as a plain action without selection behaviour.`
+    });
   }
 
   if (is(node, 'bpmn:Activity')) {
@@ -575,7 +625,7 @@ function buildNodeAction(node, isGroup, ctx) {
 
   if (is(node, 'bpmn:CallActivity')) {
     const called = typeof node.calledElement === 'string' ? node.calledElement : node.calledElement?.id;
-    const url = called && env.processUrls.get(called);
+    const url = called && run.processUrls.get(called);
     if (url) {
       action.definitionCanonical = url;
     } else {
@@ -595,9 +645,10 @@ function buildNodeAction(node, isGroup, ctx) {
     action.participant.push(...participants.map(entry => structuredClone(entry)));
   }
   applyMappings(node, action, ctx);
-  applyDataAssociations(node, action, env);
+  applyDataAssociations(node, action, ctx);
   return action;
 }
+
 // ── one scope (process or sub-process) → actions ─────────
 
 /** Nest the branches of the group gateways in their gateway action. */
@@ -622,7 +673,7 @@ function nestBranches(groups, actions, ctx) {
  * express becomes a `relatedAction` on its source, lifted to the gateway that
  * shares a container with the target; its conditions go to the target.
  */
-function relateActions({ groups, containers, liveEdges }, actions, { release, warn }) {
+function relateActions({ groups, containers, liveEdges }, actions, { settings: { release }, run: { warn } }) {
   const conditionedBy = new Map();
   for (const edge of liveEdges) {
     if (edge.nesting) continue;
@@ -712,15 +763,15 @@ function carryImplicitEvents({ implicit, startTargets }, actions, warn) {
  * @returns {object[]} The top-level actions of the scope, in order.
  */
 function emitActions(structure, ctx) {
-  const { env } = ctx;
+  const { warn } = ctx.run;
   const { groups } = structure;
   const actions = new Map(
     structure.ordered.map(node => [node, buildNodeAction(node, groups.has(node), ctx)])
   );
   nestBranches(groups, actions, ctx);
-  relateActions(structure, actions, env);
-  carryBoundaryTriggers(structure, actions, env.warn);
-  carryImplicitEvents(structure, actions, env.warn);
+  relateActions(structure, actions, ctx);
+  carryBoundaryTriggers(structure, actions, warn);
+  carryImplicitEvents(structure, actions, warn);
   return structure.roots.map(node => actions.get(node));
 }
 
@@ -734,15 +785,14 @@ function emitActions(structure, ctx) {
  * @returns {object[]} The top-level actions of the scope, in order.
  */
 function buildScope(scope, ctx) {
-  const { env } = ctx;
   const elements = scope.flowElements || [];
   const structure = analyseScope(
     elements.filter(element => is(element, 'bpmn:FlowNode')),
     elements.filter(element => is(element, 'bpmn:SequenceFlow')),
     {
-      isMapped: node => env.mappingsOf(node).length > 0,
-      conditionOf: (flow, source) => conditionOf(flow, source, env),
-      warn: env.warn
+      isMapped: node => ctx.settings.mappingsOf(node).length > 0,
+      conditionOf: (flow, source) => conditionOf(flow, source, ctx),
+      warn: ctx.run.warn
     }
   );
   return emitActions(structure, ctx);
@@ -751,23 +801,23 @@ function buildScope(scope, ctx) {
 // ── the resource ─────────────────────────────────────────
 
 /** `meta.profile`: the `PlanDefinition` profiles mapped to the process. */
-function profilesOf(process, env) {
+function profilesOf(process, { settings, run }) {
   let profile = [];
-  const processMappings = env.mappingsOf(process);
+  const processMappings = settings.mappingsOf(process);
   if (processMappings.length) {
-    env.consumed.add(process);
+    run.consumed.add(process);
     for (const mapping of processMappings) {
-      if (env.targetOf(mapping).type === 'PlanDefinition' && mapping.profile) {
-        env.checkVersion(mapping, process);
+      if (settings.targetOf(mapping).type === 'PlanDefinition' && mapping.profile) {
+        run.checkVersion(mapping, process);
         profile.push(mapping.profile);
         reportRest({ ...mapping, profile: undefined }, {
           subject: `Process mapping ${mapping.id || '(no id)'}`,
           written: 'the profile is exported (meta.profile)',
           elementId: process.id,
-          warn: env.warn
+          warn: run.warn
         });
       } else {
-        env.warn({
+        run.warn({
           code: 'mapping-not-exported',
           elementId: process.id,
           message: `Process mapping ${mapping.id || '(no id)'} is not exported: only a PlanDefinition profile can be applied to the generated PlanDefinition (meta.profile).`
@@ -783,33 +833,34 @@ function profilesOf(process, env) {
  * Build the `PlanDefinition` of one process.
  *
  * @param {ModdleElement} process - `bpmn:Process`.
- * @param {object} env - Export environment (see `export/index.js`).
+ * @param {{ settings: ExportSettings, run: ExportRun }} exporting - What the export reads and what
+ *   it collects.
  * @returns {{ planDefinition: object, activityDefinitions: object[] }} Generated resources.
  * @internal
  */
-export function buildPlanDefinition(process, env) {
+export function buildPlanDefinition(process, { settings, run }) {
   const actionId = createIdRegistry();
   const activityDefinitions = [];
-  const id = env.resourceId('PlanDefinition', env.sourceId(process));
+  const id = run.resourceId('PlanDefinition', run.sourceId(process));
 
-  const { actors, participantsByNode, mappedLanes } = readLanes(process, { env, actionId });
+  const { actors, participantsByNode, mappedLanes } = readLanes(process, { settings, run, actionId });
   /** @type {PlanContext} */
-  const ctx = { env, process, actionId, activityDefinitions, participantsByNode, usedParticipants: new Set() };
+  const ctx = { settings, run, process, actionId, activityDefinitions, participantsByNode, usedParticipants: new Set() };
 
   const action = buildScope(process, ctx);
   reportLanes(mappedLanes, ctx);
-  const profile = profilesOf(process, env);
+  const profile = profilesOf(process, ctx);
 
   const planDefinition = {
     resourceType: 'PlanDefinition',
     id,
     meta: { profile },
-    url: env.canonical('PlanDefinition', id),
-    identifier: clean(process.id) ? [env.identifier(process.id)] : [],
-    title: clean(process.name) || env.participantNames.get(process),
+    url: settings.canonical('PlanDefinition', id),
+    identifier: clean(process.id) ? [settings.identifier(process.id)] : [],
+    title: clean(process.name) || run.participantNames.get(process),
     type: { coding: [{ ...PLAN_DEFINITION_TYPE }] },
-    status: env.status,
-    date: env.date,
+    status: settings.status,
+    date: settings.date,
     description: getDocumentation(process),
     actor: actors,
     action

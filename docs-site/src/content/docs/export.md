@@ -135,7 +135,7 @@ warning names the BPMN element it is about. Examples:
 | Code | Meaning |
 | --- | --- |
 | `loop-not-exported` | A sequence flow closes a loop, or an activity has a loop marker |
-| `unsupported-gateway` | Inclusive, complex or event-based gateway |
+| `unsupported-gateway` | Inclusive, complex or event-based gateway, or one of a type the export does not know |
 | `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |
 | `boundary-path-unconditional` | Action that is reached only through a boundary event: exported as an ordinary action |
 | `expression-language-not-exported` | Language of a condition expression that is not a media type |

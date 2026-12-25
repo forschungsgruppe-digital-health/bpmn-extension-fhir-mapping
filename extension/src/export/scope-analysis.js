@@ -9,12 +9,12 @@
  *
  * It is nevertheless a step of the export and not a general BPMN analysis:
  * what it contracts, removes and leaves out is the export's decision about
- * what a `PlanDefinition` can carry. That is why the gateway types the export
- * has no encoding for are named here, and why the warnings it sends are
- * worded for the reader of an export ("PlanDefinition cannot express loops").
- * The emitter shares the list of gateway types and reports
- * `unsupported-gateway` as well: here for a converging gateway that is
- * contracted, there for a diverging one that becomes a plain action.
+ * what a `PlanDefinition` can carry. That is why the table of the gateway
+ * types is here, and why the warnings it sends are worded for the reader of an
+ * export ("PlanDefinition cannot express loops"). The emitter reads the same
+ * table and reports `unsupported-gateway` as well: here for a converging
+ * gateway that is contracted, there for a diverging one that becomes a plain
+ * action.
  *
  * Of a flow node it reads the type and the `id`, of a sequence flow
  * `sourceRef`, `targetRef` and the `id`. Everything else comes in through the
@@ -28,20 +28,60 @@ import { is, isAny } from './bpmn-reader.js';
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 
 /**
- * Gateway types the export has no encoding for. A converging one is
- * contracted like any other join and reported by the analysis; a diverging
- * one is exported as a plain action and reported by the emitter.
+ * How the export treats a type of gateway.
+ *
+ * @typedef {object} GatewayRule - Row of the gateway table.
+ * @property {'exactly-one' | 'all'} [selectionBehavior] - A diverging gateway becomes a group
+ *   with this `selectionBehavior`, its branches nested. Without it the export has no encoding for
+ *   the type: a converging gateway is contracted like any other join and reported by the
+ *   analysis, a diverging one is exported as a plain action and reported by the emitter.
+ * @property {boolean} [labelIsCondition] - Whether the label of an outgoing flow without an
+ *   expression is a condition.
+ */
+
+/**
+ * The gateway types of BPMN 2.0.
+ *
+ * @type {Readonly<Record<string, GatewayRule>>}
+ */
+const GATEWAYS = Object.freeze({
+  'bpmn:ExclusiveGateway': { selectionBehavior: 'exactly-one', labelIsCondition: true },
+  'bpmn:ParallelGateway': { selectionBehavior: 'all' },
+  'bpmn:InclusiveGateway': { labelIsCondition: true },
+  'bpmn:ComplexGateway': {},
+  'bpmn:EventBasedGateway': {}
+});
+
+/**
+ * What applies to a gateway of a type that is not in the table, for example one
+ * of another moddle extension.
+ *
+ * @type {Readonly<GatewayRule>}
+ */
+const UNKNOWN_GATEWAY = Object.freeze({});
+
+/**
+ * Gateway types of BPMN 2.0 the export has no encoding for.
  *
  * @internal
  */
-export const UNSUPPORTED_GATEWAYS = Object.freeze([
-  'bpmn:InclusiveGateway',
-  'bpmn:ComplexGateway',
-  'bpmn:EventBasedGateway'
-]);
+export const UNSUPPORTED_GATEWAYS = Object.freeze(
+  Object.keys(GATEWAYS).filter(type => !GATEWAYS[type].selectionBehavior)
+);
 
-/** Diverging gateways of these types become a group; their branches are nested. */
-const GROUP_GATEWAYS = ['bpmn:ExclusiveGateway', 'bpmn:ParallelGateway'];
+/**
+ * How the export treats a gateway.
+ *
+ * @param {ModdleElement} node - Any BPMN element.
+ * @returns {GatewayRule | undefined} The rule of its type, one that allows nothing when the type
+ *   is not known; `undefined` when the element is no gateway.
+ * @internal
+ */
+export function getGatewayRule(node) {
+  const type = Object.keys(GATEWAYS).find(candidate => is(node, candidate));
+  if (type) return GATEWAYS[type];
+  return is(node, 'bpmn:Gateway') ? UNKNOWN_GATEWAY : undefined;
+}
 
 /** Virtual dominator of the nodes nothing leads to. */
 const ROOT = Symbol('root');
@@ -151,7 +191,7 @@ function classify(nodes, outFlows, isMapped, warn) {
       kind.set(node, 'implicit');
     } else if (is(node, 'bpmn:Gateway') && outFlows.get(node).length <= 1 && !mapped) {
       kind.set(node, 'join');
-      if (isAny(node, UNSUPPORTED_GATEWAYS)) {
+      if (!getGatewayRule(node).selectionBehavior) {
         warn({
           code: 'unsupported-gateway',
           elementId: node.id,
@@ -324,7 +364,7 @@ function groupGateways({ ordered, outFlows, outEdges, inEdges, conditionOf }) {
   /** @type {Map<ModdleElement, ScopeBranch>} */
   const branchOfHead = new Map();
   for (const node of ordered) {
-    if (!isAny(node, GROUP_GATEWAYS)) continue;
+    if (!getGatewayRule(node)?.selectionBehavior) continue;
     if (outFlows.get(node).length < 2) continue;
     const branches = outFlows.get(node).map(flow => {
       const flowEdges = outEdges.get(node).filter(edge => edge.flow === flow && !edge.removed);

@@ -359,7 +359,7 @@ Every warning is `{ code, elementId?, message }`.
 |---|---|
 | `loop-not-exported` | A sequence flow closes a loop (its ordering constraint is left out), or an activity has a loop marker |
 | `multi-instance-not-exported` | Multi-instance marker |
-| `unsupported-gateway` | Inclusive, complex or event-based gateway: exported as a plain action (diverging) or contracted (converging) |
+| `unsupported-gateway` | Inclusive, complex or event-based gateway, or one of a type the export does not know, for example of another extension: exported as a plain action (diverging) or contracted (converging) |
 | `unstructured-gateway` | The branches of an exclusive or parallel gateway do not rejoin in one place; the group does not enclose the whole region |
 | `multiple-conditions` | Several conditional flows lead to one element; FHIR combines the conditions with AND |
 | `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |

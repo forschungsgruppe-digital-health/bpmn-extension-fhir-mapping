@@ -1,3 +1,4 @@
+import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EXPORT_EXTENSION_URLS,
@@ -298,6 +299,40 @@ describe('exportFhir – control flow', () => {
     expect(gateway.relatedAction.map(entry => entry.actionId)).toEqual(['A', 'B']);
     expect(findAction(plan, 'A').condition[0].expression.expression).toBe('a');
     expect(findAction(plan, 'A').relatedAction).toEqual([{ actionId: 'C', relationship: 'before-start' }]);
+  });
+
+  it('reports a gateway of a type it does not know and exports it as a plain action', async () => {
+    const acme = {
+      name: 'Acme',
+      prefix: 'acme',
+      uri: 'https://example.invalid/acme',
+      xml: { tagAlias: 'lowerCase' },
+      types: [ { name: 'VotingGateway', superClass: [ 'bpmn:Gateway' ] } ]
+    };
+    const { rootElement } = await new BpmnModdle({ acme }).fromXML(bpmn(processXml(`
+      <acme:votingGateway xmlns:acme="${acme.uri}" id="G" />
+      <bpmn:task id="A" /><bpmn:task id="B" />
+      <acme:votingGateway xmlns:acme="${acme.uri}" id="J" />
+      <bpmn:sequenceFlow id="f1" name="a" sourceRef="G" targetRef="A" />
+      <bpmn:sequenceFlow id="f2" name="b" sourceRef="G" targetRef="B" />
+      <bpmn:sequenceFlow id="f3" sourceRef="A" targetRef="J" />
+      <bpmn:sequenceFlow id="f4" sourceRef="B" targetRef="J" />`)));
+    const { warnings, resources: [ plan ] } = await exportFhir(rootElement, { catalog });
+    expect(warnings).toEqual([
+      {
+        code: 'unsupported-gateway',
+        elementId: 'J',
+        message: 'The converging acme:VotingGateway is not exported; its synchronisation semantics are lost.'
+      },
+      {
+        code: 'unsupported-gateway',
+        elementId: 'G',
+        message: 'The export does not know the gateway type acme:VotingGateway; it is exported as a plain action without selection behaviour.'
+      }
+    ]);
+    expect(plan.action.map(action => action.id)).toEqual([ 'G', 'A', 'B' ]);
+    expect(plan.action[0].selectionBehavior).toBeUndefined();
+    expect(plan.action[0].relatedAction.map(entry => entry.actionId)).toEqual([ 'A', 'B' ]);
   });
 
   it('puts the condition of a conditional flow without gateway on the target and passes it through', async () => {

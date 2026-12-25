@@ -187,7 +187,10 @@ async function chooseMappings(annotated, { catalog, getWorkflowPattern, release,
   return { mapped, targets };
 }
 
-/** What every exporter needs: checked options, the list of warnings, canonical URLs and identifiers. */
+/**
+ * What every exporter needs. `settings` are the checked options, canonical URLs
+ * and identifiers; `run` collects the warnings and the ids in use.
+ */
 function createOutput(definitions, options = {}) {
   assertDefinitions(definitions);
 
@@ -230,23 +233,32 @@ function createOutput(definitions, options = {}) {
   const identifierSystem = clean(options.identifierSystem) || namespace;
   const registries = new Map();
   return {
-    warn,
-    warnings,
-    status,
-    date,
-    resourceId(type, sourceId) {
-      if (!registries.has(type)) registries.set(type, createIdRegistry());
-      return registries.get(type)(sourceId);
+    settings: {
+      status,
+      date,
+      canonical: (type, id) => `${canonicalBase}/${type}/${id}`,
+      identifier: value => ({ system: identifierSystem, value })
     },
-    canonical: (type, id) => `${canonicalBase}/${type}/${id}`,
-    identifier: value => ({ system: identifierSystem, value })
+    run: {
+      warn,
+      warnings,
+      resourceId(type, sourceId) {
+        if (!registries.has(type)) registries.set(type, createIdRegistry());
+        return registries.get(type)(sourceId);
+      }
+    }
   };
 }
 
-/** Set-up of the export to one FHIR release. */
+/**
+ * Set-up of the export to one FHIR release.
+ *
+ * @returns {Promise<{ settings: import('./plan-definition.js').ExportSettings, run: import('./plan-definition.js').ExportRun }>}
+ *   What the export reads, frozen, and what it collects.
+ */
 async function prepare(definitions, options = {}) {
   const output = createOutput(definitions, options);
-  const { warn } = output;
+  const { warn } = output.run;
 
   const facts = await getExportFacts(options.catalog, options.fhirVersion);
   const release = createReleaseProfile(facts);
@@ -274,20 +286,21 @@ async function prepare(definitions, options = {}) {
   });
   const reportedWithoutId = new Set();
 
-  const env = {
-    ...output,
+  const settings = Object.freeze({
+    ...output.settings,
     facts,
     release,
-    mapped,
     expressionLanguage: clean(options.expressionLanguage) || 'text/plain',
     includeTerminology: options.includeTerminology === true,
+    mappedElements: Object.freeze([...mapped.keys()]),
+    mappingsOf: element => mapped.get(element) || [],
+    targetOf: mapping => targets.get(mapping)
+  });
+  const run = {
+    ...output.run,
     consumed: new Set(),
     processUrls: new Map(),
     participantNames: new Map(),
-    /** The mappings of an element that this export uses. */
-    mappingsOf: element => mapped.get(element) || [],
-    /** Resource type and workflow pattern of one of these mappings. */
-    targetOf: mapping => targets.get(mapping),
     sourceId(element) {
       const id = clean(element.id);
       if (id) return id;
@@ -301,7 +314,6 @@ async function prepare(definitions, options = {}) {
       }
       return synthetic;
     },
-    /** Report, once, that a mapping of another release is exported. */
     checkVersion(mapping, element) {
       if (isForRelease(mapping, release) || mismatched.has(mapping)) return;
       mismatched.add(mapping);
@@ -312,7 +324,7 @@ async function prepare(definitions, options = {}) {
       });
     }
   };
-  return env;
+  return { settings, run };
 }
 
 /**
@@ -359,8 +371,8 @@ export async function exportFhir(definitions, options) {
 
 /** The export with the facts it used, which the XML serialiser needs as well. */
 async function runExport(definitions, options) {
-  const env = await prepare(definitions, options);
-  const { warn } = env;
+  const { settings, run } = await prepare(definitions, options);
+  const { warn } = run;
 
   const processes = [];
   for (const root of definitions.rootElements) {
@@ -376,7 +388,7 @@ async function runExport(definitions, options) {
       for (const participant of root.participants || []) {
         if (participant.processRef) {
           const name = clean(participant.name);
-          if (name) env.participantNames.set(participant.processRef, name);
+          if (name) run.participantNames.set(participant.processRef, name);
         } else {
           warn({
             code: 'participant-without-process',
@@ -396,18 +408,18 @@ async function runExport(definitions, options) {
   }
 
   for (const process of processes) {
-    const id = env.resourceId('PlanDefinition', env.sourceId(process));
-    if (clean(process.id)) env.processUrls.set(process.id, env.canonical('PlanDefinition', id));
+    const id = run.resourceId('PlanDefinition', run.sourceId(process));
+    if (clean(process.id)) run.processUrls.set(process.id, settings.canonical('PlanDefinition', id));
   }
 
   const resources = [];
   for (const process of processes) {
-    const { planDefinition, activityDefinitions } = buildPlanDefinition(process, env);
+    const { planDefinition, activityDefinitions } = buildPlanDefinition(process, { settings, run });
     resources.push(planDefinition, ...activityDefinitions);
   }
 
-  for (const element of env.mapped.keys()) {
-    if (env.consumed.has(element)) continue;
+  for (const element of settings.mappedElements) {
+    if (run.consumed.has(element)) continue;
     const isData = isAny(element, DATA_TYPES);
     warn({
       code: isData ? 'data-mapping-not-connected' : 'mapping-not-exported',
@@ -422,7 +434,7 @@ async function runExport(definitions, options) {
   const bundle = prune({
     resourceType: 'Bundle',
     id: definitions.id ? toFhirId(definitions.id) : undefined,
-    identifier: definitions.id ? env.identifier(definitions.id) : undefined,
+    identifier: definitions.id ? settings.identifier(definitions.id) : undefined,
     type: 'collection',
     entry: pruned.map(resource => ({
       fullUrl: resource.url,
@@ -431,12 +443,12 @@ async function runExport(definitions, options) {
   });
 
   return {
-    facts: env.facts,
+    facts: settings.facts,
     result: {
-      fhirVersion: env.release.fhirVersion,
+      fhirVersion: settings.release.fhirVersion,
       bundle,
       resources: pruned,
-      warnings: env.warnings
+      warnings: run.warnings
     }
   };
 }
@@ -554,18 +566,18 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
  * @category FHIR export
  */
 export async function exportConceptMap(definitions, options) {
-  const output = createOutput(definitions, options);
-  const id = output.resourceId('ConceptMap', `${definitions.id || 'bpmn'}-fhir-mapping`);
+  const { settings, run } = createOutput(definitions, options);
+  const id = run.resourceId('ConceptMap', `${definitions.id || 'bpmn'}-fhir-mapping`);
   const name = clean(definitions.name) || definitions.id;
   const conceptMap = /** @type {{ resourceType: string }} */ (prune(buildConceptMap(findMappings(definitions), {
     id,
-    url: output.canonical('ConceptMap', id),
-    identifier: definitions.id ? output.identifier(definitions.id) : undefined,
+    url: settings.canonical('ConceptMap', id),
+    identifier: definitions.id ? settings.identifier(definitions.id) : undefined,
     title: `BPMN elements to FHIR resource types${name ? ` (${name})` : ''}`,
-    status: output.status,
-    date: output.date
-  }, output.warn)));
-  return { conceptMap, xml: writeOrderedFhirXml(conceptMap), warnings: output.warnings, fhirVersion: CONCEPT_MAP_FHIR_VERSION };
+    status: settings.status,
+    date: settings.date
+  }, run.warn)));
+  return { conceptMap, xml: writeOrderedFhirXml(conceptMap), warnings: run.warnings, fhirVersion: CONCEPT_MAP_FHIR_VERSION };
 }
 
 export {
