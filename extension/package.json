@@ -13,6 +13,10 @@
   },
   "main": "src/index.js",
   "types": "./src/types.d.ts",
+  "sideEffects": [
+    "./src/**/*.css",
+    "./src/cli/*.js"
+  ],
   "files": [
     "src",
     "README.md",
