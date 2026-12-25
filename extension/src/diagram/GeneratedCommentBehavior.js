@@ -1,5 +1,5 @@
 import { getMappings } from '../services/MappingHelper.js';
-import { getGeneratedCommentsOf, isCommentTarget } from './comment-targets.js';
+import { getDrawnElement, getGeneratedCommentsOf, isCommentTarget } from './comment-targets.js';
 import { isGeneratedComment } from './generated-comment.js';
 
 /**
@@ -7,7 +7,8 @@ import { isGeneratedComment } from './generated-comment.js';
  * visible, each time as part of the command that caused the change:
  *
  * - An edit of the mappings updates the comment of that element; the comment
- *   keeps its position, also one the user gave it.
+ *   keeps its position, also one the user gave it. An edit on the plane of a
+ *   collapsed sub-process updates the comment of its shape.
  * - An element that arrives with mappings (paste, creation with a prepared
  *   business object) gets its comment.
  * - Deleting an element also deletes its generated comment, and so does
@@ -122,14 +123,13 @@ GeneratedCommentBehavior.prototype._removeCommentsOf = function(element) {
   }
 };
 
-/** Bring the generated comment of one element in line with its mappings. */
-GeneratedCommentBehavior.prototype._syncCommentOf = function(element) {
-  if (
-    this._state.syncing
-    || !this._state.visible
-    || !this._comments.isAvailable()
-    || !isCommentTarget(element)
-  ) {
+/** Bring the generated comment of an edited element in line with its mappings. */
+GeneratedCommentBehavior.prototype._syncCommentOf = function(edited) {
+  if (this._state.syncing || !this._state.visible || !this._comments.isAvailable()) {
+    return;
+  }
+  const element = getDrawnElement(edited, this._elementRegistry);
+  if (!isCommentTarget(element)) {
     return;
   }
 

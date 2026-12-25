@@ -240,7 +240,11 @@ function isLane(element) {
   return (element.type || element.businessObject?.$type) === 'bpmn:Lane';
 }
 
-function hasBounds(element) {
+/**
+ * @param {object} element - Diagram element.
+ * @returns {boolean} Whether it has a position and a size.
+ */
+export function hasBounds(element) {
   return Number.isFinite(element.x)
     && Number.isFinite(element.y)
     && Number.isFinite(element.width)

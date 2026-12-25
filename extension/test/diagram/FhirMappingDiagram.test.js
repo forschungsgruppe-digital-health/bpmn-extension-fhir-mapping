@@ -883,6 +883,194 @@ describe('generated comments – review regressions', () => {
 });
 
 // Both services have the type FhirMappingVisibilityService; the documentation says how they differ.
+// The root of a plane has a size in bpmn-js but no position: there is no place
+// for a comment on it. A collapsed sub-process is drawn twice, as a shape in
+// its parent plane and as the root of its own plane.
+describe('generated comments of an element that is the root of a plane', () => {
+  const HEAD = PROCESS_DIAGRAM.slice(0, PROCESS_DIAGRAM.indexOf('<bpmn:process'));
+  const COLLABORATION = `${HEAD}
+  <bpmn:collaboration id="C"><bpmn:participant id="Pool" processRef="P" /></bpmn:collaboration>
+  <bpmn:process id="P" isExecutable="false"><bpmn:task id="A" /></bpmn:process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="C">
+    <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true"><dc:Bounds x="0" y="0" width="600" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="A_di" bpmnElement="A"><dc:Bounds x="100" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+  const COLLAPSED = `${HEAD}
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:task id="A" />
+    <bpmn:subProcess id="Sub"><bpmn:task id="Inner" /></bpmn:subProcess>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="P">
+    <bpmndi:BPMNShape id="A_di" bpmnElement="A"><dc:Bounds x="100" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Sub_di" bpmnElement="Sub" isExpanded="false"><dc:Bounds x="100" y="240" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="D2"><bpmndi:BPMNPlane id="PL2" bpmnElement="Sub">
+    <bpmndi:BPMNShape id="Inner_di" bpmnElement="Inner"><dc:Bounds x="180" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+
+  // `mapped`: the elements that get a mapping, in this order. `commented`: the elements
+  // that have a comment then, each with an element of the plane the comment must be on.
+  const CASES = [
+    [ 'the process', { xml: PROCESS_DIAGRAM, mapped: [ 'P', 'A' ], commented: { A: 'P' } } ],
+    [ 'the collaboration', { xml: COLLABORATION, mapped: [ 'C', 'A' ], commented: { A: 'Pool' } } ],
+    [ 'a collapsed sub-process, by its shape', {
+      xml: COLLAPSED, mapped: [ 'Sub', 'A', 'Inner' ], commented: { Sub: 'P', A: 'P', Inner: 'Sub_plane' }
+    } ],
+    [ 'a collapsed sub-process, by its plane', {
+      xml: COLLAPSED, mapped: [ 'Sub_plane', 'A', 'Inner' ], commented: { Sub: 'P', A: 'P', Inner: 'Sub_plane' }
+    } ]
+  ];
+
+  function expectComments(commented) {
+    const canvas = modeler.get('canvas');
+    expect(comments()).toHaveLength(Object.keys(commented).length);
+    for (const id of Object.keys(commented)) {
+      const comment = commentOf(id);
+      expect(comment, id).toBeDefined();
+      expect([ comment.x, comment.y, comment.width, comment.height ].every(Number.isFinite), id).toBe(true);
+      expect(canvas.findRoot(comment), id).toBe(canvas.findRoot(get(commented[id])));
+    }
+  }
+
+  /** What the file says about comments: annotations, associations and shapes without values. */
+  function countIn(xml) {
+    const count = (pattern) => (xml.match(pattern) || []).length;
+    return {
+      annotations: count(/<bpmn:textAnnotation /g),
+      associations: count(/<bpmn:association /g),
+      drawn: count(/<bpmndi:BPMNShape [^>]*bpmnElement="TextAnnotation_/g),
+      emptyBounds: count(/<dc:Bounds \/>/g)
+    };
+  }
+
+  /** bpmn-js may write the shapes and edges of an opened file in another order. */
+  const inAnyOrder = (xml) => xml.split('\n').sort();
+
+  async function reopen(xml) {
+    modeler.destroy();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    modeler = new BpmnModeler({
+      container,
+      additionalModules: [ FhirMappingDiagramModule ],
+      moddleExtensions: { fm: FhirMappingModdleDescriptor, mt: medicalTerminologyModdle }
+    });
+    return modeler.importXML(xml);
+  }
+
+  it.each(CASES)('%s: the comments leave it out, also after saving and reopening', async (_, { xml, mapped, commented }) => {
+    const number = Object.keys(commented).length;
+    const expected = { annotations: number, associations: number, drawn: number, emptyBounds: 0 };
+    await createModeler({ xml });
+    mapped.forEach(id => map(id));
+    const before = await saveXML();
+    const commandStack = modeler.get('commandStack');
+
+    visibility().setVisible(true);
+    expectComments(commented);
+    const shown = await saveXML();
+    expect(countIn(shown)).toEqual(expected);
+
+    // one step, which leaves nothing behind
+    commandStack.undo();
+    expect(visibility().isVisible()).toBe(false);
+    expect(await saveXML()).toBe(before);
+    commandStack.redo();
+    expectComments(commented);
+    expect(await saveXML()).toBe(shown);
+    visibility().setVisible(false);
+    expect(comments()).toHaveLength(0);
+    expect(await saveXML()).toBe(before);
+
+    // the saved file opens as it was saved, and nothing is missing in it
+    const { warnings } = await reopen(shown);
+    expect(warnings).toEqual([]);
+    expect(visibility().isVisible()).toBe(true);
+    expectComments(commented);
+    expect(modeler.get('commandStack').canUndo()).toBe(false);
+    expect(inAnyOrder(await saveXML())).toEqual(inAnyOrder(shown));
+    visibility().setVisible(false);
+    expect(await saveXML()).toBe(before);
+  });
+
+  it.each(CASES)('%s: mapped while the comments are shown', async (_, { xml, mapped, commented }) => {
+    const number = Object.keys(commented).length;
+    const expected = { annotations: number, associations: number, drawn: number, emptyBounds: 0 };
+    await createModeler({ xml });
+    const commandStack = modeler.get('commandStack');
+    visibility().setVisible(true);
+    const empty = await saveXML();
+
+    mapped.forEach(id => map(id));
+    expectComments(commented);
+    const shown = await saveXML();
+    expect(countIn(shown)).toEqual(expected);
+
+    // every mapping is one step, with its comment
+    mapped.forEach(() => commandStack.undo());
+    expect(await saveXML()).toBe(empty);
+    mapped.forEach(() => commandStack.redo());
+    expectComments(commented);
+    expect(await saveXML()).toBe(shown);
+
+    const { warnings } = await reopen(shown);
+    expect(warnings).toEqual([]);
+    expectComments(commented);
+    expect(inAnyOrder(await saveXML())).toEqual(inAnyOrder(shown));
+
+    // without the comments, the file has the mappings and nothing else
+    visibility().setVisible(false);
+    const hidden = await saveXML();
+    expect(hidden.replace(/\s*<bpmn:extensionElements>[\s\S]*?<\/bpmn:extensionElements>/g, '')).not.toMatch(/fm:|TextAnnotation|Association/);
+    expect(hidden.match(/<ConceptMap /g)).toHaveLength(mapped.length);
+  });
+
+  it('keeps the comment of a collapsed sub-process in step with edits on its plane', async () => {
+    await createModeler({ xml: COLLAPSED });
+    const mapping = map('Sub');
+    visibility().setVisible(true);
+    const comment = commentOf('Sub');
+
+    updateMapping(get('Sub_plane'), mapping, { role: 'output' }, ctx());
+    expect(comments()).toEqual([ comment ]);
+    expect(comment.businessObject.text).toContain('role output');
+    modeler.get('commandStack').undo();
+    expect(comment.businessObject.text).not.toContain('role output');
+
+    removeMapping(get('Sub_plane'), mapping, ctx());
+    expect(comments()).toHaveLength(0);
+    modeler.get('commandStack').undo();
+    expect(comments()).toEqual([ comment ]);
+  });
+
+  it('opens a file that an earlier version saved with a comment without bounds, and saves it without', async () => {
+    await createModeler({ xml: COLLAPSED });
+    map('Sub');
+    const before = await saveXML();
+    visibility().setVisible(true);
+    // what stayed of a comment on the root: a shape without values and without an annotation
+    const damaged = (await saveXML()).replace('</bpmndi:BPMNPlane>', `
+      <bpmndi:BPMNShape id="TextAnnotation_x_di" bpmnElement="TextAnnotation_x"><dc:Bounds /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>`);
+
+    const { warnings } = await reopen(damaged);
+    expect(warnings.map(({ message }) => message)).toContain('unresolved reference <TextAnnotation_x>');
+    expectComments({ Sub: 'P' });
+    expect(countIn(await saveXML())).toEqual({ annotations: 1, associations: 1, drawn: 1, emptyBounds: 0 });
+    visibility().setVisible(false);
+    expect(await saveXML()).toBe(before);
+  });
+
+  it('shows the badge of a mapped collapsed sub-process on its shape only', async () => {
+    await createModeler({ xml: COLLAPSED });
+    map('Sub_plane');
+    expect(badgeCount('Sub')).toBe('1');
+    expect(badge('Sub_plane')).toBeNull();
+  });
+});
+
 describe('the switches of the badges and of the comments', () => {
   /** Switch a service on or off as the host does; returns what that did. */
   async function toggle(service, event) {
