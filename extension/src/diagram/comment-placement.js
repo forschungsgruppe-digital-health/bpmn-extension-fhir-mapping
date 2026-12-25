@@ -11,9 +11,11 @@
  * @module comment-placement
  */
 
+/** Radius of the round `FM` badge: drawn by the badge renderer, kept clear of comments here. */
+export const BADGE_RADIUS = 12;
+
 const COMMENT_GAP = 30;
 const COMMENT_PADDING = 10;
-const BADGE_RADIUS = 12;
 const SEARCH_STEP = 10;
 const MAX_SEARCH_STEPS_X = 40;
 const MAX_SEARCH_STEPS_Y = 30;

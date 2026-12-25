@@ -3,6 +3,7 @@
 // are. The properties panel has the same buttons; both follow the catalog.
 
 import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+import { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 
 /**
  * How the page shows a FHIR version.
@@ -126,7 +127,7 @@ export function connectFhirVersions({ services, eventBus, setStatus }) {
     retrying = false;
     showPackages(services.catalog.getLoadState());
   });
-  eventBus.on('fhirMapping.packages.changed', event => {
+  eventBus.on(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, event => {
     if (event.loadState) show(event.loadState);
     // The form in the properties panel loaded a package.
     if (event.package) setStatus(`Loaded the FHIR package ${event.package.name} ${event.package.version}.`);

@@ -1,10 +1,10 @@
 import { is } from 'bpmn-js/lib/util/ModelUtil.js';
 import { getMappings } from '../services/MappingHelper.js';
-import { selectLongestConnectionSegment } from './comment-placement.js';
+import { BADGE_RADIUS, selectLongestConnectionSegment } from './comment-placement.js';
+import { BADGES_CHANGED_EVENT } from './events.js';
 import { getMappedVersionNames, isGeneratedComment } from './generated-comment.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const BADGE_RADIUS = 12;
 const BADGE_TEXT = 'FM';
 // Activities draw their type marker (user, service, … task) just inside the
 // top-left corner; the badge centre moves outwards so the marker stays visible.
@@ -19,9 +19,6 @@ const CONNECTION_BEND_CLEARANCE = BADGE_RADIUS + 4;
 // badge renderer of bpmn-extension-medical-terminology (2000), so the order
 // of the two is the same in every diagram.
 const BADGE_RENDER_PRIORITY = 1900;
-
-/** bpmn-js EventBus event fired when `FM` badges are shown or hidden. */
-export const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
 
 /**
  * Draws a small round `FM` badge on every shape or connection that carries
