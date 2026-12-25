@@ -89,8 +89,9 @@ graph TB
 ### Dependency rules
 
 - `core/` and `moddle/` depend on nothing else in the package. `config/` and
-  `concept-map/` need one module of `fhir/`, the table of FHIR versions
-  (`versions.js`); both also use `core/`.
+  `concept-map/` need the table of FHIR versions of `fhir/` (`versions.js`), and
+  `config/` its `package-reference.js`; neither module imports anything. Both also
+  use `core/`.
 - Only `concept-map/` knows how a mapping looks in the file. Everything else works
   with plain mapping data.
 - `services/` depends on `core/`, `concept-map/`, `config/`, the FHIR versions of
@@ -128,6 +129,7 @@ graph TB
 | Registry client (`registry.js`) | Resolve `name@version` against the configured registry, fetch the tarball with retries, honour abort; share one download between catalogs |
 | Scanner (`package.js`, `definitions.js`, `structures.js`) | Gunzip and untar in the browser without a dependency; reduce `StructureDefinition`, `ValueSet` and `CodeSystem` files to the compact index: definitions, elements of every type, codes of bound value sets; enforce size limits |
 | FHIR versions (`versions.js`) | The one release table and the one function that normalises the spelling of a FHIR version |
+| Package references (`package-reference.js`) | Read a package reference and a registry URL, for the configuration, the catalog and the registry client alike |
 | Classification (`classification.js`) | Read category and workflow patterns from a `StructureDefinition`; no table of values |
 | Catalog (`catalog.js`) | The active FHIR versions and the loading policy: which packages they need, their time limit, the load state, retries. Delegates everything else to the parts below |
 | Package sources (`package-sources.js`) | Decide where a package comes from: an index the application supplies, or the registry. One ordered list of sources, asked for the configured packages and for `loadPackage()` alike |

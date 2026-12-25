@@ -19,6 +19,7 @@ import { FhirPackageError, isFhirPackageError } from './FhirPackageError.js';
 import { canVerifyChecksum, getPublishedChecksum, readVerifiedArchive } from './integrity.js';
 import { getPackageCacheKey, isPackageCache, readCachedIndex, writeCachedIndex } from './package-cache.js';
 import { DEFAULT_PACKAGE_LIMITS, readFhirPackageArchive } from './package.js';
+import { isPackageName, isPackageVersion, readRegistryUrl } from './package-reference.js';
 
 /** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
@@ -46,8 +47,6 @@ export const FHIR_REGISTRIES = Object.freeze({
   fhir2: 'https://packages2.fhir.org/packages'
 });
 
-const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]*$/;
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/;
 
 /** Pause before the first retry in milliseconds; it doubles with every further one. */
@@ -82,24 +81,13 @@ function argumentError(message, details) {
 }
 
 function resolveRegistry(registry = DEFAULT_FHIR_REGISTRY) {
-  let url;
-  try {
-    url = new URL(registry);
-  } catch {
-    url = null;
-  }
-  if (typeof registry !== 'string' || !url || !['http:', 'https:'].includes(url.protocol)) {
-    throw argumentError('registry must be an http(s) URL.');
-  }
-  // Package paths are appended to the base, so it must end with its path.
-  if (url.search || url.hash || url.username || url.password) {
-    throw argumentError('registry must be a base URL without query, fragment or credentials.');
-  }
-  return url.origin + url.pathname.replace(/\/+$/, '');
+  const { url, problem } = readRegistryUrl(registry);
+  if (url === undefined) throw argumentError(problem);
+  return url;
 }
 
 function assertName(name) {
-  if (typeof name !== 'string' || !PACKAGE_NAME_PATTERN.test(name)) {
+  if (!isPackageName(name)) {
     throw argumentError('name must be a FHIR package name such as "hl7.fhir.r4.core".');
   }
 }
@@ -259,7 +247,7 @@ async function fetchListing({ name, registry, fetch: fetchImpl, signal }) {
 function describeListing(name, { published, latest }) {
   const versions = Object.keys(published)
     // a key that cannot be part of a package URL is not a version
-    .filter(version => VERSION_PATTERN.test(version))
+    .filter(isPackageVersion)
     .sort((a, b) => compareFhirPackageVersions(b, a))
     .map(version => {
       /** @type {FhirPackageVersionInfo} */
@@ -308,7 +296,7 @@ export async function resolveFhirPackageVersion(options = {}) {
 async function resolveVersion(options) {
   const { name, version = 'latest', includePrerelease = false } = options;
   assertName(name);
-  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
+  if (!isPackageVersion(version)) {
     throw argumentError('version must be a package version, "latest" or a wildcard such as "5.4.x".', { packageName: name });
   }
   if (EXACT_VERSION_PATTERN.test(version)) return { version };
@@ -341,7 +329,7 @@ async function resolveVersion(options) {
  */
 export function getFhirPackageUrl(name, version, registry) {
   assertName(name);
-  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
+  if (!isPackageVersion(version)) {
     throw argumentError('version must be a package version such as "4.0.1".', { packageName: name });
   }
   return `${resolveRegistry(registry)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
