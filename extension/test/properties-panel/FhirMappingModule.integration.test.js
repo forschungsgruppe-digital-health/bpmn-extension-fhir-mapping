@@ -196,6 +196,32 @@ describe('createFhirMappingModule', () => {
     expect(modeler.get('fhirMappingBadgeRenderer').isVisible()).toBe(false); // not given, so the fallback counts
   });
 
+  it('reports the state of the catalog in use when that was replaced while the form loaded a package', async () => {
+    const catalog = createFixtureCatalog();
+    let finish;
+    vi.spyOn(catalog, 'loadPackage').mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await createModeler([ createFhirMappingModule({ catalog }) ]);
+    await select('A');
+    await openGroup();
+    const input = entry('fhir-mapping-packages').querySelector('input');
+    input.value = 'synthetic.second.ig';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      button('Load package')?.click();
+      expect(catalog.loadPackage).toHaveBeenCalledOnce();
+    });
+
+    const config = { fhirVersions: [ 'R5' ] };
+    const services = modeler.get('fhirMappingServices');
+    await services.setConfig(config, { catalog: createFixtureCatalog({ config }) });
+    const events = [];
+    modeler.get('eventBus').on('fhirMapping.packages.changed', event => { events.push(event); });
+    finish({ name: 'synthetic.second.ig', version: '2.0.0', entries: 1 });
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    expect(events[0].fhirVersions).toEqual([ '5.0.0' ]);
+    expect(events[0].loadState).toBe(services.catalog.getLoadState());
+  });
+
   it('loads in a modeler without a properties panel', async () => {
     await createModeler([ createFhirMappingModule({ catalog: createStubCatalog() }) ], { withPanel: false });
     expect(modeler.get('fhirMappingServices').catalog).toBeDefined();
