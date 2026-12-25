@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { isSameFhirRelease } from '../../src/fhir/versions.js';
 
 const R4 = { name: 'hl7.fhir.r4.core', version: '4.0.1' };
 const SYNTHETIC_IG = { name: 'synthetic.example.ig', version: '0.1.0' };
@@ -62,21 +63,38 @@ export const STUB_ENTRIES = Object.freeze([
   }
 ]);
 
-export function matchesQuery(entry, query = {}) {
+/** The values an entry has for each criterion of a query; none when it does not state one. */
+const CRITERIA = {
+  kinds: entry => [ entry.kind ],
+  categories: entry => (entry.category ? [ entry.category.split('.')[0], entry.category ] : []),
+  workflowPatterns: entry => (entry.workflowPattern ? [ entry.workflowPattern ] : []),
+  maturities: entry => (entry.maturity ? [ entry.maturity ] : []),
+  standardsStatuses: entry => (entry.standardsStatus ? [ entry.standardsStatus ] : []),
+  types: entry => [ entry.type ],
+  packages: entry => [ entry.package.name ]
+};
+
+function matchesQuery(entry, query = {}) {
   const text = (query.text || '').toLowerCase();
-  const pattern = entry.workflowPattern || null;
-  return (!text || [ entry.name, entry.title, entry.type, entry.url ]
+  return (!text || [ entry.name, entry.title, entry.type, entry.url, entry.description ]
     .some(value => (value || '').toLowerCase().includes(text)))
-    && (!query.kinds || query.kinds.includes(entry.kind))
-    && (!query.workflowPatterns || query.workflowPatterns.includes(pattern))
-    && (!query.fhirVersions || query.fhirVersions.includes(entry.fhirVersion))
-    && (!query.packages || query.packages.includes(entry.package.name));
+    && Object.entries(CRITERIA).every(([ name, valuesOf ]) => {
+      const values = valuesOf(entry);
+      return !query[name] || (values.length ? values : [ null ]).some(value => query[name].includes(value));
+    });
 }
+
+/** Whether an entry belongs to one of these FHIR versions, in any spelling. */
+const isOf = (fhirVersions, entry) => !fhirVersions
+  || fhirVersions.some(fhirVersion => isSameFhirRelease(fhirVersion, entry.fhirVersion));
 
 /**
  * In-memory `FhirCatalog` with spy functions: the required members only, so
  * no filters, no load state and no FHIR versions to switch. Tests of those use
  * the real catalog (`createFixtureCatalog()`).
+ *
+ * What it has does what the contract says: core/fhir-catalog-contract.test.js
+ * asks it the same questions as the real catalog.
  *
  * @param {object} [options]
  * @param {boolean} [options.loadable] - Add `loadPackage`.
@@ -90,13 +108,21 @@ export function createStubCatalog({ loadable = false, entries = STUB_ENTRIES, pa
   ];
   const catalog = {
     search: vi.fn(async (query = {}) => {
-      const matches = entries.filter(entry => matchesQuery(entry, query));
-      return {
-        entries: (query.limit ? matches.slice(0, query.limit) : matches).map(entry => ({ ...entry, releases: [ entry ] })),
-        total: matches.length
-      };
+      // One result per URL, whatever number of FHIR versions defines it.
+      const byUrl = Map.groupBy(entries.filter(entry => isOf(query.fhirVersions, entry)), entry => entry.url);
+      const matches = [ ...byUrl.values() ].flatMap(releases => {
+        const found = releases.find(entry => matchesQuery(entry, query));
+        return found ? [ { ...found, releases } ] : [];
+      });
+      // The best matches first: names that start with the text.
+      const text = (query.text || '').toLowerCase();
+      if (text) matches.sort((a, b) => b.name.toLowerCase().startsWith(text) - a.name.toLowerCase().startsWith(text));
+      return { entries: query.limit ? matches.slice(0, query.limit) : matches, total: matches.length };
     }),
-    get: vi.fn(async (url) => entries.find(entry => entry.url === url)),
+    get: vi.fn(async (url, { fhirVersions } = {}) => {
+      const canonical = url.split('|')[0];
+      return entries.find(entry => entry.url === canonical && isOf(fhirVersions, entry));
+    }),
     listPackages: vi.fn(() => [ ...loaded ])
   };
   if (loadable) {

@@ -169,8 +169,19 @@ the entry in both cases.
 
 ## Using your own catalog
 
-The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(query)`,
-`get(url)` and `listPackages()`. It detects optional capabilities at runtime:
+The panel and the export talk to a [`FhirCatalog`](/api/interfaces/fhircatalog/). Three members
+are required:
+
+| Member | What it has to do |
+| --- | --- |
+| `search(query)` | Return one result per canonical URL, the best match of a text first, and in `total` the number of results before `limit` |
+| `get(url, { fhirVersions })` | Return the definition of the first of these FHIR versions that has the URL, by default of the active ones, and `undefined` when none has it. A suffix `\|version` of the URL is ignored, because a mapping keeps the canonical as the user wrote it |
+| `listPackages()` | Return the packages that are loaded at the moment, each with `name`, `version` and `fhirVersion` |
+
+A FHIR version can be given in any spelling (`R4`, `4.0`, `4.0.1`). Reject only when the catalog
+cannot answer, not when nothing is found: the panel shows the message to the user.
+
+The panel detects optional capabilities at runtime:
 
 | Capability | Effect in the panel |
 | --- | --- |

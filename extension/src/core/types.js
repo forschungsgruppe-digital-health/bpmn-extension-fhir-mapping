@@ -249,16 +249,27 @@
  * ready, one without `fhirVersions` offers what it has, one without `facets`
  * has no filters, and one without `getReleaseFacts` cannot serve the export.
  *
+ * The properties panel and the export rely on what is written here and on
+ * nothing else. A FHIR version may be given in any spelling (`R4`, `4.0`,
+ * `4.0.1`), and nothing that is not found is an error: `search` and `get`
+ * reject only when the catalog cannot answer, and the user sees the message.
+ *
  * @typedef {object} FhirCatalog - Contract between FHIR package loading and its consumers.
  * @property {(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<{ entries: FhirCatalogMatch[], total: number }>} search
- *   Finds entries, one result per canonical URL; `total` is the number of
+ *   Finds entries, one result per canonical URL; everything for a query without
+ *   criteria. The best match of a `text` comes first. `total` is the number of
  *   results before `limit` is applied.
  * @property {(url: string, options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }) => Promise<FhirCatalogEntry|undefined>} get
- *   Looks up one entry by canonical URL. Several FHIR versions may define it:
- *   the first of `options.fhirVersions` that does answers, by default the first
- *   active one. A caller that needs a certain version names it.
+ *   Looks up one entry by canonical URL. A `|version` suffix of the URL is
+ *   ignored: a mapping keeps the canonical as the user wrote it, and the export
+ *   passes it on like that. Several FHIR versions may define the URL: the first
+ *   of `options.fhirVersions` that does answers, by default the first active
+ *   one. A caller that needs a certain version names it, and gets no other.
+ *   Resolves with `undefined` when none has the URL.
  * @property {() => Array<{ name: string, version: string, fhirVersion: string }>} listPackages
- *   Lists the packages the catalog holds at the moment.
+ *   Lists the packages the catalog holds at the moment, without waiting for
+ *   those that are loading. Each names its FHIR version: the panel compares it
+ *   with that of a mapping.
  * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} [facets]
  *   Lists the values the content can be filtered by, with counts.
  * @property {string} [fhirVersion] - The first active FHIR version: the default
