@@ -204,4 +204,28 @@ describe('the FHIR mapping group in a real modeler', () => {
     await expect.poll(() => comments()).toHaveLength(0);
     expect(await exportXML()).toBe(original);
   });
+
+  it('shows the comments when the process itself is mapped, and opens the saved file again', async () => {
+    const comments = () => modeler.get('elementRegistry').getAll()
+      .filter(element => isGeneratedComment(element.businessObject));
+    const process = modeler.get('canvas').getRootElement();
+    addMapping(process, { resourceType: 'PlanDefinition', fhirVersion: '4.0.1' },
+      { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    const mapped = await exportXML();
+    await openGroup('Task_1');
+
+    // Only a browser refuses to draw a comment without a position.
+    await userEvent.click(await find('[data-entry-id="fhir-mapping-show-as-comment"] .bio-properties-panel-toggle-switch__slider'));
+
+    await expect.poll(() => comments()).toHaveLength(1);
+    expect(comments()[0].businessObject.text).toContain('FHIR: Observation');
+    const shown = await exportXML();
+    expect(shown).not.toMatch(/<dc:Bounds \/>/);
+
+    const { warnings } = await modeler.importXML(shown);
+    expect(warnings).toEqual([]);
+    expect(comments()).toHaveLength(1);
+    modeler.get('fhirMappingCommentVisibility').setVisible(false);
+    expect(await exportXML()).toBe(mapped);
+  });
 });

@@ -93,12 +93,19 @@ rendered as a BPMN text annotation connected to the element by an association.
   paste, gets its comment in the same step.
 - A generated comment belongs to its association. Deleting the association deletes the
   comment, and deleting an element deletes its comment.
+- Only what is drawn as a shape or a connection has a comment and a badge. A process or a
+  collaboration fills the whole canvas, so its mappings are shown in the properties panel
+  only. The comment of a collapsed sub-process is at its shape in the parent diagram, also
+  when you edit the mappings inside the sub-process.
 - Text annotations a modeller wrote by hand carry no marker and are never touched.
 - Generated comments of bpmn-extension-medical-terminology carry that extension's own
   marker (`mt:generatedComment`) and are left alone.
 - Generated comments are a view. The [FHIR export](/export/) does not treat them as content.
 - A diagram saved with generated comments restores the switch when it is opened again.
   Mapped elements that have no comment in the file get one on opening.
+- A file saved with an earlier build of the extension can hold a comment shape without values
+  (`<dc:Bounds />`), left by a mapped process or collapsed sub-process. It opens with an
+  import warning ("unresolved reference"); save it again to remove the shape.
 
 ### Placement
 

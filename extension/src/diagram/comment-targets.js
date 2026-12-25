@@ -8,13 +8,15 @@
  */
 
 import { getMappings } from '../services/MappingHelper.js';
-import { isConnection } from './comment-placement.js';
+import { hasBounds, isConnection } from './comment-placement.js';
 import { isGeneratedComment } from './generated-comment.js';
 
 /**
- * Test whether a diagram element is drawn on its own: a shape with a size or a
+ * Test whether a diagram element is drawn on its own: a shape with bounds or a
  * connection with at least two waypoints, but no label. Nothing else can carry
- * a badge or a comment.
+ * a badge or a comment. That leaves out the root of a plane (a process, a
+ * collaboration, the inside of a collapsed sub-process): bpmn-js gives it a
+ * size, but no position.
  *
  * @param {object} [element] - Diagram element.
  * @returns {boolean} Whether there is a place for a badge or a comment.
@@ -23,7 +25,7 @@ function isShapeOrConnection(element) {
   if (!element || element.labelTarget) {
     return false;
   }
-  return isConnection(element) || (!element.waypoints && element.width > 0 && element.height > 0);
+  return isConnection(element) || (!element.waypoints && hasBounds(element));
 }
 
 /**
@@ -35,6 +37,26 @@ function isShapeOrConnection(element) {
  */
 export function isCommentTarget(element) {
   return isShapeOrConnection(element) && element.businessObject?.$type !== 'bpmn:TextAnnotation';
+}
+
+/**
+ * The element that is drawn for an element which was edited. A collapsed
+ * sub-process has two in the diagram with the same business object: its shape
+ * and the root of its own plane. The user can edit the mappings on both; the
+ * comment belongs to the shape.
+ *
+ * @param {object} [element] - Diagram element.
+ * @param {object} elementRegistry - The `elementRegistry` service.
+ * @returns {object | undefined} The element itself unless it is a root; for a
+ *   root its shape, or `undefined` when it has none, like a process.
+ */
+export function getDrawnElement(element, elementRegistry) {
+  if (!element || element.parent) {
+    return element;
+  }
+  return elementRegistry.getAll().find(other =>
+    other.parent && !other.labelTarget && other.businessObject === element.businessObject
+  );
 }
 
 /**

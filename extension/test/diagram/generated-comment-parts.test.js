@@ -10,6 +10,7 @@ import { isGeneratedComment } from '../../src/diagram/generated-comment.js';
 import {
   getCommentTarget,
   getCommentTargets,
+  getDrawnElement,
   getGeneratedComments,
   getGeneratedCommentsOf,
   isBadgeTarget,
@@ -111,6 +112,30 @@ describe('comment targets', () => {
     expect(isCommentTarget({ width: 90, height: 20, labelTarget: diagram.task })).toBe(false);
     expect(isCommentTarget(annotation)).toBe(false);
     expect(isCommentTarget(undefined)).toBe(false);
+  });
+
+  it('leaves out the root of a plane, which has a size but no position', () => {
+    const diagram = createDiagram();
+    const { x, y, ...withoutPosition } = diagram.task;
+    expect(isCommentTarget(withoutPosition)).toBe(false);
+    expect(isCommentTarget({ ...diagram.task, x: NaN, y: NaN })).toBe(false);
+    addMapping(diagram.task, OBSERVATION, diagram.ctx);
+    expect(isBadgeTarget(diagram.task)).toBe(true);
+    expect(isBadgeTarget(withoutPosition)).toBe(false);
+  });
+
+  it('finds the shape of a collapsed sub-process from the root of its plane', () => {
+    const diagram = createDiagram();
+    const { task, root, elementRegistry } = diagram;
+    const plane = { id: 'Task_plane', businessObject: task.businessObject, width: 100, height: 80 };
+    const label = { id: 'Task_label', businessObject: task.businessObject, labelTarget: task, parent: root };
+    diagram.elements.unshift(plane, label);
+
+    expect(getDrawnElement(plane, elementRegistry)).toBe(task);
+    expect(getDrawnElement(task, elementRegistry)).toBe(task);
+    // a process has no shape
+    expect(getDrawnElement({ id: 'P', businessObject: diagram.moddle.create('bpmn:Process') }, elementRegistry)).toBeUndefined();
+    expect(getDrawnElement(undefined, elementRegistry)).toBeUndefined();
   });
 
   it('finds the targets with mappings and the generated comments, also through the association', () => {
