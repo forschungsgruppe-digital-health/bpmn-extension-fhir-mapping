@@ -58,6 +58,11 @@ describe('Node.js versions', () => {
     expect(`${lowest}.`.startsWith(`${floor}.`), `engines.node (>=${floor}) and the first range of devEngines (^${lowest})`).toBe(true);
   });
 
+  // The template's test asks for engine-strict; this repository needs the other line as well.
+  it('.npmrc installs the same tree as the workflows, which pass --legacy-peer-deps', () => {
+    expect(read('.npmrc').split('\n')).toContain('legacy-peer-deps=true');
+  });
+
   // The statement of supported environments (NFR-07) names the same majors.
   it.each([
     'docs-site/src/content/docs/supported-environments.md',
