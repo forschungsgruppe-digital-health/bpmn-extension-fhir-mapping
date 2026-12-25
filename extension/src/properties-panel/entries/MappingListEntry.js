@@ -11,7 +11,6 @@ import {
 import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
-import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
 import { getTargetReleases, getUnresolvedPart } from '../catalog-utils.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
@@ -20,6 +19,7 @@ import {
   FHIR_MAPPING_ERROR_EVENT,
   FHIR_MAPPING_SEARCH_ENTRY_ID
 } from '../error-contract.js';
+import { addCatalogExtension } from '../mapping-extension.js';
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
@@ -177,18 +177,18 @@ export function MappingListEntry(props) {
         ));
         return;
       }
-      if (target.extensions.some(extension => extension.url === match.url)) {
-        setActionError(translate('This extension is already part of the mapping.'));
+      const result = run('update', () => {
+        const { patch, problem } = addCatalogExtension(target, match, translate);
+        if (patch) updateMapping(element, target, patch, ctx);
+        return { problem };
+      });
+      if (result === false) return;
+      if (result.problem) {
+        setActionError(result.problem);
         return;
       }
-      // The definition written for the FHIR version of the mapping, if there is one.
-      const [ definition ] = getTargetReleases(match, [ target.fhirVersion ]);
-      if (run('update', () => updateMapping(element, target, {
-        extensions: [ ...target.extensions, toFhirExtensionData(definition) ]
-      }, ctx)) !== false) {
-        setExpandedId(keyOf(target, mappings.indexOf(target)));
-        closeSearch();
-      }
+      setExpandedId(keyOf(target, mappings.indexOf(target)));
+      closeSearch();
       return;
     }
 
