@@ -68,7 +68,7 @@
     "./types": "./src/types.d.ts"
   },
   "peerDependencies": {
-    "@bpmn-io/properties-panel": ">=3.0.0",
+    "@bpmn-io/properties-panel": ">=3.2.0",
     "bpmn-js": ">=15.0.0",
     "bpmn-js-properties-panel": ">=5.0.0"
   },
