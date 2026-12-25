@@ -7,7 +7,7 @@
 /**
  * Why loading or reading a FHIR package failed.
  *
- * - `network` — the registry could not be reached.
+ * - `network` — the registry could not be reached, or its answer did not arrive completely.
  * - `not-found` — the registry does not know the package or the version (HTTP 404).
  * - `http` — the registry answered with another error status.
  * - `aborted` — the caller cancelled the request.

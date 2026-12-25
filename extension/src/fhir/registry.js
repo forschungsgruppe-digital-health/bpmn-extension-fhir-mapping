@@ -224,6 +224,15 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
 }
 
 /**
+ * Whether an answer that is not valid JSON is the beginning of a listing, or
+ * nothing at all. A connection that is lost is not always an error: an answer
+ * without a stated length ends where the connection ends.
+ */
+function isCutOff(text) {
+  return /^\s*(?:\{|$)/.test(text);
+}
+
+/**
  * Request the version listing of a package as the registry states it.
  *
  * @param {object} options - Request, as for {@link listFhirPackageVersions}.
@@ -232,21 +241,27 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
 async function fetchListing({ name, registry, fetch: fetchImpl, signal }) {
   assertName(name);
   const url = `${resolveRegistry(registry)}/${encodeURIComponent(name)}`;
+  const details = { packageName: name, url };
+  const incomplete = cause => new FhirPackageError(
+    `The version listing of ${name} could not be read completely from ${new URL(url).host}.`, { kind: 'network', ...details, cause }
+  );
   const response = await request(url, { fetchImpl: resolveFetch(fetchImpl), signal, packageName: name });
+  let text;
+  try {
+    text = await response.text();
+  } catch (cause) {
+    throw findAbortError(cause, signal, details) || incomplete(cause);
+  }
   let listing;
   try {
-    listing = await response.json();
+    listing = JSON.parse(text);
   } catch (cause) {
-    throw findAbortError(cause, signal, { packageName: name, url })
-      || new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
-        kind: 'format', packageName: name, url, cause
-      });
+    if (isCutOff(text)) throw incomplete(cause);
+    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, { kind: 'format', ...details, cause });
   }
   const published = listing?.versions && typeof listing.versions === 'object' ? listing.versions : null;
   if (!published) {
-    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
-      kind: 'format', packageName: name, url
-    });
+    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, { kind: 'format', ...details });
   }
   return { published, latest: listing['dist-tags']?.latest };
 }
@@ -383,8 +398,9 @@ async function withRetries(action, retries, signal) {
  * that resolved the version or from a request of its own.
  *
  * A registry that has no listing, or none that says anything about the
- * version, states no checksum. One that cannot be reached may state one, so
- * that failure is not taken for an answer.
+ * version, states no checksum. One that cannot be reached, or whose listing
+ * does not arrive completely, may state one, so that failure is not taken for
+ * an answer.
  */
 async function findChecksum({ name, version, registry, fetch: fetchImpl, published }, signal) {
   // Without `crypto.subtle` (a page served over plain http) nothing could be compared.
@@ -498,7 +514,9 @@ function resolveCache(cache) {
  * anything of it is unpacked; an archive that differs is rejected with
  * `kind: 'integrity'`. A registry without a listing, or without a checksum for
  * the version, states none: the archive is then unpacked while it arrives,
- * guarded by the size limits only. The same holds where the runtime has no
+ * guarded by the size limits only. A listing that cannot be reached or does not
+ * arrive completely fails the load with `kind: 'network'`, because it may state
+ * one. The archive is used without the comparison also where the runtime has no
  * `crypto.subtle` (a page served over plain http); the listing is not
  * requested there. The checksum tells a damaged or exchanged download from the
  * file the registry describes. It comes from the same registry as the file, so

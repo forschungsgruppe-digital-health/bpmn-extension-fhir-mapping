@@ -190,8 +190,9 @@ headers:
 
 - **A mirror without version lists** serves packages by exact version only, so a static file
   server is enough. It has to answer the second request with `404` (or another status from 400 to
-  499 except 408 and 429): the package is then used without the comparison. A server error or
-  a request that does not get through fails the load, because the list might state a checksum.
+  499 except 408 and 429): the package is then used without the comparison. A server error, a
+  request that does not get through, or a list that does not arrive completely (an empty
+  answer included) fails the load, because the list might state a checksum.
 - **A mirror that states checksums** has to state those of the archives it serves. One that
   passes on the list of a public registry and serves other bytes — a re-packed archive, or
   the copy of another registry — is rejected with the kind `integrity`.

@@ -473,6 +473,71 @@ describe('integrity of a download', () => {
     expect(flaky.calls).toEqual([listingUrl, listingUrl, url]);
   });
 
+  describe('when the version listing does not arrive completely', () => {
+    const stated = JSON.stringify(listing({ shasum: 'f'.repeat(40) }));
+    const inner = stated.slice(0, -1); // ends with a brace, but not with the last one
+    /** An answer that breaks off after some text, with or without an error of the connection. */
+    const cutOff = (text, error) => new Response(new ReadableStream({
+      start(controller) {
+        if (text) controller.enqueue(new TextEncoder().encode(text));
+        if (!error) controller.close();
+      },
+      pull(controller) {
+        controller.error(error);
+      }
+    }));
+    const lost = new TypeError('terminated');
+    const incomplete = {
+      kind: 'network',
+      packageName: NAME,
+      url: listingUrl,
+      message: `The version listing of ${NAME} could not be read completely from packages2.fhir.org.`
+    };
+
+    it.each([
+      ['the connection is lost', stated.slice(0, 40), lost],
+      ['the connection is lost before the first byte', '', lost],
+      // Without a stated length, the end of the connection is the end of the answer.
+      ['the answer just ends', stated.slice(0, 40)],
+      ['the answer just ends after an inner object', inner],
+      ['the answer just ends before the first byte', '']
+    ])('does not load the package: %s', async (_case, text, error) => {
+      const calls = [];
+      const fetch = async requested => {
+        calls.push(requested);
+        return isListingUrl(requested) ? cutOff(text, error) : new Response(bytes);
+      };
+      await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch })).rejects.toMatchObject(incomplete);
+      await expect(loadFhirPackage({ name: NAME, fetch })).rejects.toMatchObject(incomplete);
+      await expect(listFhirPackageVersions({ name: NAME, fetch })).rejects.toMatchObject(incomplete);
+      expect(calls).toEqual([listingUrl, listingUrl, listingUrl]);
+    });
+
+    it('asks again when retries are allowed, and compares then', async () => {
+      const calls = [];
+      const fetch = async requested => {
+        calls.push(requested);
+        if (!isListingUrl(requested)) return new Response(bytes);
+        return calls.length === 1 ? cutOff(stated.slice(0, 40), lost) : new Response(stated);
+      };
+      vi.useFakeTimers();
+      const outcome = expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch, retries: 1 }))
+        .rejects.toMatchObject({ kind: 'integrity' });
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+      await outcome;
+      expect(calls).toEqual([listingUrl, listingUrl, url]);
+    });
+
+    it('still takes an answer that is no listing for a registry without one', async () => {
+      for (const answer of ['<!doctype html><title>Not a listing</title>', '[]', 'null']) {
+        const fetch = async requested => new Response(isListingUrl(requested) ? answer : bytes);
+        await expect(loadFhirPackage({ name: NAME, version: '1.2.3', fetch })).resolves.toMatchObject({ name: NAME });
+        await expect(listFhirPackageVersions({ name: NAME, fetch })).rejects.toMatchObject({ kind: 'format' });
+      }
+    });
+  });
+
   it('applies the size guard and the signal while the archive is read for the comparison', async () => {
     const dist = { integrity: await sha512(bytes) };
     const tooLarge = load({ [listingUrl]: listing(dist), [url]: bytes }, { maxBytes: 100 });
