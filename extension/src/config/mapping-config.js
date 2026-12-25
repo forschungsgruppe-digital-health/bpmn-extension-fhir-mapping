@@ -66,20 +66,20 @@ export const FHIR_CORE_PACKAGES = Object.freeze(Object.fromEntries(
 ));
 
 const MODDLE_QNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z][A-Za-z0-9]*$/;
-const KNOWN_KEYS = new Set([
-  'fhirVersions', 'fhirVersion', 'packages', 'registry', 'kinds', 'targetTypes', 'includeTypes', 'excludeTypes'
-]);
 
-function freezeConfig(config) {
-  return Object.freeze({
-    fhirVersions: Object.freeze([...config.fhirVersions]),
-    fhirVersion: config.fhirVersions[0],
-    packages: Object.freeze(config.packages.map(pkg => Object.freeze({ ...pkg }))),
-    registry: config.registry,
-    kinds: Object.freeze([...config.kinds]),
-    targetTypes: Object.freeze([...config.targetTypes]),
-    excludeTypes: Object.freeze([...config.excludeTypes])
-  });
+/**
+ * A copy of plain data, frozen at every depth.
+ *
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function copyFrozen(value) {
+  if (value === null || typeof value !== 'object') return value;
+  const copy = Array.isArray(value)
+    ? value.map(copyFrozen)
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyFrozen(item)]));
+  return /** @type {T} */ (Object.freeze(copy));
 }
 
 function unique(values) {
@@ -174,6 +174,49 @@ function resolveTypes(name, value) {
 }
 
 /**
+ * Fill in the defaults and validate the values. What is returned here is the
+ * one list of the fields of a configuration; `KNOWN_KEYS` is read from it.
+ *
+ * @param {FhirMappingConfigOverrides} overrides - User configuration.
+ * @returns {Readonly<FhirMappingConfig>} The resolved, frozen configuration.
+ */
+function resolveConfig({ packages: listed = [], ...given }) {
+  const packages = resolvePackages(listed);
+  const fhirVersions = resolveFhirVersions(given, packages);
+  const unsupported = fhirVersions.find(fhirVersion => !getFhirRelease(fhirVersion));
+  if (unsupported && !packages.length) {
+    throw new TypeError(`No FHIR core package is known for fhirVersion "${unsupported}"; configure "packages" explicitly.`);
+  }
+  const excludeTypes = resolveTypes('excludeTypes', given.excludeTypes ?? []);
+  const targetTypes = unique([
+    ...resolveTypes('targetTypes', given.targetTypes ?? defaults.targetTypes),
+    ...resolveTypes('includeTypes', given.includeTypes ?? [])
+  ]).filter(type => !excludeTypes.includes(type));
+
+  return copyFrozen({
+    fhirVersions,
+    fhirVersion: fhirVersions[0],
+    packages: addCorePackages(packages, fhirVersions),
+    registry: resolveRegistry(given.registry ?? defaults.registry),
+    kinds: resolveKinds(given.kinds ?? defaults.kinds),
+    targetTypes,
+    excludeTypes
+  });
+}
+
+/**
+ * The default configuration: FHIR R4 with its core package, resource types and
+ * profiles, and the default annotatable BPMN element types. Deeply frozen.
+ *
+ * @type {Readonly<FhirMappingConfig>}
+ * @category Configuration
+ */
+export const DEFAULT_MAPPING_CONFIG = resolveConfig({});
+
+/** What can be configured: every field of the result, and `includeTypes`, which goes into `targetTypes`. */
+const KNOWN_KEYS = new Set([...Object.keys(DEFAULT_MAPPING_CONFIG), 'includeTypes']);
+
+/**
  * Merge user configuration into the defaults and validate the result.
  *
  * - `fhirVersions` names the active FHIR versions. The first one is the default
@@ -222,38 +265,8 @@ export function createMappingConfig(overrides = {}) {
   if (unknown.length) {
     throw new TypeError(`Unknown mapping configuration key(s): ${unknown.join(', ')}.`);
   }
-  const { packages: listed = [], ...given } = /** @type {FhirMappingConfigOverrides} */ (overrides);
-
-  const packages = resolvePackages(listed);
-  const fhirVersions = resolveFhirVersions(given, packages);
-  const unsupported = fhirVersions.find(fhirVersion => !getFhirRelease(fhirVersion));
-  if (unsupported && !packages.length) {
-    throw new TypeError(`No FHIR core package is known for fhirVersion "${unsupported}"; configure "packages" explicitly.`);
-  }
-  const excludeTypes = resolveTypes('excludeTypes', given.excludeTypes ?? []);
-  const targetTypes = unique([
-    ...resolveTypes('targetTypes', given.targetTypes ?? defaults.targetTypes),
-    ...resolveTypes('includeTypes', given.includeTypes ?? [])
-  ]).filter(type => !excludeTypes.includes(type));
-
-  return freezeConfig({
-    fhirVersions,
-    packages: addCorePackages(packages, fhirVersions),
-    registry: resolveRegistry(given.registry ?? defaults.registry),
-    kinds: resolveKinds(given.kinds ?? defaults.kinds),
-    targetTypes,
-    excludeTypes
-  });
+  return resolveConfig(/** @type {FhirMappingConfigOverrides} */ (overrides));
 }
-
-/**
- * The default configuration: FHIR R4 with its core package, resource types and
- * profiles, and the default annotatable BPMN element types. Deeply frozen.
- *
- * @type {Readonly<FhirMappingConfig>}
- * @category Configuration
- */
-export const DEFAULT_MAPPING_CONFIG = createMappingConfig();
 
 /**
  * The same configuration with other active FHIR versions, for switching at
@@ -271,7 +284,12 @@ export function withFhirVersions(config, fhirVersions) {
     const version = getFhirVersionOfCorePackage(pkg.name);
     return !version || versions.includes(version);
   });
-  return freezeConfig({ ...config, fhirVersions: versions, packages: addCorePackages(kept, versions) });
+  return copyFrozen({
+    ...config,
+    fhirVersions: versions,
+    fhirVersion: versions[0],
+    packages: addCorePackages(kept, versions)
+  });
 }
 
 /**
