@@ -202,6 +202,9 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
 | `…/types` | TypeScript declarations | — |
 
+A bundler takes over only what your code uses, from the main entry point as well: the package
+declares in `sideEffects` that no module but the stylesheet does anything when it is loaded.
+
 The [API reference](/api/) is generated from the main entry point and lists exactly what it
 exports in the version this site was built from. The names of the other entry points are
 described on the pages linked above.
