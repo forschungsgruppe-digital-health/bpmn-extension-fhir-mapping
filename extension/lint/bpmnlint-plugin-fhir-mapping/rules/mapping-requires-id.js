@@ -1,6 +1,5 @@
 const { describe, getMappings } = require('../lib/concept-map');
-
-const MAPPING_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
+const { MAPPING_ID_PATTERN } = require('../lib/vocabulary');
 
 /**
  * Every mapping needs a well-formed `id` that is unique among the mappings of
