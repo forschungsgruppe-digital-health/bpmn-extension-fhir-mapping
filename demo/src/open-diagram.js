@@ -1,15 +1,31 @@
 // Opening a BPMN file without losing the open diagram when that fails.
 
+import { getLabel, isLabelExternal } from 'bpmn-js/lib/util/LabelUtil';
+import { isAny } from 'bpmn-js/lib/util/ModelUtil';
+
+/**
+ * Whether the layout gives the name of an element a place without a size (an
+ * empty `dc:Bounds`). bpmn-js then searches for a line break without end, which
+ * freezes the page. It ignores a label of an element that has its name inside.
+ *
+ * @param {object} drawn - The `bpmndi:BPMNShape` or `bpmndi:BPMNEdge`.
+ * @returns {boolean} `true` when bpmn-js cannot draw the name.
+ */
+function hasNameWithoutSize({ bpmnElement, bounds, label }) {
+  if (!bpmnElement || !getLabel({ businessObject: bpmnElement })) return false;
+  const place = isLabelExternal(bpmnElement) ? label?.bounds : bounds;
+  return Boolean(place) && !(Number.isFinite(place.width) && Number.isFinite(place.height));
+}
+
 /**
  * Why bpmn-js cannot draw a file, if that is so. It draws the first
- * `bpmndi:BPMNDiagram`, and needs its plane and the process or collaboration
- * the plane is made for. A task without a size (an empty `dc:Bounds`) lets it
- * search for a line break without end, which freezes the page.
+ * `bpmndi:BPMNDiagram`, and needs its plane and a process or collaboration.
+ * What it can correct or leave out is no reason: the import warnings say it.
  *
  * @param {object} moddle - The service `moddle` of the modeler.
  * @param {string} xml - Content of the file.
- * @returns {Promise<string | undefined>} The reason; nothing when there is a
- *   layout, or when the file cannot be read at all: `importXML()` reports that.
+ * @returns {Promise<string | undefined>} The reason; nothing when the file can
+ *   be drawn, or when it cannot be read at all: `importXML()` reports that.
  */
 async function findLayoutProblem(moddle, xml) {
   let definitions;
@@ -18,13 +34,15 @@ async function findLayoutProblem(moddle, xml) {
   } catch {
     return undefined;
   }
-  const [ diagram ] = definitions.diagrams || [];
-  if (!diagram) return 'the file has no diagram layout (bpmndi:BPMNDiagram)';
-  if (!diagram.plane?.bpmnElement) return 'the diagram layout of the file belongs to no process or collaboration';
-  const shape = definitions.diagrams.flatMap(({ plane }) => plane?.planeElement || []).find(element =>
-    element.$type === 'bpmndi:BPMNShape' && element.bpmnElement
-      && !(Number.isFinite(element.bounds?.width) && Number.isFinite(element.bounds.height)));
-  if (shape) return `the diagram layout of the file has no size for the shape of ${shape.bpmnElement.id}`;
+  const { diagrams = [], rootElements = [] } = definitions;
+  const plane = diagrams[0]?.plane;
+  if (!plane) return 'the file has no diagram layout (bpmndi:BPMNDiagram)';
+  // For a plane that names no element, bpmn-js takes the first one of these.
+  if (!plane.bpmnElement && !rootElements.some(element => isAny(element, [ 'bpmn:Process', 'bpmn:Collaboration' ]))) {
+    return 'the file has no process or collaboration';
+  }
+  const broken = diagrams.flatMap(diagram => diagram.plane?.planeElement || []).find(hasNameWithoutSize);
+  if (broken) return `the diagram layout of the file has no size for the name of ${broken.bpmnElement.id}`;
   return undefined;
 }
 
