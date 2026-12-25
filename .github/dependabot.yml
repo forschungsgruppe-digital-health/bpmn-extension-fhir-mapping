@@ -61,6 +61,9 @@ updates:
           - 'typedoc-*'
 
   # The documentation site has a lockfile of its own.
+  # Its package.json names typescript, although only TypeDoc needs it, as a peer:
+  # Dependabot reads legacy-peer-deps from the root .npmrc and drops peers that
+  # no package.json names from the lockfile, which `npm ci` then refuses.
   - package-ecosystem: npm
     directory: /docs-site
     target-branch: dev
@@ -70,6 +73,11 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # The limit of TypeDoc, as for the root above.
+      - dependency-name: 'typescript'
+        versions:
+          - '>=7'
     groups:
       docs-site:
         patterns:
