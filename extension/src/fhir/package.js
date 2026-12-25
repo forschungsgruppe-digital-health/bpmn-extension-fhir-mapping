@@ -5,6 +5,7 @@
  * @module fhir/package
  */
 
+import { CATALOG_KINDS, isKindSelection } from '../core/kinds.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { readTarArchive } from './tar.js';
 import { sortDefinitions, summarizeStructureDefinition } from './definitions.js';
@@ -71,7 +72,6 @@ export const DEFAULT_PACKAGE_LIMITS = Object.freeze({
   maxFileBytes: 32 * 1024 * 1024
 });
 
-const ALL_KINDS = /** @type {FhirCatalogKind[]} */ (['resource', 'profile', 'extension']);
 const PACKAGE_FILE = /^package\/[^/]+\.json$/i;
 const SNIFF_BYTES = 2048;
 /** Longest licence declaration that is kept; an SPDX expression is far shorter. */
@@ -83,11 +83,11 @@ function text(value) {
 }
 
 function resolveKinds(kinds) {
-  if (kinds === undefined) return [...ALL_KINDS];
-  if (!Array.isArray(kinds) || !kinds.length || kinds.some(kind => !ALL_KINDS.includes(kind))) {
-    throw new FhirPackageError(`kinds must be a non-empty array of ${ALL_KINDS.join(', ')}.`, { kind: 'argument' });
+  if (kinds === undefined) return [...CATALOG_KINDS];
+  if (!isKindSelection(kinds)) {
+    throw new FhirPackageError(`kinds must be a non-empty array of ${CATALOG_KINDS.join(', ')}.`, { kind: 'argument' });
   }
-  return ALL_KINDS.filter(kind => kinds.includes(kind));
+  return CATALOG_KINDS.filter(kind => kinds.includes(kind));
 }
 
 /**
@@ -349,7 +349,7 @@ const OPTIONAL_TEXTS = ['title', 'description', 'baseDefinition', 'fhirVersion',
 const OPTIONAL_LISTS = ['workflowPatterns', 'contexts'];
 
 function isDefinition(value) {
-  return Boolean(value) && ALL_KINDS.includes(value.kind)
+  return Boolean(value) && CATALOG_KINDS.includes(value.kind)
     && isText(value.name) && isText(value.type) && isText(value.url)
     && OPTIONAL_TEXTS.every(key => value[key] === undefined || isText(value[key]))
     && OPTIONAL_LISTS.every(key => value[key] === undefined || isTextList(value[key]));
