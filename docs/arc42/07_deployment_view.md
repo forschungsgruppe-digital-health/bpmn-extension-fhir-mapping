@@ -74,8 +74,8 @@ bundler in the host's build.
 
 ## Development environment
 
-Node.js 22 or 24, npm workspaces, `xmllint` for the XSD checks; a
-devcontainer definition is provided. The documentation site has its own
+Node.js 22 (22.12 or later) or 24, npm workspaces, `xmllint` for the XSD
+checks; a devcontainer definition is provided. The documentation site has its own
 `package.json` and lockfile under `docs-site/` and is deliberately not an npm
 workspace, so that its dependency tree stays out of every other install.
 

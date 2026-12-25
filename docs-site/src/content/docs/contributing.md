@@ -18,7 +18,8 @@ This page is the working guide for changing the repository. It expands the repos
 
 ## Getting the repository running
 
-- **Node.js 22 or 24.** npm stops on any other version, because no check runs on it.
+- **Node.js 22 (22.12 or later) or 24.** npm stops on any other version: no check runs on it,
+  and the development tools do not support a Node.js 22 before 22.12.
 - **`xmllint`** (from `libxml2-utils` on Debian and Ubuntu) for the XSD validation steps.
 - **Google Chrome** for the panel test. Without it, run `npx playwright install chromium`
   once and set `TEST_BROWSER_CHANNEL=chromium`.

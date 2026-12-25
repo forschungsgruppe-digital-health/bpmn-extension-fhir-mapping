@@ -8,9 +8,9 @@ cd bpmn-extension-fhir-mapping
 npm install --legacy-peer-deps
 ```
 
-Use Node.js 22 or 24. CI tests these two, and `devEngines` in `package.json`
-lists them, so npm stops on any other version. A test fails if the two lists
-differ. The XSD checks need `xmllint` (libxml2; on
+Use Node.js 22 (22.12 or later) or 24. CI tests these two, and `devEngines` in
+`package.json` lists them, so npm stops on any other version. A test fails if the
+two lists differ. The XSD checks need `xmllint` (libxml2; on
 Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
 `npm run validate`, needs Google Chrome. Without Chrome, run
 `npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;

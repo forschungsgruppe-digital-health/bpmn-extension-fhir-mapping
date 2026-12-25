@@ -10,9 +10,10 @@ are tested, and what happens when a feature is missing.
 ## Node.js
 
 The package is tested with Node.js 22 and 24 in the continuous integration, on every change.
-Use one of these to build an application with it, to run the export in Node.js, to scan FHIR
-packages at build time (`…/fhir/node`, `…/vite`, the command `fdh-fhir-index`) and to work on
-the repository. Other versions are not tested.
+Use one of these to build an application with it, to run the export in Node.js and to scan FHIR
+packages at build time (`…/fhir/node`, `…/vite`, the command `fdh-fhir-index`). Other versions
+are not tested. To [work on the repository](/contributing/), Node.js 22 has to be 22.12 or
+later.
 
 ## Browsers
 
