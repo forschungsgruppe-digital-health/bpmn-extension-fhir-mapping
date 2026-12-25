@@ -235,6 +235,12 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  */
 
 /**
+ * A FHIR resource in JSON form.
+ *
+ * @typedef {import('./export/index.js').FhirResource} FhirResource
+ */
+
+/**
  * A construct the export could not represent, or a decision it took that the user should know about.
  *
  * @typedef {import('./export/index.js').ExportWarning} ExportWarning

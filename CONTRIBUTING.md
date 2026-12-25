@@ -198,8 +198,10 @@ removed completely when hidden. Examples and tests must use clearly synthetic
 data.
 
 `extension/src/concept-map/` is the only place that knows the form of the
-`ConceptMap`; everything else works with plain mapping data. When that data changes,
-keep `extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+`ConceptMap`; everything else works with plain mapping data. The types of that data and
+of the other contracts are in `extension/src/core/types.js` and, for TypeScript, in
+`extension/src/types.d.ts`. Change both: `extension/test/core/types.test.js` fails when a
+field differs.
 
 The moddle descriptor `extension/src/moddle/fhir-mapping.json` describes the `fm:`
 namespace, which holds the marker of generated comments. After changing it, run

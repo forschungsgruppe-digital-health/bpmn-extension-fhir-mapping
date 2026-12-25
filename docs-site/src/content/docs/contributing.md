@@ -83,8 +83,8 @@ Commit both results. Renaming or removing a type or property, or changing the UR
 existing diagrams and needs a maintainer decision as well. After the first release the same holds for
 a new type, a new child element and a changed default: an installation with the older descriptor drops
 such data when it saves. Only a new optional attribute without a default is safe. The measurements are in
-[Changing the data format later](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/concepts.md#changing-the-data-format-later). When the mapping data changes, keep
-`extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+[Changing the data format later](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/concepts.md#changing-the-data-format-later). When the mapping data changes, change
+`extension/src/core/types.js` and `extension/src/types.d.ts`; a test fails when a field differs.
 
 After changing `extension/src/config/mapping-config.json`, run `npm run docs:defaults`.
 

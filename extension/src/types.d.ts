@@ -337,14 +337,22 @@ export interface FhirTypeFacts {
 export interface FhirElementFacts {
   /** Full path; a choice keeps its `[x]`. */
   readonly path: string;
-  /** Allowed types; empty for a `contentReference`. `targets`: core type names or profile URLs. */
-  readonly types: ReadonlyArray<{ readonly code: string; readonly targets: ReadonlyArray<string> }>;
+  /** Allowed types; empty for a `contentReference`. */
+  readonly types: ReadonlyArray<FhirElementType>;
   readonly repeats: boolean;
   /** `true` for an attribute in FHIR XML. */
   readonly attribute: boolean;
   /** Path of the element whose content this one repeats. */
   readonly contentReference?: string;
   readonly binding?: FhirElementBinding;
+}
+
+/** A type an element allows. */
+export interface FhirElementType {
+  /** Type name, for example `canonical` or `Period`. */
+  readonly code: string;
+  /** What a canonical or reference may point to: core type names or profile URLs. */
+  readonly targets: ReadonlyArray<string>;
 }
 
 /** Value set of a `code` element. */
