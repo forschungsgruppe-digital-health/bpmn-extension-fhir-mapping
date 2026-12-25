@@ -11,9 +11,8 @@
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CATALOG_KINDS, isKindSelection } from '../core/kinds.js';
 import { loadFhirPackageIndexes, toIndexModule, toReferenceModule } from '../fhir/node.js';
-
-const KINDS = ['resource', 'profile', 'extension'];
 
 const USAGE = `Usage:
   fdh-fhir-index --out <file> [options]
@@ -32,7 +31,7 @@ Packages:
   --package <name>           Installed package to include (repeatable; default: every installed FHIR package)
   --exclude-package <name>   Installed package to leave out (repeatable)
   --fetch <name@version>     Package to fetch from the registry (repeatable)
-  --kinds <list>             Comma-separated kinds: resource,profile,extension (default: all)
+  --kinds <list>             Comma-separated kinds: ${CATALOG_KINDS.join(',')} (default: all)
 
 Registry (used with --fetch only):
   --registry <url>           Registry base URL (default: https://packages2.fhir.org/packages)
@@ -58,8 +57,8 @@ const OPTIONS = {
   },
   '--kinds': (options, value) => {
     options.kinds = value.split(',').map(kind => kind.trim()).filter(Boolean);
-    if (!options.kinds.length || options.kinds.some(kind => !KINDS.includes(kind))) {
-      throw new Error(`--kinds expects a comma-separated list of ${KINDS.join(', ')}.`);
+    if (!isKindSelection(options.kinds)) {
+      throw new Error(`--kinds expects a comma-separated list of ${CATALOG_KINDS.join(', ')}.`);
     }
   }
 };

@@ -11,6 +11,7 @@
  * @module fhir/catalog-search
  */
 
+import { CATALOG_KINDS } from '../core/kinds.js';
 import { compareWorkflowPatterns, splitCategory } from './classification.js';
 import { getFhirReleaseKey, getFhirReleaseLabel } from './versions.js';
 
@@ -20,9 +21,7 @@ import { getFhirReleaseKey, getFhirReleaseLabel } from './versions.js';
 /** @typedef {import('../core/types.js').FhirCatalogQuery} FhirCatalogQuery */
 /** @typedef {import('./catalog-entries.js').CatalogRecord} CatalogRecord */
 
-/** The kinds of entries a catalog can hold, in the order they rank at equal relevance. */
-export const CATALOG_KINDS = /** @type {ReadonlyArray<'resource'|'profile'|'extension'>} */ (
-  Object.freeze(['resource', 'profile', 'extension']));
+export { CATALOG_KINDS };
 
 /**
  * The definitions of one canonical URL, one record per FHIR release, in the

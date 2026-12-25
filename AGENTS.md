@@ -153,7 +153,7 @@ flag as well).
 - `extension/` — published package (`src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/`)
 - `extension/src/concept-map/` — the storage format: reads, writes and copies the `ConceptMap` of a BPMN element; the export uses the same code
 - `extension/src/moddle/fhir-mapping.json` — moddle descriptor of the `fm:` namespace (the comment marker)
-- `extension/src/core/` — `types.js` with the shared contracts (`FhirMappingData`, `FhirCatalog`, configuration), `roles.js` with the roles of a mapping
+- `extension/src/core/` — `types.js` with the shared contracts (`FhirMappingData`, `FhirCatalog`, configuration), `roles.js` with the roles of a mapping, `kinds.js` with the kinds of catalog entries
 - `extension/src/services/` — `MappingHelper` (reads mappings as plain data) and `MappingModeling` (edits through the command stack)
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts

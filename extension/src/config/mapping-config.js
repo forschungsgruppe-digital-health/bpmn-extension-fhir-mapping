@@ -35,6 +35,7 @@
  * @module mapping-config
  */
 
+import { CATALOG_KINDS, isKindSelection } from '../core/kinds.js';
 import {
   FHIR_RELEASES,
   getFhirRelease,
@@ -61,7 +62,6 @@ export const FHIR_CORE_PACKAGES = Object.freeze(Object.fromEntries(
   FHIR_RELEASES.map(release => [release.fhirVersion, release.corePackage])
 ));
 
-const CATALOG_KINDS = ['resource', 'profile', 'extension'];
 const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const MODDLE_QNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z][A-Za-z0-9]*$/;
 const KNOWN_KEYS = new Set([
@@ -159,7 +159,7 @@ function resolveRegistry(value) {
 }
 
 function resolveKinds(value) {
-  if (!Array.isArray(value) || !value.length || value.some(kind => !CATALOG_KINDS.includes(kind))) {
+  if (!isKindSelection(value)) {
     throw new TypeError(`kinds must be a non-empty array of ${CATALOG_KINDS.join(', ')}.`);
   }
   return unique(value);

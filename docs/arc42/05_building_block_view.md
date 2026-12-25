@@ -73,7 +73,7 @@ graph TB
 | Block | Responsibility | Interface | State |
 |---|---|---|---|
 | `moddle/` | The `fm:` descriptor. Its only type is `GeneratedComment` | `FhirMappingModdleDescriptor`; subpath `./moddle` | available (ADR-0002, ADR-0009) |
-| `core/` | Shared type contracts (mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration), the roles of a mapping, detection of `mt:` annotations, XML escaping | JSDoc typedefs, `types.d.ts`; `hasMappingRole` | available |
+| `core/` | Shared type contracts (mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration), the roles of a mapping, the kinds of catalog entries, detection of `mt:` annotations, XML escaping | JSDoc typedefs, `types.d.ts`; `hasMappingRole` | available |
 | `concept-map/` | The storage format: the `ConceptMap` of a BPMN element, read, written and copied | `FhirMappingCopyModule`; otherwise internal | available (ADR-0009) |
 | `services/MappingHelper` | Read access: find the `ConceptMap`s of an element, return the mappings as plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
@@ -89,7 +89,7 @@ graph TB
 
 - `core/` and `moddle/` depend on nothing else in the package. `config/` and
   `concept-map/` need one module of `fhir/`, the table of FHIR versions
-  (`versions.js`); `concept-map/` also uses `core/`.
+  (`versions.js`); both also use `core/`.
 - Only `concept-map/` knows how a mapping looks in the file. Everything else works
   with plain mapping data.
 - `services/` depends on `core/`, `concept-map/` and the bpmn-js services passed in
