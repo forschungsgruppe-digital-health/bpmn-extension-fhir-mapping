@@ -22,8 +22,14 @@
 //   - one child property       -> xsd:sequence; isMany -> maxOccurs="unbounded"
 //   - several child properties -> repeatable xsd:choice, so children are accepted
 //                                 in any order, as bpmn-moddle reads them
+//
+// Which element, attribute or text a type or property becomes is decided in
+// tools/lib/descriptor.mjs; here it is written as a schema.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROOT } from './lib/config.mjs';
+import { DESCRIPTOR_PATH, describeXml } from './lib/descriptor.mjs';
 import { isMain } from './lib/is-main.mjs';
 
 const XSD_NS = 'http://www.w3.org/2001/XMLSchema';
@@ -36,19 +42,13 @@ const PRIMITIVES = {
   Real: 'xsd:double'
 };
 
-const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
-const tagName = (name, tagAlias) => (tagAlias === 'lowerCase' ? lowerFirst(name) : name);
-
 /**
  * Serialized XML tags of the descriptor's top-level extension elements
  * (types whose superClass is "Element" — i.e. those that may appear directly
  * under bpmn:extensionElements). Used by the dual-validation canary.
  */
 export function extensionTags(descriptor) {
-  const tagAlias = (descriptor.xml || {}).tagAlias;
-  return (descriptor.types || [])
-    .filter((t) => (t.superClass || []).includes('Element'))
-    .map((t) => tagName(t.name, tagAlias));
+  return describeXml(descriptor).filter((t) => t.isExtensionElement).map((t) => t.tag);
 }
 
 const xmlEscapeAttr = (v) =>
@@ -59,15 +59,13 @@ const xmlEscapeAttr = (v) =>
  * @returns {{ xsd: string, warnings: string[] }}
  */
 export function generateXsd(descriptor) {
-  const { uri, prefix, types = [], xml = {}, version } = descriptor;
+  const { uri, prefix, version } = descriptor;
   if (!uri || !prefix) {
     throw new Error('descriptor must define "uri" and "prefix"');
   }
-  const tagAlias = xml.tagAlias;
+  const types = describeXml(descriptor);
+  const declared = new Set(types.map(({ type }) => type.name));
   const warnings = [];
-
-  // declared extension types: moddle type name -> serialized XML tag
-  const declared = new Map(types.map((t) => [t.name, tagName(t.name, tagAlias)]));
 
   const attrLine = (p, indent) => {
     const type = PRIMITIVES[p.type] || 'xsd:string';
@@ -81,14 +79,14 @@ export function generateXsd(descriptor) {
     return s + '/>';
   };
 
-  const childLine = (owner, p, occurs) => {
+  const childLine = (owner, { property: p, tag, isDeclared, isPrimitive }, occurs) => {
     const bounds = occurs ? ` minOccurs="0" maxOccurs="${p.isMany ? 'unbounded' : '1'}"` : '';
-    if (declared.has(p.type)) {
-      return `      <xsd:element ref="${prefix}:${declared.get(p.type)}"${bounds}/>`;
+    if (isDeclared) {
+      return `      <xsd:element ref="${prefix}:${tag}"${bounds}/>`;
     }
-    if (PRIMITIVES[p.type]) {
+    if (isPrimitive) {
       // primitive-valued child element (text content under its own tag)
-      return `      <xsd:element name="${p.name}" type="${PRIMITIVES[p.type]}"${bounds}/>`;
+      return `      <xsd:element name="${tag}" type="${PRIMITIVES[p.type]}"${bounds}/>`;
     }
     warnings.push(`${owner}.${p.name}: unknown element type "${p.type}" -> xsd:any (lax)`);
     return `      <xsd:any namespace="##any" processContents="lax"${bounds}/>`;
@@ -107,7 +105,7 @@ export function generateXsd(descriptor) {
     if (children.length === 1) {
       return ['    <xsd:sequence>', childLine(owner, children[0], true), '    </xsd:sequence>'];
     }
-    for (const c of children.filter((c) => !c.isMany)) {
+    for (const { property: c } of children.filter((c) => !c.property.isMany)) {
       warnings.push(`${owner}.${c.name}: single-valued child in an any-order choice -> maxOccurs not enforced by the XSD`);
     }
     return [
@@ -134,7 +132,7 @@ export function generateXsd(descriptor) {
   out.push('            attributeFormDefault="unqualified">');
   out.push('');
 
-  for (const t of types) {
+  for (const { type: t, tag, attributes: attrs, body, children } of types) {
     const supers = t.superClass || [];
     const unknownSupers = supers.filter((s) => s !== 'Element' && declared.has(s));
     if (unknownSupers.length) {
@@ -144,11 +142,6 @@ export function generateXsd(descriptor) {
       warnings.push(`type ${t.name}: non-Element superClass ignored`);
     }
 
-    const props = t.properties || [];
-    const attrs = props.filter((p) => p.isAttr);
-    const body = props.find((p) => p.isBody);
-    const children = props.filter((p) => !p.isAttr && !p.isBody);
-    const tag = declared.get(t.name);
     const typeName = `${prefix}:t${t.name}`;
 
     out.push(`  <xsd:element name="${tag}" type="${typeName}"/>`);
@@ -202,7 +195,7 @@ if (isMain(import.meta.url)) {
   const descriptorPath =
     dIdx >= 0 && args[dIdx + 1]
       ? args[dIdx + 1]
-      : fileURLToPath(new URL('../extension/src/moddle/fhir-mapping.json', import.meta.url));
+      : join(ROOT, DESCRIPTOR_PATH);
   const outPath =
     oIdx >= 0 && args[oIdx + 1]
       ? args[oIdx + 1]
