@@ -196,10 +196,11 @@ export function PackagesEntry(props) {
       setVersion('');
       setStatus(describeLoaded(loaded));
       const pkg = { name: loaded.name, version: loaded.version };
-      // A catalog without subscribe() does not report the change itself.
+      // A catalog without subscribe() does not report the change itself. The payload is about the
+      // catalog in use: the host may have replaced the one that loaded the package.
       eventBus?.fire(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, {
         fhirVersions: (services?.config || DEFAULT_MAPPING_CONFIG).fhirVersions,
-        loadState: getLoadState(catalog),
+        loadState: getLoadState(services?.catalog),
         package: pkg // deprecated: was the only payload before FHIR_MAPPING_PACKAGE_LOADED_EVENT
       });
       eventBus?.fire(FHIR_MAPPING_PACKAGE_LOADED_EVENT, { package: pkg });
