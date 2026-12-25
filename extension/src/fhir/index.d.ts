@@ -270,7 +270,10 @@ export interface FhirPackageCatalog extends FhirCatalog {
   readonly fhirVersions: ReadonlyArray<string>;
   setFhirVersions(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
   readonly kinds: ReadonlyArray<FhirCatalogKind>;
-  /** Waits while packages are loading, at most until `options.signal` aborts (rejects with kind `aborted`). */
+  /**
+   * Waits while packages are loading, at most until `options.signal` aborts
+   * (rejects with kind `timeout` for `AbortSignal.timeout()`, otherwise with `aborted`).
+   */
   search(
     query?: FhirCatalogQuery,
     options?: FhirCatalogLookupOptions

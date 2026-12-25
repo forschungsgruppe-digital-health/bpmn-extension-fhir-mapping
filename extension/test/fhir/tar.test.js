@@ -117,6 +117,8 @@ describe('readTarArchive', () => {
   it('stops when the signal is aborted, before or during reading', async () => {
     const bytes = tgz(entries);
     await expect(collect(bytes, { signal: AbortSignal.abort() })).rejects.toMatchObject({ kind: 'aborted' });
+    await expect(collect(bytes, { signal: AbortSignal.abort(new DOMException('synthetic timeout', 'TimeoutError')) }))
+      .rejects.toMatchObject({ kind: 'timeout', message: 'Reading the FHIR package timed out.' });
 
     const controller = new AbortController();
     const reading = collect(chunkedStream(bytes, 8), {
