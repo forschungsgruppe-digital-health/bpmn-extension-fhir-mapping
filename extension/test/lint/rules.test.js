@@ -4,6 +4,7 @@ import { isUriReference } from '../../src/concept-map/mapping-target.js';
 import * as vocabulary from '../../src/concept-map/vocabulary.js';
 import { MAPPING_ROLES, hasMappingRole, toRoleCode } from '../../src/core/roles.js';
 import { SUPPORTED_FHIR_VERSIONS } from '../../src/fhir/index.js';
+import { isValidMappingId } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import { readReleaseFacts } from '../helpers/fhir-fixtures.js';
 import { getTerminologyAnnotations } from '../../src/properties-panel/terminology-annotations.js';
@@ -119,6 +120,15 @@ describe('bpmnlint-plugin-fhir-mapping', () => {
     for (const version of ['', ...SUPPORTED_FHIR_VERSIONS, 'R4', 'R4B', 'R5', '3.0.2', '6.0.0-ballot3', 'R6', '10.0.0', 'latest']) {
       expect(pluginVocabulary.getTargetSystem(version), version).toBe(vocabulary.getTargetSystem(version));
     }
+  });
+
+  it('takes the same texts for a mapping id', () => {
+    const characters = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code));
+    const texts = ['', 'fm-map-1', ...characters.flatMap(character => [character, `a${character}`, `${character}a`])];
+    const accepted = texts.filter(isValidMappingId);
+    // Letters, digits, ".", "_" and "-": 65 characters.
+    expect(accepted).toHaveLength(1 + 3 * 65);
+    expect(texts.filter(text => pluginVocabulary.MAPPING_ID_PATTERN.test(text))).toEqual(accepted);
   });
 
   it('takes the same texts for a URI', () => {

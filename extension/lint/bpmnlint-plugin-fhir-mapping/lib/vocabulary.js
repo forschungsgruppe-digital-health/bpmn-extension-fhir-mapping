@@ -1,6 +1,7 @@
 /**
- * The names of the storage format (ADR-0009). The same as in
- * `extension/src/concept-map/vocabulary.js` and `extension/src/core/roles.js`,
+ * The names of the storage format (ADR-0009) and the rule for a mapping id. The
+ * same as in `extension/src/concept-map/vocabulary.js`,
+ * `extension/src/core/roles.js` and `extension/src/services/MappingHelper.js`,
  * which a CommonJS module cannot load in every supported environment; a test
  * compares them.
  */
@@ -21,6 +22,9 @@ const ELEMENT_SOURCE_URL = 'http://hl7.org/fhir/StructureDefinition/elementSourc
 const ROLE_SYSTEM = 'http://hl7.org/fhir/operation-parameter-use';
 /** Role codes and what they are called in the properties panel. */
 const ROLES = { in: 'input', out: 'output' };
+
+/** What a mapping id consists of. Surrounding whitespace is not part of an id, so it is not accepted. */
+const MAPPING_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
 /**
  * Code system of the FHIR types: another one since FHIR R5.
@@ -103,6 +107,7 @@ module.exports = {
   ELEMENT_SOURCE_URL,
   ROLE_SYSTEM,
   ROLES,
+  MAPPING_ID_PATTERN,
   PROFILE_PATH,
   EXTENSION_PATH,
   SINGLE_PROPERTIES,
