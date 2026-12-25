@@ -12,3 +12,15 @@ It is used only by the tests that prove `fm:` and `mt:` data coexist on one
 BPMN element and round-trip together. It is test data, not a dependency: the
 published package neither imports nor ships it. Refresh the copy when the `mt:`
 descriptor changes.
+
+## `camunda/`
+
+Two synthetic diagrams, each with a service task that has two mappings next to
+the data of an execution platform: `camunda-7.bpmn` with `camunda:`,
+`camunda-8.bpmn` with `zeebe:`. They serve two purposes:
+
+- `extension/test/modeler/camunda-coexistence.integration.test.js` opens them
+  in bpmn-js with the moddle descriptors of Camunda, the devDependencies
+  `camunda-bpmn-moddle` and `zeebe-bpmn-moddle`.
+- They are the diagrams for a trial by hand in Camunda Modeler. The automated
+  test does not replace it: Camunda Modeler adds behaviors of its own.
