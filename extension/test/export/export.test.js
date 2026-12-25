@@ -130,6 +130,34 @@ describe('exportFhir – resources and identity', () => {
     await expect(exportFhir(definitions, { catalog, date: 'yesterday' })).rejects.toThrow(/Invalid date/);
   });
 
+  it('says so when the model was not created by bpmn-moddle, once for the whole model', async () => {
+    // The shape of a model without its methods, as structuredClone() or JSON leaves it.
+    const plain = {
+      $type: 'bpmn:Definitions',
+      id: 'Definitions_plain',
+      targetNamespace: 'https://example.invalid/bpmn/test',
+      rootElements: [{
+        $type: 'bpmn:Process',
+        id: 'Process_1',
+        flowElements: [{ $type: 'bpmn:UserTask', id: 'Task_A' }, { $type: 'bpmn:UserTask', id: 'Task_B' }]
+      }]
+    };
+    const { resources, warnings } = await exportFhir(plain, { catalog });
+    expect(resources[0].action).toBeUndefined(); // both tasks are missing
+    expect(warnings).toEqual([{
+      code: 'not-a-moddle-element',
+      elementId: 'Definitions_plain',
+      message: expect.stringMatching(/^4 element\(s\) .*modeler\.getDefinitions\(\)/)
+    }]);
+
+    // One such element in a model of bpmn-moddle is named.
+    const definitions = await parse(bpmn(linear));
+    definitions.rootElements[0].flowElements.push({ $type: 'bpmn:UserTask', id: 'Task_plain' });
+    const mixed = await exportFhir(definitions, { catalog });
+    expect(mixed.warnings).toMatchObject([{ code: 'not-a-moddle-element', elementId: 'Task_plain' }]);
+    expect(mixed.resources[0].action.map(action => action.id)).toEqual(['Task-A', 'Task-B']);
+  });
+
   it('does not change the model and is deterministic', async () => {
     const moddle = createModdle();
     const { rootElement } = await moddle.fromXML(readExample('lab-order.bpmn'));

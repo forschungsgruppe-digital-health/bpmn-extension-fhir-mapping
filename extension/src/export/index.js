@@ -34,7 +34,7 @@ import { writeOrderedFhirXml } from '../concept-map/fhir-nodes.js';
 import { BPMN_ELEMENT_TYPE_SYSTEM, CONCEPT_MAP_FHIR_VERSION } from '../concept-map/vocabulary.js';
 import { hasMappingRole } from '../core/roles.js';
 import { getMappings } from '../services/MappingHelper.js';
-import { clean, is, isAny, walkBpmn } from './bpmn-reader.js';
+import { clean, findPlainElements, is, isAny, walkBpmn } from './bpmn-reader.js';
 import { buildConceptMap } from './concept-map.js';
 import { createIdRegistry, toFhirId } from './ids.js';
 import { createTargetLookup, isForRelease, selectMappings } from './mapping-selection.js';
@@ -262,6 +262,15 @@ async function prepare(definitions, options = {}) {
   const output = createOutput(definitions, options);
   const { warn } = output.run;
 
+  const [firstPlain, ...morePlain] = findPlainElements(definitions);
+  if (firstPlain) {
+    warn({
+      code: WARNING_CODES.NOT_A_MODDLE_ELEMENT,
+      elementId: firstPlain.id,
+      message: `${1 + morePlain.length} element(s) of the model were not created by bpmn-moddle; this is the first. The export cannot tell what their types inherit from, so activities, events and gateways among them are missing in the output. Pass modeler.getDefinitions() or the rootElement of BpmnModdle#fromXML, not a copy.`
+    });
+  }
+
   const facts = await getExportFacts(options.catalog, options.fhirVersion);
   const release = createReleaseProfile(facts);
   if (release.experimental) {
@@ -343,7 +352,8 @@ async function prepare(definitions, options = {}) {
  *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model:
  *   `modeler.getDefinitions()` in bpmn-js, or the `rootElement` returned by
- *   `BpmnModdle#fromXML`. The model is not changed.
+ *   `BpmnModdle#fromXML`. The model is not changed. A copy without the methods
+ *   of bpmn-moddle gives the warning `not-a-moddle-element`.
  * @param {FhirExportOptions} options - Export options; `catalog` is required.
  * @returns {Promise<FhirExportResult>} Generated resources and warnings.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element

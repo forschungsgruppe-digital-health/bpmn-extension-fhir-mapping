@@ -43,8 +43,9 @@ const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinition
 | [`exportConceptMap(definitions, options?)`](/api/functions/exportconceptmap/) | `{ conceptMap, xml, warnings, fhirVersion }` — experimental, needs no catalog, see [below](#conceptmap-experimental) |
 | [`toFhirXml(resource, { facts })`](/api/functions/tofhirxml/) | FHIR XML serialiser; `facts` is `await catalog.getReleaseFacts(version)` |
 
-`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in bpmn-js. The
-model is not changed. The functions need no DOM, run in Node.js as well as in the browser,
+`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in bpmn-js. Do not
+pass a copy made with JSON or `structuredClone()`: the flow elements would be missing in the
+result, which the warning `not-a-moddle-element` reports. The model is not changed. The functions need no DOM, run in Node.js as well as in the browser,
 and produce the same bytes for the same input (no timestamps, no random ids). The five
 functions are also exported from the main entry point.
 

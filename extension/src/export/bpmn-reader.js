@@ -16,6 +16,9 @@ import { getTerminologyAnnotationElements, terminologyChildren } from '../core/t
 /**
  * Test a moddle element against a BPMN type, honouring inheritance.
  *
+ * An element that bpmn-moddle did not create cannot tell what its type
+ * inherits from, so only its own type counts; see {@link findPlainElements}.
+ *
  * @param {ModdleElement | undefined} element - Element to test.
  * @param {string} type - Namespaced type, for example `bpmn:Task`.
  * @returns {boolean} `true` when the element is of that type.
@@ -131,4 +134,21 @@ export function walkBpmn(root, visit) {
   }
 
   walk(root);
+}
+
+/**
+ * The elements bpmn-moddle did not create, for example those of a model that
+ * went through JSON or `structuredClone()`. They have no `$instanceOf`: nobody
+ * can tell that a `bpmn:UserTask` is an activity, and the export passes over it.
+ *
+ * @param {ModdleElement} root - Start element, usually `bpmn:Definitions`.
+ * @returns {ModdleElement[]} The elements in document order; none for a model of bpmn-moddle.
+ * @internal
+ */
+export function findPlainElements(root) {
+  const plain = [];
+  walkBpmn(root, element => {
+    if (typeof element.$instanceOf !== 'function') plain.push(element);
+  });
+  return plain;
 }
