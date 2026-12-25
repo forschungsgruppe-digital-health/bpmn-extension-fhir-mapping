@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@bpmn-io/properties-panel": "^3.40.5",
-    "@forschungsgruppe-digital-health/bpm-plus-diagnostics": "0.1.0-rc.2",
+    "@forschungsgruppe-digital-health/bpm-plus-diagnostics": "0.1.0-rc.3",
     "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping": "file:../extension",
     "bpmn-js": "^18.14.0",
     "bpmn-js-properties-panel": "^5.53.0"

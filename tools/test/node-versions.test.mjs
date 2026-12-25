@@ -149,13 +149,8 @@ test('package.json engines.node is the open floor of devEngines', () => {
   assert.ok(`${lowest}.`.startsWith(`${floor}.`), `engines.node (>=${floor}) and the first range of devEngines (^${lowest}) must start at the same version`);
 });
 
-// Changed in this repository; the template requires engine-strict=true here. A
-// dependency of the demo declares Node.js >=24, so with the flag `npm ci` stops
-// on Node.js 22, which the gate tests. devEngines (above) binds the version.
-test('.npmrc installs as CI does, and does not stop on the engines of a dependency', () => {
-  const npmrc = read('.npmrc').split('\n').filter((line) => !line.startsWith('#'));
-  assert.ok(npmrc.includes('legacy-peer-deps=true'), '.npmrc must set legacy-peer-deps=true, as the workflows do');
-  assert.ok(!npmrc.some((line) => /^engine-strict\s*=\s*true/.test(line)), '.npmrc must not set engine-strict=true while Node.js 22 is tested');
+test('.npmrc makes engines.node binding', () => {
+  assert.match(read('.npmrc'), /^engine-strict\s*=\s*true\s*$/m, '.npmrc must set engine-strict=true');
 });
 
 test('every setup-node step reads .nvmrc, except in the gate, validate.yml', () => {

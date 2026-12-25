@@ -119,15 +119,14 @@ warnings of **Export ConceptMap** are only in its dialog.
 
 The package is a release candidate that calls itself experimental. The version in
 `package.json` is exact on purpose: the tag `latest` on npmjs.com is an empty
-placeholder. It asks for Node.js 24 or later. With 22, npm prints a warning; the
-demo runs in the browser and is built and tested with 22 as well.
+placeholder.
 
 If your `.npmrc` sends the scope `@forschungsgruppe-digital-health` to GitHub
 Packages, `npm ci` still works, because the lockfile names npmjs.com. To install
 the package elsewhere, name the registry:
 
 ```bash
-npm install --save-exact @forschungsgruppe-digital-health/bpm-plus-diagnostics@0.1.0-rc.2 --@forschungsgruppe-digital-health:registry=https://registry.npmjs.org
+npm install --save-exact @forschungsgruppe-digital-health/bpm-plus-diagnostics@0.1.0-rc.3 --@forschungsgruppe-digital-health:registry=https://registry.npmjs.org
 ```
 
 What the trial has shown so far:

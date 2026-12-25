@@ -35,6 +35,12 @@ updates:
       - dependency-name: 'jsdom'
         versions:
           - '>=29'
+      # TypeDoc uses the JavaScript API of TypeScript and supports up to 6.0
+      # (its peer range). With TypeScript 7 `npm run docs:api` fails. Remove this
+      # when a TypeDoc supports it.
+      - dependency-name: 'typescript'
+        versions:
+          - '>=7'
     groups:
       # These have to fit together, so they arrive as one pull request.
       bpmn-io:
