@@ -4,7 +4,7 @@
  *
  * One row per published package version, read from the release tag
  * (`fhir-mapping-v<version>`): the namespace URI, the declared peer ranges,
- * the demo dependency versions resolved in the lockfile, and the Node.js major
+ * the demo dependency versions resolved in the lockfile, and the Node.js majors
  * CI runs on. `docs-site/published-versions.json` records which versions are
  * published and where; `--refresh` rebuilds it from npmjs.com and GitHub
  * Packages (the latter with the gh CLI).
@@ -61,10 +61,19 @@ function readJson(source, path) {
   return JSON.parse(readText(source, path));
 }
 
-function getNodeVersion(source) {
-  const workflow = readText(source, '.github/workflows/validate.yml');
-  const match = workflow.match(/node-version:\s*(?:\[\s*)?["']?(\d+)/);
-  return match ? `Node ${match[1]}` : 'Not declared';
+/**
+ * The Node.js majors a workflow names, in its matrix or for a single job.
+ *
+ * @param {string} workflow - Content of `validate.yml`.
+ * @returns {string} For example `Node 22, 24`.
+ */
+export function nodeVersions(workflow) {
+  const values = [ ...workflow.matchAll(/^\s*node-version:\s*(\[[^\]]*\]|["']?\d[^\s#]*)/gm) ]
+    .flatMap(([ , value ]) => value.replace(/[[\]"']/g, '').split(','))
+    .map(value => Number.parseInt(value, 10))
+    .filter(Number.isInteger);
+  const majors = [ ...new Set(values) ].sort((a, b) => a - b);
+  return majors.length ? `Node ${majors.join(', ')}` : 'Not declared';
 }
 
 function getLockedVersion(lock, name) {
@@ -92,7 +101,7 @@ function getRow(source, label) {
     namespace: `${descriptor.prefix}: ${descriptor.uri}`,
     peers: peersText,
     tested: testedText,
-    node: getNodeVersion(source)
+    node: nodeVersions(readText(source, '.github/workflows/validate.yml'))
   };
 }
 
@@ -249,8 +258,8 @@ export function renderMatrix(customReleasesPath = releasesPath, rowResolver = ge
     'integration stack, not an exhaustive compatibility matrix for every version in the peer',
     'ranges.',
     '',
-    'The CI column reports the first Node.js major configured in `validate.yml`; it does not',
-    'pin the runner\'s exact Node.js or npm patch version.',
+    'The CI column lists the Node.js majors configured in `validate.yml`; it does not pin the',
+    'runner\'s exact Node.js or npm patch version.',
     '',
     'The namespace URI is versioned separately from the package; see',
     '[Namespace v1](/ns/fhir-mapping/v1/). FHIR versions and FHIR package versions are',

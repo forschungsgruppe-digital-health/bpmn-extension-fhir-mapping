@@ -147,6 +147,14 @@ export declare class FhirPackageError extends Error {
   status?: number;
 }
 
+/**
+ * Test whether a value is an error of the FHIR package layer, optionally of one kind.
+ * Works across duplicated copies of the package, where `instanceof` fails.
+ *
+ * @param error - Value to test.
+ * @param kind - Required kind, for example `not-found` or `missing-package`.
+ * @returns `true` for a matching error.
+ */
 export declare function isFhirPackageError(error: unknown, kind?: FhirPackageErrorKind): error is FhirPackageError;
 
 export interface FhirPackageLimits {
@@ -199,6 +207,14 @@ export declare const FHIR_REGISTRIES: Readonly<Record<'fhir' | 'simplifier' | 'f
 export declare const DEFAULT_PACKAGE_LIMITS: Readonly<Required<FhirPackageLimits>>;
 export declare const DEFAULT_DESCRIPTION_LENGTH: number;
 
+/**
+ * Load a FHIR package from a registry and reduce it to a compact index of its
+ * resource types, profiles and extensions.
+ *
+ * @param options - `name` of the package and, optionally, `version`, `registry`, `cache`, `signal` and limits.
+ * @returns The package index, deeply frozen.
+ * @throws A `FhirPackageError`; its `kind` says what went wrong.
+ */
 export declare function loadFhirPackage(options: LoadFhirPackageOptions): Promise<FhirPackageIndex>;
 export declare function clearFhirPackageCache(): void;
 /** Package cache in the browser's IndexedDB. */
@@ -292,6 +308,14 @@ export interface CreateFhirCatalogOptions {
   loadTimeout?: number;
 }
 
+/**
+ * Create the catalog of the FHIR resource types, profiles and extensions a BPMN
+ * element can be mapped to. It loads the core packages of the configured FHIR
+ * versions and the configured packages, unless `autoLoad` is `false`.
+ *
+ * @param options - Configuration, `fetch`, cache, supplied package indexes and time limit; the defaults (FHIR R4) when omitted.
+ * @returns The catalog, with methods to load and remove packages.
+ */
 export declare function createFhirCatalog(options?: CreateFhirCatalogOptions): FhirPackageCatalog;
 export declare function toFhirMappingData(entry: FhirCatalogEntry): FhirMappingData;
 
