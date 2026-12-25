@@ -139,6 +139,30 @@ describe('the FHIR mapping group in a real modeler', () => {
     expect(await exportXML()).toBe(original);
   });
 
+  it('says at the field why an extension URL is refused', async () => {
+    const original = await exportXML();
+    await openGroup('Task_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    const field = await find('[id$="-extension-url"]');
+
+    await userEvent.fill(field, 'not a url');
+    await userEvent.keyboard('{Enter}');
+    const alert = await find('.fm-mapping [role="alert"]');
+    expect(alert.textContent).toBe('The extension URL "not a url" must not contain spaces.');
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    const distance = alert.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    expect(distance).toBeGreaterThanOrEqual(0);
+    expect(distance).toBeLessThan(10);
+    expect(await exportXML()).toBe(original);
+
+    await userEvent.fill(field, 'https://example.invalid/StructureDefinition/x');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => container.querySelector('[role="alert"]')).toBeNull();
+    expect(getMappings(shape('Task_1').businessObject)[0].extensions).toEqual([
+      { url: 'https://example.invalid/StructureDefinition/x' }
+    ]);
+  });
+
   it('marks a mapping whose package is not loaded, and still edits it', async () => {
     const end = shape('End_1');
     addMapping(end, {
