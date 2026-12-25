@@ -75,10 +75,15 @@ export declare const SHOW_AS_COMMENT_ENTRY_ID: string;
 export declare const FHIR_MAPPING_ERROR_EVENT: string;
 /**
  * bpmn-js EventBus event fired when the load state, the active FHIR versions or the packages of
- * the catalog change (`{ fhirVersions, loadState }`), and after the user loaded a package
- * (`{ package: { name, version } }`).
+ * the catalog change (`{ fhirVersions, loadState }`). After the user loaded a package it has
+ * `package` as well, which is deprecated: use `FHIR_MAPPING_PACKAGE_LOADED_EVENT`.
  */
 export declare const FHIR_MAPPING_PACKAGES_CHANGED_EVENT: string;
+/**
+ * bpmn-js EventBus event fired after the user loaded a package with the form of the panel
+ * (`{ package: { name, version } }`).
+ */
+export declare const FHIR_MAPPING_PACKAGE_LOADED_EVENT: string;
 
 /** List the terminology annotations (`mt:`) of a BPMN element that have an id. */
 export declare function getTerminologyAnnotations(

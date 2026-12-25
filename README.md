@@ -228,7 +228,7 @@ const config = createMappingConfig({
 | Entry point | Names |
 |---|---|
 | `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
-| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT` and `FHIR_MAPPING_PACKAGE_LOADED_EVENT`, `getTerminologyAnnotations` |
 | `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
 | `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |

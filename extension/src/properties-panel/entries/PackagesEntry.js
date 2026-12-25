@@ -5,11 +5,12 @@ import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
 import { getFhirVersionName } from '../../diagram/generated-comment.js';
 import { isPackageName } from '../../fhir/package-reference.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
-import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, getLoadState, listPackages } from '../../services/catalog-state.js';
 import {
   FHIR_MAPPING_ERROR_EVENT,
   FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
-  FHIR_MAPPING_PACKAGES_ENTRY_ID
+  FHIR_MAPPING_PACKAGES_ENTRY_ID,
+  FHIR_MAPPING_PACKAGE_LOADED_EVENT
 } from '../error-contract.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { usePackageProblem } from '../usePackageProblem.js';
@@ -194,9 +195,14 @@ export function PackagesEntry(props) {
       setName('');
       setVersion('');
       setStatus(describeLoaded(loaded));
+      const pkg = { name: loaded.name, version: loaded.version };
+      // A catalog without subscribe() does not report the change itself.
       eventBus?.fire(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, {
-        package: { name: loaded.name, version: loaded.version }
+        fhirVersions: (services?.config || DEFAULT_MAPPING_CONFIG).fhirVersions,
+        loadState: getLoadState(catalog),
+        package: pkg // deprecated: was the only payload before FHIR_MAPPING_PACKAGE_LOADED_EVENT
       });
+      eventBus?.fire(FHIR_MAPPING_PACKAGE_LOADED_EVENT, { package: pkg });
     } catch (loadError) {
       if (destroyed) return;
       reportError('loadPackage', {

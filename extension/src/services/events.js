@@ -11,9 +11,11 @@
  * switched, or the catalog was replaced. Payload:
  * `{ fhirVersions, loadState }`.
  *
- * It is fired once more after the user loaded a package in the properties
- * panel, then with the payload `{ package: { name, version } }`. A host whose
- * catalog has no `subscribe()` may fire it to refresh the panel.
+ * After the user loaded a package in the properties panel it is fired once more,
+ * because a catalog without `subscribe()` does not report the change. It then has
+ * `package`, `{ name, version }`, as well. That member is deprecated: listen to
+ * `fhirMapping.package.loaded` instead. A host whose catalog has no
+ * `subscribe()` may fire the event to refresh the panel.
  *
  * @category Properties panel
  */

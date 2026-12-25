@@ -138,10 +138,16 @@ blocks editing of existing mappings. The same error is fired on the bpmn-js even
 | Event | Payload |
 | --- | --- |
 | `fhirMapping.error` | `{ element, error, operation }` with `operation` one of `search`, `loadPackage`, `setFhirVersions`, `add`, `update`, `remove`. A configured package that fails to load is part of the load state instead |
-| `fhirMapping.packages.changed` | `{ fhirVersions, loadState }` whenever a package is loading, loaded, failed or removed, the FHIR versions were switched, or the catalog was replaced; `{ package: { name, version } }` in addition after the form loaded a package. A host whose own catalog has no `subscribe()` may fire it to refresh the panel |
+| `fhirMapping.packages.changed` | `{ fhirVersions, loadState }` whenever a package is loading, loaded, failed or removed, the FHIR versions were switched, or the catalog was replaced. A host whose own catalog has no `subscribe()` may fire it to refresh the panel |
+| `fhirMapping.package.loaded` | `{ package: { name, version } }` after the form loaded a package, with the version the catalog resolved. A package of the configuration, or one your code loads, is part of the load state instead |
+
+Before `fhirMapping.package.loaded` existed, `fhirMapping.packages.changed` reported such a
+package as `package`. It still has that member after the form loaded a package, until the next
+breaking release; do not use it in new code.
 
 The event names and the entry ids are exported from `…/properties-panel`
-(`FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `FHIR_MAPPING_GROUP_ID`, …).
+(`FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`,
+`FHIR_MAPPING_PACKAGE_LOADED_EVENT`, `FHIR_MAPPING_GROUP_ID`, …).
 
 The group answers to the event `propertiesPanel.showEntry` of the properties panel, like the
 standard entries: `eventBus.fire('propertiesPanel.showEntry', { id })` with the id of the package
