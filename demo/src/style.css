@@ -120,6 +120,21 @@ body {
   color: var(--header-text);
 }
 
+.field > button {
+  padding: 3px 8px;
+  border: 1px solid hsl(225, 10%, 45%);
+  border-radius: 3px;
+  background: hsl(225, 18%, 22%);
+  color: var(--header-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.field > button:disabled {
+  color: hsl(225, 10%, 72%);
+  cursor: default;
+}
+
 .versions__buttons {
   display: inline-flex;
 }

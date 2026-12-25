@@ -9,6 +9,7 @@
  */
 
 import { clean } from './bpmn-reader.js';
+import { WARNING_CODES } from './warning-codes.js';
 import { getFhirReleaseKey, getFhirReleaseLabel, isSameFhirRelease, normalizeFhirVersion } from '../fhir/versions.js';
 
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
@@ -16,8 +17,9 @@ import { getFhirReleaseKey, getFhirReleaseLabel, isSameFhirRelease, normalizeFhi
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
 /** @typedef {import('./release-profile.js').ReleaseProfile} ReleaseProfile */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 /** @typedef {'definition'|'request'|'event'|null} WorkflowPattern */
-/** @typedef {(warning: { code: string, elementId?: string, message: string }) => void} Warn */
+/** @typedef {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} Warn */
 
 /** The patterns the export has rules for; any other pattern is treated as none. */
 const PATTERNS = new Set(['definition', 'request', 'event']);
@@ -52,7 +54,7 @@ export function createTargetLookup({ catalog, getWorkflowPattern, release, warn 
     if (!answers.has(key)) {
       answers.set(key, Promise.resolve().then(question).catch(error => {
         warn({
-          code: 'catalog-lookup-failed',
+          code: WARNING_CODES.CATALOG_LOOKUP_FAILED,
           elementId,
           message: `The FHIR catalog could not look up the ${what}: ${error?.message || error}. The export uses only what the mapping itself states.`
         });
@@ -148,14 +150,14 @@ export function selectMappings(mappings, { typeOf, isDefined, hasRole, release, 
     if (!release.getType(type)) {
       if (!own.length) {
         warn({
-          code: 'type-not-in-release',
+          code: WARNING_CODES.TYPE_NOT_IN_RELEASE,
           elementId,
           message: `${label(mapping)} (FHIR ${versionOf(mapping)}) is not exported: the core package of FHIR ${release.release} does not define the type ${type}.`
         });
         return false;
       }
       warn({
-        code: 'type-not-in-core-package',
+        code: WARNING_CODES.TYPE_NOT_IN_CORE_PACKAGE,
         elementId,
         message: `${label(mapping)}: the core package of FHIR ${release.release} does not define the type ${type}; ${isDefined(type) ? 'another loaded package does' : 'no other loaded package does either'}. The mapping is exported, but a FHIR validator accepts only the types of FHIR ${release.release} in DataRequirement.type.`
       });
@@ -180,7 +182,7 @@ export function selectMappings(mappings, { typeOf, isDefined, hasRole, release, 
       reason = `the element has no mapping for FHIR ${release.release}, and ${label(counterpart)} (FHIR ${versionOf(counterpart)}) with the same type and role is exported instead. The two differ in label, profile, extensions or element mappings`;
     }
     warn({
-      code: 'other-version-not-exported',
+      code: WARNING_CODES.OTHER_VERSION_NOT_EXPORTED,
       elementId,
       message: `${label(mapping)} (${typeOf(mapping) || mapping.profile}, FHIR ${versionOf(mapping)}) is not exported: ${reason}.`
     });

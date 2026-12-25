@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe('automatic loading', () => {
   it('loads and scans the core package on its own and offers what it finds', async () => {
-    const { fetch, calls } = fakeRegistry({ [CORE_URL]: syntheticCore() });
+    const { fetch, downloads } = fakeRegistry({ [CORE_URL]: syntheticCore() });
     vi.stubGlobal('fetch', fetch);
     const catalog = createFhirCatalog();
     expect(catalog.listPackages()).toEqual([]);
@@ -80,7 +80,7 @@ describe('automatic loading', () => {
       ['resource', 'SyntheticRequest', undefined, null],
       ['profile', 'SyntheticEventProfile', 'Clinical.Diagnostics', 'event']
     ]);
-    expect(calls).toEqual([CORE_URL]);
+    expect(downloads).toEqual([CORE_URL]);
     expect(catalog.getLoadState()).toEqual({
       status: 'ready', versions: versions('ready'), packages: [{ ...core, status: 'loaded' }]
     });
@@ -138,7 +138,7 @@ describe('load state', () => {
 
   it('goes from loading to failed, and retry() loads what is missing', async () => {
     let available = false;
-    const { fetch, calls } = fakeRegistry({ [IG_URL]: () => (available ? syntheticIgTarball() : 503) });
+    const { fetch, downloads } = fakeRegistry({ [IG_URL]: () => (available ? syntheticIgTarball() : 503) });
     const onError = vi.fn();
     const catalog = createFixtureCatalog({ config, fetch, onError });
     const seen = [];
@@ -163,7 +163,7 @@ describe('load state', () => {
     expect(ready).toBe(catalog.getLoadState());
     expect(ready).toMatchObject({ status: 'ready' });
     expect(ready.packages.every(pkg => !('error' in pkg))).toBe(true);
-    expect(calls).toHaveLength(3); // the package that was there is not loaded again
+    expect(downloads).toHaveLength(3); // the package that was there is not loaded again
     expect(onError).toHaveBeenCalledTimes(2);
     expect(seen).toEqual(['failed', 'loading', 'failed', 'loading', 'ready']);
 
@@ -207,15 +207,15 @@ describe('load state', () => {
   });
 
   it('is "idle" while autoLoad: false holds packages back, and retry() is the way to load them', async () => {
-    const { fetch, calls } = fakeRegistry({ [CORE_URL]: syntheticCore() });
+    const { fetch, downloads } = fakeRegistry({ [CORE_URL]: syntheticCore() });
     const catalog = createFhirCatalog({ fetch, autoLoad: false });
     expect(catalog.getLoadState()).toMatchObject({
       status: 'idle', packages: [{ name: 'hl7.fhir.r4.core', version: '4.0.1', status: 'waiting' }]
     });
     expect((await catalog.search({})).total).toBe(0);
-    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
     await expect(catalog.retry()).resolves.toMatchObject({ status: 'ready' });
-    expect(calls).toEqual([CORE_URL]);
+    expect(downloads).toEqual([CORE_URL]);
   });
 
   it('survives a subscriber that throws, and wants a function', () => {

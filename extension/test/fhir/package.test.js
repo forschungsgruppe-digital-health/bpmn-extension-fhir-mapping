@@ -144,6 +144,23 @@ describe('readFhirPackageArchive', () => {
     expect(index.definitions.every(definition => definition.fhirVersion === undefined)).toBe(true);
   });
 
+  it('records the licence the package declares, and that a package declares none', async () => {
+    const declared = await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: ' CC0-1.0 ' }, [])));
+    expect(declared.license).toBe('CC0-1.0');
+    // no declaration is a fact of its own: it is not a permission
+    expect((await readFhirPackageArchive(syntheticIgTarball())).license).toBe('');
+    expect((await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: { type: 'MIT' } }, [])))).license).toBe('');
+    // the text is untrusted: it is kept as text and cut
+    const long = await readFhirPackageArchive(tgz(packageEntries({ ...SYNTHETIC_IG, license: 'x'.repeat(5000) }, [])));
+    expect(long.license).toHaveLength(200);
+
+    // an index created before the licence was recorded is still read; a licence that is no text is not
+    const { license, ...older } = JSON.parse(JSON.stringify(declared));
+    expect(license).toBe('CC0-1.0');
+    expect(isFhirPackageIndex(older)).toBe(true);
+    expect(isFhirPackageIndex({ ...older, license: 7 })).toBe(false);
+  });
+
   it('reads the structure of the types a package defines, with the codes of bound value sets', async () => {
     const resources = [
       typeDefinition('SyntheticThing', [
@@ -247,6 +264,19 @@ describe('createFhirPackageIndex / getPackageFhirVersion', () => {
     [{ 'fhir-version-list': ['4.0.1'] }, '4.0.1'],
     [{ name: 'hl7.fhir.r5.core' }, '5.0.0'],
     [{ dependencies: { 'hl7.terminology.r4': '7.0.0', 'hl7.fhir.r4b.core': '4.3.0' } }, '4.3.0'],
+    // the version of a core package outside the release table is its FHIR version
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.2' } }, '3.0.2'],
+    [{ name: 'hl7.fhir.r6.core', version: '6.0.0-ballot3' }, '6.0.0-ballot3'],
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.x', 'hl7.fhir.r6.core': '6.0.0-ballot3' } }, '6.0.0-ballot3'],
+    [{ fhirVersions: ['3.0.1'], dependencies: { 'hl7.fhir.r3.core': '3.0.2' } }, '3.0.1'],
+    // a release of the table comes first, as before
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.2', 'hl7.fhir.r4.core': '4.0.1' } }, '4.0.1'],
+    // nothing is made up when the version does not say it, or contradicts the name
+    [{ dependencies: { 'hl7.fhir.r3.core': 'latest' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': '3.0.x' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': '4.0.1' } }, ''],
+    [{ dependencies: { 'hl7.fhir.r3.core': null, 'hl7.fhir.r3.corexml': '3.0.2' } }, ''],
+    [{ name: 'hl7.fhir.r6.core', version: 'current' }, ''],
     [{ name: 'example.unknown' }, ''],
     [undefined, '']
   ])('derives the FHIR version of %j', (manifest, expected) => {

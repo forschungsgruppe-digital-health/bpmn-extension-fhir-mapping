@@ -13,6 +13,10 @@
   },
   "main": "src/index.js",
   "types": "./src/types.d.ts",
+  "sideEffects": [
+    "./src/**/*.css",
+    "./src/cli/*.js"
+  ],
   "files": [
     "src",
     "README.md",
@@ -56,11 +60,15 @@
     "./vite/client": {
       "types": "./src/vite/client.d.ts"
     },
+    "./i18n": {
+      "types": "./src/i18n/index.d.ts",
+      "default": "./src/i18n/index.js"
+    },
     "./properties-panel.css": "./src/properties-panel/properties-panel.css",
     "./types": "./src/types.d.ts"
   },
   "peerDependencies": {
-    "@bpmn-io/properties-panel": ">=3.0.0",
+    "@bpmn-io/properties-panel": ">=3.2.0",
     "bpmn-js": ">=15.0.0",
     "bpmn-js-properties-panel": ">=5.0.0"
   },

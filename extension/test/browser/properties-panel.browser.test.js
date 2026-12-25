@@ -139,6 +139,30 @@ describe('the FHIR mapping group in a real modeler', () => {
     expect(await exportXML()).toBe(original);
   });
 
+  it('says at the field why an extension URL is refused', async () => {
+    const original = await exportXML();
+    await openGroup('Task_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    const field = await find('[id$="-extension-url"]');
+
+    await userEvent.fill(field, 'not a url');
+    await userEvent.keyboard('{Enter}');
+    const alert = await find('.fm-mapping [role="alert"]');
+    expect(alert.textContent).toBe('The extension URL "not a url" must not contain spaces.');
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    const distance = alert.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    expect(distance).toBeGreaterThanOrEqual(0);
+    expect(distance).toBeLessThan(10);
+    expect(await exportXML()).toBe(original);
+
+    await userEvent.fill(field, 'https://example.invalid/StructureDefinition/x');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => container.querySelector('[role="alert"]')).toBeNull();
+    expect(getMappings(shape('Task_1').businessObject)[0].extensions).toEqual([
+      { url: 'https://example.invalid/StructureDefinition/x' }
+    ]);
+  });
+
   it('marks a mapping whose package is not loaded, and still edits it', async () => {
     const end = shape('End_1');
     addMapping(end, {
@@ -163,6 +187,19 @@ describe('the FHIR mapping group in a real modeler', () => {
     await expect.poll(() => mappings().map(mapping => mapping.querySelector('.fm-mapping__type').textContent))
       .toEqual([ 'Observation' ]);
     expect(container.querySelector('.fm-mapping .fm-mapping__unresolved')).toBeNull();
+  });
+
+  it('lists the loaded package with the licence it declares', async () => {
+    await openGroup('Task_1');
+
+    const item = await find('[data-group-id="group-fhir-mapping"] .fm-packages__item');
+    expect(item.querySelector('code').textContent).toBe('hl7.fhir.r4.core@4.0.1');
+    const licence = item.querySelector('.fm-packages__licence');
+    expect(licence.textContent).toBe(`licence: ${r4CoreIndex.license}`);
+    expect(r4CoreIndex.license).toBe('CC0-1.0');
+    // on a line of its own below the package, and visible
+    expect(licence.getBoundingClientRect().top).toBeGreaterThan(item.querySelector('code').getBoundingClientRect().top);
+    expect(licence.getBoundingClientRect().width).toBeGreaterThan(0);
   });
 
   it('shows the mappings as generated comments and removes them again', async () => {
@@ -190,5 +227,29 @@ describe('the FHIR mapping group in a real modeler', () => {
 
     await expect.poll(() => comments()).toHaveLength(0);
     expect(await exportXML()).toBe(original);
+  });
+
+  it('shows the comments when the process itself is mapped, and opens the saved file again', async () => {
+    const comments = () => modeler.get('elementRegistry').getAll()
+      .filter(element => isGeneratedComment(element.businessObject));
+    const process = modeler.get('canvas').getRootElement();
+    addMapping(process, { resourceType: 'PlanDefinition', fhirVersion: '4.0.1' },
+      { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    const mapped = await exportXML();
+    await openGroup('Task_1');
+
+    // Only a browser refuses to draw a comment without a position.
+    await userEvent.click(await find('[data-entry-id="fhir-mapping-show-as-comment"] .bio-properties-panel-toggle-switch__slider'));
+
+    await expect.poll(() => comments()).toHaveLength(1);
+    expect(comments()[0].businessObject.text).toContain('FHIR: Observation');
+    const shown = await exportXML();
+    expect(shown).not.toMatch(/<dc:Bounds \/>/);
+
+    const { warnings } = await modeler.importXML(shown);
+    expect(warnings).toEqual([]);
+    expect(comments()).toHaveLength(1);
+    modeler.get('fhirMappingCommentVisibility').setVisible(false);
+    expect(await exportXML()).toBe(mapped);
   });
 });

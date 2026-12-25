@@ -24,13 +24,11 @@
 
 export {
   default,
+  createFhirMappingModule,
   createFhirMappingPropertiesPanelModule
 } from './module.js';
 
-export {
-  createFhirMappingModule,
-  createFhirMappingServices
-} from '../services/FhirMappingServices.js';
+export { createFhirMappingServices } from '../services/FhirMappingServices.js';
 
 export {
   DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG,
@@ -45,7 +43,8 @@ export {
   SHOW_BADGES_ENTRY_ID,
   SHOW_AS_COMMENT_ENTRY_ID,
   FHIR_MAPPING_ERROR_EVENT,
-  FHIR_MAPPING_PACKAGES_CHANGED_EVENT
+  FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
+  FHIR_MAPPING_PACKAGE_LOADED_EVENT
 } from './error-contract.js';
 
 export { getTerminologyAnnotations } from './terminology-annotations.js';

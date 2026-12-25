@@ -8,9 +8,9 @@ cd bpmn-extension-fhir-mapping
 npm install --legacy-peer-deps
 ```
 
-Use Node.js 22 or 24. CI tests these two, and `devEngines` in `package.json`
-lists them, so npm stops on any other version. A test fails if the two lists
-differ. The XSD checks need `xmllint` (libxml2; on
+Use Node.js 22 (22.12 or later) or 24. CI tests these two, and `devEngines` in
+`package.json` lists them, so npm stops on any other version. A test fails if the
+two lists differ. The XSD checks need `xmllint` (libxml2; on
 Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
 `npm run validate`, needs Google Chrome. Without Chrome, run
 `npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;
@@ -47,7 +47,7 @@ supplies bpmn-js and the properties panel. `.npmrc` sets it as well, so a plain
 npm run validate            # the quality gate (alias: npm run verify)
 npm test                    # Vitest suites (extension/test/ and demo/test/)
 npm run test:coverage       # the suite of extension/ with the 80 % coverage gate (runs in CI)
-npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, in a browser
+npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, and copying between two modelers through the system clipboard, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
 npm run versions            # release metadata agrees on one version
@@ -56,8 +56,11 @@ npm run publish:check       # can the next release be published? (not part of va
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
 npm run xsd:gen             # regenerate schema/fhir-mapping.xsd from the descriptor
 npm run check:fhir-xml      # validate examples/export, the ConceptMaps in the example diagrams and the published FHIR resources against the FHIR XML schema (downloads it once; not part of validate, CI runs it)
+npm run check:fhir-hl7      # validate the same files with the HL7 FHIR validator (needs Java; downloads the pinned validator, 200 MB, and its FHIR packages once; not part of validate, CI runs it)
 npm run fhir:fixtures       # regenerate the core package indexes of the tests (needs the FHIR package registry)
 npm run fhir:smoke          # test the package loader against the real registry (not part of validate)
+npm run fhir:smoke:browser  # extension/test/network/: load packages from the real registries in a browser, which applies CORS (not part of validate; FHIR_REGISTRY=<url> tests a registry of your own)
+npm run fhir:server -- <base-url>   # store the exported golden files in a FHIR server, read them back and compare (writes to the server; not part of validate)
 npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
@@ -195,8 +198,10 @@ removed completely when hidden. Examples and tests must use clearly synthetic
 data.
 
 `extension/src/concept-map/` is the only place that knows the form of the
-`ConceptMap`; everything else works with plain mapping data. When that data changes,
-keep `extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+`ConceptMap`; everything else works with plain mapping data. The types of that data and
+of the other contracts are in `extension/src/core/types.js` and, for TypeScript, in
+`extension/src/types.d.ts`. Change both: `extension/test/core/types.test.js` fails when a
+field differs.
 
 The moddle descriptor `extension/src/moddle/fhir-mapping.json` describes the `fm:`
 namespace, which holds the marker of generated comments. After changing it, run
@@ -284,6 +289,7 @@ their [rules](docs/continuous-integration.md#rules-for-workflows), and says what
 to do with a [Dependabot](docs/continuous-integration.md#dependabot) pull
 request, a failed [`npm audit`](docs/continuous-integration.md#npm-audit), a
 warning of the [FHIR XML check](docs/continuous-integration.md#fhir-xml-schema),
+the [HL7 validator](docs/continuous-integration.md#hl7-validator),
 a [pinned action](docs/continuous-integration.md#pinned-actions) and a new
 [Node.js version](docs/continuous-integration.md#nodejs-versions).
 
@@ -327,8 +333,7 @@ These are unchanged copies from the template, so fix problems there first:
 `release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`, and
 in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
 `check-versions.mjs` and `check-package-conventions.mjs` with the files of
-`tools/lib/` they use. `npm run test:tools` runs the template's tests of them
-(one case of `tools/test/node-versions.test.mjs` is changed, and says why);
+`tools/lib/` they use. `npm run test:tools` runs the template's tests of them;
 `npm test` covers what is specific to this repository
 (`extension/test/tools/`).
 

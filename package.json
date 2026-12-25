@@ -34,10 +34,13 @@
     "test:tools": "node --test \"tools/test/**/*.test.mjs\"",
     "check:namespace": "node tools/check-namespace-consistency.mjs",
     "check:fhir-xml": "node tools/validate-fhir-xml.mjs",
+    "check:fhir-hl7": "node tools/validate-fhir-hl7.mjs",
     "check:fhir-names": "node tools/check-fhir-resource-names.mjs",
     "fhir:fixtures": "node tools/generate-fhir-fixtures.mjs",
     "fhir:fixtures:check": "node tools/generate-fhir-fixtures.mjs --check",
     "fhir:smoke": "node tools/fhir-registry-smoke.mjs",
+    "fhir:smoke:browser": "npm exec --workspace=extension -- vitest run --config vitest.registry.config.js",
+    "fhir:server": "node tools/fhir-server-smoke.mjs",
     "docs:defaults": "node tools/generate-config-defaults.mjs",
     "docs:defaults:check": "node tools/generate-config-defaults.mjs --check",
     "docs:namespace": "node tools/generate-namespace-docs.mjs",
@@ -72,19 +75,22 @@
   ],
   "devDependencies": {
     "@testing-library/preact": "^3.2.4",
-    "@types/fhir": "^0.0.41",
+    "@types/fhir": "^0.0.44",
     "@types/node": "^22.10.0",
-    "@vitest/browser-playwright": "^4.1.12",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "bpmn-js-native-copy-paste": "^0.3.0",
     "bpmn-moddle": "^10.0.0",
     "bpmnlint": "^12.2.0",
-    "jsdom": "^27.4.0",
+    "camunda-bpmn-moddle": "^8.0.2",
+    "jsdom": "^28.1.0",
     "playwright": "^1.66.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-coverage": "^4.0.3",
     "typedoc-plugin-markdown": "^4.14.1",
-    "typescript": "~5.9",
-    "vitest": "^4.1.12"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "zeebe-bpmn-moddle": "^2.1.0"
   },
   "license": "MIT",
   "engines": {
@@ -93,7 +99,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^22.0.0 || ^24.0.0",
+      "version": "^22.12.0 || ^24.0.0",
       "onFail": "error"
     }
   }

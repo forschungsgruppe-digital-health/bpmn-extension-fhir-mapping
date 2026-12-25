@@ -108,7 +108,15 @@ await catalog.setFhirVersions(['R5', 'R4B']);        // loads R4B; R4 stays load
   state the full version of the release (`4.0.1` also for a package written for
   `4.0.0`). A release that is not in the table has no label: it is shown, and
   asked for, by its full version (`6.0.0-ballot3`), and its core package has to be
-  named in `packages`.
+  named in `packages`. Without `fhirVersions` the version is taken from there
+  (`hl7.fhir.r6.core@6.0.0-ballot3`).
+- **Version of a package.** `fhirVersions` of its `package.json`; else the core
+  package it depends on, whose version is the FHIR version (`hl7.fhir.r3.core`
+  3.0.2 gives `3.0.2`); else what most of its definitions state. A package that
+  says nothing counts for the first configured version. One that names a core
+  package without a version that can be read (`latest`, `3.0.x`) counts for it only
+  if the two can belong together; otherwise `listPackages()` gives an empty
+  `fhirVersion`, and definitions without a version of their own are not offered.
 - **One result per URL.** The core resource types have the same URL in every
   release. A search result has the fields of the first active version that meets
   the criteria, and `releases` with the entry of every version searched.
@@ -204,6 +212,7 @@ that are not part of the public API:
 | `catalog-entries.js` | Pure functions from a definition to a classified entry, including what profiles and extensions inherit from their resource type |
 | `catalog-search.js` | Pure filtering, ranking and counting of entries |
 | `versions.js` | The release table and the spelling of FHIR versions |
+| `package-reference.js` | What a package reference and a registry URL may look like, for the configuration as well |
 
 ### Entries
 
@@ -311,11 +320,15 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
 - **In a browser.** The public registries send CORS headers that allow a browser
   `fetch` as long as the request has no custom headers, which is why the loader
   sends none. Checked in a browser (Chromium 156) on 2026-12-22 for both
-  registries, including the redirect. An application with a content security
+  registries, including the redirect; `npm run fhir:smoke:browser` in the
+  repository repeats the check in a real browser, every week in CI and for a
+  mirror of your own with `FHIR_REGISTRY=<url>`. A mirror on another origin has
+  to send `Access-Control-Allow-Origin` on every answer, on a `404` too; the
+  page *FHIR packages* of the documentation site lists what it has to serve. An application with a content security
   policy needs both hosts:
   `connect-src https://packages2.fhir.org https://packages-cdn.fhir.org`.
-- **Versions.** An exact version needs one request. `latest` (or no version)
-  and wildcards such as `5.4.x` are resolved through the version listing;
+- **Versions.** `latest` (or no version) and wildcards such as `5.4.x` are
+  resolved through the version listing (`GET {registry}/{name}`);
   `latest` means the newest stable version, because registries disagree about
   their `latest` tag: on `packages2.fhir.org` it can be a ballot version. For a
   core package the catalog knows the answer: it is the version of the release.
@@ -327,13 +340,40 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
   **not** used: real packages ship it empty
   (`hl7.fhir.uv.subscriptions-backport.r4`) or without `derivation` (the core
   packages), and the file naming convention is not guaranteed either.
+- **Integrity.** A download needs two requests: the version listing, which
+  states the checksum of the package version, and the package. The listing
+  that resolved `latest` or a wildcard is used again. When the registry states
+  a checksum (`dist.integrity`, as `packages2.fhir.org` does, otherwise
+  `dist.shasum`, which every public registry has), the archive is read
+  completely and compared before anything of it is unpacked; one that differs
+  is rejected with the kind `integrity` and is not kept. A registry that has
+  no listing (404), or no checksum for the version, states none: the archive
+  is then unpacked while it arrives, with the guards below only. A listing
+  that cannot be reached (network, HTTP 5xx), or that does not arrive
+  completely because the connection is lost, fails the load instead, because
+  it may state one. In a page without `crypto.subtle` (served over plain http)
+  nothing can be compared and the listing is not requested. The checksum is
+  that of the registry in use — the registries serve different files for the
+  same version of `hl7.fhir.r4.core` — and it comes from the same place as the
+  file: it finds a damaged, truncated or exchanged download, it does not prove
+  who published the package. A package that is read from a cache or scanned at
+  build time by another tool is not compared.
 - **Errors.** `FhirPackageError` with `kind`: `not-found`, `network`, `http`,
-  `aborted`, `timeout`, `too-large`, `format`, `argument`, `unsupported`,
-  `missing-package`.
+  `aborted`, `timeout`, `too-large`, `integrity`, `format`, `argument`,
+  `unsupported`, `missing-package`.
 - **Guards.** 64 MiB download, 512 MiB unpacked, 32 MiB per file by default.
+  An archive that is compared with a checksum is held in memory until it is
+  scanned, so the download guard is also the most memory that takes.
   Types, value sets and code systems have limits of their own, and so has the
   work value sets can cause by including each other (`structures.js`). What
   exceeds them is left out or counts as not enumerable.
+- **Responsiveness.** The scan runs on the thread that calls it, in a browser
+  the one that draws the editor. It gives the thread back between two files
+  once it has worked for 16 ms, and it hands the archive to the decompression
+  in pieces of 64 KiB. An archive that is already in memory is therefore
+  neither read in one long task nor inflated at once. One file is one step. The budget for the
+  scan and for the search, and how it is checked, is in the repository:
+  *Performance budget* in `docs/arc42/10_quality_requirements.md`.
 - **Trust.** Package content is data. Only JSON is parsed; nothing is executed,
   and tar entry names are never used as paths.
 
@@ -350,7 +390,9 @@ with the packages of the default registry and Node.js 22 on an Apple silicon lap
 
 It holds the definitions (what can be selected), the elements of every type in
 order, with types, targets and bindings, and the codes of the value sets that
-`code` elements are bound to. `formatVersion` (`FHIR_PACKAGE_INDEX_FORMAT`) states
+`code` elements are bound to. `license` is the licence the package declares in
+its `package.json`, or an empty string when it declares none; an index created
+before it was recorded has no such member. `formatVersion` (`FHIR_PACKAGE_INDEX_FORMAT`) states
 the form; an index of another format is rejected with a message that says how to
 create it again. Indexes are deeply frozen, because catalogs share them.
 

@@ -146,9 +146,40 @@ rules:
 
 bpmn-js keeps the mappings when a diagram is opened and saved. It **drops them when an
 element is copied and pasted or changed into another type**, because it does not copy
-extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that,
-also when an application passes the clipboard on to another browser window as JSON. Both windows
-need it; see [Getting started](/getting-started/#compose-the-parts-yourself).
+extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that;
+see [Getting started](/getting-started/#compose-the-parts-yourself).
+
+This concerns every application that is built on bpmn-js and does not load this extension, such as
+[Camunda Modeler](/camunda-modeler/).
+
+### Copying between browser windows
+
+bpmn-js keeps what was copied in the modeler, so it cannot be pasted into another one.
+[bpmn-js-native-copy-paste](https://github.com/nikku/bpmn-js-native-copy-paste) passes it
+through the clipboard of the system as JSON, to another tab, window or application. The
+mappings go along:
+
+```js
+import NativeCopyPasteModule from 'bpmn-js-native-copy-paste';
+
+const modeler = new BpmnModeler({
+  additionalModules: [NativeCopyPasteModule, /* the panel module, the diagram module or FhirMappingCopyModule */],
+  /* … */
+});
+```
+
+- **Both modelers need `FhirMappingCopyModule`,** alone or as part of the panel or the diagram
+  module. The one that copies puts the mappings on the clipboard, the one that pastes puts
+  them on the new element.
+- **The order of the two modules in `additionalModules` does not matter.**
+- **A modeler without this extension pastes the elements without their mappings,** and shows
+  no message. Nothing of the mappings is in its file.
+- **A modeler without this extension copies no mappings.** Pasted into a modeler that has it,
+  the elements have none.
+
+This is tested in a browser with bpmn-js-native-copy-paste 0.3.0 and bpmn-js 18: a task with
+mappings and a sub-process whose inner task has mappings, copied from one modeler to another.
+The package needs bpmn-js 18.10 or later.
 
 ### bpmn-moddle, without bpmn-js
 
@@ -179,7 +210,10 @@ descriptor does not declare, and `getMappings()` would find nothing.
   extension writes no narrative.
 - The HL7 validator warns that it does not know the code system of the BPMN element types,
   unless you give it the [published resource](/CodeSystem/bpmn-element-types/). A validator
-  for R4 does not know resource types that were added in R4B.
+  for R4 does not know resource types that were added in R4B. It reports as an error that it
+  finds no definition for `http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`,
+  the URI of the property `role`, and for `http://hl7.org/fhir/fhir-types`, the target of a
+  mapping for R5: both are defined in R5, and the map has the form of R4.
 - Files with elements `fm:mappings`, from before this format, are not read. When the `fm:`
   descriptor is registered, bpmn-moddle reports these elements as unknown and drops them on
   save.

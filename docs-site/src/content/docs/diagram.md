@@ -21,9 +21,32 @@ modeler.get('fhirMappingBadgeRenderer').setVisible(false);
 modeler.get('fhirMappingCommentVisibility').setVisible(true);
 ```
 
-Each of the two services has `isVisible()` and `setVisible(boolean)`. They fire
-`fhirMapping.badges.changed` and `fhirMapping.comments.changed` (`{ visible }`) on the event
-bus; the switches in the [properties panel](/properties-panel/) use the same services.
+What a diagram shows when it is opened is an option. The one-call setup and
+`createFhirMappingModule()` [take both options](/configuration/#where-the-configuration-goes);
+for the module alone there is a factory:
+
+```js
+import { createFhirMappingDiagramModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+
+createFhirMappingDiagramModule({ showBadges: true, showComments: false }); // the defaults
+```
+
+It provides the options as the bpmn-js service `fhirMappingDiagramConfig`. Before, the module
+read them from `fhirMappingPropertiesConfig`, the options of the properties panel. An option
+you do not give to the diagram module is still taken from there, for one minor release.
+
+Both services have `isVisible()` and `setVisible(boolean)`, and the switches in the
+[properties panel](/properties-panel/) use them. What `setVisible()` does is not the same:
+
+| | `fhirMappingBadgeRenderer` | `fhirMappingCommentVisibility` |
+| --- | --- | --- |
+| `setVisible()` changes | The view | The diagram: the comments are added to the BPMN XML or removed from it |
+| Undo | No step | One step |
+| In a viewer | Works | Throws an error, because a viewer cannot edit the diagram |
+| Event on the event bus, with `{ visible }` | `fhirMapping.badges.changed`, after `setVisible()` | `fhirMapping.comments.changed`, after `setVisible()`, undo, redo and every import |
+
+So switch the comments only when the user wants to change the diagram. In TypeScript both have
+the type `FhirMappingVisibilityService`; a later breaking release gives each a type of its own.
 
 ## "FM" badge
 
@@ -33,7 +56,9 @@ same way bpmn-extension-medical-terminology marks annotated elements with **MT**
 - The badge is drawn into the element's graphics, so it is part of an SVG export of the
   diagram. It is **not persisted**: nothing is written to the BPMN XML or to BPMN-DI.
 - Its title says how many mappings the element has and, when they are for more than one FHIR
-  version, for which; the badge is not the only carrier of that information.
+  version, for which; the badge is not the only carrier of that information. Its dark text on
+  a white disc with a dark outline keeps its contrast on any background
+  ([Accessibility](/properties-panel/#accessibility)).
 - It is shown by default (`showBadges`) and switched independently of the comments.
 - It sits on the top-left corner of a shape and before the middle of a connection. The MT
   badge sits on the top-right corner and after the middle, so the two do not overlap when
@@ -68,12 +93,19 @@ rendered as a BPMN text annotation connected to the element by an association.
   paste, gets its comment in the same step.
 - A generated comment belongs to its association. Deleting the association deletes the
   comment, and deleting an element deletes its comment.
+- Only what is drawn as a shape or a connection has a comment and a badge. A process or a
+  collaboration fills the whole canvas, so its mappings are shown in the properties panel
+  only. The comment of a collapsed sub-process is at its shape in the parent diagram, also
+  when you edit the mappings inside the sub-process.
 - Text annotations a modeller wrote by hand carry no marker and are never touched.
 - Generated comments of bpmn-extension-medical-terminology carry that extension's own
   marker (`mt:generatedComment`) and are left alone.
 - Generated comments are a view. The [FHIR export](/export/) does not treat them as content.
 - A diagram saved with generated comments restores the switch when it is opened again.
   Mapped elements that have no comment in the file get one on opening.
+- A file saved with an earlier build of the extension can hold a comment shape without values
+  (`<dc:Bounds />`), left by a mapped process or collapsed sub-process. It opens with an
+  import warning ("unresolved reference"); save it again to remove the shape.
 
 ### Placement
 

@@ -6,11 +6,12 @@ its details.
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
-| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate, the demo build, the tests of the release tools, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. `BPMN conformance & conventions`, on Node 22: `npm run validate`, the FHIR XML check and `npm audit`. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
+| `validate.yml` | every pull request, every push to `main` or `dev` | `build-and-test` on Node 22 and 24: lint, the tests with the coverage gate, the demo build, the tests of the release tools, and the [publish check](publishing.md#2-run-the-publish-check) once publishing is on. `BPMN conformance & conventions`, on Node 22: `npm run validate`, the FHIR XML check, the HL7 validator and `npm audit`. Its job `validate` passes only if all of it passed: this is the check to require in a ruleset. |
 | `pr-title.yml` | every pull request | Checks the [form of the title](../CONTRIBUTING.md#pull-requests). |
 | `release-please.yml` | every push to `main` | Runs the same checks, then updates the release pull request or, after its merge, makes the [release](releasing.md). |
 | `pages.yml` | every push to `main`, or by hand | Publishes the [documentation site](../CONTRIBUTING.md#documentation-site-and-github-pages), the API reference and the demo. |
 | `docs-preview.yml` | every push to `dev`, pull requests that change the site | Publishes the preview of `dev`; for a pull request it only builds the site. |
+| `registry-smoke.yml` | every Monday, or by hand | Loads FHIR packages from the public registries in a real browser (`npm run fhir:smoke:browser`), which tells whether they still allow cross-origin requests. It is no gate: a failed run means that loading packages at runtime may be broken for users; see [Registry mirrors](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/#registry-mirrors). Started by hand, it can test another registry. |
 | `template-status.yml` | every Monday, or by hand | Keeps one issue about [later changes of the template](../CONTRIBUTING.md#later-changes-of-the-template). |
 
 ## How a release is published
@@ -65,8 +66,9 @@ It shares the release process of the template, not every file.
   [leads to a release](releasing.md#a-release-without-a-change-in-the-package).
 - **The tag:** `fhir-mapping-v1.2.3`.
 - **`"prerelease": true`,** see [Release candidates](releasing.md#release-candidates).
-- `pages.yml`, `docs-preview.yml` and `dependabot.yml`.
-- **`.npmrc`,** see [Node.js versions](#nodejs-versions).
+- `pages.yml`, `docs-preview.yml`, `registry-smoke.yml` and `dependabot.yml`.
+- **`.npmrc`:** it also sets `legacy-peer-deps`
+  ([Setup](../CONTRIBUTING.md#setup)).
 
 **As in the template:**
 
@@ -102,6 +104,11 @@ like any other. Two kinds need more:
 
 If `pr-title` rejects a title, write `chore(deps): …`.
 
+`ignore` in `.github/dependabot.yml` lists the updates that do not fit here, each
+with its reason: a major of `@types/node` above the oldest supported Node.js, a
+jsdom that needs a newer Node.js 22 or 24 than the other tools, and a TypeScript
+that TypeDoc does not support.
+
 ### npm audit
 
 After the gate, CI runs `npm audit --audit-level=high` for the root lockfile,
@@ -116,6 +123,23 @@ what it is, then take the first of these that works:
 
 Do not lower the level. If there is no fixed version, open an issue first.
 
+CI does not audit `docs-site/`, which has a lockfile of its own; Dependabot
+reports its advisories. `cd docs-site && npm audit` lists them.
+
+Known today:
+
+- **`overrides` in `docs-site/package.json`:** svgo 4.1.0, which comes with Astro,
+  asks for css-select 6 and css-what 7, and both have advisories without a fix in
+  these majors. The entry installs css-select 7 and css-what 8 instead
+  ([svgo#2349](https://github.com/svg/svgo/issues/2349)). Remove it when a new
+  svgo asks for them itself.
+- **minimatch 10**, in both lockfiles through TypeDoc: two moderate advisories,
+  fixed only in minimatch 11. An override is no way out, because TypeDoc 0.28.20
+  stops with minimatch 11 (`mini.matchOne is not a function`,
+  [typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)). TypeDoc
+  runs only when the documentation is built, on patterns from this repository.
+  Update TypeDoc when a release supports minimatch 11.
+
 ### FHIR XML schema
 
 CI also runs `npm run check:fhir-xml`. The FHIR XML schema is not part of the
@@ -124,6 +148,28 @@ keeps it in a cache. An invalid document fails the job. When the schema of a
 release is not in the cache and cannot be downloaded, the documents of that
 release are not checked and the job only warns. Look at the warnings of a run
 before a release.
+
+### HL7 validator
+
+CI also runs `npm run check:fhir-hl7`
+([what it checks](export.md#xml-and-validation)). The validator is a Java
+program of 200 MB and not part of the repository. `tools/lib/hl7-validator.mjs`
+pins one release by its SHA-256; the tool downloads it on first use and never
+runs a file with another digest. The validator downloads the FHIR packages it
+needs. The workflow keeps both in a cache with the hash of that file as its key,
+so a run uses the packages of the first run after the pin changed.
+
+It needs Java, which the runner image has. An error of the validator fails the job. When the validator or its packages
+cannot be downloaded, nothing or not everything is checked and the job only
+warns, as for the FHIR XML schema.
+
+To update the validator, read the version, the size and the digest of
+`validator_cli.jar` from the release
+(`gh api repos/hapifhir/org.hl7.fhir.core/releases/latest --jq '.tag_name, (.assets[] | select(.name == "validator_cli.jar") | .size, .digest)'`),
+change `VALIDATOR` in `tools/lib/hl7-validator.mjs`, and run
+`npm run check:fhir-hl7`. A new release can report other findings: fix what is
+wrong in the export, and add to `ACCEPTED_FINDINGS` only what is a limit of the
+validator, with the reason.
 
 ### Pinned actions
 
@@ -148,13 +194,15 @@ pinned to two different commits.
 The root `package.json` has two limits:
 
 - **`devEngines`** lists the versions to work on this repository with,
-  `^22.0.0 || ^24.0.0`. npm stops on any other. The matrix of `build-and-test`
-  tests exactly these, and `npm run validate` fails if the two lists differ.
+  `^22.12.0 || ^24.0.0`. npm stops on any other. The matrix of `build-and-test`
+  tests a current version of each, and `npm run validate` fails if the two lists
+  name different major versions.
 - **`engines.node`** is the oldest version, `>=22`. The published package names
   no Node.js version.
 
-`.npmrc` does not set `engine-strict`, unlike the template: a dependency of the
-demo declares Node.js 24, and `npm ci` would stop on Node.js 22.
+`.npmrc` sets `engine-strict`, as the template does, so npm also stops when an
+installed dependency does not support the Node.js in use. Vite and jsdom need
+Node.js 22.12, which is why the list in `devEngines` starts there.
 
 `.nvmrc` holds the version this repository runs on (24): the release, the Pages
 workflows, `template-status.yml` and the dev container use it. A run of

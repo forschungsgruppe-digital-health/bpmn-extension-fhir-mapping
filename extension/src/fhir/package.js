@@ -5,11 +5,12 @@
  * @module fhir/package
  */
 
+import { CATALOG_KINDS, isKindSelection } from '../core/kinds.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { readTarArchive } from './tar.js';
 import { sortDefinitions, summarizeStructureDefinition } from './definitions.js';
 import { SCANNED_RESOURCE_TYPES, StructureCollector } from './structures.js';
-import { getFhirVersionOfCorePackage, normalizeFhirVersion } from './versions.js';
+import { isSupportedFhirVersion, normalizeFhirVersion, readCorePackageVersion } from './versions.js';
 
 /** @typedef {import('./definitions.js').FhirDefinition} FhirDefinition */
 /** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
@@ -42,6 +43,9 @@ export const FHIR_PACKAGE_INDEX_FORMAT = 2;
  * @property {string} fhirVersion - FHIR version the package is written for; empty when unknown.
  * @property {string} [title] - Package title.
  * @property {string} [canonical] - Canonical base URL of the package.
+ * @property {string} [license] - The licence the `package.json` of the package declares, as written
+ *   there (usually an SPDX identifier such as `CC0-1.0`); empty when it declares none. Absent in an
+ *   index created before the licence was recorded.
  * @property {Record<string, string>} [dependencies] - Package dependencies as declared.
  * @property {ReadonlyArray<FhirCatalogKind>} kinds - Definition kinds that were read; other kinds are absent, not empty.
  * @property {ReadonlyArray<FhirDefinition>} definitions - The definitions, sorted by URL.
@@ -68,9 +72,10 @@ export const DEFAULT_PACKAGE_LIMITS = Object.freeze({
   maxFileBytes: 32 * 1024 * 1024
 });
 
-const ALL_KINDS = /** @type {FhirCatalogKind[]} */ (['resource', 'profile', 'extension']);
 const PACKAGE_FILE = /^package\/[^/]+\.json$/i;
 const SNIFF_BYTES = 2048;
+/** Longest licence declaration that is kept; an SPDX expression is far shorter. */
+const MAX_LICENSE_LENGTH = 200;
 const decoder = new TextDecoder();
 
 function text(value) {
@@ -78,11 +83,11 @@ function text(value) {
 }
 
 function resolveKinds(kinds) {
-  if (kinds === undefined) return [...ALL_KINDS];
-  if (!Array.isArray(kinds) || !kinds.length || kinds.some(kind => !ALL_KINDS.includes(kind))) {
-    throw new FhirPackageError(`kinds must be a non-empty array of ${ALL_KINDS.join(', ')}.`, { kind: 'argument' });
+  if (kinds === undefined) return [...CATALOG_KINDS];
+  if (!isKindSelection(kinds)) {
+    throw new FhirPackageError(`kinds must be a non-empty array of ${CATALOG_KINDS.join(', ')}.`, { kind: 'argument' });
   }
-  return ALL_KINDS.filter(kind => kinds.includes(kind));
+  return CATALOG_KINDS.filter(kind => kinds.includes(kind));
 }
 
 /**
@@ -114,8 +119,13 @@ export function isScannedFile(head) {
 
 /**
  * Derive the FHIR version of a package from its `package.json`: `fhirVersions`
- * (or the older `fhir-version-list`), else the version of a core package
- * dependency, else the package's own name when it is a core package.
+ * (or the older `fhir-version-list`), else that of the package itself when it
+ * is a core package, else that of a core package it depends on.
+ *
+ * The version of a core package is the FHIR version it defines, also for a
+ * release other than R4, R4B and R5: `hl7.fhir.r3.core` 3.0.2 gives `3.0.2`.
+ * When its version does not say it (`latest`, `3.0.x`), the FHIR version is not
+ * known.
  *
  * @param {object} manifest - Parsed `package.json` of a FHIR package.
  * @returns {string} The FHIR version, or an empty string when undeterminable.
@@ -125,14 +135,13 @@ export function getPackageFhirVersion(manifest) {
   const listed = manifest?.fhirVersions ?? manifest?.['fhir-version-list'];
   const first = Array.isArray(listed) ? listed.find(value => normalizeFhirVersion(value)) : undefined;
   if (first) return /** @type {string} */ (normalizeFhirVersion(first));
-  const own = getFhirVersionOfCorePackage(manifest?.name);
+  const own = readCorePackageVersion(manifest?.name, manifest?.version);
   if (own) return own;
   const dependencies = manifest?.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {};
-  for (const name of Object.keys(dependencies)) {
-    const version = getFhirVersionOfCorePackage(name);
-    if (version) return version;
-  }
-  return '';
+  const versions = /** @type {string[]} */ (Object.entries(dependencies)
+    .map(([name, version]) => readCorePackageVersion(name, version)).filter(Boolean));
+  // Of several core packages, one of a supported release speaks for the package.
+  return versions.find(isSupportedFhirVersion) ?? versions[0] ?? '';
 }
 
 /**
@@ -191,7 +200,7 @@ function buildIndex(manifest, definitions, { structures, valueSets }, options) {
   if (!name || !version) {
     throw new FhirPackageError('The FHIR package does not state its name and version.', { kind: 'format' });
   }
-  let fhirVersion = getPackageFhirVersion({ ...manifest, name });
+  let fhirVersion = getPackageFhirVersion({ ...manifest, name, version });
   if (!fhirVersion) {
     // Last resort: the version most definitions were written for.
     const votes = new Map();
@@ -210,6 +219,8 @@ function buildIndex(manifest, definitions, { structures, valueSets }, options) {
   if (title) index.title = title;
   const canonical = text(manifest?.canonical);
   if (canonical) index.canonical = canonical;
+  // Always stated, so that "declares none" differs from "not recorded".
+  index.license = (text(manifest?.license) || '').slice(0, MAX_LICENSE_LENGTH);
   if (manifest?.dependencies && typeof manifest.dependencies === 'object') {
     const dependencies = Object.fromEntries(
       Object.entries(manifest.dependencies).filter(([, value]) => typeof value === 'string')
@@ -342,7 +353,7 @@ const OPTIONAL_TEXTS = ['title', 'description', 'baseDefinition', 'fhirVersion',
 const OPTIONAL_LISTS = ['workflowPatterns', 'contexts'];
 
 function isDefinition(value) {
-  return Boolean(value) && ALL_KINDS.includes(value.kind)
+  return Boolean(value) && CATALOG_KINDS.includes(value.kind)
     && isText(value.name) && isText(value.type) && isText(value.url)
     && OPTIONAL_TEXTS.every(key => value[key] === undefined || isText(value[key]))
     && OPTIONAL_LISTS.every(key => value[key] === undefined || isTextList(value[key]));
@@ -379,6 +390,7 @@ function findProblem(value) {
       + 'Create the index again with the fdh-fhir-index command or the Vite plugin of the installed version.';
   }
   if (!isText(index.fhirVersion) || !isTextList(index.kinds)
+    || (index.license !== undefined && !isText(index.license))
     || !Array.isArray(index.definitions) || !index.definitions.every(isDefinition)
     || !Array.isArray(index.structures) || !index.structures.every(isStructure)
     || !Array.isArray(index.valueSets) || !index.valueSets.every(isValueSet)) {

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,6 +98,25 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     }
   }, 60000);
 
+  it('compiles every published declaration file with skipLibCheck: false', () => {
+    const source = fileURLToPath(new URL('../src/', import.meta.url));
+    const files = readdirSync(source, { recursive: true }).map(String)
+      .filter(name => name.endsWith('.d.ts')).map(name => join(source, name));
+    for (const target of Object.values(packageJson.exports)) {
+      const types = typeof target === 'string' ? target : target.types;
+      if (types.endsWith('.d.ts')) expect(files).toContain(fileURLToPath(new URL(`../${types}`, import.meta.url)));
+    }
+    for (const [ module, moduleResolution ] of [ [ 'esnext', 'bundler' ], [ 'nodenext', 'nodenext' ] ]) {
+      const result = spawnSync(process.execPath, [
+        fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url)),
+        '--noEmit', '--strict', '--skipLibCheck', 'false', '--target', 'es2022',
+        '--module', module, '--moduleResolution', moduleResolution, ...files
+      ], { cwd: tmpdir(), encoding: 'utf8' });
+      expect(result.stdout + result.stderr, moduleResolution).toBe('');
+      expect(result.status, moduleResolution).toBe(0);
+    }
+  }, 120000);
+
   it('type-checks a strict TypeScript consumer of every subpath', () => {
     const directory = mkdtempSync(join(tmpdir(), 'fdh-fhir-types-'));
     try {
@@ -106,17 +125,21 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       symlinkSync(fileURLToPath(new URL('..', import.meta.url)), join(scope, 'bpmn-extension-fhir-mapping'), 'dir');
       const name = packageJson.name;
       writeFileSync(join(directory, 'consumer.ts'), `/// <reference types="${name}/vite/client" />
-import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId } from '${name}/export';
+import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId, type ExportWarning, type ExportWarningCode } from '${name}/export';
 import { createFhirCatalog, getFhirReleaseLabel } from '${name}/fhir';
 import { addMapping, exportConceptMap, type FhirMappingData } from '${name}';
 import { createDefaultFhirMappingModule, type FhirMappingServices } from '${name}/modeler';
 import panelModule, { createFhirMappingModule, createFhirMappingServices, FHIR_MAPPING_ERROR_EVENT, getTerminologyAnnotations } from '${name}/properties-panel';
-import diagramModule, { isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
+import diagramModule, { createFhirMappingDiagramModule, isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
 import { fhirMappingVitePlugin } from '${name}/vite';
 import indexes from 'virtual:fdh-fhir-packages';
 
 const release: string | undefined = getFhirReleaseLabel('4.0.1');
 const id: string = toFhirId(EXPORT_EXTENSION_URLS.elementId);
+const code: ExportWarningCode = 'loop-not-exported';
+const isLoop = (warning: ExportWarning): boolean => warning.code === code;
+// @ts-expect-error the export has no such code
+const misspelt: ExportWarningCode = 'loops-not-exported';
 const services: FhirMappingServices = createFhirMappingServices({ createCatalog: config => createFhirCatalog({ config }) });
 const failed: Promise<string[]> = services.setFhirVersions(['R4', 'R5'])
   .then(({ packages }) => packages.filter(({ status }) => status === 'failed').map(pkg => pkg.name));
@@ -126,7 +149,7 @@ const several: FhirMappingData[] = addMapping({} as any, [{ resourceType: 'Task'
 const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
 const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
 const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
-export const used = [failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
+export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(), createFhirMappingDiagramModule({ showBadges: false }),
   FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(),
   exportConceptMap({ $type: 'bpmn:Definitions' }).then(({ xml }) => xml.length),
   exportFhirXml({ $type: 'bpmn:Definitions' }, { catalog: createFhirCatalog(), fhirVersion: 'R4' })];
@@ -154,6 +177,14 @@ export const used = [failed, one, several, createDefaultFhirMappingModule({ fhir
     expect(source).not.toMatch(/FhirMappingServices/);
   });
 
+  it('keeps the services free of the user interface', () => {
+    const directory = new URL('../src/services/', import.meta.url);
+    for (const file of readdirSync(directory).filter(name => name.endsWith('.js'))) {
+      expect(readFileSync(new URL(file, directory), 'utf8'), file)
+        .not.toMatch(/from '(\.\.\/(properties-panel|diagram|modeler)\/|bpmn-js|diagram-js|@bpmn-io\/)/);
+    }
+  });
+
   it('exports the bpmn-js modules from the properties-panel, modeler and diagram subpaths', async () => {
     const panel = await import('../src/properties-panel/index.js');
     expect(Object.keys(panel).sort()).toEqual([
@@ -163,6 +194,7 @@ export const used = [failed, one, several, createDefaultFhirMappingModule({ fhir
       'FHIR_MAPPING_GROUP_ID',
       'FHIR_MAPPING_PACKAGES_CHANGED_EVENT',
       'FHIR_MAPPING_PACKAGES_ENTRY_ID',
+      'FHIR_MAPPING_PACKAGE_LOADED_EVENT',
       'FHIR_MAPPING_SEARCH_ENTRY_ID',
       'SHOW_AS_COMMENT_ENTRY_ID',
       'SHOW_BADGES_ENTRY_ID',
@@ -190,6 +222,7 @@ export const used = [failed, one, several, createDefaultFhirMappingModule({ fhir
       'BADGES_CHANGED_EVENT',
       'COMMENTS_CHANGED_EVENT',
       'GENERATED_COMMENT_TYPE',
+      'createFhirMappingDiagramModule',
       'default',
       'getGeneratedCommentLines',
       'isGeneratedComment'

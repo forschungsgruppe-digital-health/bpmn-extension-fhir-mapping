@@ -34,26 +34,28 @@ import { writeOrderedFhirXml } from '../concept-map/fhir-nodes.js';
 import { BPMN_ELEMENT_TYPE_SYSTEM, CONCEPT_MAP_FHIR_VERSION } from '../concept-map/vocabulary.js';
 import { hasMappingRole } from '../core/roles.js';
 import { getMappings } from '../services/MappingHelper.js';
-import { clean, is, isAny, walkBpmn } from './bpmn-reader.js';
+import { clean, findPlainElements, is, isAny, passesOverElements, walkBpmn } from './bpmn-reader.js';
 import { buildConceptMap } from './concept-map.js';
 import { createIdRegistry, toFhirId } from './ids.js';
 import { createTargetLookup, isForRelease, selectMappings } from './mapping-selection.js';
 import { EXPORT_EXTENSION_URLS, isFhirDateTime } from './mapping-translation.js';
 import { buildPlanDefinition } from './plan-definition.js';
 import { createReleaseProfile, getExportFacts } from './release-profile.js';
+import { WARNING_CODES } from './warning-codes.js';
 import { toFhirXml } from './xml/serialize.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 /**
  * A construct the export could not represent, or a decision it took that the
  * user should know about.
  *
  * @typedef {object} ExportWarning - Structured export warning.
- * @property {string} code - Stable machine-readable code, for example
+ * @property {ExportWarningCode} code - Stable machine-readable code, for example
  *   `loop-not-exported`. The codes are listed in `docs/export.md`.
  * @property {string} [elementId] - Id of the BPMN element the warning is about.
  * @property {string} message - Human-readable explanation (English).
@@ -71,7 +73,7 @@ import { toFhirXml } from './xml/serialize.js';
  *   `R4` or `4.0.1`, `R4B` or `4.3.0`, `R5` or `5.0.0`; for another release its
  *   full version. The default version of the catalog when omitted. The export to
  *   R5 and to any release outside `FHIR_RELEASES` is experimental.
- * @property {(type: string, mapping: object) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
+ * @property {(type: string, mapping: FhirMappingData) => ('definition'|'request'|'event'|null|undefined|Promise<'definition'|'request'|'event'|null|undefined>)} [getWorkflowPattern]
  *   Workflow pattern lookup; takes precedence over what the FHIR packages
  *   state. Return `undefined` to use the pattern of the packages.
  * @property {string} [canonicalBase] - Base of the canonical URLs of the
@@ -91,12 +93,19 @@ import { toFhirXml } from './xml/serialize.js';
  */
 
 /**
+ * A FHIR resource in JSON form: `resourceType` and the elements of that type.
+ *
+ * @typedef {{ resourceType: string, [element: string]: unknown }} FhirResource - Resource the export creates.
+ * @category FHIR export
+ */
+
+/**
  * Result of {@link exportFhir}.
  *
  * @typedef {object} FhirExportResult - Generated resources and warnings.
  * @property {string} fhirVersion - FHIR version of the output, for example `4.0.1`.
- * @property {object} bundle - `Bundle` of type `collection` containing all resources.
- * @property {object[]} resources - The resources of the bundle, in order.
+ * @property {FhirResource} bundle - `Bundle` of type `collection` containing all resources.
+ * @property {FhirResource[]} resources - The resources of the bundle, in order.
  * @property {ExportWarning[]} warnings - Warnings in the order they arose.
  * @category FHIR export
  */
@@ -187,7 +196,10 @@ async function chooseMappings(annotated, { catalog, getWorkflowPattern, release,
   return { mapped, targets };
 }
 
-/** What every exporter needs: checked options, the list of warnings, canonical URLs and identifiers. */
+/**
+ * What every exporter needs. `settings` are the checked options, canonical URLs
+ * and identifiers; `run` collects the warnings and the ids in use.
+ */
 function createOutput(definitions, options = {}) {
   assertDefinitions(definitions);
 
@@ -220,7 +232,7 @@ function createOutput(definitions, options = {}) {
     } else {
       canonicalBase = DEFAULT_CANONICAL_BASE;
       warn({
-        code: 'canonical-base-defaulted',
+        code: WARNING_CODES.CANONICAL_BASE_DEFAULTED,
         message: `No canonicalBase option and no usable targetNamespace; canonical URLs start with ${DEFAULT_CANONICAL_BASE}.`
       });
     }
@@ -230,29 +242,47 @@ function createOutput(definitions, options = {}) {
   const identifierSystem = clean(options.identifierSystem) || namespace;
   const registries = new Map();
   return {
-    warn,
-    warnings,
-    status,
-    date,
-    resourceId(type, sourceId) {
-      if (!registries.has(type)) registries.set(type, createIdRegistry());
-      return registries.get(type)(sourceId);
+    settings: {
+      status,
+      date,
+      canonical: (type, id) => `${canonicalBase}/${type}/${id}`,
+      identifier: value => ({ system: identifierSystem, value })
     },
-    canonical: (type, id) => `${canonicalBase}/${type}/${id}`,
-    identifier: value => ({ system: identifierSystem, value })
+    run: {
+      warn,
+      warnings,
+      resourceId(type, sourceId) {
+        if (!registries.has(type)) registries.set(type, createIdRegistry());
+        return registries.get(type)(sourceId);
+      }
+    }
   };
 }
 
-/** Set-up of the export to one FHIR release. */
+/**
+ * Set-up of the export to one FHIR release.
+ *
+ * @returns {Promise<{ settings: import('./plan-definition.js').ExportSettings, run: import('./plan-definition.js').ExportRun }>}
+ *   What the export reads, frozen, and what it collects.
+ */
 async function prepare(definitions, options = {}) {
   const output = createOutput(definitions, options);
-  const { warn } = output;
+  const { warn } = output.run;
+
+  if (passesOverElements(definitions)) {
+    const [firstPlain, ...morePlain] = findPlainElements(definitions);
+    warn({
+      code: WARNING_CODES.NOT_A_MODDLE_ELEMENT,
+      elementId: firstPlain.id,
+      message: `${1 + morePlain.length} element(s) of the model were not created by bpmn-moddle; this is the first. The export cannot tell what their types inherit from, so activities, events and gateways among them are missing in the output. Pass modeler.getDefinitions() or the rootElement of BpmnModdle#fromXML, not a copy.`
+    });
+  }
 
   const facts = await getExportFacts(options.catalog, options.fhirVersion);
   const release = createReleaseProfile(facts);
   if (release.experimental) {
     warn({
-      code: 'experimental-fhir-release',
+      code: WARNING_CODES.EXPERIMENTAL_FHIR_RELEASE,
       message: `Export to FHIR ${release.release} is experimental.`
     });
   }
@@ -274,20 +304,21 @@ async function prepare(definitions, options = {}) {
   });
   const reportedWithoutId = new Set();
 
-  const env = {
-    ...output,
+  const settings = Object.freeze({
+    ...output.settings,
     facts,
     release,
-    mapped,
     expressionLanguage: clean(options.expressionLanguage) || 'text/plain',
     includeTerminology: options.includeTerminology === true,
+    mappedElements: Object.freeze([...mapped.keys()]),
+    mappingsOf: element => mapped.get(element) || [],
+    targetOf: mapping => targets.get(mapping)
+  });
+  const run = {
+    ...output.run,
     consumed: new Set(),
     processUrls: new Map(),
     participantNames: new Map(),
-    /** The mappings of an element that this export uses. */
-    mappingsOf: element => mapped.get(element) || [],
-    /** Resource type and workflow pattern of one of these mappings. */
-    targetOf: mapping => targets.get(mapping),
     sourceId(element) {
       const id = clean(element.id);
       if (id) return id;
@@ -295,24 +326,23 @@ async function prepare(definitions, options = {}) {
       if (!reportedWithoutId.has(element)) {
         reportedWithoutId.add(element);
         warn({
-          code: 'element-without-id',
+          code: WARNING_CODES.ELEMENT_WITHOUT_ID,
           message: `A ${element.$type}${clean(element.name) ? ` ("${clean(element.name)}")` : ''} has no id. The export derives the FHIR id from its type and position (${synthetic}); the id is not stable when the model changes, and no original id is written.`
         });
       }
       return synthetic;
     },
-    /** Report, once, that a mapping of another release is exported. */
     checkVersion(mapping, element) {
       if (isForRelease(mapping, release) || mismatched.has(mapping)) return;
       mismatched.add(mapping);
       warn({
-        code: 'fhir-version-mismatch',
+        code: WARNING_CODES.FHIR_VERSION_MISMATCH,
         elementId: element.id,
         message: `Mapping ${mapping.id || '(no id)'} targets FHIR ${mapping.fhirVersion}, the export writes FHIR ${release.release}. The mapping is exported without conversion.`
       });
     }
   };
-  return env;
+  return { settings, run };
 }
 
 /**
@@ -329,7 +359,9 @@ async function prepare(definitions, options = {}) {
  *
  * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model:
  *   `modeler.getDefinitions()` in bpmn-js, or the `rootElement` returned by
- *   `BpmnModdle#fromXML`. The model is not changed.
+ *   `BpmnModdle#fromXML`. The model is not changed. Activities, events
+ *   and gateways that are copies without the methods of bpmn-moddle are missing
+ *   in the output, with the warning `not-a-moddle-element`.
  * @param {FhirExportOptions} options - Export options; `catalog` is required.
  * @returns {Promise<FhirExportResult>} Generated resources and warnings.
  * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element
@@ -359,8 +391,8 @@ export async function exportFhir(definitions, options) {
 
 /** The export with the facts it used, which the XML serialiser needs as well. */
 async function runExport(definitions, options) {
-  const env = await prepare(definitions, options);
-  const { warn } = env;
+  const { settings, run } = await prepare(definitions, options);
+  const { warn } = run;
 
   const processes = [];
   for (const root of definitions.rootElements) {
@@ -368,7 +400,7 @@ async function runExport(definitions, options) {
       processes.push(root);
     } else if (isAny(root, ['bpmn:Choreography', 'bpmn:GlobalTask'])) {
       warn({
-        code: 'unsupported-root-element',
+        code: WARNING_CODES.UNSUPPORTED_ROOT_ELEMENT,
         elementId: root.id,
         message: `${root.$type} is not exported.`
       });
@@ -376,10 +408,10 @@ async function runExport(definitions, options) {
       for (const participant of root.participants || []) {
         if (participant.processRef) {
           const name = clean(participant.name);
-          if (name) env.participantNames.set(participant.processRef, name);
+          if (name) run.participantNames.set(participant.processRef, name);
         } else {
           warn({
-            code: 'participant-without-process',
+            code: WARNING_CODES.PARTICIPANT_WITHOUT_PROCESS,
             elementId: participant.id,
             message: 'The participant has no process (collapsed pool) and is not exported.'
           });
@@ -387,7 +419,7 @@ async function runExport(definitions, options) {
       }
       for (const messageFlow of root.messageFlows || []) {
         warn({
-          code: 'message-flow-not-exported',
+          code: WARNING_CODES.MESSAGE_FLOW_NOT_EXPORTED,
           elementId: messageFlow.id,
           message: 'Message flows between participants have no PlanDefinition counterpart and are not exported.'
         });
@@ -396,21 +428,21 @@ async function runExport(definitions, options) {
   }
 
   for (const process of processes) {
-    const id = env.resourceId('PlanDefinition', env.sourceId(process));
-    if (clean(process.id)) env.processUrls.set(process.id, env.canonical('PlanDefinition', id));
+    const id = run.resourceId('PlanDefinition', run.sourceId(process));
+    if (clean(process.id)) run.processUrls.set(process.id, settings.canonical('PlanDefinition', id));
   }
 
   const resources = [];
   for (const process of processes) {
-    const { planDefinition, activityDefinitions } = buildPlanDefinition(process, env);
+    const { planDefinition, activityDefinitions } = buildPlanDefinition(process, { settings, run });
     resources.push(planDefinition, ...activityDefinitions);
   }
 
-  for (const element of env.mapped.keys()) {
-    if (env.consumed.has(element)) continue;
+  for (const element of settings.mappedElements) {
+    if (run.consumed.has(element)) continue;
     const isData = isAny(element, DATA_TYPES);
     warn({
-      code: isData ? 'data-mapping-not-connected' : 'mapping-not-exported',
+      code: isData ? WARNING_CODES.DATA_MAPPING_NOT_CONNECTED : WARNING_CODES.MAPPING_NOT_EXPORTED,
       elementId: element.id,
       message: isData
         ? `The mappings of ${element.$type} are not exported: no exported activity reads or writes it through a data association.`
@@ -422,7 +454,7 @@ async function runExport(definitions, options) {
   const bundle = prune({
     resourceType: 'Bundle',
     id: definitions.id ? toFhirId(definitions.id) : undefined,
-    identifier: definitions.id ? env.identifier(definitions.id) : undefined,
+    identifier: definitions.id ? settings.identifier(definitions.id) : undefined,
     type: 'collection',
     entry: pruned.map(resource => ({
       fullUrl: resource.url,
@@ -431,12 +463,12 @@ async function runExport(definitions, options) {
   });
 
   return {
-    facts: env.facts,
+    facts: settings.facts,
     result: {
-      fhirVersion: env.release.fhirVersion,
+      fhirVersion: settings.release.fhirVersion,
       bundle,
       resources: pruned,
-      warnings: env.warnings
+      warnings: run.warnings
     }
   };
 }
@@ -517,7 +549,7 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
     ...result,
     warnings: [
       ...parseWarnings.map(warning => ({
-        code: 'bpmn-parse-warning',
+        code: WARNING_CODES.BPMN_PARSE_WARNING,
         message: String(warning?.message || warning)
       })),
       ...result.warnings
@@ -554,18 +586,18 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
  * @category FHIR export
  */
 export async function exportConceptMap(definitions, options) {
-  const output = createOutput(definitions, options);
-  const id = output.resourceId('ConceptMap', `${definitions.id || 'bpmn'}-fhir-mapping`);
+  const { settings, run } = createOutput(definitions, options);
+  const id = run.resourceId('ConceptMap', `${definitions.id || 'bpmn'}-fhir-mapping`);
   const name = clean(definitions.name) || definitions.id;
   const conceptMap = /** @type {{ resourceType: string }} */ (prune(buildConceptMap(findMappings(definitions), {
     id,
-    url: output.canonical('ConceptMap', id),
-    identifier: definitions.id ? output.identifier(definitions.id) : undefined,
+    url: settings.canonical('ConceptMap', id),
+    identifier: definitions.id ? settings.identifier(definitions.id) : undefined,
     title: `BPMN elements to FHIR resource types${name ? ` (${name})` : ''}`,
-    status: output.status,
-    date: output.date
-  }, output.warn)));
-  return { conceptMap, xml: writeOrderedFhirXml(conceptMap), warnings: output.warnings, fhirVersion: CONCEPT_MAP_FHIR_VERSION };
+    status: settings.status,
+    date: settings.date
+  }, run.warn)));
+  return { conceptMap, xml: writeOrderedFhirXml(conceptMap), warnings: run.warnings, fhirVersion: CONCEPT_MAP_FHIR_VERSION };
 }
 
 export {

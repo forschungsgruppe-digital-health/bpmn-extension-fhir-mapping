@@ -27,6 +27,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { isFhirPackageError } from './FhirPackageError.js';
 import { createPackageScanner, isScannedFile, selectKinds } from './package.js';
+import { readPackageReference } from './package-reference.js';
 import { DEFAULT_FHIR_REGISTRY, loadFhirPackage } from './registry.js';
 import { getFhirVersionOfCorePackage } from './versions.js';
 
@@ -249,19 +250,19 @@ export function createFilePackageCache(directory) {
 }
 
 function parseFetchReference(reference) {
-  const at = typeof reference === 'string' ? reference.lastIndexOf('@') : -1;
-  const version = at > 0 ? reference.slice(at + 1) : '';
+  const { name, version } = readPackageReference(String(reference));
   if (!version) {
     throw new Error(`"${reference}" does not say which package to fetch; expected name@version, for example hl7.fhir.r4.core@4.0.1.`);
   }
-  return { name: reference.slice(0, at), version };
+  return { name, version };
 }
 
 function describeFailure({ name, version }, registry, retries, error) {
   const hint = {
     'not-found': 'Check the package name and the version.',
     network: 'Check the network and proxy settings, use another registry, or install the package with npm.',
-    timeout: 'Check the network, use another registry, or install the package with npm.'
+    timeout: 'Check the network, use another registry, or install the package with npm.',
+    integrity: 'Try again; if it stays, the registry serves another file than it describes.'
   }[error?.kind] || '';
   const attempts = isFhirPackageError(error, 'network') || isFhirPackageError(error, 'http') && error.status >= 500
     ? ` (${retries + 1} attempts)`

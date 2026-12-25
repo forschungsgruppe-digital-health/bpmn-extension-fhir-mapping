@@ -5,11 +5,12 @@
  */
 
 import { createMappingConfig } from '../config/mapping-config.js';
-import { untilAborted } from './abort.js';
+import { createAbortError, untilAborted } from './abort.js';
 import { CATALOG_KINDS } from './catalog-search.js';
 import { createCatalogStore } from './catalog-store.js';
 import { FhirPackageError } from './FhirPackageError.js';
 import { assertFhirPackageIndex } from './package.js';
+import { readPackageReference } from './package-reference.js';
 import { createSourceResolver, isIndexReference, registrySource, suppliedSource } from './package-sources.js';
 import { createFhirReleaseFacts, getPackageType, isFhirCoreIndex } from './release-facts.js';
 import {
@@ -61,8 +62,9 @@ import {
  *   Finds entries, one result per canonical URL whatever number of FHIR
  *   versions defines it. Waits while packages of the versions searched are
  *   loading, at most until `signal` aborts (the promise then rejects with a
- *   `FhirPackageError` of kind `aborted`); `wait: false` answers at once from
- *   the packages that are there. `total` counts the results before `limit`.
+ *   `FhirPackageError` of kind `timeout` for `AbortSignal.timeout()`, otherwise
+ *   of kind `aborted`); `wait: false` answers at once from the packages that
+ *   are there. `total` counts the results before `limit`.
  * @property {(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions) => Promise<FhirCatalogFacets>} facets
  *   The values the content can be filtered by, with the number of results for
  *   each. `query` and `options` as for `search`; `limit` has no effect.
@@ -116,16 +118,6 @@ import {
  * @property {Promise<void> | undefined} run - The attempt under way; does not reject.
  * @property {Error | undefined} error - Why the last attempt failed.
  */
-
-function parseReference(reference) {
-  if (typeof reference === 'string') {
-    const at = reference.lastIndexOf('@');
-    return at > 0
-      ? { name: reference.slice(0, at), version: reference.slice(at + 1) }
-      : { name: reference, version: undefined };
-  }
-  return { name: reference?.name, version: reference?.version };
-}
 
 /**
  * Default time limit for loading one package. The core packages of three
@@ -388,6 +380,7 @@ export function createFhirCatalog(options = {}) {
   function loadWithinTime({ reference, source }) {
     if (!loadTimeout) return source.load();
     const signal = AbortSignal.timeout(loadTimeout);
+    // Always a timeout, whatever the reason of the signal is called: Chrome up to 123 says AbortError.
     return untilAborted(source.load(signal), signal, cause => new FhirPackageError(
       `${reference.name}@${reference.version}: the FHIR package was not loaded within ${loadTimeout} ms.`,
       { kind: 'timeout', packageName: reference.name, packageVersion: reference.version, cause }
@@ -425,7 +418,7 @@ export function createFhirCatalog(options = {}) {
     }
   }
 
-  const cancelled = cause => new FhirPackageError('The FHIR catalog query was cancelled.', { kind: 'aborted', cause });
+  const cancelled = reason => createAbortError('The FHIR catalog query', reason);
 
   /** Wait until no package of these FHIR versions is loading, but no longer than the caller does. */
   async function settled(signal, versions) {
@@ -445,7 +438,7 @@ export function createFhirCatalog(options = {}) {
   /** The package held by the catalog that describes a FHIR release. */
   function findHeld(fhirVersion, corePackage) {
     return store.findIndex(index => (corePackage ? index.name === corePackage : isFhirCoreIndex(index))
-      && isSameFhirRelease(index.fhirVersion || config.fhirVersion, fhirVersion));
+      && isSameFhirRelease(store.find(index.name)?.fhirVersion, fhirVersion));
   }
 
   function assertVersion(fhirVersion, caller) {
@@ -574,7 +567,7 @@ export function createFhirCatalog(options = {}) {
     },
 
     async loadPackage(reference, loadOptions = {}) {
-      const parsed = parseReference(reference);
+      const parsed = readPackageReference(reference);
       if (typeof parsed.name !== 'string' || !parsed.name) {
         throw new FhirPackageError('loadPackage expects { name, version } or "name@version".', { kind: 'argument' });
       }

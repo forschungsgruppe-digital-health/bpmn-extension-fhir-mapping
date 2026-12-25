@@ -9,12 +9,15 @@
  * @module export/bpmn-reader
  */
 
-import { getTerminologyAnnotationElements, localName, terminologyChildren } from '../core/terminology.js';
+import { getTerminologyAnnotationElements, terminologyChildren } from '../core/terminology.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 
 /**
  * Test a moddle element against a BPMN type, honouring inheritance.
+ *
+ * An element that bpmn-moddle did not create cannot tell what its type
+ * inherits from, so only its own type counts; see {@link passesOverElements}.
  *
  * @param {ModdleElement | undefined} element - Element to test.
  * @param {string} type - Namespaced type, for example `bpmn:Task`.
@@ -62,20 +65,6 @@ export function clean(value) {
   if (typeof value !== 'string') return undefined;
   const text = value.trim();
   return text || undefined;
-}
-
-/**
- * Whether a BPMN element is a generated comment (carries `fm:GeneratedComment`
- * or the equivalent marker of the terminology extension).
- *
- * @param {ModdleElement} element - BPMN element, usually a `bpmn:TextAnnotation`.
- * @returns {boolean} `true` for generated comments.
- * @internal
- */
-export function isGeneratedComment(element) {
-  return (element?.extensionElements?.values || []).some(
-    value => localName(value?.$type).toLowerCase() === 'generatedcomment'
-  );
 }
 
 /**
@@ -145,4 +134,57 @@ export function walkBpmn(root, visit) {
   }
 
   walk(root);
+}
+
+/** Whether bpmn-moddle did not create the element, which then has no `$instanceOf`. */
+function isPlain(element) {
+  return Boolean(element) && typeof element === 'object' && typeof element.$instanceOf !== 'function';
+}
+
+/**
+ * The elements bpmn-moddle did not create, for example those of a model that
+ * went through JSON or `structuredClone()`.
+ *
+ * @param {ModdleElement} root - Start element, usually `bpmn:Definitions`.
+ * @returns {ModdleElement[]} The elements in document order; none for a model of bpmn-moddle.
+ * @internal
+ */
+export function findPlainElements(root) {
+  const plain = [];
+  walkBpmn(root, element => {
+    if (isPlain(element)) plain.push(element);
+  });
+  return plain;
+}
+
+/** The flow elements that are no flow nodes. The export knows them by their own type. */
+const NO_FLOW_NODES = ['bpmn:SequenceFlow', 'bpmn:DataObject', 'bpmn:DataObjectReference', 'bpmn:DataStoreReference'];
+
+/** Whether the export would treat a root element in another way if it knew what the type inherits from. */
+function isUnknownRoot(element) {
+  const type = String(element.$type);
+  // Of the types of BPMN, only the global tasks and conversations inherit from one the export asks for.
+  return !type.startsWith('bpmn:') || (type.startsWith('bpmn:Global') && type !== 'bpmn:GlobalTask');
+}
+
+/**
+ * Whether the export passes over elements because bpmn-moddle did not create
+ * them: nobody can tell that a `bpmn:UserTask` without `$instanceOf` is an
+ * activity. Most other elements, the definitions and the process among them,
+ * are known by their own type, and nothing is missing when they are copies.
+ *
+ * @param {ModdleElement} definitions - The `bpmn:Definitions` of the model.
+ * @returns {boolean} `true` when at least one element is missing in the output for that reason.
+ * @internal
+ */
+export function passesOverElements(definitions) {
+  let missing = false;
+  for (const root of definitions.rootElements) {
+    if (isPlain(root) && isUnknownRoot(root)) missing = true;
+    if (!is(root, 'bpmn:Process')) continue;
+    walkBpmn(root, ({ flowElements }) => {
+      if (flowElements?.some(element => isPlain(element) && !NO_FLOW_NODES.includes(element.$type))) missing = true;
+    });
+  }
+  return missing;
 }

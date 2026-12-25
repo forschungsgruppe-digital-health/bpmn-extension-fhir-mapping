@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/ho
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
 import { getFhirVersionName } from '../../diagram/generated-comment.js';
+import { isPackageName } from '../../fhir/package-reference.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
-import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, getLoadState, listPackages } from '../../services/catalog-state.js';
 import {
   FHIR_MAPPING_ERROR_EVENT,
   FHIR_MAPPING_PACKAGES_CHANGED_EVENT,
-  FHIR_MAPPING_PACKAGES_ENTRY_ID
+  FHIR_MAPPING_PACKAGES_ENTRY_ID,
+  FHIR_MAPPING_PACKAGE_LOADED_EVENT
 } from '../error-contract.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { usePackageProblem } from '../usePackageProblem.js';
@@ -16,8 +18,6 @@ import { useShowEntry } from '../useShowEntry.js';
 import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 import { FhirVersionChips } from './FhirVersionChips.js';
 import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
-
-const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
  * A package as the list shows it.
@@ -27,6 +27,7 @@ const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * @property {string} version - Loaded version, or the configured one.
  * @property {string} [fhirVersion] - FHIR version of the package.
  * @property {number} [entries] - Number of definitions it contributes.
+ * @property {string} [license] - Licence the package declares; empty when it declares none.
  * @property {'waiting'|'loading'|'loaded'|'failed'} status - Load status.
  */
 
@@ -43,6 +44,21 @@ export function listPackageItems(catalog, loadState) {
     ...listPackages(catalog).map(pkg => ({ ...pkg, status: /** @type {const} */ ('loaded') })),
     ...loadState.packages.filter(pkg => pkg.status !== 'loaded')
   ];
+}
+
+/**
+ * What to say about the licence of a loaded package. The text of the package is
+ * shown as it is and never interpreted: it is untrusted, and only its publisher
+ * can say what it permits.
+ *
+ * @param {{ license?: unknown }} pkg - The package.
+ * @param {(template: string, replacements?: object) => string} translate - Translate function.
+ * @returns {string} The note; empty when the catalog does not say what the package declares.
+ */
+export function describeLicense(pkg, translate) {
+  if (typeof pkg.license !== 'string') return '';
+  const license = pkg.license.trim();
+  return license ? translate('licence: {license}', { license }) : translate('no licence declared');
 }
 
 /** Whether a version is the one asked for: exactly, by a wildcard such as `5.4.x`, or as the newest one. */
@@ -103,10 +119,10 @@ export function PackagesEntry(props) {
   const { message: error, panelError, setProblem } = usePackageProblem(id, findings, eventBus);
   useShowEntry(id, { rootRef, focus: [ '.fm-packages__load input', 'button' ] });
 
-  const active = getActiveFhirVersions(catalog);
+  const active = getActiveFhirVersions(catalog, config);
   const isActive = fhirVersion => active.some(other => isSameFhirRelease(other, fhirVersion));
   const packages = listPackageItems(catalog, loadState);
-  const canSwitch = typeof catalog?.setFhirVersions === 'function' && loadState.versions.length > 0;
+  const canSwitch = Boolean(catalog?.setFhirVersions) && loadState.versions.length > 0;
 
   function reportError(operation, problem) {
     eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: problem.error, operation });
@@ -115,7 +131,7 @@ export function PackagesEntry(props) {
 
   async function toggleVersion(fhirVersion) {
     // What is active now, not when this was rendered: clicks can follow quickly.
-    const current = getActiveFhirVersions(catalog);
+    const current = getActiveFhirVersions(catalog, config);
     const next = current.includes(fhirVersion)
       ? current.filter(other => other !== fhirVersion)
       : [ ...current, fhirVersion ];
@@ -140,11 +156,11 @@ export function PackagesEntry(props) {
     if (!Number.isSafeInteger(loaded.entries)) return translate('Loaded {name}@{version}.', loaded);
     if (!loaded.entries) {
       return translate('Loaded {name}@{version}, but it has no definitions of the configured kinds ({kinds}).', {
-        ...loaded, kinds: config.kinds.join(', ')
+        ...loaded, kinds: getAvailableKinds(catalog, config).join(', ')
       });
     }
     const message = translate('Loaded {name}@{version}: {count} definition(s).', { ...loaded, count: loaded.entries });
-    return !loaded.fhirVersion || getActiveFhirVersions(catalog).some(other => isSameFhirRelease(other, loaded.fhirVersion))
+    return !loaded.fhirVersion || getActiveFhirVersions(catalog, config).some(other => isSameFhirRelease(other, loaded.fhirVersion))
       ? message
       : `${message} ${translate('Switch on {version} to use them.', { version: getFhirVersionName(loaded.fhirVersion) })}`;
   }
@@ -156,7 +172,7 @@ export function PackagesEntry(props) {
     const reference = { name: name.trim(), version: version.trim() || 'latest' };
     setStatus('');
 
-    if (!PACKAGE_NAME_PATTERN.test(reference.name)) {
+    if (!isPackageName(reference.name)) {
       setProblem({
         cause: 'package-name',
         message: translate('Enter a package name, for example hl7.fhir.us.core. The version is optional; without one the newest release is loaded.')
@@ -179,9 +195,15 @@ export function PackagesEntry(props) {
       setName('');
       setVersion('');
       setStatus(describeLoaded(loaded));
+      const pkg = { name: loaded.name, version: loaded.version };
+      // A catalog without subscribe() does not report the change itself. The payload is about the
+      // catalog in use: the host may have replaced the one that loaded the package.
       eventBus?.fire(FHIR_MAPPING_PACKAGES_CHANGED_EVENT, {
-        package: { name: loaded.name, version: loaded.version }
+        fhirVersions: (services?.config || DEFAULT_MAPPING_CONFIG).fhirVersions,
+        loadState: getLoadState(services?.catalog),
+        package: pkg // deprecated: was the only payload before FHIR_MAPPING_PACKAGE_LOADED_EVENT
       });
+      eventBus?.fire(FHIR_MAPPING_PACKAGE_LOADED_EVENT, { package: pkg });
     } catch (loadError) {
       if (destroyed) return;
       reportError('loadPackage', {
@@ -206,6 +228,7 @@ export function PackagesEntry(props) {
 
   function renderPackage(pkg) {
     const inactive = pkg.fhirVersion && !isActive(pkg.fhirVersion);
+    const licence = pkg.status === 'loaded' ? describeLicense(pkg, translate) : '';
     const note = {
       waiting: translate('not loaded'),
       loading: translate('loading…'),
@@ -217,7 +240,8 @@ export function PackagesEntry(props) {
       pkg.fhirVersion && h('span', { class: 'fm-tag' }, getFhirVersionName(pkg.fhirVersion)),
       h('span', { class: 'fm-packages__note' },
         [ note, inactive && translate('version not active') ].filter(Boolean).join(', ')
-      )
+      ),
+      licence && h('span', { class: 'fm-packages__licence' }, licence)
     );
   }
 
@@ -239,7 +263,7 @@ export function PackagesEntry(props) {
     }
     return h('div', { class: 'fm-filter-row fm-versions' },
       h('span', { class: 'fm-filter-row__label' }, label),
-      h('div', { class: 'fm-chips' }, (active.length ? active : config.fhirVersions).map(fhirVersion =>
+      h('div', { class: 'fm-chips' }, active.map(fhirVersion =>
         h('span', { class: 'fm-tag', title: translate('FHIR {version}', { version: fhirVersion }) },
           getFhirVersionName(fhirVersion)
         )
@@ -265,7 +289,7 @@ export function PackagesEntry(props) {
         translate
       })
     ),
-    typeof catalog?.loadPackage === 'function' && h(Fragment, null,
+    catalog?.loadPackage && h(Fragment, null,
       h('form', {
         class: 'fm-packages__load',
         onSubmit: handleLoad,

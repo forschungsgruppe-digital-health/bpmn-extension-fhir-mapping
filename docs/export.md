@@ -40,8 +40,8 @@ The five functions marked ● are also exported from the package root.
 | `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes, see [Ids and traceability](#ids-and-traceability) |
 
 `definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in
-bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`. The model is not
-changed. The functions need no DOM and produce the same output for the same
+bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`, not a copy made with JSON
+or `structuredClone()`. The model is not changed. The functions need no DOM and produce the same output for the same
 input (no timestamps, no random ids).
 
 ```js
@@ -193,7 +193,7 @@ with the Definition / Request / Event patterns of the FHIR Workflow module.
 
 | Target | Role | FHIR |
 |---|---|---|
-| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it the export warns (`definition-without-canonical`) and writes an output requirement. The action takes nothing else from the mapping: label, profile, FHIR extensions and all other element mappings are reported (`mapping-partly-exported`) |
+| Definition pattern, and an action may reference the type (`Questionnaire`, `ActivityDefinition`, `PlanDefinition`; R5 also `MessageDefinition`, `ObservationDefinition`) | not `input` | `action.definitionCanonical`. The canonical URL of the instance comes from an element mapping with path `<Type>.url` and a value. Without it, or with white space in it, the export warns (`definition-without-canonical`) and writes an output requirement. The action takes nothing else from the mapping: label, profile, FHIR extensions and all other element mappings are reported (`mapping-partly-exported`) |
 | Definition pattern, any other type (`EventDefinition`, `Measure`, `OperationDefinition`, …) | not `input` | `action.output` as `DataRequirement`, with the warning `definition-not-referenceable`: `action.definitionCanonical` does not allow the type |
 | Request pattern (`ServiceRequest`, `MedicationRequest`, `Task`, …) | not `input` | A new `ActivityDefinition` with `kind` = resource type and `profile` = the mapping's profile, referenced by `action.definitionCanonical`. `kind` is written only if the release's value set contains the type |
 | Event pattern (`Observation`, `Procedure`, `DocumentReference`, …) or no pattern | not `input` | `action.output` as `DataRequirement` (`type`, `profile`) |
@@ -275,7 +275,9 @@ A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
   flow nodes get `participant.actorId`. A lane mapped to a participant type
   (`Patient`, `Practitioner`, `PractitionerRole`, `RelatedPerson`, `Device`,
   `CareTeam`, `Group`, `HealthcareService`, `Location`, `Organization`) gets
-  that `type` in the actor's `option`.
+  that `type` in the actor's `option`. The name of the lane
+  is the `role.text` of the `option`; a lane with neither a name nor such a
+  mapping has its id there.
 - **R4, R4B**: `action.participant.type` is required and its value set has only
   patient, practitioner, related-person and device. Only a lane mapped to `Patient`,
   `Practitioner`, `RelatedPerson` or `Device` is exported
@@ -353,13 +355,15 @@ The differences below are not written down in the code:
 
 ## Warnings
 
-Every warning is `{ code, elementId?, message }`.
+Every warning is `{ code, elementId?, message }`. In TypeScript, `code` has the
+type `ExportWarningCode`, the union of the codes below; a new version can add
+codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 
 | Code | Meaning |
 |---|---|
 | `loop-not-exported` | A sequence flow closes a loop (its ordering constraint is left out), or an activity has a loop marker |
 | `multi-instance-not-exported` | Multi-instance marker |
-| `unsupported-gateway` | Inclusive, complex or event-based gateway: exported as a plain action (diverging) or contracted (converging) |
+| `unsupported-gateway` | Inclusive, complex or event-based gateway, or one of a type the export does not know, for example of another extension: exported as a plain action (diverging) or contracted (converging) |
 | `unstructured-gateway` | The branches of an exclusive or parallel gateway do not rejoin in one place; the group does not enclose the whole region |
 | `multiple-conditions` | Several conditional flows lead to one element; FHIR combines the conditions with AND |
 | `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |
@@ -379,6 +383,7 @@ Every warning is `{ code, elementId?, message }`.
 | `data-mapping-not-connected` | Mapped data object or store without data association to an exported activity |
 | `mapping-without-type` | Mapping without `resourceType` whose profile the catalog does not know |
 | `definition-without-canonical`, `definition-not-referenceable`, `multiple-definitions` | A Definition or Request target could not become the action's definition |
+| `invalid-canonical` | Canonical URL of a profile or of a FHIR extension with white space inside, which FHIR does not allow: left out |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping, or its value or code system, without a slot in the target; a value next to an `annotationRef`; a path without an element |
 | `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
@@ -392,6 +397,7 @@ Every warning is `{ code, elementId?, message }`.
 | `catalog-lookup-failed` | The catalog could not look up a profile or a type; the export uses only what the mapping itself states |
 | `canonical-base-defaulted` | No `canonicalBase` and no usable `targetNamespace` |
 | `experimental-fhir-release` | Export to R5 or to a release that is not in the release table |
+| `not-a-moddle-element` | Elements that bpmn-moddle did not create, for example a model copied with JSON: the export cannot tell that a `bpmn:UserTask` is an activity, so activities, events and gateways among them are missing. One warning for the whole model, with the number of such elements and the id of the first. There is none when nothing is missing, for example when only the definitions element is a copy |
 | `bpmn-parse-warning` | Warning of bpmn-moddle while parsing (`exportFhirXmlFromBpmnXml`) |
 
 ## Not exported, without warning
@@ -506,6 +512,92 @@ Checks:
   another release could not be downloaded (exit code 1; 3 only says that a
   schema was missing and everything else is valid).
 
+- `npm run check:fhir-hl7` validates the same files with the
+  [HL7 FHIR validator](https://confluence.hl7.org/display/FHIR/Using+the+FHIR+Validator):
+  the golden files of R4, R4B and R5 each as their release, and as R4 the
+  ConceptMaps in the example diagrams and the published StructureDefinitions and
+  CodeSystem. It needs Java. On first use it downloads the release of the
+  validator that `tools/lib/hl7-validator.mjs` pins (200 MB, run only with the
+  pinned SHA-256) and the validator downloads its FHIR packages, both into a
+  cache directory outside the repository, so it is not part of `npm run verify`.
+  CI runs it in the `validate` workflow, after the check against the schema. An error of the validator fails the run; warnings are listed.
+
 Schema-valid is not the same as valid FHIR: the schema does not check
-invariants, terminology bindings, profiles or extension definitions. Validate
-with the HL7 validator before relying on an exported file.
+invariants, terminology bindings, profiles or extension definitions. The HL7
+validator checks the invariants of the specification, the extensions against
+their definitions and the codes of the value sets that a FHIR package contains.
+
+What the check with the HL7 validator does not say:
+
+- It runs without a terminology server (`-tx n/a`), so that the result does not
+  depend on a server. Codes of code systems that no loaded package contains,
+  such as those of a terminology annotation, are not checked.
+- The validator gets the resources this project publishes, and no other
+  package. A profile that a mapping names is not loaded; the validator notes
+  that it could not find the definition.
+- Two errors are accepted, both in a `ConceptMap`, which always has the form of
+  R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)): the validator for
+  R4 knows neither the URI of the property `role`
+  (`http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`, defined
+  in R5) nor the code system of the resource types of R5
+  (`http://hl7.org/fhir/fhir-types`), the target of a mapping for R5. The list
+  with the reasons is `ACCEPTED_FINDINGS` in `tools/lib/hl7-validator.mjs`; the
+  check fails when an entry no longer occurs.
+- The warnings that remain: a resource without narrative (the export writes
+  none), a `code` without system in a `DataRequirement` code filter whose path
+  is a `code` element, a reference `#<id>` to a terminology annotation that is
+  not in the `ConceptMap`, and for R5 the media type of an expression, which
+  cannot be checked without a terminology server.
+
+Validate your own export with your profiles and your terminology server before
+relying on it:
+
+```bash
+npm run check:fhir-hl7 -- --release r4 path/to/export.xml
+```
+
+## Loading an export into a FHIR server
+
+The export writes files; it does not talk to a server. What a server does with
+them was tried with [HAPI FHIR](https://hapifhir.io/) 8.12.0
+(`hapiproject/hapi:v8.12.0-2`, default configuration, one container each for
+R4, R4B and R5) and the golden files in `examples/export/`, on 2026-12-24:
+
+| Question | Result |
+|---|---|
+| Does the server take the `Bundle` as it is? | Not at its base URL: the type is `collection`, and a server processes only a `transaction` or a `batch` there (HAPI: HTTP 400, `HAPI-0527`). `POST [base]/Bundle` stores the whole `Bundle` as one resource; the `PlanDefinition` in it is then not found by a search |
+| Does it take the resources? | Yes, each with `PUT [base]/<type>/<id>`, which keeps the id of the export. Or in one request: the same `Bundle` with the type `transaction` and in every entry a `request` with the method `PUT` and the URL `<type>/<id>` |
+| Does it keep the extensions? | Yes. Every `PlanDefinition` and `ActivityDefinition` of R4, R4B and R5 came back with every element and every extension, in the same order. The server adds `meta` |
+| Does it accept canonical URLs it cannot resolve? | Yes: the `url` of the resources, the `definitionCanonical` of an action and the profiles are stored as they are |
+| Is a resource found by its `url`? | Yes, also the `ActivityDefinition`s by `identifier` |
+| Is the `ConceptMap` kept and found? | By a server for R4 or R4B: yes, unchanged, and found by `url`, by `source-code` (the BPMN element type, for example `bpmn:UserTask`), `target-code` (the resource type), `source-system` and `target-system`; `ConceptMap/$translate` answers with the mapped types. The id of a BPMN element is in an extension and cannot be searched |
+| And by a server for R5? | **No.** The map has the form of R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)). The server for R5 answered with HTTP 201 and stored it without `targetVersion`, `equivalence` and `product`, which R5 does not have: the relationship and the element mappings were lost without a message. Load the `ConceptMap` only into a server for R4 or R4B |
+
+Three things to know before loading:
+
+- An id of the export is unique in one diagram, not on a server. Two diagrams
+  whose process has the same id (`Process_1`) both write
+  `PlanDefinition/Process-1`, and the second `PUT` replaces the first. Give the
+  processes ids of their own, or let the server assign ids (`POST`) and refer
+  to the resources by their canonical `url`.
+- The server did not validate what it stored. Whether it accepts a resource
+  says nothing about [validity](#xml-and-validation).
+- Other servers, and HAPI FHIR with validation of requests switched on, were
+  not tried.
+
+To repeat it, start a server that holds nothing of value and run the smoke test
+against it. **It writes to the server** and deletes nothing:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 -e hapi.fhir.fhir_version=R4 hapiproject/hapi:v8.12.0-2
+npm run fhir:server -- http://localhost:8080/fhir                 # one PUT per resource
+npm run fhir:server -- http://localhost:8080/fhir --transaction   # one transaction per Bundle
+npm run fhir:server -- http://localhost:8080/fhir path/to/export.xml
+```
+
+`tools/fhir-server-smoke.mjs` reads the FHIR version from the server and takes
+the golden files of that version (`R4B` or `R5` as `hapi.fhir.fhir_version` for
+the other two). It stores each resource, reads it back, compares every element
+and attribute with what was sent, and searches for it. It exits with 1 when a
+resource was refused, came back changed or was not found. It is not part of
+`npm run verify` and does not run in CI: it needs a running server.

@@ -15,11 +15,16 @@ import { clearFhirPackageCache, createFhirCatalog } from '../../src/fhir/index.j
 import { DEFAULT_MAPPING_CONFIG, createMappingConfig } from '../../src/config/mapping-config.js';
 import { getMappings } from '../../src/services/MappingHelper.js';
 import { fakeIndexedDb } from '../fhir/helpers/indexed-db.js';
-import { fakeRegistry, syntheticIgTarball } from '../fhir/helpers/packages.js';
+import { fakeRegistry, isListingUrl, syntheticIgTarball } from '../fhir/helpers/packages.js';
 import { noNetwork, readCoreIndexes } from '../helpers/fhir-fixtures.js';
 
 /** The core packages of all releases are supplied, so no request is needed. */
 const OFFLINE = { fetch: noNetwork, indexes: readCoreIndexes() };
+
+/** Wrap a `fetch` for package requests: the registry has no version listing and states no checksum. */
+const withoutListing = (download) => (url, init) => (isListingUrl(url)
+  ? Promise.resolve(new Response('', { status: 404 }))
+  : download(url, init));
 
 let modeler;
 let panel;
@@ -129,14 +134,14 @@ describe('createDefaultFhirMappingModule', () => {
     const load = async (options) => {
       clearFhirPackageCache();
       const indexedDB = fakeIndexedDb();
-      const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
+      const { fetch, downloads } = fakeRegistry({ [url]: syntheticIgTarball() });
       vi.stubGlobal('indexedDB', indexedDB);
       vi.stubGlobal('fetch', fetch);
       await createModeler(createDefaultFhirMappingModule(config, { indexes: readCoreIndexes(), ...options?.(fetch) }));
       const { catalog } = modeler.get('fhirMappingServices');
       await catalog.ready();
       expect(catalog.getLoadState().status).toBe('ready');
-      expect(calls).toEqual([ url ]);
+      expect(downloads).toEqual([ url ]);
       await new Promise(resolve => setTimeout(resolve, 0));
       return indexedDB.databases.size;
     };
@@ -275,7 +280,7 @@ describe('createDefaultFhirMappingModule', () => {
 
   it('loads a package from the registry through the panel and offers its profiles', async () => {
     const registry = 'https://registry.example.invalid';
-    const { fetch, calls } = fakeRegistry({ [`${registry}/example.synthetic.ig/1.2.3`]: syntheticIgTarball() });
+    const { fetch, downloads } = fakeRegistry({ [`${registry}/example.synthetic.ig/1.2.3`]: syntheticIgTarball() });
     await createModeler(createDefaultFhirMappingModule(
       { registry, kinds: [ 'resource', 'profile', 'extension' ] },
       { ...OFFLINE, fetch, searchDebounceMs: 0 }
@@ -294,7 +299,7 @@ describe('createDefaultFhirMappingModule', () => {
     button('Load package').click();
 
     await vi.waitFor(() => expect(packageItems()).toEqual([ 'hl7.fhir.r4.core@4.0.1', 'example.synthetic.ig@1.2.3' ]));
-    expect(calls).toEqual([ `${registry}/example.synthetic.ig/1.2.3` ]);
+    expect(downloads).toEqual([ `${registry}/example.synthetic.ig/1.2.3` ]);
     await vi.waitFor(() => expect(loadResult())
       .toMatch(/^Loaded example\.synthetic\.ig@1\.2\.3: \d+ definition\(s\)\.$/));
 
@@ -435,7 +440,8 @@ describe('createDefaultFhirMappingModule', () => {
     const url = 'https://packages2.fhir.org/packages/example.synthetic.ig/1.2.3';
     const tarball = syntheticIgTarball();
     const answers = [];
-    const fetch = vi.fn(() => new Promise((resolve, reject) => answers.push({ resolve, reject })));
+    const download = vi.fn(() => new Promise((resolve, reject) => answers.push({ resolve, reject })));
+    const fetch = withoutListing(download);
     const succeed = async () => answers.at(-1).resolve(await fakeRegistry({ [url]: tarball }).fetch(url));
     await createModeler(createDefaultFhirMappingModule(
       { packages: [ 'example.synthetic.ig@1.2.3' ] }, { ...OFFLINE, fetch, searchDebounceMs: 0 }
@@ -476,7 +482,7 @@ describe('createDefaultFhirMappingModule', () => {
     await vi.waitFor(() => expect(status()).toBe('FHIR packages loaded.'));
     expect(group().querySelectorAll('.fm-load-problem')).toHaveLength(0);
     expect(document.activeElement.textContent).toBe('R4');
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(download).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the last choice when the version is switched twice quickly', async () => {
@@ -497,23 +503,23 @@ describe('createDefaultFhirMappingModule', () => {
 
   it('loads nothing before it is asked to when autoLoad is off', async () => {
     const url = 'https://packages2.fhir.org/packages/hl7.fhir.r4.core/4.0.1';
-    const { fetch, calls } = fakeRegistry({ [url]: syntheticIgTarball() });
+    const { fetch, downloads } = fakeRegistry({ [url]: syntheticIgTarball() });
     await createModeler(createDefaultFhirMappingModule({}, { fetch, autoLoad: false, searchDebounceMs: 0 }));
     await select('A');
     button('+ Add mapping').click();
     await vi.waitFor(() => expect(group().querySelectorAll('.fm-load-problem')).toHaveLength(2));
-    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
     expect(entry('fhir-mapping-packages').querySelector('.fm-packages__item').textContent).toContain('not loaded');
     expect(entry('fhir-mapping-packages').querySelector('.fm-load-problem').textContent)
       .toBe('The FHIR packages are not loaded yet.Load FHIR packages');
     button('Load FHIR packages').click();
-    await vi.waitFor(() => expect(calls).toEqual([ url ]));
+    await vi.waitFor(() => expect(downloads).toEqual([ url ]));
   });
 
   it('is silent after the modeler was destroyed while packages load', async () => {
     const errors = vi.spyOn(console, 'error');
     let answer;
-    const fetch = vi.fn(() => new Promise(resolve => { answer = resolve; }));
+    const fetch = withoutListing(() => new Promise(resolve => { answer = resolve; }));
     const url = 'https://packages2.fhir.org/packages/example.synthetic.ig/1.2.3';
     await createModeler(createDefaultFhirMappingModule(
       { packages: [ 'example.synthetic.ig@1.2.3' ] }, { ...OFFLINE, fetch, searchDebounceMs: 0 }

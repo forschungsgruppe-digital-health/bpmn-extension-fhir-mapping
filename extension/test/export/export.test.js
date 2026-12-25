@@ -1,3 +1,4 @@
+import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EXPORT_EXTENSION_URLS,
@@ -127,6 +128,88 @@ describe('exportFhir – resources and identity', () => {
     await expect(exportFhir(definitions, { catalog, fhirVersion: '3.0.2' })).rejects.toMatchObject({ kind: 'missing-package' });
     await expect(exportFhir(definitions, { catalog, status: 'final' })).rejects.toThrow(/Invalid status/);
     await expect(exportFhir(definitions, { catalog, date: 'yesterday' })).rejects.toThrow(/Invalid date/);
+  });
+
+  it('says so when the model was not created by bpmn-moddle, once for the whole model', async () => {
+    // The shape of a model without its methods, as structuredClone() or JSON leaves it.
+    const plain = {
+      $type: 'bpmn:Definitions',
+      id: 'Definitions_plain',
+      targetNamespace: 'https://example.invalid/bpmn/test',
+      rootElements: [{
+        $type: 'bpmn:Process',
+        id: 'Process_1',
+        flowElements: [{ $type: 'bpmn:UserTask', id: 'Task_A' }, { $type: 'bpmn:UserTask', id: 'Task_B' }]
+      }]
+    };
+    const { resources, warnings } = await exportFhir(plain, { catalog });
+    expect(resources[0].action).toBeUndefined(); // both tasks are missing
+    expect(warnings).toEqual([{
+      code: 'not-a-moddle-element',
+      elementId: 'Definitions_plain',
+      message: expect.stringMatching(/^4 element\(s\) .*modeler\.getDefinitions\(\)/)
+    }]);
+
+    // One such element in a model of bpmn-moddle is named.
+    const definitions = await parse(bpmn(linear));
+    definitions.rootElements[0].flowElements.push({ $type: 'bpmn:UserTask', id: 'Task_plain' });
+    const mixed = await exportFhir(definitions, { catalog });
+    expect(mixed.warnings).toMatchObject([{ code: 'not-a-moddle-element', elementId: 'Task_plain' }]);
+    expect(mixed.resources[0].action.map(action => action.id)).toEqual(['Task-A', 'Task-B']);
+  });
+
+  it('says nothing about a copy when no element is missing in the output', async () => {
+    const definitions = await parse(bpmn(linear));
+    const expected = await exportFhir(definitions, { catalog });
+    expect(expected.warnings).toEqual([]);
+
+    // Only the outer object is a copy.
+    expect(await exportFhir({ ...definitions }, { catalog })).toEqual(expected);
+
+    // The process and the sequence flows are recognised by their own type.
+    const [ process ] = definitions.rootElements;
+    const copy = (element, properties) => ({ $type: element.$type, id: element.id, name: element.name, ...properties });
+    const flowElements = process.flowElements.map(element => element.$type === 'bpmn:SequenceFlow'
+      ? copy(element, { sourceRef: element.sourceRef, targetRef: element.targetRef })
+      : element);
+    const partly = copy(definitions, {
+      targetNamespace: definitions.targetNamespace, rootElements: [ copy(process, { flowElements }) ]
+    });
+    expect(await exportFhir(partly, { catalog })).toEqual(expected);
+  });
+
+  it('warns about a copied element of every BPMN type it passes over, and of no other', async () => {
+    const moddle = new BpmnModdle();
+    const types = Object.keys(moddle.registry.typeMap).filter(type => type.startsWith('bpmn:')
+      && !moddle.registry.typeMap[type].isAbstract);
+    const isWarned = async (add) => {
+      const definitions = await parse(bpmn(linear));
+      add(definitions.rootElements);
+      const { warnings } = await exportFhir(definitions, { catalog });
+      return warnings.some(warning => warning.code === 'not-a-moddle-element');
+    };
+    const inherits = (type, ...bases) => bases.some(base => type !== base && moddle.create(type).$instanceOf(base));
+
+    const flowElements = types.filter(type => inherits(type, 'bpmn:FlowElement'));
+    const rootElements = types.filter(type => inherits(type, 'bpmn:RootElement'));
+    expect([ flowElements.length > 25, rootElements.length > 15 ]).toEqual([ true, true ]);
+    for (const type of flowElements) {
+      expect([ type, await isWarned(([ process ]) => process.flowElements.push({ $type: type, id: 'Copy' })) ])
+        .toEqual([ type, inherits(type, 'bpmn:FlowNode') ]);
+    }
+    const known = [ 'bpmn:Process', 'bpmn:Collaboration', 'bpmn:Choreography', 'bpmn:GlobalTask' ];
+    for (const type of rootElements) {
+      expect([ type, await isWarned(roots => roots.push({ $type: type, id: 'Copy' })) ])
+        .toEqual([ type, !known.includes(type) && inherits(type, ...known) ]);
+    }
+
+    // Nobody can tell what a type of another extension inherits from.
+    expect(await isWarned(roots => roots.push({ $type: 'acme:Pathway', id: 'Copy' }))).toBe(true);
+    expect(await isWarned(([ process ]) => process.flowElements.push({ $type: 'acme:Step', id: 'Copy' }))).toBe(true);
+    // Also in a sub-process.
+    expect(await isWarned(([ process ]) => process.flowElements.push(
+      moddle.create('bpmn:SubProcess', { id: 'Sub', flowElements: [ { $type: 'bpmn:Task', id: 'Copy' } ] })
+    ))).toBe(true);
   });
 
   it('does not change the model and is deterministic', async () => {
@@ -298,6 +381,40 @@ describe('exportFhir – control flow', () => {
     expect(gateway.relatedAction.map(entry => entry.actionId)).toEqual(['A', 'B']);
     expect(findAction(plan, 'A').condition[0].expression.expression).toBe('a');
     expect(findAction(plan, 'A').relatedAction).toEqual([{ actionId: 'C', relationship: 'before-start' }]);
+  });
+
+  it('reports a gateway of a type it does not know and exports it as a plain action', async () => {
+    const acme = {
+      name: 'Acme',
+      prefix: 'acme',
+      uri: 'https://example.invalid/acme',
+      xml: { tagAlias: 'lowerCase' },
+      types: [ { name: 'VotingGateway', superClass: [ 'bpmn:Gateway' ] } ]
+    };
+    const { rootElement } = await new BpmnModdle({ acme }).fromXML(bpmn(processXml(`
+      <acme:votingGateway xmlns:acme="${acme.uri}" id="G" />
+      <bpmn:task id="A" /><bpmn:task id="B" />
+      <acme:votingGateway xmlns:acme="${acme.uri}" id="J" />
+      <bpmn:sequenceFlow id="f1" name="a" sourceRef="G" targetRef="A" />
+      <bpmn:sequenceFlow id="f2" name="b" sourceRef="G" targetRef="B" />
+      <bpmn:sequenceFlow id="f3" sourceRef="A" targetRef="J" />
+      <bpmn:sequenceFlow id="f4" sourceRef="B" targetRef="J" />`)));
+    const { warnings, resources: [ plan ] } = await exportFhir(rootElement, { catalog });
+    expect(warnings).toEqual([
+      {
+        code: 'unsupported-gateway',
+        elementId: 'J',
+        message: 'The converging acme:VotingGateway is not exported; its synchronisation semantics are lost.'
+      },
+      {
+        code: 'unsupported-gateway',
+        elementId: 'G',
+        message: 'The export does not know the gateway type acme:VotingGateway; it is exported as a plain action without selection behaviour.'
+      }
+    ]);
+    expect(plan.action.map(action => action.id)).toEqual([ 'G', 'A', 'B' ]);
+    expect(plan.action[0].selectionBehavior).toBeUndefined();
+    expect(plan.action[0].relatedAction.map(entry => entry.actionId)).toEqual([ 'A', 'B' ]);
   });
 
   it('puts the condition of a conditional flow without gateway on the target and passes it through', async () => {
@@ -579,6 +696,71 @@ describe('exportFhir – mappings', () => {
     }]);
   });
 
+  describe('a canonical URL with white space', () => {
+    const BASE = 'https://example.invalid/fhir/';
+
+    it('is not the definition of an action', async () => {
+      const { plan, warnings } = await run(task({
+        id: 'm1', resourceType: 'PlanDefinition', role: 'output', label: 'The plan',
+        elements: [{ path: 'PlanDefinition.url', value: `${BASE}Plan Definition/x` }]
+      }));
+      expect(plan.action[0].definitionCanonical).toBeUndefined();
+      expect(plan.action[0].output).toEqual([expect.objectContaining({ type: 'PlanDefinition', mustSupport: ['url'] })]);
+      expect(codes(warnings)).toEqual(['definition-without-canonical', 'element-value-not-exported']);
+      expect(warnings[0]).toMatchObject({
+        elementId: 'T',
+        message: expect.stringContaining(`the canonical URL "${BASE}Plan Definition/x" of the PlanDefinition contains white space`)
+      });
+    });
+
+    it('does not take the place of a valid one', async () => {
+      const { plan, warnings } = await run(task({
+        id: 'm1', resourceType: 'Questionnaire', role: 'output',
+        elements: [{ path: 'Questionnaire.url', value: `${BASE}a b` }, { path: 'Questionnaire.url', value: `${BASE}ab` }]
+      }));
+      expect(plan.action[0].definitionCanonical).toBe(`${BASE}ab`);
+      expect(codes(warnings)).toEqual(['mapping-partly-exported']);
+      expect(warnings[0].message).toContain(`Not exported: Questionnaire.url (value "${BASE}a b").`);
+    });
+
+    it.each([
+      ['a DataRequirement', 'Observation', ({ plan }) => {
+        const [{ profile, extension }] = plan.action[0].output;
+        return { profile, extension };
+      }],
+      ['an ActivityDefinition', 'ServiceRequest', ({ resources }) => {
+        const { profile, extension } = resources.find(resource => resource.resourceType === 'ActivityDefinition');
+        return { profile, extension };
+      }]
+    ])('is left out of the profile and the extensions of %s', async (_, resourceType, contentOf) => {
+      const result = await run(task({
+        id: 'm1', resourceType, role: 'output', profile: `${BASE}a profile`,
+        extensions: [{ url: `${BASE}an extension` }, { url: `${BASE}extension` }]
+      }));
+      expect(contentOf(result)).toEqual({
+        profile: undefined,
+        extension: [{ url: EXPORT_EXTENSION_URLS.targetExtension, valueCanonical: `${BASE}extension` }]
+      });
+      expect(result.warnings).toEqual([
+        { code: 'invalid-canonical', elementId: 'T', message: expect.stringContaining(`the FHIR extension "${BASE}an extension" contains white space`) },
+        { code: 'invalid-canonical', elementId: 'T', message: expect.stringContaining(`the profile "${BASE}a profile" contains white space`) }
+      ]);
+    });
+
+    it('is not a profile of the PlanDefinition', async () => {
+      const { plan, warnings } = await run(processXml(`
+        ${mappings([
+          { id: 'm1', resourceType: 'PlanDefinition', profile: `${BASE}a profile`, label: 'The plan' },
+          { id: 'm2', resourceType: 'PlanDefinition', profile: `${BASE}profile` }
+        ])}<bpmn:task id="A" />`));
+      expect(plan.meta).toEqual({ profile: [`${BASE}profile`] });
+      expect(warnings.map(({ code, message }) => [code, message.slice(0, message.indexOf(' "'))])).toEqual([
+        ['invalid-canonical', 'Mapping m1: the profile'],
+        ['mapping-partly-exported', 'Process mapping m1: only the profile can be exported (meta.profile). Not exported: label']
+      ]);
+    });
+  });
+
   const terminology = `<mt:annotations>
       <mt:annotation id="ann-1" text="Synthetic sign">
         <mt:coding system="https://example.invalid/cs" version="1" code="S-1" display="Synthetic sign" />
@@ -740,6 +922,22 @@ describe('exportFhir – mappings', () => {
     expect(findAction(r5.plan, 'A').participant).toEqual([{ actorId: 'L1' }]);
     expect(findAction(r5.plan, 'B').participant).toEqual([{ actorId: 'L2' }]);
     expect(codes(r5.warnings)).toEqual(['experimental-fhir-release']);
+  });
+
+  it('names a lane without name and id by its derived id in R5', async () => {
+    const { plan, warnings } = await run(processXml(`
+      <bpmn:laneSet>
+        <bpmn:lane><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
+        <bpmn:lane id="L2" /><bpmn:lane name="Office" />
+      </bpmn:laneSet>
+      <bpmn:task id="A" />`), { fhirVersion: 'R5' });
+    expect(plan.actor).toEqual([
+      { id: 'Lane-1', option: [{ role: { text: 'Lane-1' } }] },
+      { id: 'L2', option: [{ role: { text: 'L2' } }] },
+      { id: 'Lane-2', title: 'Office', option: [{ role: { text: 'Office' } }] }
+    ]);
+    expect(plan.action[0].participant).toEqual([{ actorId: 'Lane-1' }]);
+    expect(codes(warnings)).toEqual(['experimental-fhir-release', 'element-without-id', 'element-without-id']);
   });
 
   it('applies a PlanDefinition profile on the process and reports mappings it has no rule for', async () => {

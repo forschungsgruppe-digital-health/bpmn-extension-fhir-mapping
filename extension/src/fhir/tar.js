@@ -6,7 +6,9 @@
  * @module fhir/tar
  */
 
+import { createAbortError } from './abort.js';
 import { FhirPackageError } from './FhirPackageError.js';
+import { createPacer } from './pace.js';
 
 const BLOCK = 512;
 const MAX_META_BYTES = 1024 * 1024;
@@ -30,7 +32,13 @@ function fail(kind, message, cause) {
   return new FhirPackageError(message, { kind, cause });
 }
 
-function toByteStream(source) {
+/**
+ * The bytes of an archive source as a stream.
+ *
+ * @param {ArchiveSource} source - The archive.
+ * @returns {ReadableStream<Uint8Array>} Its bytes.
+ */
+export function toByteStream(source) {
   if (source && typeof (/** @type {any} */ (source).getReader) === 'function') {
     return /** @type {ReadableStream<Uint8Array>} */ (source);
   }
@@ -51,6 +59,9 @@ function toByteStream(source) {
     }
   });
 }
+
+/** The most archive bytes handed to the decompression at once. */
+const PIECE_BYTES = 64 * 1024;
 
 function concat(a, b) {
   const joined = new Uint8Array(a.length + b.length);
@@ -78,9 +89,7 @@ async function openArchive(source, { maxBytes, signal }) {
   };
 
   const onAbort = () => {
-    state.error ||= signal?.reason?.name === 'TimeoutError'
-      ? fail('timeout', 'Reading the FHIR package timed out.', signal.reason)
-      : fail('aborted', 'Reading the FHIR package was cancelled.', signal?.reason);
+    state.error ||= createAbortError('Reading the FHIR package', signal?.reason);
     raw.cancel(state.error).catch(() => {});
   };
   if (signal?.aborted) onAbort();
@@ -106,17 +115,23 @@ async function openArchive(source, { maxBytes, signal }) {
   }
 
   const gzip = head.length >= 2 && head[0] === 0x1f && head[1] === 0x8b;
+  // What was read and not passed on yet. It is passed on in pieces: an archive
+  // that is in memory arrives as one chunk, and a decompression stream
+  // inflates a chunk in one go, all of it in one task and all of it in memory.
+  let pending = head;
   const guarded = new ReadableStream({
-    start(controller) {
-      if (head.length) controller.enqueue(head);
-    },
     async pull(controller) {
       try {
-        const { done, value } = await raw.read();
         if (state.error) throw state.error;
-        if (done) return controller.close();
-        guard(value);
-        controller.enqueue(value);
+        while (!pending.length) {
+          const { done, value } = await raw.read();
+          if (state.error) throw state.error;
+          if (done) return controller.close();
+          guard(value);
+          pending = value;
+        }
+        controller.enqueue(pending.subarray(0, PIECE_BYTES));
+        pending = pending.subarray(PIECE_BYTES);
       } catch (error) {
         state.error ||= fail('network', 'The FHIR package archive could not be read.', error);
         raw.cancel(state.error).catch(() => {});
@@ -266,6 +281,9 @@ export async function readTarArchive(source, options) {
   } = options;
   const { reader, state, release } = await openArchive(source, { maxBytes, signal });
   const bytes = new ByteReader(reader, state);
+  // An archive that is in memory is read without ever waiting; the thread is
+  // given back between two entries, so that reading it is not one long task.
+  const pace = createPacer();
   let files = 0;
   let unpackedBytes = 0;
   // Metadata entries count towards the size guard, not towards the result.
@@ -275,6 +293,8 @@ export async function readTarArchive(source, options) {
 
   try {
     for (;;) {
+      await pace();
+      if (state.error) throw state.error;
       const header = await bytes.read(BLOCK);
       if (!header) {
         if (files === 0) throw fail('format', 'The FHIR package archive is empty.');

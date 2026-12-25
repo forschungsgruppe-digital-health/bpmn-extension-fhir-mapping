@@ -109,6 +109,16 @@ describe('createFhirMappingModule', () => {
     expect(entry('fhir-mapping-packages')).toBeNull();
   });
 
+  it('searches with the display options of the module', async () => {
+    const catalog = createStubCatalog();
+    await createModeler([ createFhirMappingModule({ catalog, searchDebounceMs: 0, searchLimit: 3 }) ]);
+    await select('A');
+    await openGroup();
+    button('+ Add mapping').click();
+    await vi.waitFor(() => expect(results()).toHaveLength(3));
+    expect(catalog.search.mock.lastCall[0].limit).toBe(3);
+  });
+
   it('adds a mapping from the panel, draws the badge, and undoes it', async () => {
     await createModeler([ createFhirMappingModule({ catalog: createStubCatalog(), searchDebounceMs: 0 }) ]);
     await select('A');
@@ -177,6 +187,39 @@ describe('createFhirMappingModule', () => {
     expect(entry('fhir-mapping-packages')).toBeNull();
     expect(entry('fhir-mapping')).toBeNull();
     expect(entry('fhir-mapping-show-badges')).not.toBeNull();
+  });
+
+  it('passes the options of the diagram to the diagram module, and lets a host override the others', async () => {
+    const hide = { fhirMappingPropertiesConfig: [ 'value', { showBadges: false, showComments: true } ] };
+    await createModeler([ createFhirMappingModule({ catalog: createStubCatalog(), showComments: false }), hide ]);
+    expect(modeler.get('fhirMappingDiagramConfig')).toEqual({ showComments: false });
+    expect(modeler.get('fhirMappingBadgeRenderer').isVisible()).toBe(false); // not given, so the fallback counts
+  });
+
+  it('reports the state of the catalog in use when that was replaced while the form loaded a package', async () => {
+    const catalog = createFixtureCatalog();
+    let finish;
+    vi.spyOn(catalog, 'loadPackage').mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await createModeler([ createFhirMappingModule({ catalog }) ]);
+    await select('A');
+    await openGroup();
+    const input = entry('fhir-mapping-packages').querySelector('input');
+    input.value = 'synthetic.second.ig';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      button('Load package')?.click();
+      expect(catalog.loadPackage).toHaveBeenCalledOnce();
+    });
+
+    const config = { fhirVersions: [ 'R5' ] };
+    const services = modeler.get('fhirMappingServices');
+    await services.setConfig(config, { catalog: createFixtureCatalog({ config }) });
+    const events = [];
+    modeler.get('eventBus').on('fhirMapping.packages.changed', event => { events.push(event); });
+    finish({ name: 'synthetic.second.ig', version: '2.0.0', entries: 1 });
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    expect(events[0].fhirVersions).toEqual([ '5.0.0' ]);
+    expect(events[0].loadState).toBe(services.catalog.getLoadState());
   });
 
   it('loads in a modeler without a properties panel', async () => {
@@ -411,5 +454,20 @@ describe('standalone modules', () => {
     // Sequence flows are default targets, text annotations are not.
     await select('F2');
     await vi.waitFor(() => expect(entry('fhir-mapping')).not.toBeNull());
+  });
+
+  it('checks the catalog of an application that provides the services itself', async () => {
+    const withCatalog = catalog => [
+      FhirMappingPropertiesPanelModule,
+      { fhirMappingServices: [ 'value', { catalog, config: DEFAULT_MAPPING_CONFIG } ] }
+    ];
+    const { search, get, listPackages } = createStubCatalog();
+    await expect(createModeler(withCatalog({ search, get }))).rejects.toThrow('listPackages() is missing');
+
+    await createModeler(withCatalog({ search, get, listPackages }));
+    await select('A');
+    await openGroup();
+    expect(button('+ Add mapping').disabled).toBe(false);
+    expect(entry('fhir-mapping-packages').textContent).toContain('synthetic.example.ig@0.1.0');
   });
 });

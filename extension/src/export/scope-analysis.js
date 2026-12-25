@@ -9,12 +9,12 @@
  *
  * It is nevertheless a step of the export and not a general BPMN analysis:
  * what it contracts, removes and leaves out is the export's decision about
- * what a `PlanDefinition` can carry. That is why the gateway types the export
- * has no encoding for are named here, and why the warnings it sends are
- * worded for the reader of an export ("PlanDefinition cannot express loops").
- * The emitter shares the list of gateway types and reports
- * `unsupported-gateway` as well: here for a converging gateway that is
- * contracted, there for a diverging one that becomes a plain action.
+ * what a `PlanDefinition` can carry. That is why the table of the gateway
+ * types is here, and why the warnings it sends are worded for the reader of an
+ * export ("PlanDefinition cannot express loops"). The emitter reads the same
+ * table and reports `unsupported-gateway` as well: here for a converging
+ * gateway that is contracted, there for a diverging one that becomes a plain
+ * action.
  *
  * Of a flow node it reads the type and the `id`, of a sequence flow
  * `sourceRef`, `targetRef` and the `id`. Everything else comes in through the
@@ -24,24 +24,66 @@
  */
 
 import { is, isAny } from './bpmn-reader.js';
+import { WARNING_CODES } from './warning-codes.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 /**
- * Gateway types the export has no encoding for. A converging one is
- * contracted like any other join and reported by the analysis; a diverging
- * one is exported as a plain action and reported by the emitter.
+ * How the export treats a type of gateway.
+ *
+ * @typedef {object} GatewayRule - Row of the gateway table.
+ * @property {'exactly-one' | 'all'} [selectionBehavior] - A diverging gateway becomes a group
+ *   with this `selectionBehavior`, its branches nested. Without it the export has no encoding for
+ *   the type: a converging gateway is contracted like any other join and reported by the
+ *   analysis, a diverging one is exported as a plain action and reported by the emitter.
+ * @property {boolean} [labelIsCondition] - Whether the label of an outgoing flow without an
+ *   expression is a condition.
+ */
+
+/**
+ * The gateway types of BPMN 2.0.
+ *
+ * @type {Readonly<Record<string, GatewayRule>>}
+ */
+const GATEWAYS = Object.freeze({
+  'bpmn:ExclusiveGateway': { selectionBehavior: 'exactly-one', labelIsCondition: true },
+  'bpmn:ParallelGateway': { selectionBehavior: 'all' },
+  'bpmn:InclusiveGateway': { labelIsCondition: true },
+  'bpmn:ComplexGateway': {},
+  'bpmn:EventBasedGateway': {}
+});
+
+/**
+ * What applies to a gateway of a type that is not in the table, for example one
+ * of another moddle extension.
+ *
+ * @type {Readonly<GatewayRule>}
+ */
+const UNKNOWN_GATEWAY = Object.freeze({});
+
+/**
+ * Gateway types of BPMN 2.0 the export has no encoding for.
  *
  * @internal
  */
-export const UNSUPPORTED_GATEWAYS = Object.freeze([
-  'bpmn:InclusiveGateway',
-  'bpmn:ComplexGateway',
-  'bpmn:EventBasedGateway'
-]);
+export const UNSUPPORTED_GATEWAYS = Object.freeze(
+  Object.keys(GATEWAYS).filter(type => !GATEWAYS[type].selectionBehavior)
+);
 
-/** Diverging gateways of these types become a group; their branches are nested. */
-const GROUP_GATEWAYS = ['bpmn:ExclusiveGateway', 'bpmn:ParallelGateway'];
+/**
+ * How the export treats a gateway.
+ *
+ * @param {ModdleElement} node - Any BPMN element.
+ * @returns {GatewayRule | undefined} The rule of its type, one that allows nothing when the type
+ *   is not known; `undefined` when the element is no gateway.
+ * @internal
+ */
+export function getGatewayRule(node) {
+  const type = Object.keys(GATEWAYS).find(candidate => is(node, candidate));
+  if (type) return GATEWAYS[type];
+  return is(node, 'bpmn:Gateway') ? UNKNOWN_GATEWAY : undefined;
+}
 
 /** Virtual dominator of the nodes nothing leads to. */
 const ROOT = Symbol('root');
@@ -105,7 +147,7 @@ const ROOT = Symbol('root');
  * @property {(flow: ModdleElement, source: ModdleElement) => unknown} [conditionOf]
  *   Condition of a sequence flow, or `undefined`. The analysis only passes the
  *   values on. Defaults to "no condition".
- * @property {(warning: { code: string, elementId?: string, message: string }) => void} [warn]
+ * @property {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} [warn]
  *   Receives what the structure cannot keep, in the order it is found.
  *   Defaults to dropping the warnings, for a caller that wants the structure
  *   only; the export always passes its own, so that nothing is left out
@@ -120,7 +162,7 @@ function indexFlows(nodes, flows, warn) {
   for (const flow of flows) {
     if (!nodeSet.has(flow.sourceRef) || !nodeSet.has(flow.targetRef)) {
       warn({
-        code: 'dangling-sequence-flow',
+        code: WARNING_CODES.DANGLING_SEQUENCE_FLOW,
         elementId: flow.id,
         message: 'The sequence flow has no source or target within its scope and is not exported.'
       });
@@ -143,7 +185,7 @@ function classify(nodes, outFlows, isMapped, warn) {
     if (is(node, 'bpmn:BoundaryEvent')) {
       kind.set(node, 'excluded');
       warn({
-        code: 'boundary-event-not-exported',
+        code: WARNING_CODES.BOUNDARY_EVENT_NOT_EXPORTED,
         elementId: node.id,
         message: 'Boundary events have no PlanDefinition counterpart; the event, its attachment to the activity and its outgoing flows are not exported.'
       });
@@ -151,9 +193,9 @@ function classify(nodes, outFlows, isMapped, warn) {
       kind.set(node, 'implicit');
     } else if (is(node, 'bpmn:Gateway') && outFlows.get(node).length <= 1 && !mapped) {
       kind.set(node, 'join');
-      if (isAny(node, UNSUPPORTED_GATEWAYS)) {
+      if (!getGatewayRule(node).selectionBehavior) {
         warn({
-          code: 'unsupported-gateway',
+          code: WARNING_CODES.UNSUPPORTED_GATEWAY,
           elementId: node.id,
           message: `The converging ${node.$type} is not exported; its synchronisation semantics are lost.`
         });
@@ -252,7 +294,7 @@ function removeBackEdges({ actionNodes, outEdges, entries, handlerHeads, warn })
       if (targetState === 'open') {
         edge.removed = true;
         warn({
-          code: 'loop-not-exported',
+          code: WARNING_CODES.LOOP_NOT_EXPORTED,
           elementId: edge.flow.id,
           message: `The sequence flow closes a loop (back to ${edge.to.id}). PlanDefinition cannot express loops; the ordering constraint of this flow is not exported.`
         });
@@ -324,7 +366,7 @@ function groupGateways({ ordered, outFlows, outEdges, inEdges, conditionOf }) {
   /** @type {Map<ModdleElement, ScopeBranch>} */
   const branchOfHead = new Map();
   for (const node of ordered) {
-    if (!isAny(node, GROUP_GATEWAYS)) continue;
+    if (!getGatewayRule(node)?.selectionBehavior) continue;
     if (outFlows.get(node).length < 2) continue;
     const branches = outFlows.get(node).map(flow => {
       const flowEdges = outEdges.get(node).filter(edge => edge.flow === flow && !edge.removed);
@@ -374,7 +416,7 @@ function reportUnstructuredGateways({ ordered, idom, groups, branchOfHead, warn 
     );
     if (continuations.length > 1) {
       warn({
-        code: 'unstructured-gateway',
+        code: WARNING_CODES.UNSTRUCTURED_GATEWAY,
         elementId: gateway.id,
         message: `The branches of the gateway do not rejoin in one place (${continuations.map(node => node.id).join(', ')}). The export keeps all ordering constraints, but the group does not enclose the whole branching region.`
       });

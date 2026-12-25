@@ -1,5 +1,6 @@
 import { DEFAULT_MAPPING_CONFIG, isMappingTarget } from '../config/mapping-config.js';
 import { hasMappings } from '../services/MappingHelper.js';
+import { assertCatalog } from '../services/catalog-state.js';
 import { resolveFhirMappingPropertiesConfig } from './config.js';
 import {
   FHIR_MAPPING_ENTRY_ID,
@@ -27,10 +28,13 @@ const LOW_PRIORITY = 500;
  * @param {object} injector - The injector; `propertiesPanel`, `fhirMappingServices`
  *   and `fhirMappingPropertiesConfig` are optional.
  * @param {Function} translate - The `translate` service.
+ * @throws {TypeError} When the catalog of the services does not follow the `FhirCatalog` contract.
  */
 export default function FhirMappingPropertiesProvider(injector, translate) {
   this._translate = translate;
   this._services = injector.get('fhirMappingServices', false);
+  // An application may provide the services itself; then this is where it hands its catalog over.
+  assertCatalog(this._services?.catalog);
   this._config = resolveFhirMappingPropertiesConfig(
     injector.get('fhirMappingPropertiesConfig', false) || {}
   );
@@ -59,6 +63,7 @@ FhirMappingPropertiesProvider.prototype.getGroups = function(element) {
         entries.push({
           id: FHIR_MAPPING_ENTRY_ID,
           component: MappingListEntry,
+          displayConfig: config,
           isEdited: () => hasMappings(element)
         });
       }

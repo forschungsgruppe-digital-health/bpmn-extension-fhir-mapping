@@ -15,6 +15,7 @@ export default defineConfig({
     include: [
       'bpmn-js/lib/Modeler',
       'bpmn-js/lib/util/ModelUtil',
+      'bpmn-js-native-copy-paste',
       'bpmn-js-properties-panel',
       '@bpmn-io/properties-panel',
       '@bpmn-io/properties-panel/preact',
@@ -29,7 +30,10 @@ export default defineConfig({
       headless: true,
       screenshotFailures: false,
       provider: playwright({
-        launchOptions: { channel: process.env.TEST_BROWSER_CHANNEL || 'chrome' }
+        launchOptions: { channel: process.env.TEST_BROWSER_CHANNEL || 'chrome' },
+        // native-copy-paste.browser.test.js passes the clipboard of bpmn-js
+        // through that of the system, which a page may use only with a permission.
+        contextOptions: { permissions: [ 'clipboard-read', 'clipboard-write' ] }
       }),
       instances: [ { browser: 'chromium' } ]
     }

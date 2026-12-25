@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generateXsd, extensionTags } from './moddle-to-xsd.mjs';
 import { namedBpmnFiles, resolveBpmnFilesOrExit } from './bpmn-files.mjs';
+import { readDescriptor } from './lib/descriptor.mjs';
 import { readElements } from './lib/xml-elements.mjs';
 
 const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
@@ -56,9 +57,7 @@ try {
   process.exit(1);
 }
 
-const descriptor = JSON.parse(
-  readFileSync(new URL('../extension/src/moddle/fhir-mapping.json', import.meta.url), 'utf8')
-);
+const descriptor = readDescriptor();
 const { xsd, warnings } = generateXsd(descriptor);
 warnings.forEach((w) => console.error(`warning: ${w}`));
 

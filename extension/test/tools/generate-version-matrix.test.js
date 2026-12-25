@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  githubVersions, npmVersions, publishedVersions, renderMatrix
+  githubVersions, nodeVersions, npmVersions, publishedVersions, renderMatrix
 } from '../../../tools/generate-version-matrix.mjs';
 
 const NAME = '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
@@ -64,6 +64,22 @@ describe('githubVersions', () => {
     const fail = message => () => { throw Object.assign(new Error('gh failed'), { stderr: message }); };
     expect(githubVersions(NAME, fail('gh: Not Found (HTTP 404)'))).toEqual([]);
     expect(() => githubVersions(NAME, fail('gh: Forbidden (HTTP 403)'))).toThrow('gh failed');
+  });
+});
+
+describe('nodeVersions', () => {
+  it('lists every Node.js major of the workflow once, whether of the matrix or of a single job', () => {
+    expect(nodeVersions([
+      '        node-version: [24, 22]',
+      '      - name: Setup Node.js ${{ matrix.node-version }}',
+      '          node-version: ${{ matrix.node-version }}',
+      '          node-version: 22',
+      "          node-version: '26.1' # exact"
+    ].join('\n'))).toBe('Node 22, 24, 26');
+  });
+
+  it('says so when a workflow names none', () => {
+    expect(nodeVersions('          node-version-file: .nvmrc\n')).toBe('Not declared');
   });
 });
 

@@ -18,7 +18,8 @@ This page is the working guide for changing the repository. It expands the repos
 
 ## Getting the repository running
 
-- **Node.js 22 or 24.** npm stops on any other version, because no check runs on it.
+- **Node.js 22 (22.12 or later) or 24.** npm stops on any other version: no check runs on it,
+  and the development tools do not support a Node.js 22 before 22.12.
 - **`xmllint`** (from `libxml2-utils` on Debian and Ubuntu) for the XSD validation steps.
 - **Google Chrome** for the panel test. Without it, run `npx playwright install chromium`
   once and set `TEST_BROWSER_CHANNEL=chromium`.
@@ -35,23 +36,29 @@ staged file types; pre-push: `npm run validate`).
 
 ## The quality gate
 
-`npm run validate` is the required local gate and is what CI runs (`npm run verify` is the same).
+`npm run validate` is the required local gate (`npm run verify` is the same).
 
 | Step | Script | Proves |
 | --- | --- | --- |
 | Publishing conventions | `check:packages` | name, ESM, licence, entry points, peer dependencies |
 | Version consistency | `versions` | one version across all release artefacts |
 | Release tools | `test:tools` | the release workflow and its tools keep what a release relies on |
+| FHIR names | `check:fhir-names` | the published code holds no list of FHIR resource types; it reads them from the FHIR packages |
 | BPMN lint | `lint:bpmn` | the valid fixtures pass the BPMN rules and those for the mappings |
 | Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` is rejected by exactly the rule it names |
 | Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
 | Schema drift | `xsd:gen:check` | the committed XSD of the `fm:` namespace matches the descriptor |
 | Schema validation | `xsd:ext` | fixtures are valid against BPMN core plus the extension XSD |
 | BPMN core XSD | `check:xsd` | informational |
-| Generated pages | `docs:defaults:check`, `docs:namespace:check` | the generated documentation pages match the code |
+| Generated pages | `docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check` | the generated documentation pages match the code |
 | Namespace | `check:namespace` | one namespace across descriptor, schema, fixtures and documents |
 | Tests | `npm test` | behaviour (Vitest) |
 | Panel test | `test:panel` | the properties panel works in a real bpmn-js modeler in a browser, without mocks |
+
+CI runs this gate on every pull request, and more: the tests on Node.js 22 and 24 with a
+coverage threshold, the demo build, the exported FHIR XML against the FHIR XML schema and the
+HL7 validator, and `npm audit`. See
+[`docs/continuous-integration.md`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/continuous-integration.md).
 
 :::caution
 "XSD passed" is not "extension valid". The schema checks structure; the lint rules check
@@ -76,8 +83,8 @@ Commit both results. Renaming or removing a type or property, or changing the UR
 existing diagrams and needs a maintainer decision as well. After the first release the same holds for
 a new type, a new child element and a changed default: an installation with the older descriptor drops
 such data when it saves. Only a new optional attribute without a default is safe. The measurements are in
-[Changing the data format later](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/concepts.md#changing-the-data-format-later). When the mapping data changes, keep
-`extension/src/core/types.js` and `extension/src/types.d.ts` in step.
+[Changing the data format later](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/concepts.md#changing-the-data-format-later). When the mapping data changes, change
+`extension/src/core/types.js` and `extension/src/types.d.ts`; a test fails when a field differs.
 
 After changing `extension/src/config/mapping-config.json`, run `npm run docs:defaults`.
 
@@ -89,7 +96,7 @@ After changing `extension/src/config/mapping-config.json`, run `npm run docs:def
 | --- | --- |
 | `docs/` | Architecture (arc42), ADRs, requirements, research — read on GitHub |
 | `docs-site/` | This site (Astro + Starlight). Not an npm workspace; it has its own lockfile |
-| `docs-site/src/content/docs/` | Hand-written pages, plus three generated ones |
+| `docs-site/src/content/docs/` | Hand-written pages, plus the generated ones listed below |
 | `extension/src/index.js` | The JSDoc the API reference is generated from |
 
 Generated pages — do not edit them by hand:
@@ -98,6 +105,7 @@ Generated pages — do not edit them by hand:
 | --- | --- | --- |
 | [Default configuration](/configuration/defaults/) | `npm run docs:defaults` | `mapping-config.json`, `mapping-config.js` |
 | [Namespace v1](/ns/fhir-mapping/v1/) | `npm run docs:namespace` | moddle descriptor |
+| The pages under *FHIR extensions of the export*, for example [`bpmn-element-id`](/StructureDefinition/bpmn-element-id/) | `npm run docs:fhir` | `tools/generate-conformance-resources.mjs`, the export, the BPMN metamodel |
 | [Version matrix](/version-matrix/) | `npm run docs:versions` | release tags, lockfile, `docs-site/published-versions.json` |
 | [API reference](/api/) | `npm run docs:api` (TypeDoc) | JSDoc of the public entry point |
 

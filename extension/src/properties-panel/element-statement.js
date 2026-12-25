@@ -9,7 +9,9 @@ import { changeMappingData, normalizeMappingData } from '../concept-map/mapping-
 import { CODING_TYPES, getElementTypes } from '../fhir/element-types.js';
 
 /** @typedef {import('../core/types.js').ElementMappingData} ElementMappingData */
+/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
+/** @typedef {{ mode: string, path: string, value: string, valueType: string, annotationRef: string }} StatementForm */
 
 /**
  * Split a coded value written as `system|code`. The last `|` separates the
@@ -59,8 +61,7 @@ export function describeElement({ path, valueType = '' }, getType) {
 /**
  * The statement a form makes.
  *
- * @param {{ mode: string, path: string, value: string, valueType: string, annotationRef: string }} form -
- *   Fields of the form; `mode` says whether the value is typed in (`value`) or
+ * @param {StatementForm} form - Fields of the form; `mode` says whether the value is typed in (`value`) or
  *   comes from a terminology annotation (`annotation`).
  * @param {(name: string) => FhirTypeFacts | undefined} getType - Lookup of a FHIR type.
  * @returns {ElementMappingData} The statement in the form it is stored in.
@@ -74,4 +75,35 @@ export function toStatement({ mode, path, value, valueType, annotationRef }, get
     elements: [ { path: element.path, valueType: element.valueType, ...binding } ]
   });
   return elements[0];
+}
+
+/**
+ * Add the statement of a form to a mapping.
+ *
+ * @param {FhirMappingData} mapping - The mapping as it is stored now.
+ * @param {StatementForm} form - Fields of the form.
+ * @param {object} options - What the form knows.
+ * @param {(name: string) => FhirTypeFacts | undefined} options.getType - Lookup of a FHIR type.
+ * @param {string} options.examplePath - Path shown to a user who entered none.
+ * @param {import('./catalog-utils.js').Translate} options.translate - The `translate` service.
+ * @returns {import('./mapping-extension.js').MappingChange<{ elements: ElementMappingData[] }>} The patch
+ *   for `updateMapping()`, or what is missing or wrong in the form.
+ */
+export function addStatement(mapping, form, { getType, examplePath, translate }) {
+  if (!form.path.trim()) {
+    return { problem: translate('Enter a FHIR element path, for example {example}.', { example: examplePath }) };
+  }
+  let statement;
+  try {
+    statement = toStatement(form, getType);
+  } catch (error) {
+    return { problem: translate(error.message) };
+  }
+  if (form.mode === 'annotation' && !statement.annotationRef) {
+    return { problem: translate('Select a terminology annotation.') };
+  }
+  if (form.mode === 'value' && !statement.value) {
+    return { problem: translate('Enter a value.') };
+  }
+  return { patch: { elements: [ ...mapping.elements, statement ] } };
 }

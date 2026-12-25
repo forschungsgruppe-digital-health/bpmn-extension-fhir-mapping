@@ -28,7 +28,7 @@ import { getDerivation } from './definitions.js';
  *   XML attribute.
  * - Value set and strength are present for bound `code` elements only.
  *
- * @typedef {[path: string, types: string | Array<string | string[]>, flags?: string, valueSet?: string, strength?: string]} FhirElementRow
+ * @typedef {readonly [path: string, types: string | ReadonlyArray<string | ReadonlyArray<string>>, flags?: string, valueSet?: string, strength?: string]} FhirElementRow
  * @category FHIR packages
  */
 
@@ -39,7 +39,7 @@ import { getDerivation } from './definitions.js';
  * @property {string} type - Type name.
  * @property {'resource'|'complex-type'} kind - What the type is.
  * @property {true} [abstract] - Present for an abstract type.
- * @property {FhirElementRow[]} elements - The elements below the type, in snapshot order.
+ * @property {ReadonlyArray<FhirElementRow>} elements - The elements below the type, in snapshot order.
  * @category FHIR packages
  */
 
@@ -48,7 +48,7 @@ import { getDerivation } from './definitions.js';
  *
  * @typedef {object} FhirValueSetCodes - Enumerated value set.
  * @property {string} url - Canonical URL without version.
- * @property {Array<[system: string, codes: string[]]>} systems - Codes by code system, in the order of the value set.
+ * @property {ReadonlyArray<readonly [system: string, codes: ReadonlyArray<string>]>} systems - Codes by code system, in the order of the value set.
  * @category FHIR packages
  */
 

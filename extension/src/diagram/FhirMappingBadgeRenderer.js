@@ -1,10 +1,12 @@
 import { is } from 'bpmn-js/lib/util/ModelUtil.js';
 import { getMappings } from '../services/MappingHelper.js';
-import { selectLongestConnectionSegment } from './comment-placement.js';
+import { BADGE_RADIUS, selectLongestConnectionSegment } from './comment-placement.js';
+import { getCommentTarget, isBadgeTarget } from './comment-targets.js';
+import { readDiagramOption } from './config.js';
+import { BADGES_CHANGED_EVENT } from './events.js';
 import { getMappedVersionNames, isGeneratedComment } from './generated-comment.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const BADGE_RADIUS = 12;
 const BADGE_TEXT = 'FM';
 // Activities draw their type marker (user, service, … task) just inside the
 // top-left corner; the badge centre moves outwards so the marker stays visible.
@@ -19,9 +21,6 @@ const CONNECTION_BEND_CLEARANCE = BADGE_RADIUS + 4;
 // badge renderer of bpmn-extension-medical-terminology (2000), so the order
 // of the two is the same in every diagram.
 const BADGE_RENDER_PRIORITY = 1900;
-
-/** bpmn-js EventBus event fired when `FM` badges are shown or hidden. */
-export const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
 
 /**
  * Draws a small round `FM` badge on every shape or connection that carries
@@ -55,7 +54,7 @@ export const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
  * @param {object} elementRegistry - The `elementRegistry` service.
  * @param {object} graphicsFactory - The `graphicsFactory` service.
  * @param {Function} translate - Host `translate(template, replacements)` service.
- * @param {object} [injector] - The injector, used to read `fhirMappingPropertiesConfig`.
+ * @param {object} [injector] - The injector, used to read the options of the module.
  */
 export default function FhirMappingBadgeRenderer(
   eventBus,
@@ -70,8 +69,7 @@ export default function FhirMappingBadgeRenderer(
   this._translate = translate;
   this._drawing = false;
 
-  const propertiesConfig = injector?.get('fhirMappingPropertiesConfig', false);
-  this._visible = Boolean(propertiesConfig?.showBadges ?? true);
+  this._visible = readDiagramOption(injector, 'showBadges');
 
   eventBus.on('render.shape', BADGE_RENDER_PRIORITY, (event, context) => {
     if (this._drawing || !this.canRender(context.element)) {
@@ -120,29 +118,13 @@ FhirMappingBadgeRenderer.prototype.setVisible = function(visible) {
   this._eventBus.fire(BADGES_CHANGED_EVENT, { visible: next });
 };
 
-FhirMappingBadgeRenderer.prototype._isBadgeTarget = function(element) {
-  if (!element || element.labelTarget) {
-    return false;
-  }
-
-  const isShape = !element.waypoints && Boolean(element.width);
-  const isConnection = Array.isArray(element.waypoints) && element.waypoints.length >= 2;
-  if (!isShape && !isConnection) {
-    return false;
-  }
-
-  return Boolean(
-    getMappings(element.businessObject).length || isGeneratedComment(element.businessObject)
-  );
-};
-
 FhirMappingBadgeRenderer.prototype.canRender = function(element) {
-  return this._visible && this._isBadgeTarget(element);
+  return this._visible && isBadgeTarget(element);
 };
 
 FhirMappingBadgeRenderer.prototype._refreshBadges = function() {
   this._elementRegistry.getAll()
-    .filter(element => this._isBadgeTarget(element))
+    .filter(isBadgeTarget)
     .forEach(element => {
       const gfx = this._elementRegistry.getGraphics(element);
       if (gfx) {
@@ -218,17 +200,6 @@ FhirMappingBadgeRenderer.prototype._createBadge = function(position, mappings) {
   group.append(title, circle, textNode);
   return group;
 };
-
-function getCommentTarget(annotation) {
-  const association = [ ...(annotation.incoming || []), ...(annotation.outgoing || []) ]
-    .find(connection => is(connection, 'bpmn:Association'));
-
-  if (!association) {
-    return undefined;
-  }
-
-  return association.source === annotation ? association.target : association.source;
-}
 
 /**
  * Badge centre on a connection: on the longest segment, 14 px before its

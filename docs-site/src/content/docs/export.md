@@ -43,8 +43,9 @@ const { xml, warnings, fhirVersion } = await exportFhirXml(modeler.getDefinition
 | [`exportConceptMap(definitions, options?)`](/api/functions/exportconceptmap/) | `{ conceptMap, xml, warnings, fhirVersion }` — experimental, needs no catalog, see [below](#conceptmap-experimental) |
 | [`toFhirXml(resource, { facts })`](/api/functions/tofhirxml/) | FHIR XML serialiser; `facts` is `await catalog.getReleaseFacts(version)` |
 
-`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in bpmn-js. The
-model is not changed. The functions need no DOM, run in Node.js as well as in the browser,
+`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in bpmn-js. Do not
+pass a copy made with JSON or `structuredClone()`: the flow elements would be missing in the
+result, which the warning `not-a-moddle-element` reports. The model is not changed. The functions need no DOM, run in Node.js as well as in the browser,
 and produce the same bytes for the same input (no timestamps, no random ids). The five
 functions are also exported from the main entry point.
 
@@ -130,12 +131,13 @@ releases can differ: `Contract` is a Request in R4 and an Event in R5. Pass
 ## Warnings
 
 Every warning is `{ code, elementId?, message }`. Show them to the person who exports; a
-warning names the BPMN element it is about. Examples:
+warning names the BPMN element it is about. In TypeScript, `code` has the type
+`ExportWarningCode`, the union of all codes; a new version can add codes. Examples:
 
 | Code | Meaning |
 | --- | --- |
 | `loop-not-exported` | A sequence flow closes a loop, or an activity has a loop marker |
-| `unsupported-gateway` | Inclusive, complex or event-based gateway |
+| `unsupported-gateway` | Inclusive, complex or event-based gateway, or one of a type the export does not know |
 | `boundary-event-not-exported` | Boundary event, its attachment and its outgoing flows |
 | `boundary-path-unconditional` | Action that is reached only through a boundary event: exported as an ordinary action |
 | `expression-language-not-exported` | Language of a condition expression that is not a media type |
@@ -143,6 +145,7 @@ warning names the BPMN element it is about. Examples:
 | `lane-not-exported` | Lane that cannot be a participant in R4 / R4B, or whose participant no action gets |
 | `mapping-not-exported` | Mapping on an element the export has no rule for |
 | `mapping-partly-exported` | Mapping of which only the canonical URL, the participant type or the profile is exported; the message lists the rest |
+| `invalid-canonical` | Canonical URL of a profile or of a FHIR extension with white space inside: left out |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
 | `value-type-ambiguous` | Value of an element with a choice of types, without a stated type: exported as a plain code or text |
 | `fhir-version-mismatch` | Mapping of another FHIR release, exported because the element has none for this one |
@@ -177,13 +180,22 @@ type. The function may change in a minor release.
 ## Validity
 
 The golden files of the repository's examples are checked against the official FHIR XML
-schema (`npm run check:fhir-xml`); the continuous integration runs this check.
+schema (`npm run check:fhir-xml`) and with the
+[HL7 FHIR validator](https://confluence.hl7.org/display/FHIR/Using+the+FHIR+Validator)
+(`npm run check:fhir-hl7`); the continuous integration runs both checks.
 
 :::note
 "Valid against the FHIR XML Schema" is not the same as "a conformant FHIR instance". The
 schema checks structure; profiles, invariants and terminology bindings need a FHIR
-validator.
+validator. The check of this repository runs the validator without a terminology server
+and without the profiles a mapping names: validate your own export with both.
 :::
+
+For the exported files the validator reports no error for a `Bundle`. For a `ConceptMap` a
+validator for R4 reports that it cannot find a definition for
+`http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`, the URI of the property
+`role`, and for `http://hl7.org/fhir/fhir-types`, the target of a mapping for R5. Both are
+defined in R5, and the map has the form of R4. It warns that a resource has no narrative.
 
 The export writes four extensions of its own and uses a code system for BPMN element types,
 which is also the source of the mappings in a BPMN file.
@@ -199,6 +211,25 @@ They are published at their canonical URLs, each with the resource as JSON and X
 
 A validator does not fetch them by itself; pass the files to it, or it reports the
 extensions as unknown.
+
+## Load it into a FHIR server
+
+The export writes a file. To store it in a FHIR server:
+
+- **Store the resources, not the `Bundle`.** The `Bundle` has the type `collection`, which a
+  server does not process at its base URL. Send each resource of an entry with
+  `PUT [base]/<type>/<id>`, or change the type to `transaction` and give every entry a
+  `request` with the method `PUT` and the URL `<type>/<id>`.
+- **Ids are unique in one diagram, not on a server.** Two diagrams with a process `Process_1`
+  both write `PlanDefinition/Process-1`, and the second replaces the first.
+- **Load a `ConceptMap` only into a server for R4 or R4B.** It has the form of R4. A server
+  for R5 stored it without the relationship and the element mappings, and without a message.
+
+Tried with HAPI FHIR 8.12.0 for R4, R4B and R5: the server kept every element and every
+extension of the `PlanDefinition` and the `ActivityDefinition`s, accepted the canonical URLs
+it cannot resolve, and found the resources by `url`, the `ConceptMap` also by `source-code`
+and `target-code`. It did not validate them. The repository has the
+[results and the test to repeat them](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/export.md#loading-an-export-into-a-fhir-server).
 
 ## Not attempted
 

@@ -4,7 +4,8 @@ This repository publishes one raw-ESM bpmn-js extension:
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`. It annotates
 BPMN 2.0 elements with HL7 FHIR resource types and profiles as mapping targets.
 Its source and tests live in `extension/`; the private integration demo lives in
-`demo/`. Repository language is English. Node.js 22 or 24, ES modules.
+`demo/`. Repository language is English. Node.js 22 (22.12 or later) or 24, ES
+modules.
 
 ## Quality gate
 
@@ -36,6 +37,13 @@ Run `npm run validate` before proposing a commit or pull request
 `npm run test:coverage` runs the suite of `extension/` with the coverage gate:
 statements, branches, functions and lines of `extension/src/` and the lint
 plugin must each stay at 80 % or above. It runs in CI and is not part of `validate`.
+
+`npm run check:fhir-xml` (FHIR XML Schema) and `npm run check:fhir-hl7` (HL7
+FHIR validator, needs Java) validate the exported golden files, the ConceptMaps
+in the examples and the published FHIR resources. Both download what they
+need on first use, so they are not part of `validate`; CI runs them. Never add
+an entry to `ACCEPTED_FINDINGS` in `tools/lib/hl7-validator.mjs` to make the
+check pass: it is for limits of the validator, each with its reason.
 
 `npm run lint:invalid` lints the negative fixtures directly and is expected to
 exit non-zero. Regenerate the schema with `npm run xsd:gen` after changing the
@@ -146,12 +154,12 @@ flag as well).
 - `extension/` — published package (`src/`, `test/`, `lint/bpmnlint-plugin-fhir-mapping/`)
 - `extension/src/concept-map/` — the storage format: reads, writes and copies the `ConceptMap` of a BPMN element; the export uses the same code
 - `extension/src/moddle/fhir-mapping.json` — moddle descriptor of the `fm:` namespace (the comment marker)
-- `extension/src/core/` — `types.js` with the shared contracts (`FhirMappingData`, `FhirCatalog`, configuration), `roles.js` with the roles of a mapping
+- `extension/src/core/` — `types.js` with the shared contracts (`FhirMappingData`, `FhirCatalog`, configuration), `roles.js` with the roles of a mapping, `kinds.js` with the kinds of catalog entries
 - `extension/src/services/` — `MappingHelper` (reads mappings as plain data) and `MappingModeling` (edits through the command stack)
 - `extension/src/config/mapping-config.json` — defaults: FHIR R4 and the annotatable BPMN element types
 - `extension/src/fhir/` — package loader, scanner, catalog and release facts
 - `extension/test/fixtures/fhir/` — indexes of the FHIR core packages for the offline tests (generated, not published)
-- `extension/test/browser/` — the test of the properties panel in a real browser (`npm run test:panel`, `extension/vitest.browser.config.js`); every other suite runs in Node.js or jsdom
+- `extension/test/browser/` — the tests of the properties panel and of copying between two modelers with bpmn-js-native-copy-paste (a development dependency of the repository, not of the package) in a real browser (`npm run test:panel`, `extension/vitest.browser.config.js`); every other suite runs in Node.js or jsdom
 - `schema/fhir-mapping.xsd` — XML Schema generated from the descriptor
 - `demo/` — private bpmn-js example (npm workspace; not a conformance gate, but its tests in `demo/test/` are part of `npm test`); loads its FHIR packages at run time; the only place that uses `bpm-plus-diagnostics`
 - `examples/valid/` and `examples/invalid/` — positive and negative BPMN fixtures

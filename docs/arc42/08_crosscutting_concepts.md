@@ -62,7 +62,10 @@ writes it back: elements, attributes and text, with the two limits named in
 - In the extension's own `ConceptMap`, content it does not write is kept in every edit.
 - bpmn-js leaves generic elements behind when an element is copied, pasted or
   changed into another type. `FhirMappingCopyModule` takes the mappings along; the
-  modules for the panel and the diagram include it.
+  modules for the panel and the diagram include it. On the clipboard the mappings
+  are plain data beside the element, so they also arrive in another modeler when
+  bpmn-js-native-copy-paste passes the clipboard on as JSON; both modelers need
+  the module.
 
 ## Undoable editing
 
@@ -97,7 +100,11 @@ comments marked by another extension (`mt:generatedComment`), are never changed.
 ## Catalog contract and classification
 
 The properties panel and the export depend on the `FhirCatalog` contract in
-`extension/src/core/types.js`, not on package loading. A catalog entry carries:
+`extension/src/core/types.js`, not on package loading. The members of a catalog
+are checked once, where the application hands it over (`assertCatalog()` in
+`services/catalog-state.js`): a required member that is missing, or an optional
+one of the wrong type, is a `TypeError` and not an empty list in the panel. A
+catalog entry carries:
 
 | Field | Source | Decision |
 |---|---|---|
@@ -143,7 +150,9 @@ are read from the core package of the release.
   synthetic data only (`SECURITY.md`).
 - **Untrusted package content.** Names, titles, descriptions and URLs from a
   FHIR package are rendered as text, never as HTML (requirement NFR-02).
-  Archives are size-limited before and during extraction (FHIR-11).
+  Archives are size-limited before and during extraction, and a download is
+  compared with the checksum of the registry it comes from before it is
+  unpacked, where the registry states one (FHIR-11).
 - **Network.** The only outbound requests are package downloads from the
   configured registry and the host it redirects to. They happen automatically on
   first use, name the package and disclose the IP address of the user. An
@@ -174,9 +183,18 @@ dependencies, and without the service the panel shows its errors as before.
 
 Repository language and default texts are English. User-visible texts go
 through the bpmn-js `translate` service so that a host can localise them
-(NFR-05). The panel group, the toggles and the search are operable by keyboard
+(NFR-05). The package ships a German translation and a module that sets the
+service (`extension/src/i18n/`); `extension/test/i18n/i18n.test.js` fails when
+a text of the sources has no German translation. Content of FHIR packages,
+generated BPMN comments and the reason within an error message are not
+translated. The panel group, the toggles and the search are operable by keyboard
 and carry accessible names; the badge has a title and is not the only carrier
-of information (NFR-04). Contrast has not been measured.
+of information (NFR-04). Text has a contrast of at least 4.5:1 with the default
+theme of the host, in every state and under the pointer, the focus is visible,
+and the group keeps working with forced colours. A test in a real browser
+measures this (`extension/test/browser/accessibility.browser.test.js`); the
+page *Properties panel* of the documentation site has the review and its
+limits.
 
 ## Generated documentation and drift guards
 

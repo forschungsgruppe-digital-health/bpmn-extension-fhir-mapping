@@ -1,16 +1,17 @@
+import { useError } from '@bpmn-io/properties-panel';
 import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
 import { DEFAULT_MAPPING_CONFIG } from '../../config/mapping-config.js';
+import { isMappingRole } from '../../core/roles.js';
 import {
   getCanonicalShortName,
   getFhirVersionName,
   getMappedVersionNames
 } from '../../diagram/generated-comment.js';
-import { getActiveFhirVersions, listPackages } from '../../services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, listPackages } from '../../services/catalog-state.js';
 import { getMappings } from '../../services/MappingHelper.js';
 import { addMapping, removeMapping, updateMapping } from '../../services/MappingModeling.js';
-import { toFhirExtensionData } from '../../fhir/extensions.js';
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
 import { getTargetReleases, getUnresolvedPart } from '../catalog-utils.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
@@ -19,6 +20,7 @@ import {
   FHIR_MAPPING_ERROR_EVENT,
   FHIR_MAPPING_SEARCH_ENTRY_ID
 } from '../error-contract.js';
+import { addCatalogExtension } from '../mapping-extension.js';
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
 import { useCatalogState } from '../useCatalogState.js';
 import { usePropertiesPanelErrors } from '../usePropertiesPanelError.js';
@@ -57,32 +59,26 @@ export function hasDanglingAnnotationRef(mapping, annotationIds) {
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
  * @param {string} [props.id] - Entry id.
+ * @param {import('../config.js').FhirMappingPropertiesConfig} [props.displayConfig] - Resolved display
+ *   options, from the provider; the defaults when omitted.
  */
 export function MappingListEntry(props) {
-  const { element, id = FHIR_MAPPING_ENTRY_ID } = props;
+  const { element, id = FHIR_MAPPING_ENTRY_ID, displayConfig = DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } = props;
   const moddle = useService('moddle');
   const modeling = useService('modeling');
   const translate = useService('translate');
   const eventBus = useService('eventBus', false);
   const services = useService('fhirMappingServices', false);
-  const propertiesConfig = useService('fhirMappingPropertiesConfig', false)
-    || DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG;
   const catalog = services?.catalog;
   const config = services?.config || DEFAULT_MAPPING_CONFIG;
-  const canSearch = typeof catalog?.search === 'function';
-  // The catalog knows which kinds it holds; the configuration is the fallback
-  // for catalogs that do not say.
-  const availableKinds = Array.isArray(catalog?.kinds) && catalog.kinds.length
-    ? config.kinds.filter(kind => catalog.kinds.includes(kind))
-    : config.kinds;
-  const searchOptions = {
-    debounceMs: propertiesConfig.searchDebounceMs ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchDebounceMs,
-    limit: propertiesConfig.searchLimit ?? DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG.searchLimit
-  };
+  const canSearch = Boolean(catalog);
+  const availableKinds = getAvailableKinds(catalog, config);
+  const searchOptions = { debounceMs: displayConfig.searchDebounceMs, limit: displayConfig.searchLimit };
 
   const [ addingFor, setAddingFor ] = useState(null);
   const [ expandedId, setExpandedId ] = useState(null);
-  const [ actionError, setActionError ] = useState('');
+  // With `fieldId`, that field of the open mapping shows the error itself.
+  const [ rejection, setRejection ] = useState({ message: '', fieldId: '' });
   const [ searchError, setSearchError ] = useState('');
   const [ chosenVersions, setChosenVersions ] = useState([]);
   const [ , setRefresh ] = useState(0);
@@ -94,7 +90,7 @@ export function MappingListEntry(props) {
   // Loaded packages, switched versions and a replaced catalog change what can be searched.
   const { loadState } = useCatalogState(catalog, eventBus);
   const packages = listPackages(catalog);
-  const activeVersions = getActiveFhirVersions(catalog);
+  const activeVersions = getActiveFhirVersions(catalog, config);
   const stillActive = chosenVersions.filter(fhirVersion => activeVersions.includes(fhirVersion));
   // Until the user chooses, new mappings are made for the default version.
   const targetVersions = stillActive.length ? stillActive : activeVersions.slice(0, 1);
@@ -105,6 +101,8 @@ export function MappingListEntry(props) {
   // that is about to go away would take the focus with it.
   const adding = addingFor === bo;
   const setAdding = open => setAddingFor(open ? bo : null);
+  const actionError = rejection.message;
+  const setActionError = (message, fieldId = '') => setRejection({ message, fieldId });
   const ctx = { moddle, modeling };
   const mappings = getMappings(bo);
   const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
@@ -144,13 +142,14 @@ export function MappingListEntry(props) {
     [FHIR_MAPPING_SEARCH_ENTRY_ID]: searchError
   }, eventBus);
   const entryError = panelErrors[id];
+  const shownError = useError(id);
 
   useShowEntry(id, { rootRef, focus: [
     '.fm-mapping--expanded .fm-mapping__edit', '.fm-add__search input', '.fm-mapping__edit', '.fm-add-button:enabled'
   ] });
   useShowEntry(FHIR_MAPPING_SEARCH_ENTRY_ID, { rootRef, focus: [ '.fm-add__search input', '.fm-add-button:enabled' ] });
 
-  function run(operation, action) {
+  function run(operation, action, fieldId = '') {
     try {
       const result = action();
       setActionError('');
@@ -158,7 +157,7 @@ export function MappingListEntry(props) {
       return result;
     } catch (error) {
       eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error, operation });
-      setActionError(translate(error?.message || 'The mapping could not be changed.'));
+      setActionError(translate(error?.message || 'The mapping could not be changed.'), fieldId);
       return false;
     }
   }
@@ -179,18 +178,18 @@ export function MappingListEntry(props) {
         ));
         return;
       }
-      if (target.extensions.some(extension => extension.url === match.url)) {
-        setActionError(translate('This extension is already part of the mapping.'));
+      const result = run('update', () => {
+        const { patch, problem } = addCatalogExtension(target, match, translate);
+        if (patch) updateMapping(element, target, patch, ctx);
+        return { problem };
+      });
+      if (result === false) return;
+      if (result.problem) {
+        setActionError(result.problem);
         return;
       }
-      // The definition written for the FHIR version of the mapping, if there is one.
-      const [ definition ] = getTargetReleases(match, [ target.fhirVersion ]);
-      if (run('update', () => updateMapping(element, target, {
-        extensions: [ ...target.extensions, toFhirExtensionData(definition) ]
-      }, ctx)) !== false) {
-        setExpandedId(keyOf(target, mappings.indexOf(target)));
-        closeSearch();
-      }
+      setExpandedId(keyOf(target, mappings.indexOf(target)));
+      closeSearch();
       return;
     }
 
@@ -250,7 +249,7 @@ export function MappingListEntry(props) {
       h('div', { class: 'fm-mapping__meta' },
         version && h('span', { class: 'fm-tag' }, version),
         mapping.profile && h('span', { class: 'fm-tag fm-tag--kind' }, translate('Profile')),
-        mapping.role && h('span', { class: 'fm-tag' }, mapping.role),
+        mapping.role && h('span', { class: 'fm-tag' }, isMappingRole(mapping.role) ? translate(mapping.role) : mapping.role),
         dangling && h('span', {
           class: 'fm-warning',
           role: 'img',
@@ -281,7 +280,8 @@ export function MappingListEntry(props) {
           key: `${element.id}|${key}`,
           id: `${id}-${index}`,
           mapping,
-          apply: (patch) => run('update', () => updateMapping(element, mapping, patch, ctx)) !== false,
+          apply: (patch, fieldId) => run('update', () => updateMapping(element, mapping, patch, ctx), fieldId) !== false,
+          rejection,
           catalog,
           canSearchExtensions: canSearch && availableKinds.includes('extension'),
           annotations,
@@ -354,8 +354,9 @@ export function MappingListEntry(props) {
 
     h(PropertiesPanelErrorEntry, {
       id,
-      localError: actionError,
-      suppressError: searchError && entryError === searchError ? searchError : undefined
+      localError: rejection.fieldId ? '' : actionError,
+      // The panel still has an error that is over until it has rendered the next one.
+      suppressError: entryError ? (rejection.fieldId ? actionError : searchError) : shownError
     })
   );
 }

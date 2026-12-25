@@ -1,11 +1,10 @@
 import { COMPLETE_COMMAND, SET_VISIBLE_COMMAND, registerCommentCommands } from './comment-commands.js';
 import { getCommentTargets, getGeneratedComments, getGeneratedCommentsOf } from './comment-targets.js';
+import { readDiagramOption } from './config.js';
+import { COMMENTS_CHANGED_EVENT } from './events.js';
 import GeneratedCommentBehavior from './GeneratedCommentBehavior.js';
 import GeneratedCommentFactory from './GeneratedCommentFactory.js';
 import GeneratedCommentState from './GeneratedCommentState.js';
-
-/** bpmn-js EventBus event fired when generated comments are shown or hidden. */
-export const COMMENTS_CHANGED_EVENT = 'fhirMapping.comments.changed';
 
 /**
  * Global switch for the BPMN comments generated from FHIR mappings.
@@ -55,7 +54,7 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
   const moddle = injector.get('moddle');
   const canvas = injector.get('canvas');
   const textRenderer = injector.get('textRenderer');
-  this._showByDefault = Boolean(injector.get('fhirMappingPropertiesConfig', false)?.showComments);
+  this._showByDefault = readDiagramOption(injector, 'showComments');
   this._state = new GeneratedCommentState();
   this._comments = new GeneratedCommentFactory({
     elementRegistry,

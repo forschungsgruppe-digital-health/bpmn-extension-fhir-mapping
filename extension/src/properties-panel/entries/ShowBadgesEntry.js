@@ -1,10 +1,8 @@
 import { h } from '@bpmn-io/properties-panel/preact';
-import { useEffect, useState } from '@bpmn-io/properties-panel/preact/hooks';
-import { ToggleSwitchEntry } from '@bpmn-io/properties-panel';
 import { useService } from 'bpmn-js-properties-panel';
+import { BADGES_CHANGED_EVENT } from '../../diagram/events.js';
 import { SHOW_BADGES_ENTRY_ID } from '../error-contract.js';
-
-const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
+import { VisibilitySwitch } from './VisibilitySwitch.js';
 
 /**
  * Global switch that shows or hides `FM` badges on annotated BPMN elements
@@ -15,32 +13,14 @@ const BADGES_CHANGED_EVENT = 'fhirMapping.badges.changed';
  * @param {object} props.element - Selected diagram element.
  * @param {string} [props.id] - Entry id.
  */
-export function ShowBadgesEntry(props) {
-  const { element, id = SHOW_BADGES_ENTRY_ID } = props;
+export function ShowBadgesEntry({ element, id = SHOW_BADGES_ENTRY_ID }) {
   const translate = useService('translate');
-  const eventBus = useService('eventBus', false);
-  const badgeRenderer = useService('fhirMappingBadgeRenderer', false);
-  const [ , setRefresh ] = useState(0);
 
-  useEffect(() => {
-    if (!eventBus) {
-      return undefined;
-    }
-    const refresh = () => setRefresh((value) => value + 1);
-    eventBus.on(BADGES_CHANGED_EVENT, refresh);
-    return () => eventBus.off(BADGES_CHANGED_EVENT, refresh);
-  }, [ eventBus ]);
-
-  if (!badgeRenderer) {
-    return null;
-  }
-
-  return h(ToggleSwitchEntry, {
-    id,
+  return h(VisibilitySwitch, {
     element,
+    id,
     label: translate('Show FM badges'),
-    inline: true,
-    getValue: () => badgeRenderer.isVisible(),
-    setValue: (value) => badgeRenderer.setVisible(value)
+    service: 'fhirMappingBadgeRenderer',
+    changedEvent: BADGES_CHANGED_EVENT
   });
 }

@@ -705,6 +705,61 @@ describe('FHIR mapping properties panel', () => {
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     });
 
+    it.each([
+      [ 'not a url', 'The extension URL "not a url" must not contain spaces.' ],
+      [ '', 'Enter the canonical URL of the extension.' ],
+      [ 'https://example.invalid/one', 'This extension is already part of the mapping.' ]
+    ])('shows at the field why the extension URL "%s" is refused, and nowhere else', async (url, message) => {
+      const { context, view } = await renderWithMapping({ extensions: [ { url: 'https://example.invalid/one' } ] });
+      const before = await xmlOf(context);
+      // Stand-in for the properties panel, which keeps the published error map.
+      context.eventBus.on('propertiesPanel.setErrors', ({ errors }) => { serviceState.current.panelErrors = errors; });
+      const alerts = [];
+      const observer = new MutationObserver(() => {
+        alerts.push(...[ ...view.container.querySelectorAll('[role="alert"]') ].map(alert => alert.closest('.fm-field')));
+      });
+      observer.observe(view.container, { childList: true, subtree: true });
+      openEditor();
+      const field = () => screen.getByLabelText('Extension URL');
+      const submit = async (value) => {
+        await act(() => { fireEvent.input(field(), { target: { value } }); });
+        await act(() => { fireEvent.submit(field().form); });
+        view.rerender(h(MappingListEntry, { element: context.element }));
+      };
+
+      await submit(url);
+      expect((await screen.findByRole('alert')).textContent).toBe(message);
+      expect(screen.getByRole('alert').closest('.has-error').contains(field())).toBe(true);
+      expect(field().value).toBe(url);
+      expect(await xmlOf(context)).toBe(before);
+      // What the model rejects is an error of the entry: findings and the marker of the element read it there.
+      const isRejected = url.includes(' ');
+      expect(context.errors.map(({ operation }) => operation)).toEqual(isRejected ? [ 'update' ] : []);
+      expect(serviceState.current.panelErrors?.['fhir-mapping']).toBe(isRejected ? message : undefined);
+
+      await submit('https://example.invalid/two');
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(mappingsOf(context)[0].extensions).toHaveLength(2);
+      expect(serviceState.current.panelErrors?.['fhir-mapping']).toBeUndefined();
+      observer.disconnect();
+      expect(alerts.length).toBeGreaterThan(0);
+      expect(alerts).not.toContain(null);
+    });
+
+    it('shows the reason for another refused edit below the mappings again', async () => {
+      const { context } = await renderWithMapping({
+        resourceType: undefined, profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign'
+      });
+      openEditor('synthetic-vital-sign');
+      fireEvent.input(screen.getByLabelText('Extension URL'), { target: { value: 'not a url' } });
+      fireEvent.submit(screen.getByLabelText('Extension URL').form);
+      expect((await screen.findByRole('alert')).closest('.fm-field')).not.toBeNull();
+      edit('Profile (canonical URL)', '');
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('A mapping needs a resourceType or a profile.'));
+      expect(screen.getByRole('alert').closest('.fm-field')).toBeNull();
+      expect(context.errors).toHaveLength(2);
+    });
+
     it('removes a mapping, cleans up the container and restores it on undo', async () => {
       const { context, view } = await renderWithMapping();
       const before = await xmlOf(context);
@@ -1386,6 +1441,28 @@ describe('FHIR mapping properties panel', () => {
       expect(screen.queryByRole('button', { name: 'Load package' })).toBeNull();
     });
 
+    it('shows the licence a loaded package declares, as text', () => {
+      const markup = '<img src=x onerror=alert(1)>';
+      const catalog = createStubCatalog({ packages: [
+        { name: 'synthetic.core', version: '1.0.0', fhirVersion: '4.0.1', entries: 2, license: 'CC0-1.0' },
+        { name: 'synthetic.silent.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1, license: '' },
+        { name: 'synthetic.older.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1 },
+        { name: 'synthetic.markup.ig', version: '1.0.0', fhirVersion: '4.0.1', entries: 1, license: markup }
+      ] });
+      const context = createContext({ catalog });
+      const view = render(h(PackagesEntry, { element: context.element }));
+
+      expect(items(view)).toEqual([
+        'synthetic.core@1.0.0R42 definition(s)licence: CC0-1.0',
+        // no declaration is said, because it is not a permission
+        'synthetic.silent.ig@1.0.0R41 definition(s)no licence declared',
+        // the catalog does not say what the package declares: nothing is claimed
+        'synthetic.older.ig@1.0.0R41 definition(s)',
+        `synthetic.markup.ig@1.0.0R41 definition(s)licence: ${markup}`
+      ]);
+      expect(view.container.querySelector('.fm-packages__list img')).toBeNull();
+    });
+
     it('explains a missing catalog', () => {
       const context = createContext();
       delete serviceState.current.fhirMappingServices;
@@ -1587,7 +1664,7 @@ describe('FHIR mapping properties panel', () => {
 
       await act(async () => { fireEvent.click(version('R4')); });
       expect(catalog.fhirVersions).toEqual([ '5.0.0' ]);
-      await waitFor(() => expect(items(view)[0]).toMatch(/^hl7\.fhir\.r4\.core@4\.0\.1R4\d+ definition\(s\), version not active$/));
+      await waitFor(() => expect(items(view)[0]).toMatch(/^hl7\.fhir\.r4\.core@4\.0\.1R4\d+ definition\(s\), version not activelicence: CC0-1\.0$/));
 
       const failure = new Error('Synthetic failure');
       vi.spyOn(catalog, 'setFhirVersions').mockRejectedValue(failure);
@@ -1596,11 +1673,34 @@ describe('FHIR mapping properties panel', () => {
       expect(context.errors).toMatchObject([ { operation: 'setFhirVersions', error: failure } ]);
     });
 
+    it('reports a package the user loaded with an event of its own, and the state of the catalog as always', async () => {
+      const catalog = createStubCatalog({ loadable: true });
+      const context = createContext({ catalog });
+      const events = [];
+      for (const name of [ 'fhirMapping.packages.changed', 'fhirMapping.package.loaded' ]) {
+        context.eventBus.on(name, ({ type, fhirVersions, loadState, package: pkg }) => {
+          events.push({ type, fhirVersions, status: loadState?.status, package: pkg });
+        });
+      }
+      render(h(PackagesEntry, { element: context.element }));
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.second.ig' } });
+      fireEvent.input(screen.getByLabelText('Package version'), { target: { value: '2.x' } });
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.second.ig', version: '2.0.0', entries: 1 });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+
+      const loaded = { name: 'synthetic.second.ig', version: '2.0.0' };
+      await waitFor(() => expect(events).toEqual([
+        // `package` is what this event said before; it stays until the next breaking release
+        { type: 'fhirMapping.packages.changed', fhirVersions: [ '4.0.1' ], status: 'ready', package: loaded },
+        { type: 'fhirMapping.package.loaded', package: loaded }
+      ]));
+    });
+
     it('fires nothing after the modeler was destroyed during a load', async () => {
       const catalog = createStubCatalog({ loadable: true });
       const context = createContext({ catalog });
       const changed = vi.fn();
-      context.eventBus.on('fhirMapping.packages.changed', changed);
+      context.eventBus.on([ 'fhirMapping.packages.changed', 'fhirMapping.package.loaded' ], changed);
       render(h(PackagesEntry, { element: context.element }));
       for (const settle of [ 'resolve', 'reject' ]) {
         let finish;
@@ -1627,6 +1727,28 @@ describe('FHIR mapping properties panel', () => {
 
       expect(screen.queryByRole('group', { name: 'Kind' })).toBeNull();
       expect(catalog.search.mock.calls.at(-1)[0].kinds).toEqual([ 'resource' ]);
+    });
+
+    it('says which kinds can be searched when a loaded package has none of them', async () => {
+      const catalog = Object.assign(createStubCatalog({ loadable: true }), { kinds: [ 'resource' ] });
+      const context = createContext({ catalog });
+      render(h(PackagesEntry, { element: context.element }));
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.empty.ig', version: '1.0.0', entries: 0 });
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.empty.ig' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+      expect(await screen.findByText(/no definitions of the configured kinds \(resource\)\.$/)).toBeTruthy();
+    });
+
+    it('maps for the configured FHIR version when the catalog does not say which are active', async () => {
+      const task = { name: 'Task', type: 'Task', url: 'http://hl7.org/fhir/StructureDefinition/Task', kind: 'resource', package: {} };
+      const entries = [ '4.0.1', '5.0.0' ].map(fhirVersion => ({ ...task, fhirVersion }));
+      const catalog = createStubCatalog({ entries, packages: [ { name: 'synthetic.core', version: '1.0.0' } ] });
+      const context = createContext({ catalog, config: createMappingConfig({ fhirVersion: 'R5' }) });
+      render(h(MappingListEntry, { element: context.element }));
+      await openSearch();
+      fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+      fireEvent.keyDown(searchInput(), { key: 'Enter' });
+      expect(mappingsOf(context)).toMatchObject([ { resourceType: 'Task', fhirVersion: '5.0.0' } ]);
     });
 
     it('refreshes an open search after a package was loaded', async () => {

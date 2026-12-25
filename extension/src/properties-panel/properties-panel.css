@@ -157,9 +157,10 @@
   font-weight: 600;
 }
 
+/* Not paler: the text of a pressed chip needs the full accent colour behind it. */
 .fhir-mapping button.fm-chip--pressed:hover {
   background: var(--fm-accent);
-  opacity: 0.85;
+  text-decoration: underline;
 }
 
 .fhir-mapping button[aria-disabled="true"] {
@@ -208,6 +209,10 @@
   background: var(--fm-hover-surface);
 }
 
+.fhir-mapping .fm-button--link:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--fm-text);
+}
+
 .fhir-mapping .fm-button:disabled {
   cursor: default;
   opacity: 0.6;
@@ -237,9 +242,14 @@
   line-height: 1;
 }
 
+/*
+ * On the surface of a hovered or active item, text has the text colour: the
+ * accent colour of the host is made for its plain background and is too close
+ * to the tinted one (below 4.5:1 with the default theme).
+ */
 .fhir-mapping .fm-icon-button:hover {
   background: var(--fm-hover-surface);
-  color: var(--fm-accent);
+  color: var(--fm-text);
 }
 
 .fhir-mapping .fm-actions {
@@ -263,6 +273,12 @@
 }
 
 .fhir-mapping .fm-packages__note {
+  color: var(--fm-muted);
+}
+
+/* On a line of its own: a licence is read, not skimmed. */
+.fhir-mapping .fm-packages__licence {
+  flex-basis: 100%;
   color: var(--fm-muted);
 }
 
@@ -335,6 +351,7 @@
 
 .fhir-mapping .fm-mapping__edit:hover {
   background: var(--fm-hover-surface);
+  color: var(--fm-text);
 }
 
 .fhir-mapping .fm-mapping__label,
@@ -537,6 +554,12 @@
   box-shadow: inset 3px 0 0 var(--fm-accent);
 }
 
+.fhir-mapping .fm-result--active .fm-code,
+.fhir-mapping .fm-result--active .fm-tag--kind,
+.fhir-mapping .fm-result--active .fm-tag--mapped {
+  color: var(--fm-text);
+}
+
 .fhir-mapping .fm-result__title {
   display: flex;
   flex-wrap: wrap;
@@ -559,4 +582,25 @@
 .fhir-mapping .fm-result__package {
   color: var(--fm-muted);
   font-size: var(--fm-size-tag);
+}
+
+/* ─── Forced colours (the contrast themes of Windows) ────── */
+
+/*
+ * The browser replaces the colours of the page with those of the system and
+ * removes shadows. What only a background or a shadow showed is gone then:
+ * which chip is pressed, and which result the arrow keys are on.
+ */
+@media (forced-colors: active) {
+  .fhir-mapping .fm-chip--pressed {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .fhir-mapping .fm-result--active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

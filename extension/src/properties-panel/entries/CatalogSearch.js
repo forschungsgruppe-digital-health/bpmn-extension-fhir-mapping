@@ -1,45 +1,33 @@
 import { h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getFhirVersionName } from '../../diagram/generated-comment.js';
-import { getActiveFhirVersions, getLoadState } from '../../services/catalog-state.js';
 import {
-  buildCatalogQuery,
   getEntryLabel,
   getReleases,
   getResultSummary,
   getTargetReleases,
   getValueText,
-  groupCatalogEntries,
-  keepOfferedValues
+  groupCatalogEntries
 } from '../catalog-utils.js';
-import { FHIR_MAPPING_ERROR_EVENT } from '../error-contract.js';
-import { useCatalogState } from '../useCatalogState.js';
+import { useCatalogSearch } from '../useCatalogSearch.js';
 import { CatalogFilters } from './CatalogFilters.js';
 import { CatalogLoadProblem } from './CatalogLoadProblem.js';
 
 /** @typedef {import('../../core/types.js').FhirCatalogMatch} FhirCatalogMatch */
-/** @typedef {import('../../core/types.js').FhirCatalogFacets} FhirCatalogFacets */
 
-/**
- * @type {{ entries: FhirCatalogMatch[], total: number | undefined, facets: FhirCatalogFacets | undefined, revision: number | undefined }}
- *   `revision` is the state of the catalog that was searched; `undefined` before the first result.
- */
-const NOTHING_FOUND = { entries: [], total: undefined, facets: undefined, revision: undefined };
 const keyOf = entry => [ entry.url || entry.name, entry.fhirVersion, entry.package?.name ].join('|');
 
 /**
  * Type-ahead search over a FHIR catalog with filters for everything the
  * packages state about their content, and grouped results.
  *
- * The search does not wait for packages: it shows what is loaded, says that
- * more is on its way, and repeats itself whenever the catalog changes. A
+ * The search itself is `useCatalogSearch()`. It does not wait for packages:
+ * this component shows what is loaded and says that more is on its way. A
  * package that failed can be tried again from here.
  *
- * The search is debounced, a newer search supersedes a running one (its
- * `AbortSignal` is passed to the catalog), and the result list is a
- * keyboard-operable listbox: Arrow keys move, Enter selects, Escape cancels.
- * Filter and grouping state is UI state of this component; it is not stored in
- * the diagram.
+ * The result list is a keyboard-operable listbox: Arrow keys move, Enter
+ * selects, Escape cancels. Filter and grouping state is UI state; it is not
+ * stored in the diagram.
  *
  * @param {object} props - Component properties.
  * @param {string} props.id - Id prefix for the controls.
@@ -80,103 +68,18 @@ export function CatalogSearch(props) {
     autoFocus = true
   } = props;
 
-  const { loadState, revision } = useCatalogState(catalog, eventBus);
-  const [ text, setText ] = useState('');
-  const [ filters, setFilters ] = useState({});
+  const {
+    text, setText, filters, setFilters, found, busy, outdated, error, loadState, criteriaKey
+  } = useCatalogSearch({
+    catalog, kinds, fhirVersions, withFacets: showFilters, debounceMs, limit, onError, translate, eventBus, element
+  });
   const [ groupBy, setGroupBy ] = useState(showFilters ? 'categories' : 'none');
-  const [ found, setFound ] = useState(NOTHING_FOUND);
-  const [ busy, setBusy ] = useState(false);
-  const [ error, setError ] = useState('');
   const [ activeKey, setActiveKey ] = useState(undefined);
-  const sequence = useRef(0);
-  const abortController = useRef(null);
-  const timeout = useRef(null);
   const inputRef = useRef(null);
   const optionRefs = useRef([]);
 
-  const criteriaKey = JSON.stringify([ text.trim(), filters, kinds, fhirVersions ]);
-
-  function reportError(message) {
-    setError(message);
-    onError?.(message);
-  }
-
-  function stop() {
-    if (timeout.current) clearTimeout(timeout.current);
-    timeout.current = null;
-    abortController.current?.abort();
-    abortController.current = null;
-    sequence.current += 1;
-  }
-
-  async function runSearch() {
-    stop();
-    const requestId = sequence.current;
-    const controller = new AbortController();
-    abortController.current = controller;
-    const options = { signal: controller.signal, wait: false };
-
-    setBusy(true);
-    try {
-      const query = buildCatalogQuery({ text, kinds, filters, fhirVersions });
-      const facets = showFilters ? await catalog.facets?.(query, options) : undefined;
-      if (requestId !== sequence.current) return;
-      const offered = keepOfferedValues(
-        filters,
-        getActiveFhirVersions(catalog),
-        getLoadState(catalog).status === 'loading' ? undefined : facets
-      );
-      if (offered !== filters) {
-        setFilters(offered); // starts the next search
-        return;
-      }
-      const { entries, total } = await catalog.search({ ...query, limit }, options);
-      if (requestId !== sequence.current) return;
-      setFound({ entries, total, facets, revision });
-      reportError('');
-    } catch (searchError) {
-      if (requestId !== sequence.current) return;
-      setFound({ ...NOTHING_FOUND, revision });
-      eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error: searchError, operation: 'search' });
-      reportError(translate('The FHIR catalog search failed: {message}', {
-        message: searchError?.message || translate('unknown error')
-      }));
-    }
-    setBusy(false);
-  }
-
-  // Search when the criteria or the catalog change: debounced while typing,
-  // at once otherwise.
-  const lastText = useRef(text);
-  const lastCriteria = useRef(criteriaKey);
-  useEffect(() => {
-    const typed = lastText.current !== text;
-    // After a change of the catalog the selected result stays selected.
-    if (lastCriteria.current !== criteriaKey) setActiveKey(undefined);
-    lastText.current = text;
-    lastCriteria.current = criteriaKey;
-
-    if (!typed || debounceMs <= 0) {
-      void runSearch();
-      return;
-    }
-
-    // Stale results must not be selectable while the next search waits.
-    stop();
-    setBusy(true);
-    setFound(current => ({ ...NOTHING_FOUND, facets: current.facets }));
-    timeout.current = setTimeout(() => void runSearch(), debounceMs);
-  }, [ criteriaKey, catalog, revision ]);
-
-  // Nothing may reach the catalog, or report an error, after the search is
-  // gone. A destroyed modeler does not unmount the panel.
-  useEffect(() => {
-    eventBus?.on('diagram.destroy', stop);
-    return () => {
-      eventBus?.off('diagram.destroy', stop);
-      stop();
-    };
-  }, [ eventBus ]);
+  // After a change of the catalog the selected result stays selected.
+  useEffect(() => { setActiveKey(undefined); }, [ criteriaKey ]);
 
   const focusInput = () => inputRef.current?.focus?.();
   useEffect(() => {
@@ -227,7 +130,6 @@ export function CatalogSearch(props) {
 
   function getStatusText() {
     // A result of the catalog as it was before is not announced as that of the catalog as it is.
-    const outdated = found.revision !== undefined && found.revision !== revision;
     if (busy || outdated) return translate('Searching…');
     if (error || found.revision === undefined) return '';
     const loading = loadState.status === 'loading' ? translate('FHIR packages are still loading…') : '';

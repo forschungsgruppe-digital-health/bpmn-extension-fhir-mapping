@@ -1,7 +1,7 @@
 // Guard for the Node.js versions to work on this repository with.
 //
 // `devEngines` in the root package.json lists them, one caret range per major
-// (`^22.0.0 || ^24.0.0`), with `onFail: error`: npm then stops on any other
+// (`^22.12.0 || ^24.0.0`), with `onFail: error`: npm then stops on any other
 // Node.js. CI has to test exactly these majors, in the `node-version` matrix
 // of validate.yml. `engines.node` stays an open floor (`>=22`), so that a
 // newer Node.js is not rejected by a rule that outlives this list.
@@ -41,7 +41,7 @@ describe('Node.js versions', () => {
   const supported = devEnginesMajors(runtime?.version);
 
   it('devEngines lists one caret range per major and makes npm stop on another Node.js', () => {
-    expect(supported, 'devEngines.runtime.version, e.g. "^22.0.0 || ^24.0.0"').not.toBeNull();
+    expect(supported, 'devEngines.runtime.version, e.g. "^22.12.0 || ^24.0.0"').not.toBeNull();
     expect([ runtime.name, runtime.onFail ]).toEqual([ 'node', 'error' ]);
   });
 
@@ -56,6 +56,11 @@ describe('Node.js versions', () => {
     expect(floor, 'engines.node, e.g. ">=22"').toBeTruthy();
     const lowest = runtime.version.split('||')[0].trim().slice(1);
     expect(`${lowest}.`.startsWith(`${floor}.`), `engines.node (>=${floor}) and the first range of devEngines (^${lowest})`).toBe(true);
+  });
+
+  // The template's test asks for engine-strict; this repository needs the other line as well.
+  it('.npmrc installs the same tree as the workflows, which pass --legacy-peer-deps', () => {
+    expect(read('.npmrc').split('\n')).toContain('legacy-peer-deps=true');
   });
 
   // The statement of supported environments (NFR-07) names the same majors.

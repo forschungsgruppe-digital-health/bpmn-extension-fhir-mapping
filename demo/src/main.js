@@ -20,14 +20,23 @@ import {
   FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import {
+  BADGES_CHANGED_EVENT,
+  COMMENTS_CHANGED_EVENT
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
+import {
   exportConceptMap,
   exportFhirXml
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
 import { getFhirReleaseLabel } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
+import {
+  createTranslateModule,
+  FHIR_MAPPING_TRANSLATIONS
+} from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n';
+import { FHIR_MAPPING_ERROR_EVENT } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 
-// bpmn-extension-medical-terminology is published to GitHub Packages only and
-// is NOT a dependency of this demo. Its moddle descriptor (a copy kept with
-// the extension's test fixtures, see demo/README.md) is registered so that
+// bpmn-extension-medical-terminology is NOT a dependency of this demo. Its
+// moddle descriptor (a copy kept with the extension's test fixtures, see
+// demo/README.md) is registered so that
 // `mt:` data in the examples is typed, round-trips, and can be bound to a FHIR
 // element with `annotationRef`. The terminology editor itself is not here.
 import medicalTerminologyModdle from '../../extension/test/fixtures/medical-terminology.moddle.json';
@@ -37,6 +46,7 @@ import { showExport } from './export-dialog.js';
 import { connectExportFindings } from './export-findings.js';
 import { connectFhirVersions, describeVersion } from './fhir-versions.js';
 import { connectDiagramFit } from './fit-diagram.js';
+import { importOrKeepDiagram } from './open-diagram.js';
 import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
 import referralPathway from '../../examples/valid/referral-pathway.bpmn?raw';
 import labOrder from '../../examples/valid/lab-order.bpmn?raw';
@@ -44,21 +54,15 @@ import terminologyAndMapping from '../../examples/valid/terminology-and-fhir-map
 import minimal from '../../examples/valid/minimal-valid.bpmn?raw';
 
 const SAMPLES = {
-  'referral-pathway': {
-    label: 'Referral pathway — mappings, extensions, element mappings, mt: binding',
-    xml: referralPathway
-  },
-  'lab-order': { label: 'Laboratory order — profile and cross-version extension', xml: labOrder },
-  'terminology-and-fhir-mapping': {
-    label: 'Vital sign — mt: annotation bound with annotationRef',
-    xml: terminologyAndMapping
-  },
+  'referral-pathway': { label: 'Referral pathway', xml: referralPathway },
+  'lab-order': { label: 'Laboratory order', xml: labOrder },
+  'terminology-and-fhir-mapping': { label: 'Vital sign with terminology', xml: terminologyAndMapping },
   'two-fhir-versions': {
-    label: 'Two FHIR versions — tasks mapped for R4 and R5 at once',
+    label: 'Two FHIR versions (R4, R5)',
     xml: twoFhirVersions,
     fhirVersions: [ '4.0.1', '5.0.0' ]
   },
-  minimal: { label: 'Minimal — one mapping', xml: minimal },
+  minimal: { label: 'Minimal: one mapping', xml: minimal },
   empty: { label: 'Empty diagram' }
 };
 
@@ -67,8 +71,15 @@ const statusOutput = $('#status');
 
 function setStatus(message, { error = false } = {}) {
   statusOutput.textContent = message;
+  // The toolbar has one line for it and cuts it off at the end.
+  statusOutput.title = message;
   statusOutput.classList.toggle('toolbar__status--error', error);
 }
+
+// `?lang=de` shows the group of the extension in German. The demo's own texts
+// and those of bpmn-js stay English: the demo has no dictionary for them.
+const language = new URLSearchParams(window.location.search).get('lang') || '';
+const translations = Object.hasOwn(FHIR_MAPPING_TRANSLATIONS, language) ? FHIR_MAPPING_TRANSLATIONS[language] : undefined;
 
 const modeler = new BpmnModeler({
   container: '#canvas',
@@ -76,6 +87,7 @@ const modeler = new BpmnModeler({
   additionalModules: [
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
+    ...(translations ? [ createTranslateModule(translations) ] : []),
     // The FHIR packages load when the page opens and are kept in the browser's
     // IndexedDB. The notice in index.html names this registry and the host it
     // redirects to; change both together.
@@ -109,9 +121,10 @@ let fileName = 'diagram.bpmn';
 
 // ─── Diagram: examples, open, save ───────────────────────────
 
+/** @returns {Promise<boolean>} Whether the diagram was opened. */
 async function openDiagram(xml, name) {
   try {
-    const { warnings } = xml === undefined ? await modeler.createDiagram() : await modeler.importXML(xml);
+    const { warnings } = xml === undefined ? await modeler.createDiagram() : await importOrKeepDiagram(modeler, xml);
     fitDiagram();
     fileName = name;
     setStatus(warnings.length
@@ -121,14 +134,28 @@ async function openDiagram(xml, name) {
       console.warn('BPMN import warnings', warnings);
       findingsList.expand();
     }
+    return true;
   } catch (error) {
     console.error('Failed to open the diagram', error);
-    setStatus(`Could not open ${name}: ${error.message}`, { error: true });
+    setStatus(`Could not open ${name}: ${error.message}. The open diagram stays.`, { error: true });
+    findingsList.expand();
+    return false;
   }
 }
 
-async function openSample(key) {
-  const sample = SAMPLES[key] || SAMPLES['referral-pathway'];
+const sampleSelect = $('#sample-select');
+const reloadButton = $('#btn-reload-sample');
+
+/** Show in the list which example is open; without a key, none of them. */
+function showSample(key = '') {
+  sampleSelect.value = key;
+  reloadButton.disabled = !key;
+}
+
+async function openSample(chosen) {
+  const key = Object.hasOwn(SAMPLES, chosen) ? chosen : 'referral-pathway';
+  const sample = SAMPLES[key];
+  showSample(key);
   await openDiagram(sample.xml, sample.xml === undefined ? 'diagram.bpmn' : `${key}.bpmn`);
   // An example for certain FHIR versions switches them on; that loads their core packages.
   if (sample.fhirVersions) await versionControls.activate(sample.fhirVersions);
@@ -142,17 +169,18 @@ function download(content, name, type = 'application/xml') {
   URL.revokeObjectURL(link.href);
 }
 
-const sampleSelect = $('#sample-select');
 for (const [ key, sample ] of Object.entries(SAMPLES)) {
   sampleSelect.append(new Option(sample.label, key));
 }
 sampleSelect.addEventListener('change', () => openSample(sampleSelect.value));
+// Choosing the entry the list already shows is no change.
+reloadButton.addEventListener('click', () => openSample(sampleSelect.value));
 
 $('#btn-open').addEventListener('click', () => $('#file-input').click());
 $('#file-input').addEventListener('change', async (event) => {
   const [ file ] = event.target.files;
   event.target.value = '';
-  if (file) await openDiagram(await file.text(), file.name);
+  if (file && await openDiagram(await file.text(), file.name)) showSample();
 });
 
 $('#btn-save').addEventListener('click', async () => {
@@ -179,7 +207,7 @@ function syncToggles() {
 badgeToggle.addEventListener('change', () => badges.setVisible(badgeToggle.checked));
 commentToggle.addEventListener('change', () => comments.setVisible(commentToggle.checked));
 // The same switches exist in the properties panel; follow them.
-eventBus.on([ 'fhirMapping.badges.changed', 'fhirMapping.comments.changed', 'import.done' ], syncToggles);
+eventBus.on([ BADGES_CHANGED_EVENT, COMMENTS_CHANGED_EVENT, 'import.done' ], syncToggles);
 
 // ─── Export ──────────────────────────────────────────────────
 
@@ -251,7 +279,7 @@ function selectElement(id) {
 
 // ─── Status ──────────────────────────────────────────────────
 
-eventBus.on('fhirMapping.error', ({ operation, error }) => {
+eventBus.on(FHIR_MAPPING_ERROR_EVENT, ({ operation, error }) => {
   setStatus(`FHIR mapping (${operation}): ${error?.message || 'unknown error'}`, { error: true });
 });
 

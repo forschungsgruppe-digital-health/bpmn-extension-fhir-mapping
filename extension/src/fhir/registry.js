@@ -14,10 +14,12 @@
  */
 
 import { DEFAULT_MAPPING_CONFIG } from '../config/mapping-config.js';
-import { isTimeout, untilAborted } from './abort.js';
+import { createAbortError, isTimeout, untilAborted } from './abort.js';
 import { FhirPackageError, isFhirPackageError } from './FhirPackageError.js';
+import { canVerifyChecksum, getPublishedChecksum, readVerifiedArchive } from './integrity.js';
 import { getPackageCacheKey, isPackageCache, readCachedIndex, writeCachedIndex } from './package-cache.js';
-import { readFhirPackageArchive } from './package.js';
+import { DEFAULT_PACKAGE_LIMITS, readFhirPackageArchive } from './package.js';
+import { isPackageName, isPackageVersion, readRegistryUrl } from './package-reference.js';
 
 /** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
 /** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
@@ -45,8 +47,6 @@ export const FHIR_REGISTRIES = Object.freeze({
   fhir2: 'https://packages2.fhir.org/packages'
 });
 
-const PACKAGE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]*$/;
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/;
 
 /** Pause before the first retry in milliseconds; it doubles with every further one. */
@@ -81,24 +81,13 @@ function argumentError(message, details) {
 }
 
 function resolveRegistry(registry = DEFAULT_FHIR_REGISTRY) {
-  let url;
-  try {
-    url = new URL(registry);
-  } catch {
-    url = null;
-  }
-  if (typeof registry !== 'string' || !url || !['http:', 'https:'].includes(url.protocol)) {
-    throw argumentError('registry must be an http(s) URL.');
-  }
-  // Package paths are appended to the base, so it must end with its path.
-  if (url.search || url.hash || url.username || url.password) {
-    throw argumentError('registry must be a base URL without query, fragment or credentials.');
-  }
-  return url.origin + url.pathname.replace(/\/+$/, '');
+  const { url, problem } = readRegistryUrl(registry);
+  if (url === undefined) throw argumentError(problem);
+  return url;
 }
 
 function assertName(name) {
-  if (typeof name !== 'string' || !PACKAGE_NAME_PATTERN.test(name)) {
+  if (!isPackageName(name)) {
     throw argumentError('name must be a FHIR package name such as "hl7.fhir.r4.core".');
   }
 }
@@ -125,9 +114,24 @@ function resolveFetch(fetchImpl) {
 }
 
 function cancelled(reason, details) {
-  return isTimeout(reason)
-    ? new FhirPackageError('The FHIR package request timed out.', { kind: 'timeout', ...details, cause: reason })
-    : new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause: reason });
+  return createAbortError('The FHIR package request', reason, details);
+}
+
+/**
+ * The error of a request that was ended by the caller's signal, or by a time
+ * limit or signal of the caller's own `fetch`.
+ *
+ * @param {any} cause - What the request, or reading its answer, was rejected with.
+ * @param {AbortSignal | undefined} signal - Signal of the caller.
+ * @param {{ url: string, packageName: string, packageVersion?: string }} details - The request.
+ * @returns {FhirPackageError | undefined} The error; `undefined` when the request failed for another reason.
+ */
+function findAbortError(cause, signal, details) {
+  const own = isTimeout(cause) || (!signal?.aborted && cause?.name === 'AbortError');
+  if (!own && !signal?.aborted) return undefined;
+  return createAbortError(
+    `The request to the FHIR package registry ${new URL(details.url).host}`, own ? cause : signal?.reason, details
+  );
 }
 
 async function request(url, { fetchImpl, signal, packageName, packageVersion }) {
@@ -137,16 +141,8 @@ async function request(url, { fetchImpl, signal, packageName, packageVersion }) 
   try {
     response = await fetchImpl(url, { signal, redirect: 'follow' });
   } catch (cause) {
-    const host = new URL(url).host;
-    // AbortSignal.timeout() aborts with a TimeoutError as reason.
-    const timedOut = isTimeout(cause) || isTimeout(signal?.reason);
-    if (!timedOut && (signal?.aborted || cause?.name === 'AbortError')) {
-      throw new FhirPackageError('The FHIR package request was cancelled.', { kind: 'aborted', ...details, cause });
-    }
-    if (timedOut) {
-      throw new FhirPackageError(`The FHIR package registry ${host} did not respond in time.`, { kind: 'timeout', ...details, cause });
-    }
-    throw new FhirPackageError(`The FHIR package registry ${host} could not be reached.`, { kind: 'network', ...details, cause });
+    throw findAbortError(cause, signal, details)
+      || new FhirPackageError(`The FHIR package registry ${new URL(url).host} could not be reached.`, { kind: 'network', ...details, cause });
   }
   if (!response.ok) {
     const label = packageVersion ? `${packageName}@${packageVersion}` : packageName;
@@ -220,30 +216,61 @@ export function compareFhirPackageVersions(a, b) {
  * @param {AbortSignal} [options.signal] - Cancels the request.
  * @returns {Promise<{ name: string, latest?: string, versions: FhirPackageVersionInfo[] }>}
  *   The versions and the registry's `latest` tag.
- * @throws {FhirPackageError} `not-found`, `network`, `http`, `aborted`, `format` or `argument`.
+ * @throws {FhirPackageError} `not-found`, `network`, `http`, `aborted`, `timeout`, `format` or `argument`.
  * @category FHIR packages
  */
 export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl, signal } = {}) {
+  return describeListing(name, await fetchListing({ name, registry, fetch: fetchImpl, signal }));
+}
+
+/**
+ * Whether an answer that is not valid JSON is the beginning of a listing, or
+ * nothing at all. A connection that is lost is not always an error: an answer
+ * without a stated length ends where the connection ends.
+ */
+function isCutOff(text) {
+  return /^\s*(?:\{|$)/.test(text);
+}
+
+/**
+ * Request the version listing of a package as the registry states it.
+ *
+ * @param {object} options - Request, as for {@link listFhirPackageVersions}.
+ * @returns {Promise<{ published: Record<string, any>, latest: unknown }>} The entries by version and the `latest` tag.
+ */
+async function fetchListing({ name, registry, fetch: fetchImpl, signal }) {
   assertName(name);
   const url = `${resolveRegistry(registry)}/${encodeURIComponent(name)}`;
+  const details = { packageName: name, url };
+  const incomplete = cause => new FhirPackageError(
+    `The version listing of ${name} could not be read completely from ${new URL(url).host}.`, { kind: 'network', ...details, cause }
+  );
   const response = await request(url, { fetchImpl: resolveFetch(fetchImpl), signal, packageName: name });
+  let text;
+  try {
+    text = await response.text();
+  } catch (cause) {
+    throw findAbortError(cause, signal, details) || incomplete(cause);
+  }
   let listing;
   try {
-    listing = await response.json();
+    listing = JSON.parse(text);
   } catch (cause) {
-    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
-      kind: signal?.aborted ? 'aborted' : 'format', packageName: name, url, cause
-    });
+    if (isCutOff(text)) throw incomplete(cause);
+    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, { kind: 'format', ...details, cause });
   }
   const published = listing?.versions && typeof listing.versions === 'object' ? listing.versions : null;
   if (!published) {
-    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, {
-      kind: 'format', packageName: name, url
-    });
+    throw new FhirPackageError(`The registry returned an unreadable version listing for ${name}.`, { kind: 'format', ...details });
   }
+  return { published, latest: listing['dist-tags']?.latest };
+}
+
+/** The versions of a listing, newest first. */
+function describeListing(name, { published, latest }) {
   const versions = Object.keys(published)
     // a key that cannot be part of a package URL is not a version
-    .filter(version => VERSION_PATTERN.test(version))
+    .filter(isPackageVersion)
     .sort((a, b) => compareFhirPackageVersions(b, a))
     .map(version => {
       /** @type {FhirPackageVersionInfo} */
@@ -253,7 +280,6 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
       if (typeof entry.description === 'string') info.description = entry.description;
       return info;
     });
-  const latest = listing['dist-tags']?.latest;
   return { name, ...(typeof latest === 'string' ? { latest } : {}), versions };
 }
 
@@ -280,15 +306,28 @@ export async function listFhirPackageVersions({ name, registry, fetch: fetchImpl
  * @category FHIR packages
  */
 export async function resolveFhirPackageVersion(options = {}) {
+  return (await resolveVersion(options)).version;
+}
+
+/**
+ * Resolve a version request and keep the listing that was needed for it.
+ *
+ * @param {object} options - Request, as for {@link resolveFhirPackageVersion}.
+ * @returns {Promise<{ version: string, published?: Record<string, any> }>} The version, and the
+ *   registry's entries by version when the listing was requested.
+ */
+async function resolveVersion(options) {
   const { name, version = 'latest', includePrerelease = false } = options;
   assertName(name);
-  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
+  if (!isPackageVersion(version)) {
     throw argumentError('version must be a package version, "latest" or a wildcard such as "5.4.x".', { packageName: name });
   }
-  if (EXACT_VERSION_PATTERN.test(version)) return version;
+  if (EXACT_VERSION_PATTERN.test(version)) return { version };
 
-  const { versions } = await listFhirPackageVersions(options);
-  if (versions.some(info => info.version === version)) return version;
+  const listing = await fetchListing(options);
+  const { published } = listing;
+  const { versions } = describeListing(name, listing);
+  if (versions.some(info => info.version === version)) return { version, published };
   const prefix = version === 'latest' ? '' : version.replace(/(?:\.[xX*])+$|^[xX*]$/, '');
   const matches = versions.filter(info => (includePrerelease || !info.prerelease)
     && (!prefix || info.version === prefix || info.version.startsWith(`${prefix}.`)));
@@ -298,7 +337,7 @@ export async function resolveFhirPackageVersion(options = {}) {
       kind: 'not-found', packageName: name, packageVersion: version
     });
   }
-  return match.version;
+  return { version: match.version, published };
 }
 
 /**
@@ -313,13 +352,17 @@ export async function resolveFhirPackageVersion(options = {}) {
  */
 export function getFhirPackageUrl(name, version, registry) {
   assertName(name);
-  if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
+  if (!isPackageVersion(version)) {
     throw argumentError('version must be a package version such as "4.0.1".', { packageName: name });
   }
   return `${resolveRegistry(registry)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
 }
 
-/** Whether trying again can help: the registry was unreachable, overloaded or slow. */
+/**
+ * Whether trying again can help: the registry was unreachable, overloaded or
+ * slow. An archive that does not match its checksum is not tried again by
+ * itself; the caller decides.
+ */
 function isTransient(error) {
   return isFhirPackageError(error, 'network')
     || (isFhirPackageError(error, 'http') && (error.status >= 500 || error.status === 408 || error.status === 429));
@@ -350,12 +393,53 @@ async function withRetries(action, retries, signal) {
   }
 }
 
-/** Fetch and scan one package version. */
-async function download({ name, version, registry, fetchImpl, limits }, signal) {
+/**
+ * The checksum the registry states for a package version, from the listing
+ * that resolved the version or from a request of its own.
+ *
+ * A registry that has no listing, or none that says anything about the
+ * version, states no checksum. One that cannot be reached, or whose listing
+ * does not arrive completely, may state one, so that failure is not taken for
+ * an answer.
+ */
+async function findChecksum({ name, version, registry, fetch: fetchImpl, published }, signal) {
+  // Without `crypto.subtle` (a page served over plain http) nothing could be compared.
+  if (!canVerifyChecksum()) return undefined;
+  let entries = published;
+  if (!entries) {
+    try {
+      ({ published: entries } = await fetchListing({ name, registry, fetch: fetchImpl, signal }));
+    } catch (error) {
+      const none = isFhirPackageError(error, 'not-found') || isFhirPackageError(error, 'format')
+        || (isFhirPackageError(error, 'http') && !isTransient(error));
+      if (!none) throw error;
+      return undefined;
+    }
+  }
+  return getPublishedChecksum(Object.hasOwn(entries, version) ? entries[version]?.dist : undefined);
+}
+
+/**
+ * Fetch, verify and scan one package version.
+ *
+ * @param {object} options - The package version, the registry, the caller's `fetch`, the size
+ *   guards, and `stated`: where the checksum of the registry is kept between attempts.
+ * @param {AbortSignal | undefined} signal - Cancels the download.
+ */
+async function download({ name, version, registry, fetch: ownFetch, published, stated, limits }, signal) {
   const url = getFhirPackageUrl(name, version, registry);
-  const response = await request(url, { fetchImpl, signal, packageName: name, packageVersion: version });
+  if (!stated.asked) {
+    stated.checksum = await findChecksum({ name, version, registry, fetch: ownFetch, published }, signal);
+    stated.asked = true;
+  }
+  const { checksum } = stated;
+  const response = await request(url, { fetchImpl: resolveFetch(ownFetch), signal, packageName: name, packageVersion: version });
   try {
-    const index = await readFhirPackageArchive(response, { ...limits, name, version, signal });
+    // With a checksum, nothing of the archive is unpacked before its bytes are known to match.
+    const archive = checksum
+      ? await readVerifiedArchive(response, checksum, { maxBytes: limits.maxBytes ?? DEFAULT_PACKAGE_LIMITS.maxBytes, signal })
+      : response;
+    const index = await readFhirPackageArchive(archive, { ...limits, name, version, signal });
     // The registry does not choose the identity of what was asked for: a
     // catalog replaces the package of that name.
     if (index.name.toLowerCase() !== name.toLowerCase() || index.version !== version) {
@@ -421,6 +505,23 @@ function resolveCache(cache) {
  * {@link readFhirPackageArchive}. Works in browsers and in Node.js 22 without
  * dependencies. Package content is treated as data: only JSON is parsed.
  *
+ * ## Integrity
+ *
+ * Before a download, the version listing of the registry is asked for the
+ * checksum of the package version (`dist.integrity`, otherwise `dist.shasum`),
+ * unless the listing was requested anyway to resolve the version. When the
+ * registry states one, the archive is read completely and compared before
+ * anything of it is unpacked; an archive that differs is rejected with
+ * `kind: 'integrity'`. A registry without a listing, or without a checksum for
+ * the version, states none: the archive is then unpacked while it arrives,
+ * guarded by the size limits only. A listing that cannot be reached or does not
+ * arrive completely fails the load with `kind: 'network'`, because it may state
+ * one. The archive is used without the comparison also where the runtime has no
+ * `crypto.subtle` (a page served over plain http); the listing is not
+ * requested there. The checksum tells a damaged or exchanged download from the
+ * file the registry describes. It comes from the same registry as the file, so
+ * it does not prove who published the package.
+ *
  * ## Sharing and caching
  *
  * | `fetch` | `cache` | Behaviour |
@@ -448,12 +549,13 @@ function resolveCache(cache) {
  * @param {AbortSignal} [options.signal] - Cancels the download and the unpacking. There is no
  *   built-in timeout, because a package can be many megabytes; pass `AbortSignal.timeout(ms)` to
  *   set one (reported as `kind: 'timeout'`).
- * @param {number} [options.maxBytes] - Download size guard (default 64 MiB).
+ * @param {number} [options.maxBytes] - Download size guard (default 64 MiB). An archive that is
+ *   compared with a checksum is held in memory up to this size.
  * @param {number} [options.maxUnpackedBytes] - Unpacked size guard (default 512 MiB).
  * @param {number} [options.maxFileBytes] - Size guard for one file (default 32 MiB).
  * @returns {Promise<FhirPackageIndex>} The package index with all kinds of definitions, deeply frozen.
  * @throws {FhirPackageError} With `kind` `not-found`, `network`, `http`, `aborted`,
- *   `timeout`, `too-large`, `format`, `argument` or `unsupported`.
+ *   `timeout`, `too-large`, `integrity`, `format`, `argument` or `unsupported`.
  * @example
  * ```js
  * import { loadFhirPackage } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
@@ -468,20 +570,26 @@ export async function loadFhirPackage(options = {}) {
   assertName(name);
   const registry = resolveRegistry(options.registry);
   const cache = resolveCache(options.cache);
-  const fetchImpl = resolveFetch(options.fetch);
+  resolveFetch(options.fetch); // fails early without a usable fetch
   const own = isOwnFetch(options.fetch);
   /** What a caller waits for ends with its signal, even when an own `fetch` ignores it. */
   const whileWanted = (promise, details) => untilAborted(promise, signal, reason => cancelled(reason, details));
-  const version = await whileWanted(
-    withRetries(() => resolveFhirPackageVersion({ ...options, registry }), retries, signal),
+  const { version, published } = await whileWanted(
+    withRetries(() => resolveVersion({ ...options, registry }), retries, signal),
     { packageName: name }
   );
   const details = { packageName: name, packageVersion: version };
   const { maxBytes, maxUnpackedBytes, maxFileBytes } = options;
-  const start = downloadSignal => withRetries(
-    () => download({ name, version, registry, fetchImpl, limits: { maxBytes, maxUnpackedBytes, maxFileBytes } }, downloadSignal),
-    retries, downloadSignal
-  );
+  const start = downloadSignal => {
+    // The registry is asked for its checksum once, however often the download is tried.
+    const stated = { asked: false, checksum: undefined };
+    return withRetries(
+      () => download({
+        name, version, registry, fetch: options.fetch, published, stated, limits: { maxBytes, maxUnpackedBytes, maxFileBytes }
+      }, downloadSignal),
+      retries, downloadSignal
+    );
+  };
   if (cache === false || (own && !cache)) return whileWanted(start(signal), details);
 
   const key = getPackageCacheKey({ registry, name, version });

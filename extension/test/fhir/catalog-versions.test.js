@@ -13,7 +13,8 @@ import {
   resourceDefinition,
   structureDefinition,
   syntheticIgResources,
-  tgz
+  tgz,
+  typeDefinition
 } from './helpers/packages.js';
 
 // Several FHIR versions in one catalog: search results, activation, load state.
@@ -62,6 +63,22 @@ describe('several active FHIR versions', () => {
       { resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1' },
       { resourceType: 'Observation', fhirVersion: '5.0.0', packageName: 'hl7.fhir.r5.core', packageVersion: '5.0.0' }
     ]);
+  });
+
+  it('takes the version from a listed core package, also of a release that is not in the table', async () => {
+    const version = '6.0.0-ballot3';
+    const core = tgz(packageEntries(
+      { name: 'hl7.fhir.r6.core', version, fhirVersions: [version] },
+      [resourceDefinition('Resource', { fhirVersion: version, abstract: true }), resourceDefinition('SyntheticThing', { fhirVersion: version })]
+    ));
+    const { fetch, downloads } = fakeRegistry({ [`${REGISTRY}/hl7.fhir.r6.core/${version}`]: core });
+    const catalog = createFhirCatalog({ config: { packages: [`hl7.fhir.r6.core@${version}`] }, fetch });
+    await catalog.ready();
+    expect(downloads).toEqual([`${REGISTRY}/hl7.fhir.r6.core/${version}`]);
+    expect(catalog.fhirVersions).toEqual([version]);
+    const { entries: [thing] } = await catalog.search({ text: 'SyntheticThing' });
+    expect(toFhirMappingData(thing)).toMatchObject({ resourceType: 'SyntheticThing', fhirVersion: version, packageName: 'hl7.fhir.r6.core' });
+    expect(await catalog.getReleaseFacts()).toMatchObject({ fhirVersion: version });
   });
 
   it('narrows search, get and facets to some of them', async () => {
@@ -145,10 +162,10 @@ describe('several active FHIR versions', () => {
 
 describe('setFhirVersions', () => {
   it('activates a version by loading its core package, and keeps what is loaded', async () => {
-    const { fetch, calls } = fakeRegistry(Object.fromEntries(ALL.map(version => [coreUrl(version), syntheticCore(version)])));
+    const { fetch, downloads } = fakeRegistry(Object.fromEntries(ALL.map(version => [coreUrl(version), syntheticCore(version)])));
     const catalog = createFhirCatalog({ fetch });
     await catalog.ready();
-    expect(calls).toEqual([coreUrl('4.0.1')]);
+    expect(downloads).toEqual([coreUrl('4.0.1')]);
     expect(catalog.getLoadState().versions).toEqual([
       { fhirVersion: '4.0.1', release: 'R4', active: true, status: 'ready' },
       { fhirVersion: '4.3.0', release: 'R4B', active: false, status: 'idle' },
@@ -193,7 +210,7 @@ describe('setFhirVersions', () => {
     // and back, without a request
     await catalog.setFhirVersions(['4.0.1']);
     expect(versionsOf((await catalog.search({})).entries[0])).toEqual(['4.0.1']);
-    expect(calls).toEqual([coreUrl('4.0.1'), coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('4.0.1'), coreUrl('5.0.0')]);
   });
 
   it('answers as if the versions had been configured', async () => {
@@ -209,7 +226,7 @@ describe('setFhirVersions', () => {
 
   it('reports a version that fails and tries it again', async () => {
     let available = false;
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: () => (available ? syntheticCore('5.0.0') : 503) });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: () => (available ? syntheticCore('5.0.0') : 503) });
     const onError = vi.fn();
     const catalog = createFhirCatalog({ fetch, onError, indexes: [readCoreIndex()] });
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({ status: 'failed' });
@@ -220,22 +237,22 @@ describe('setFhirVersions', () => {
     await expect(catalog.setFhirVersions(['R4'])).resolves.toMatchObject({ status: 'ready' });
     expect(catalog.getLoadErrors()).toEqual([]);
     expect(await catalog.retry()).toMatchObject({ status: 'ready' });
-    expect(calls).toHaveLength(1);
+    expect(downloads).toHaveLength(1);
     // activating it again is another attempt
     available = true;
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({ status: 'ready' });
-    expect(calls).toHaveLength(2);
+    expect(downloads).toHaveLength(2);
   });
 
   it('requests nothing with autoLoad: false until retry()', async () => {
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
     const catalog = createFhirCatalog({ fetch, autoLoad: false, indexes: [readCoreIndex()] });
     await expect(catalog.setFhirVersions(['R4', 'R5'])).resolves.toMatchObject({
       status: 'idle', packages: [{ status: 'loaded' }, { name: 'hl7.fhir.r5.core', status: 'waiting' }]
     });
-    expect(calls).toEqual([]);
+    expect(downloads).toEqual([]);
     await expect(catalog.retry()).resolves.toMatchObject({ status: 'ready' });
-    expect(calls).toEqual([coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('5.0.0')]);
   });
 
   it('rejects what cannot be activated, and changes nothing', async () => {
@@ -284,12 +301,12 @@ describe('packages of a FHIR version that is not active', () => {
   });
 
   it('leave a core package to be loaded when only a guide is there', async () => {
-    const { fetch, calls } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
+    const { fetch, downloads } = fakeRegistry({ [coreUrl('5.0.0')]: syntheticCore('5.0.0') });
     const catalog = createFhirCatalog({ fetch, indexes: [readCoreIndex()] });
     catalog.addPackage(guide('5.0.0'));
     expect(statuses(catalog).R5).toBe('idle');
     await catalog.setFhirVersions(['R5']);
-    expect(calls).toEqual([coreUrl('5.0.0')]);
+    expect(downloads).toEqual([coreUrl('5.0.0')]);
     expect((await catalog.search({})).total).toBe(2);
   });
 
@@ -305,6 +322,55 @@ describe('packages of a FHIR version that is not active', () => {
     expect(catalog.getLoadState()).toMatchObject({ status: 'ready', packages: [{ name: 'hl7.fhir.r4.core' }] });
     await catalog.setFhirVersions(['R4', 'R5']);
     expect((await catalog.search({ packages: ['example.guide'] })).total).toBe(2);
+  });
+
+  it('are listed for the version of the core package they depend on, also outside the release table', async () => {
+    const url = 'http://example.org/fhir/StructureDefinition/synthetic-task';
+    const profile = structureDefinition({ id: 'synthetic-task', name: 'SyntheticTask', type: 'Task', fhirVersion: undefined });
+    const dependent = version => createFhirPackageIndex(
+      { name: 'example.dependent', version: '1.0.0', dependencies: { 'hl7.fhir.r3.core': version } }, [profile]
+    );
+    const stored = { ...dependent('3.0.2'), fhirVersion: '' }; // as an earlier version of the extension kept it
+    for (const index of [dependent('3.0.2'), stored]) {
+      const catalog = createFixtureCatalog();
+      expect(catalog.addPackage(index)).toMatchObject({ fhirVersion: '3.0.2', entries: 1 });
+      expect(catalog.listPackages().find(({ name }) => name === 'example.dependent').fhirVersion).toBe('3.0.2');
+      expect(await catalog.get(url)).toBeUndefined(); // not a definition of R4
+      await catalog.setFhirVersions(['R4', '3.0.2']);
+      expect(await catalog.get(url)).toMatchObject({ name: 'SyntheticTask', fhirVersion: '3.0.2' });
+    }
+  });
+
+  it('are listed without a version when they name a core package but not its version', async () => {
+    const dependent = (name, core) => createFhirPackageIndex(
+      { name, version: '1.0.0', dependencies: { [core]: 'latest' } },
+      [structureDefinition({ id: name, name: 'SyntheticTask', type: 'Task', fhirVersion: undefined })]
+    );
+    const catalog = createFixtureCatalog();
+    expect(catalog.addPackage(dependent('example.r3', 'hl7.fhir.r3.core'))).toMatchObject({ fhirVersion: '', entries: 1 });
+    expect((await catalog.search({ text: 'SyntheticTask' })).total).toBe(0);
+    expect(catalog.getLoadState().versions.map(({ fhirVersion }) => fhirVersion)).toEqual(ALL);
+
+    // the configured version is taken where it can be the one of that core package
+    const future = createFhirCatalog({
+      config: { fhirVersions: ['6.0.0-ballot3'], packages: ['hl7.fhir.r6.core@latest'] }, fetch: noNetwork, autoLoad: false
+    });
+    expect(future.addPackage(dependent('example.r6', 'hl7.fhir.r6.core')).fhirVersion).toBe('6.0.0-ballot3');
+    expect(future.addPackage(dependent('example.r3', 'hl7.fhir.r3.core')).fhirVersion).toBe('');
+    expect((await future.search({ text: 'SyntheticTask' })).entries.map(entry => entry.package.name)).toEqual(['example.r6']);
+  });
+
+  it('answer for their own release only, when they are the core package of one', async () => {
+    const built = createFhirPackageIndex({ name: 'hl7.fhir.r3.core', version: '3.0.2' }, [
+      typeDefinition('Resource', [{ path: 'id', type: [{ code: 'id' }] }], { fhirVersion: undefined })
+    ]);
+    expect(built.fhirVersion).toBe('3.0.2');
+    const catalog = createFhirCatalog({
+      config: { fhirVersions: ['6.0.0-ballot3'], packages: ['hl7.fhir.r6.core@6.0.0-ballot3'] }, fetch: noNetwork, autoLoad: false
+    });
+    catalog.addPackage({ ...built, fhirVersion: '' }); // as an earlier version of the extension kept it
+    await expect(catalog.getReleaseFacts('6.0.0-ballot3')).rejects.toMatchObject({ kind: 'missing-package' });
+    await expect(catalog.getReleaseFacts('3.0.2')).resolves.toMatchObject({ fhirVersion: '3.0.2', package: { name: 'hl7.fhir.r3.core' } });
   });
 
   it('take the first configured version when they state none', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createFhirMappingServices } from '../../src/services/FhirMappingServices.js';
-import { getActiveFhirVersions, getLoadState, listPackages } from '../../src/services/catalog-state.js';
+import { getActiveFhirVersions, getAvailableKinds, getLoadState, listPackages } from '../../src/services/catalog-state.js';
 import { createCommandStack } from '../helpers/command-stack.js';
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createStubCatalog } from '../helpers/stub-catalog.js';
@@ -69,6 +69,70 @@ describe('fhirMappingServices', () => {
     expect(services.config.fhirVersion).toBe('4.3.0');
   });
 
+  describe('checks a catalog where the application hands it over', () => {
+    const required = { search: async () => ({ entries: [], total: 0 }), get: async () => undefined, listPackages: () => [] };
+    const messageFor = (catalog) => {
+      try {
+        createFhirMappingServices({ catalog });
+      } catch (error) {
+        expect(error).toBeInstanceOf(TypeError);
+        return error.message;
+      }
+      return undefined;
+    };
+
+    it('and says which required members are missing', async () => {
+      expect(messageFor({ search: required.search })).toBe(
+        'The catalog does not follow the FhirCatalog contract: get() is missing, listPackages() is missing.'
+      );
+      // What an asynchronous factory returns is no catalog.
+      expect(messageFor(Promise.resolve(required))).toContain('search() is missing');
+      expect(() => createFhirMappingServices({ createCatalog: () => ({ ...required, get: 'R4' }) }))
+        .toThrow('get is not a function');
+      await expect(createFhirMappingServices().setConfig({}, { catalog: { ...required, listPackages: null } }))
+        .rejects.toThrow('listPackages() is missing');
+    });
+
+    it.each([
+      'facets', 'setFhirVersions', 'ready', 'getLoadState', 'subscribe', 'retry', 'getReleaseFacts', 'getTypeFacts', 'loadPackage'
+    ])('and rejects %s when it is there but no function', (name) => {
+      expect(messageFor({ ...required, [name]: true }))
+        .toBe(`The catalog does not follow the FhirCatalog contract: ${name} is not a function.`);
+    });
+
+    it.each([ 'fhirVersions', 'kinds' ])('and rejects %s when it is there but no array', (name) => {
+      expect(messageFor({ ...required, [name]: 'R4' }))
+        .toBe(`The catalog does not follow the FhirCatalog contract: ${name} is not an array.`);
+    });
+
+    it('and takes every catalog that has the required members', async () => {
+      class HostCatalog {
+        async search() { return { entries: [], total: 0 }; }
+        async get() { return undefined; }
+        listPackages() { return []; }
+      }
+      const nothingElse = {
+        facets: undefined, setFhirVersions: undefined, ready: undefined, getLoadState: undefined, subscribe: null,
+        retry: undefined, getReleaseFacts: undefined, getTypeFacts: undefined, loadPackage: null, fhirVersions: null, kinds: undefined
+      };
+      for (const catalog of [ required, { ...required, ...nothingElse }, { ...required, fhirVersions: [], kinds: [] },
+        new HostCatalog(), createStubCatalog({ loadable: true }), createFixtureCatalog() ]) {
+        const { services } = setup({ catalog });
+        expect(services.catalog).toBe(catalog);
+        expect(await services.ready()).toMatchObject({ status: 'ready' });
+        expect((await services.setConfig({ fhirVersion: 'R5' })).status).toBe('ready');
+      }
+    });
+
+    it('without asking it anything', () => {
+      const catalog = { ...createStubCatalog({ loadable: true }), getTypeFacts: vi.fn(), retry: vi.fn(), facets: vi.fn() };
+      createFhirMappingServices({ catalog });
+      for (const name of [ 'search', 'get', 'listPackages', 'loadPackage', 'getTypeFacts', 'retry', 'facets' ]) {
+        expect(catalog[name]).not.toHaveBeenCalled();
+      }
+    });
+  });
+
   it('keeps a supplied catalog when the configuration changes, with the versions of the configuration', async () => {
     const catalog = createFixtureCatalog();
     const { services } = setup({ catalog });
@@ -127,5 +191,22 @@ describe('what may be assumed about a catalog', () => {
       { name: 'c', version: '1' }
     ] }))).toEqual(['4.0.1']);
     expect(getActiveFhirVersions({ fhirVersions: ['R5', '4.0'] })).toEqual(['5.0.0', '4.0.1']);
+  });
+
+  it('takes the active FHIR versions from the catalog, and from the configuration when it does not say', () => {
+    const config = { fhirVersions: ['4.3.0', '5.0.0'] };
+    expect(getActiveFhirVersions({ fhirVersions: ['R4'] }, config)).toEqual(['4.0.1']);
+    expect(getActiveFhirVersions(createStubCatalog(), config)).toEqual(['4.0.1']);
+    for (const catalog of [undefined, createStubCatalog({ packages: [] }), createStubCatalog({ packages: [{ name: 'c', version: '1' }] })]) {
+      expect(getActiveFhirVersions(catalog, config)).toEqual(['4.3.0', '5.0.0']);
+    }
+  });
+
+  it('offers the kinds the catalog holds, as far as the configuration does', () => {
+    const kinds = ['resource', 'profile'];
+    expect(getAvailableKinds({ kinds: ['extension', 'profile'] }, { kinds })).toEqual(['profile']);
+    expect(getAvailableKinds({ kinds: ['resource', 'profile', 'extension'] }, { kinds })).toEqual(kinds);
+    // one that does not say holds everything
+    for (const catalog of [undefined, createStubCatalog(), { kinds: [] }]) expect(getAvailableKinds(catalog, { kinds })).toEqual(kinds);
   });
 });

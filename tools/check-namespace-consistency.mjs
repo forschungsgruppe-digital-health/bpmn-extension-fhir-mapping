@@ -9,13 +9,12 @@
  * the lint plugin ignore it then, so no other check reports it.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { BPMN_ELEMENT_TYPE_SYSTEM, FHIR_NAMESPACE } from '../extension/src/concept-map/vocabulary.js';
+import { ROOT } from './lib/config.mjs';
+import { DESCRIPTOR_PATH, readDescriptor } from './lib/descriptor.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { readElements } from './lib/xml-elements.mjs';
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function walkBpmn(root, directory, files = []) {
   const path = join(root, directory);
@@ -28,14 +27,13 @@ function walkBpmn(root, directory, files = []) {
   return files;
 }
 
-export function checkNamespaceConsistency(root = repoRoot) {
+export function checkNamespaceConsistency(root = ROOT) {
   const read = path => readFileSync(join(root, path), 'utf8');
-  const descriptor = JSON.parse(read('extension/src/moddle/fhir-mapping.json'));
-  const { uri, prefix } = descriptor;
+  const { uri, prefix } = readDescriptor(root);
   const errors = [];
 
-  if (typeof uri !== 'string' || !uri || prefix !== 'fm') {
-    errors.push('extension/src/moddle/fhir-mapping.json: expected a non-empty uri and prefix "fm"');
+  if (![uri, prefix].every(value => typeof value === 'string' && value)) {
+    errors.push(`${DESCRIPTOR_PATH}: expected a non-empty uri and prefix`);
     return { uri, errors };
   }
 
@@ -55,10 +53,10 @@ export function checkNamespaceConsistency(root = repoRoot) {
   let conceptMaps = 0;
   for (const file of bpmnFiles) {
     const elements = readElements(read(file));
-    if (elements.some(({ tag, namespace }) => tag.startsWith('fm:') && !namespace)) {
-      errors.push(`${file}: uses fm: elements without an xmlns:fm declaration`);
-    } else if (elements.some(({ attributes }) => (attributes['xmlns:fm'] ?? uri) !== uri)) {
-      errors.push(`${file}: xmlns:fm must equal ${uri}`);
+    if (elements.some(({ tag, namespace }) => tag.startsWith(`${prefix}:`) && !namespace)) {
+      errors.push(`${file}: uses ${prefix}: elements without an xmlns:${prefix} declaration`);
+    } else if (elements.some(({ attributes }) => (attributes[`xmlns:${prefix}`] ?? uri) !== uri)) {
+      errors.push(`${file}: xmlns:${prefix} must equal ${uri}`);
     }
 
     for (const { namespace, start, end } of elements.filter(({ name }) => name === 'ConceptMap')) {
@@ -92,7 +90,7 @@ export function checkNamespaceConsistency(root = repoRoot) {
 
 if (isMain(import.meta.url)) {
   try {
-    const { uri, errors, conceptMaps } = checkNamespaceConsistency(repoRoot);
+    const { uri, errors, conceptMaps } = checkNamespaceConsistency();
     for (const error of errors) console.error(`check-namespace: ${error}`);
     if (!errors.length) {
       console.log(`check-namespace: artifacts agree on ${uri}; ${conceptMaps} ConceptMap(s) in the examples are mappings.`);

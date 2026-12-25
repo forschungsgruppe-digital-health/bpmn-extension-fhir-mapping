@@ -84,110 +84,6 @@
         ]
       },
       {
-        "label": "XML schema",
-        "collapsed": true,
-        "items": [
-          {
-            "label": "FhirMappingModdleDescriptor",
-            "link": "/api/variables/fhirmappingmoddledescriptor/"
-          },
-          {
-            "label": "version",
-            "link": "/api/variables/version/"
-          }
-        ]
-      },
-      {
-        "label": "Core types",
-        "collapsed": true,
-        "items": [
-          {
-            "label": "DiagramElement",
-            "link": "/api/interfaces/diagramelement/"
-          },
-          {
-            "label": "ElementMappingData",
-            "link": "/api/interfaces/elementmappingdata/"
-          },
-          {
-            "label": "FhirCatalog",
-            "link": "/api/interfaces/fhircatalog/"
-          },
-          {
-            "label": "FhirCatalogEntry",
-            "link": "/api/interfaces/fhircatalogentry/"
-          },
-          {
-            "label": "FhirCatalogFacets",
-            "link": "/api/interfaces/fhircatalogfacets/"
-          },
-          {
-            "label": "FhirCatalogLoadState",
-            "link": "/api/interfaces/fhircatalogloadstate/"
-          },
-          {
-            "label": "FhirCatalogQuery",
-            "link": "/api/interfaces/fhircatalogquery/"
-          },
-          {
-            "label": "FhirExtensionData",
-            "link": "/api/interfaces/fhirextensiondata/"
-          },
-          {
-            "label": "FhirMappingConfig",
-            "link": "/api/interfaces/fhirmappingconfig/"
-          },
-          {
-            "label": "FhirMappingConfigOverrides",
-            "link": "/api/interfaces/fhirmappingconfigoverrides/"
-          },
-          {
-            "label": "FhirMappingData",
-            "link": "/api/interfaces/fhirmappingdata/"
-          },
-          {
-            "label": "FhirPackageCache",
-            "link": "/api/interfaces/fhirpackagecache/"
-          },
-          {
-            "label": "FhirPackageRef",
-            "link": "/api/interfaces/fhirpackageref/"
-          },
-          {
-            "label": "FhirReleaseFacts",
-            "link": "/api/interfaces/fhirreleasefacts/"
-          },
-          {
-            "label": "MappingContext",
-            "link": "/api/interfaces/mappingcontext/"
-          },
-          {
-            "label": "Moddle",
-            "link": "/api/interfaces/moddle/"
-          },
-          {
-            "label": "ModdleElement",
-            "link": "/api/interfaces/moddleelement/"
-          },
-          {
-            "label": "Modeling",
-            "link": "/api/interfaces/modeling/"
-          },
-          {
-            "label": "FhirCatalogMatch",
-            "link": "/api/type-aliases/fhircatalogmatch/"
-          },
-          {
-            "label": "FM_TYPES",
-            "link": "/api/variables/fm_types/"
-          },
-          {
-            "label": "SUPPORTED_FHIR_VERSIONS",
-            "link": "/api/variables/supported_fhir_versions/"
-          }
-        ]
-      },
-      {
         "label": "FHIR catalog",
         "collapsed": true,
         "items": [
@@ -228,6 +124,162 @@
           {
             "label": "toFhirXml",
             "link": "/api/functions/tofhirxml/"
+          }
+        ]
+      },
+      {
+        "label": "XML schema",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "FhirMappingModdleDescriptor",
+            "link": "/api/variables/fhirmappingmoddledescriptor/"
+          },
+          {
+            "label": "version",
+            "link": "/api/variables/version/"
+          }
+        ]
+      },
+      {
+        "label": "Core types",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "DiagramElement",
+            "link": "/api/interfaces/diagramelement/"
+          },
+          {
+            "label": "ElementMappingData",
+            "link": "/api/interfaces/elementmappingdata/"
+          },
+          {
+            "label": "ExportWarning",
+            "link": "/api/interfaces/exportwarning/"
+          },
+          {
+            "label": "FhirCatalog",
+            "link": "/api/interfaces/fhircatalog/"
+          },
+          {
+            "label": "FhirCatalogEntry",
+            "link": "/api/interfaces/fhircatalogentry/"
+          },
+          {
+            "label": "FhirCatalogFacets",
+            "link": "/api/interfaces/fhircatalogfacets/"
+          },
+          {
+            "label": "FhirCatalogFacetValue",
+            "link": "/api/interfaces/fhircatalogfacetvalue/"
+          },
+          {
+            "label": "FhirCatalogLoadState",
+            "link": "/api/interfaces/fhircatalogloadstate/"
+          },
+          {
+            "label": "FhirCatalogLookupOptions",
+            "link": "/api/interfaces/fhircataloglookupoptions/"
+          },
+          {
+            "label": "FhirCatalogQuery",
+            "link": "/api/interfaces/fhircatalogquery/"
+          },
+          {
+            "label": "FhirElementBinding",
+            "link": "/api/interfaces/fhirelementbinding/"
+          },
+          {
+            "label": "FhirElementFacts",
+            "link": "/api/interfaces/fhirelementfacts/"
+          },
+          {
+            "label": "FhirElementType",
+            "link": "/api/interfaces/fhirelementtype/"
+          },
+          {
+            "label": "FhirExportOptions",
+            "link": "/api/interfaces/fhirexportoptions/"
+          },
+          {
+            "label": "FhirExportResult",
+            "link": "/api/interfaces/fhirexportresult/"
+          },
+          {
+            "label": "FhirExtensionData",
+            "link": "/api/interfaces/fhirextensiondata/"
+          },
+          {
+            "label": "FhirMappingConfig",
+            "link": "/api/interfaces/fhirmappingconfig/"
+          },
+          {
+            "label": "FhirMappingConfigOverrides",
+            "link": "/api/interfaces/fhirmappingconfigoverrides/"
+          },
+          {
+            "label": "FhirMappingData",
+            "link": "/api/interfaces/fhirmappingdata/"
+          },
+          {
+            "label": "FhirPackageCache",
+            "link": "/api/interfaces/fhirpackagecache/"
+          },
+          {
+            "label": "FhirPackageLoadState",
+            "link": "/api/interfaces/fhirpackageloadstate/"
+          },
+          {
+            "label": "FhirPackageRef",
+            "link": "/api/interfaces/fhirpackageref/"
+          },
+          {
+            "label": "FhirReleaseFacts",
+            "link": "/api/interfaces/fhirreleasefacts/"
+          },
+          {
+            "label": "FhirTypeFacts",
+            "link": "/api/interfaces/fhirtypefacts/"
+          },
+          {
+            "label": "FhirVersionLoadState",
+            "link": "/api/interfaces/fhirversionloadstate/"
+          },
+          {
+            "label": "MappingContext",
+            "link": "/api/interfaces/mappingcontext/"
+          },
+          {
+            "label": "Moddle",
+            "link": "/api/interfaces/moddle/"
+          },
+          {
+            "label": "ModdleElement",
+            "link": "/api/interfaces/moddleelement/"
+          },
+          {
+            "label": "Modeling",
+            "link": "/api/interfaces/modeling/"
+          },
+          {
+            "label": "ExportWarningCode",
+            "link": "/api/type-aliases/exportwarningcode/"
+          },
+          {
+            "label": "FhirCatalogMatch",
+            "link": "/api/type-aliases/fhircatalogmatch/"
+          },
+          {
+            "label": "FhirResource",
+            "link": "/api/type-aliases/fhirresource/"
+          },
+          {
+            "label": "FM_TYPES",
+            "link": "/api/variables/fm_types/"
+          },
+          {
+            "label": "SUPPORTED_FHIR_VERSIONS",
+            "link": "/api/variables/supported_fhir_versions/"
           }
         ]
       }

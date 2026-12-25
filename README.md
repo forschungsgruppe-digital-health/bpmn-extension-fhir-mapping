@@ -228,8 +228,8 @@ const config = createMappingConfig({
 | Entry point | Names |
 |---|---|
 | `…/modeler` | `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` |
-| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT` and `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `getTerminologyAnnotations` |
-| `…/diagram` | The diagram module (default export) with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`, `createFhirMappingPropertiesPanelModule`, the properties-panel module alone (default export), entry ids such as `FHIR_MAPPING_GROUP_ID`, the event names `FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT` and `FHIR_MAPPING_PACKAGE_LOADED_EVENT`, `getTerminologyAnnotations` |
+| `…/diagram` | `createFhirMappingDiagramModule({ showBadges, showComments })`, the diagram module without options (default export), both with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; `BADGES_CHANGED_EVENT`, `COMMENTS_CHANGED_EVENT`, `isGeneratedComment`, `getGeneratedCommentLines` |
 | `…/fhir` | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS`, … ([reference](extension/src/fhir/README.md)) |
 | `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` ([reference](docs/export.md)) |
 | main entry point | `FhirMappingModdleDescriptor`, the mapping helpers above, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of `…/fhir` and `…/export` |
@@ -308,9 +308,8 @@ Editing mappings never changes `mt:` data; the tests and the roundtrip gate
 check that both survive together. The properties panel offers the `mt:`
 annotations of an element for binding, and the export writes the bound coding.
 
-The terminology package is published to GitHub Packages only and is not
-installed in this repository: tests and demo use a copy of its moddle
-descriptor and pre-annotated diagrams. See
+The terminology package is not installed in this repository: tests and demo use
+a copy of its moddle descriptor and pre-annotated diagrams. See
 [`demo/README.md`](demo/README.md#use-with-bpmn-extension-medical-terminology).
 
 ## Repository layout
@@ -335,8 +334,8 @@ npm run verify     # packages + versions + no FHIR content + conformance + tests
 npm run dev        # demo modeler
 ```
 
-Node.js 22 or 24. `xmllint` (libxml2) is needed for the XSD checks. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Node.js 22 (22.12 or later) or 24. `xmllint` (libxml2) is needed for the XSD
+checks. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

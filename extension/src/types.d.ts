@@ -13,6 +13,8 @@
 export interface ModdleElement {
   $type: string;
   $parent?: ModdleElement;
+  /** Tests the type of the element, including what it inherits from. Every element of bpmn-moddle has it. */
+  $instanceOf?: (type: string) => boolean;
   [key: string]: unknown;
 }
 
@@ -199,15 +201,28 @@ export interface FhirCatalogLookupOptions {
  * `search`, `get` and `listPackages` are required. A catalog that loads
  * packages has the other members, too. One without `getLoadState` counts as
  * ready; one without `getReleaseFacts` cannot serve the export.
+ *
+ * A FHIR version may be given in any spelling (`R4`, `4.0`, `4.0.1`). `search`
+ * and `get` reject only when the catalog cannot answer, not when nothing is found.
+ *
+ * The services of the user interface check the members when they are given the
+ * catalog, and throw a `TypeError` when a required one is missing or one has another type.
  */
 export interface FhirCatalog {
-  /** One result per canonical URL, whatever number of FHIR versions defines it. */
+  /**
+   * One result per canonical URL, whatever number of FHIR versions defines it; the best match of
+   * a `text` first. `total` is the number of results before `limit`.
+   */
   search(query: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<{ entries: FhirCatalogMatch[]; total: number }>;
-  /** The definition of the first of `fhirVersions` (by default the active versions) that has one. */
+  /**
+   * The definition of the first of `fhirVersions` (by default the active versions) that has one,
+   * else `undefined`. A `|version` suffix of the URL is ignored.
+   */
   get(
     url: string,
     options?: FhirCatalogLookupOptions & { fhirVersions?: ReadonlyArray<string> }
   ): Promise<FhirCatalogEntry | undefined>;
+  /** The packages the catalog holds at the moment, each with its FHIR version, empty when it is not known. */
   listPackages(): Array<{ name: string; version: string; fhirVersion: string }>;
   /** The values the content can be filtered by, with counts. */
   facets?(query?: FhirCatalogQuery, options?: FhirCatalogLookupOptions): Promise<FhirCatalogFacets>;
@@ -322,14 +337,22 @@ export interface FhirTypeFacts {
 export interface FhirElementFacts {
   /** Full path; a choice keeps its `[x]`. */
   readonly path: string;
-  /** Allowed types; empty for a `contentReference`. `targets`: core type names or profile URLs. */
-  readonly types: ReadonlyArray<{ readonly code: string; readonly targets: ReadonlyArray<string> }>;
+  /** Allowed types; empty for a `contentReference`. */
+  readonly types: ReadonlyArray<FhirElementType>;
   readonly repeats: boolean;
   /** `true` for an attribute in FHIR XML. */
   readonly attribute: boolean;
   /** Path of the element whose content this one repeats. */
   readonly contentReference?: string;
   readonly binding?: FhirElementBinding;
+}
+
+/** A type an element allows. */
+export interface FhirElementType {
+  /** Type name, for example `canonical` or `Period`. */
+  readonly code: string;
+  /** What a canonical or reference may point to: core type names or profile URLs. */
+  readonly targets: ReadonlyArray<string>;
 }
 
 /** Value set of a `code` element. */
@@ -387,15 +410,20 @@ export interface FhirCatalogLoading {
    * `version`, `fhirVersion` and `entries` is reported to the user.
    */
   loadPackage?(ref: { name: string; version?: string }): Promise<unknown>;
-  /** Entry kinds the catalog holds; the search offers only these. */
+  /** Entry kinds the catalog holds; the search offers only these, as far as the configuration includes them. */
   kinds?: ReadonlyArray<FhirCatalogKind>;
 }
 
-/** Display options of the properties-panel group and the diagram module. */
+/** Display options of the properties-panel group. */
 export interface FhirMappingPropertiesConfig {
   showMappings: boolean;
   showPackages: boolean;
+  /**
+   * An option of the diagram module, which reads it here for one more minor release when it has
+   * none of its own. Give it to `createFhirMappingDiagramModule()` of `…/diagram`.
+   */
   showBadges: boolean;
+  /** An option of the diagram module, like `showBadges`. */
   showComments: boolean;
   searchDebounceMs: number;
   searchLimit: number;
@@ -432,9 +460,26 @@ export interface FhirMappingModuleOptions extends Partial<FhirMappingPropertiesC
   config?: FhirMappingConfigOverrides | FhirMappingConfig;
 }
 
-/** bpmn-js services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`. */
+/**
+ * The bpmn-js services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`. They have
+ * the same methods, but `setVisible()` does not do the same:
+ *
+ * - `fhirMappingBadgeRenderer` changes the view only. The BPMN XML stays as it is, there is no
+ *   undo step, and it works in a viewer as well.
+ * - `fhirMappingCommentVisibility` edits the diagram: it adds the comments to the BPMN XML or
+ *   removes them, as one undo step. In a viewer it throws an `Error`.
+ *
+ * Do not write code that treats one like the other. A later breaking release gives each a type
+ * of its own.
+ */
 export interface FhirMappingVisibilityService {
+  /** Whether the badges are drawn, or whether the comments are part of the diagram. */
   isVisible(): boolean;
+  /**
+   * Shows or hides the badges or the comments; does nothing when they already are.
+   *
+   * @throws {Error} From `fhirMappingCommentVisibility` in a viewer, which cannot edit the diagram.
+   */
   setVisible(visible: boolean): void;
 }
 
@@ -501,10 +546,59 @@ export declare function isMappingTarget(
 
 // ─── FHIR export (src/export/index.js) ──────────────────────
 
+/** Code of an export warning. `docs/export.md` says what each one means; a new version can add codes. */
+export type ExportWarningCode =
+  | 'loop-not-exported'
+  | 'multi-instance-not-exported'
+  | 'unsupported-gateway'
+  | 'unstructured-gateway'
+  | 'multiple-conditions'
+  | 'boundary-event-not-exported'
+  | 'boundary-path-unconditional'
+  | 'expression-language-not-exported'
+  | 'element-without-id'
+  | 'unsupported-event-definition'
+  | 'timer-without-expression'
+  | 'trigger-not-exported'
+  | 'unsupported-subprocess'
+  | 'compensation-not-exported'
+  | 'called-element-not-resolved'
+  | 'message-flow-not-exported'
+  | 'participant-without-process'
+  | 'unsupported-root-element'
+  | 'lane-not-exported'
+  | 'dangling-sequence-flow'
+  | 'mapping-not-exported'
+  | 'mapping-partly-exported'
+  | 'data-mapping-not-connected'
+  | 'mapping-without-type'
+  | 'definition-without-canonical'
+  | 'definition-not-referenceable'
+  | 'multiple-definitions'
+  | 'invalid-canonical'
+  | 'activity-kind-not-allowed'
+  | 'element-value-not-exported'
+  | 'element-mapping-not-exported'
+  | 'value-type-ambiguous'
+  | 'annotation-not-found'
+  | 'annotation-without-coding'
+  | 'terminology-annotation-not-exported'
+  | 'role-defaulted'
+  | 'unknown-role'
+  | 'fhir-version-mismatch'
+  | 'other-version-not-exported'
+  | 'type-not-in-release'
+  | 'type-not-in-core-package'
+  | 'catalog-lookup-failed'
+  | 'canonical-base-defaulted'
+  | 'experimental-fhir-release'
+  | 'not-a-moddle-element'
+  | 'bpmn-parse-warning';
+
 /** A construct the export could not represent, or a decision the user should know about. */
 export interface ExportWarning {
   /** Stable machine-readable code, for example `loop-not-exported`. */
-  code: string;
+  code: ExportWarningCode;
   /** Id of the BPMN element the warning is about. */
   elementId?: string;
   /** Human-readable explanation. */

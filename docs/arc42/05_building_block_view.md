@@ -33,7 +33,7 @@ graph TB
         CORE["core/<br/>contracts, roles"]
         CM["concept-map/<br/>storage format"]
         CFG["config/<br/>defaults, createMappingConfig"]
-        SVC["services/<br/>MappingHelper, MappingModeling"]
+        SVC["services/<br/>MappingHelper, MappingModeling,<br/>FhirMappingServices"]
         FHIR["fhir/<br/>package loader, scanner, catalog, release facts"]
         PANEL["properties-panel/<br/>provider, entries"]
         DIAG["diagram/<br/>badge, generated comments"]
@@ -50,16 +50,17 @@ graph TB
     IDX --> FHIR
     IDX --> EXP
     ROOT --> PANEL
-    ROOT --> DIAG
     ROOT --> FHIR
-    ROOT --> CFG
+    ROOT --> MODDLE
     SVC --> CM
+    SVC --> CFG
     CM --> CORE
     SVC --> BJS
     PANEL --> SVC
     PANEL --> FHIR
     PANEL --> CFG
     PANEL --> PP
+    PANEL -->|"createFhirMappingModule"| DIAG
     DIAG --> SVC
     DIAG --> BJS
     EXP --> SVC
@@ -73,7 +74,7 @@ graph TB
 | Block | Responsibility | Interface | State |
 |---|---|---|---|
 | `moddle/` | The `fm:` descriptor. Its only type is `GeneratedComment` | `FhirMappingModdleDescriptor`; subpath `./moddle` | available (ADR-0002, ADR-0009) |
-| `core/` | Shared type contracts (mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration), the roles of a mapping, detection of `mt:` annotations, XML escaping | JSDoc typedefs, `types.d.ts`; `hasMappingRole` | available |
+| `core/` | Shared type contracts (mapping data, `FhirCatalog`, `FhirCatalogEntry`, `FhirCatalogQuery`, configuration), the roles of a mapping, the kinds of catalog entries, detection of `mt:` annotations, XML escaping | JSDoc typedefs, `types.d.ts`; `hasMappingRole` | available |
 | `concept-map/` | The storage format: the `ConceptMap` of a BPMN element, read, written and copied | `FhirMappingCopyModule`; otherwise internal | available (ADR-0009) |
 | `services/MappingHelper` | Read access: find the `ConceptMap`s of an element, return the mappings as plain data, mint and validate ids | `getMappings`, `getMapping`, `hasMappings`, `getConceptMaps`, `createMappingId`, … | available |
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
@@ -81,21 +82,23 @@ graph TB
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
 | `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0007, ADR-0008; loading rests on ADR-0006 (proposed) |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; FHIR versions; packages with their load state; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
-| `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`; subpath `./diagram` | available |
+| `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`, `createFhirMappingDiagramModule(options?)`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003; R5 and the `ConceptMap` of a diagram (ADR-0009) experimental |
 | `modeler/` (composition root) | One call that wires panel, diagram and the default catalog with its browser cache | `createDefaultFhirMappingModule(config?, options?)`; subpath `./modeler` | available |
 
 ### Dependency rules
 
 - `core/` and `moddle/` depend on nothing else in the package. `config/` and
-  `concept-map/` need one module of `fhir/`, the table of FHIR versions
-  (`versions.js`); `concept-map/` also uses `core/`.
+  `concept-map/` need the table of FHIR versions of `fhir/` (`versions.js`), and
+  `config/` its `package-reference.js`; neither module imports anything. Both also
+  use `core/`.
 - Only `concept-map/` knows how a mapping looks in the file. Everything else works
   with plain mapping data.
-- `services/` depends on `core/`, `concept-map/` and the bpmn-js services passed in
-  (`moddle`, `modeling`); it imports nothing from bpmn-js. The exception is
-  `FhirMappingServices`, which assembles the bpmn-js module and is exported from
-  `./properties-panel`.
+- `services/` depends on `core/`, `concept-map/`, `config/`, the FHIR versions of
+  `fhir/` and the bpmn-js services passed in (`moddle`, `modeling`, `eventBus`). It
+  imports nothing from bpmn-js and nothing from the blocks of the user interface; a
+  test guards this. `createFhirMappingModule()`, which joins `FhirMappingServices`,
+  the panel and the diagram in one bpmn-js module, is part of `properties-panel/`.
 - `properties-panel/`, `diagram/` and `modeler/` are the only blocks that
   depend on bpmn-js and the properties-panel libraries at module level. They
   edit mappings only through `services/`. `index.js` imports none of them, so
@@ -104,7 +107,9 @@ graph TB
   `FhirCatalog` contract. The panel converts a catalog entry with
   `toFhirMappingData` / `toFhirExtensionData` of `fhir/`, uses its functions
   for FHIR versions and categories, and does without the optional members of the
-  contract when a catalog lacks them (`services/catalog-state.js`).
+  contract when a catalog lacks them (`services/catalog-state.js`). Which FHIR
+  versions are active and which kinds can be searched is decided there as well,
+  from the catalog and the configuration.
 - `export/` must run without a DOM and without bpmn-js: it works on the moddle
   tree.
 - Nothing depends on bpmn-extension-medical-terminology.
@@ -126,6 +131,7 @@ graph TB
 | Registry client (`registry.js`) | Resolve `name@version` against the configured registry, fetch the tarball with retries, honour abort; share one download between catalogs |
 | Scanner (`package.js`, `definitions.js`, `structures.js`) | Gunzip and untar in the browser without a dependency; reduce `StructureDefinition`, `ValueSet` and `CodeSystem` files to the compact index: definitions, elements of every type, codes of bound value sets; enforce size limits |
 | FHIR versions (`versions.js`) | The one release table and the one function that normalises the spelling of a FHIR version |
+| Package references (`package-reference.js`) | Read a package reference and a registry URL, for the configuration, the catalog and the registry client alike |
 | Classification (`classification.js`) | Read category and workflow patterns from a `StructureDefinition`; no table of values |
 | Catalog (`catalog.js`) | The active FHIR versions and the loading policy: which packages they need, their time limit, the load state, retries. Delegates everything else to the parts below |
 | Package sources (`package-sources.js`) | Decide where a package comes from: an index the application supplies, or the registry. One ordered list of sources, asked for the configured packages and for `loadPackage()` alike |
@@ -141,11 +147,12 @@ graph TB
 | Part | Responsibility |
 |---|---|
 | Model walker | Traverse the moddle tree; collect processes, flow nodes, flows and their mappings |
-| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
+| Scope analysis (`scope-analysis.js`) | Control-flow structure of one process or sub-process: contract converging gateways, remove the flows that close a loop, order the nodes, group diverging gateways with their branches. Holds the table that says how each gateway type is exported. Works on BPMN and graphs and builds no FHIR; mapping and condition lookups are passed in. A step of the export all the same: what it leaves out is decided by what a `PlanDefinition` can carry, and it reports that in the export's words |
 | Translator (`plan-definition.js`) | Turn that structure, the lanes, the events and the mappings into `PlanDefinition`, `ActivityDefinition` and data requirements by workflow pattern; collect warnings |
 | Mapping selection (`mapping-selection.js`) | Choose the mappings of the release that is written; find the type and workflow pattern of their targets |
 | ConceptMap (`concept-map.js`) | Collect the mappings of all elements and FHIR versions in one `ConceptMap`, with the functions of `concept-map/`; write out the codes of terminology annotations |
 | Release profile (`release-profile.js`) | Derive the differences between R4, R4B and R5 from the release facts of the core package; fail when the package is missing |
+| Warning codes (`warning-codes.js`) | The one list of the codes of the warnings, which are public |
 | XML serialiser (`xml/serialize.js`) | Element order from the release facts, primitives as attributes, escaping, deterministic output |
 
 ## Level 2: generated comments (`diagram/`)
@@ -156,7 +163,7 @@ graph TB
 | Command handlers (`comment-commands.js`) | The two command-stack handlers that work on all comments: show or hide them, complete missing ones |
 | Behaviour (`GeneratedCommentBehavior`) | Keep comments in step with edits, pastes and deletions, within the command that caused the change. Decides when a comment is due; changes the diagram through the factory only |
 | Factory (`GeneratedCommentFactory`) | Create, update and remove the annotation, its `fm:GeneratedComment` marker and its association for one element. The only part that calls `modeling`; registers the command that sets the text of one comment |
-| Queries, text and placement (`comment-targets.js`, `generated-comment.js`, `comment-placement.js`) | Which elements can carry a comment and which comments exist; the text and size of a comment; where it goes |
+| Queries, text and placement (`comment-targets.js`, `generated-comment.js`, `comment-placement.js`) | Which elements can carry a badge or a comment, which comments exist, and how a comment and its element find each other; the text and size of a comment; where it goes. The badge renderer asks here as well |
 
 The parts are composed in the constructor of the switch and are not bpmn-js
 services of their own, so the diagram module keeps its two services.
@@ -174,7 +181,8 @@ services of their own, so the diagram module keeps its two services.
 | `check-package-conventions.mjs`, `check-versions.mjs` | Publishing conventions; one version across release artifacts |
 | `check-fhir-resource-names.mjs` | No FHIR resource type is named in the code or data of `extension/src` and `extension/lint`, except the few of ADR-0007; takes the names from the test fixtures |
 | `generate-fhir-fixtures.mjs` | The indexes of the three core packages for the offline tests; needs the registry. `--check` compares without writing |
-| `fhir-registry-smoke.mjs`, `validate-fhir-xml.mjs` | Checks that need the network: the loader against the real registry (by hand), exported XML against the FHIR XML Schema (in CI, with the schema from a cache) |
+| `fhir-registry-smoke.mjs`, `validate-fhir-xml.mjs`, `validate-fhir-hl7.mjs` | Checks that need the network: the loader against the real registry (by hand), exported XML against the FHIR XML Schema and with the HL7 validator (in CI, with the schema and the validator from a cache) |
+| `fhir-server-smoke.mjs` | By hand, against a running FHIR server: stores the exported golden files, reads them back, compares them and searches for them ([export.md](../export.md#loading-an-export-into-a-fhir-server)) |
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
 | `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |

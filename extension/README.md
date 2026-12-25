@@ -142,6 +142,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
 | `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
 | `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
+| `./i18n` | Translations of the user interface: the German texts `de`, and `createTranslateModule(...dictionaries)` for the bpmn-js `translate` service. Loads in plain Node.js |
 | `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |
 | `./vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript (`/// <reference types="…/vite/client" />`) |
 | `./properties-panel.css` | Stylesheet for the properties panel |
@@ -162,6 +163,9 @@ runtime dependencies. `bpmn-js`, `bpmn-js-properties-panel` and
 - **Without `DecompressionStream`** a FHIR package cannot be unpacked in the
   browser. Scan the packages at build time (`./vite` or `fdh-fhir-index`); the
   browser then neither downloads nor unpacks anything.
+- **Without `crypto.subtle`** (a page served over plain http, except from
+  `localhost`) a downloaded FHIR package is not compared with the checksum of
+  the registry.
 
 The page
 [Supported environments](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/supported-environments/)

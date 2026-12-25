@@ -180,6 +180,56 @@ jobs:
           path: ~/.cache/bpmn-extension-fhir-mapping/fhir-xsd
           key: ${{ steps.fhir-xsd.outputs.cache-primary-key }}
 
+      # Blocking gate: the HL7 FHIR validator reports no error for the same
+      # files, apart from the accepted findings that tools/lib/hl7-validator.mjs
+      # lists with their reasons. It needs Java, which the runner image has.
+      # The validator (200 MB) and the FHIR packages it loads are not part of
+      # the repository. The tool downloads the pinned release on first use and
+      # runs it only with the pinned SHA-256; the validator downloads its
+      # packages into the same directory. The cache keeps the check
+      # independent of those servers and of newer package versions, until the
+      # pinned release changes. An older cache is restored as well: the tool
+      # and the validator download only what is missing in it.
+      - name: Restore the HL7 validator and its FHIR packages
+        id: hl7-cache
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/hl7-validator
+          key: hl7-validator-${{ hashFiles('tools/lib/hl7-validator.mjs') }}
+          restore-keys: hl7-validator-
+
+      # Exit code 3 means that the validator or its FHIR packages could not be
+      # downloaded, and that everything that could be validated has no error:
+      # those documents were not checked, for a reason outside the change. That
+      # is a warning. An error of the validator (1), also next to a failed
+      # download, and a check that cannot run (2) fail the job.
+      - name: Validate FHIR XML with the HL7 validator
+        id: hl7
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          java -version
+          status=0
+          node tools/validate-fhir-hl7.mjs || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "validated=complete" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$status" -eq 3 ]; then
+            echo "::warning::The HL7 validator or its FHIR packages could not be downloaded, so not all FHIR XML was validated with it in this run."
+            exit 0
+          fi
+          exit "$status"
+
+      # Saved only after a complete run: a cache is never replaced under its
+      # key, so one without the packages of a release would make every later
+      # run depend on the package registry for them.
+      - name: Save the HL7 validator and its FHIR packages
+        if: ${{ !cancelled() && steps.hl7.outputs.validated == 'complete' && steps.hl7-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/bpmn-extension-fhir-mapping/hl7-validator
+          key: ${{ steps.hl7-cache.outputs.cache-primary-key }}
+
       # Blocking gate: no high or critical advisory in any dependency of the
       # root lockfile, development dependencies included. The result depends
       # on the advisory database of the day and not only on the change, so it

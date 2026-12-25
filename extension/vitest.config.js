@@ -15,8 +15,9 @@ export default defineConfig({
   },
   test: {
     // test/browser/ needs a real browser: `npm run test:panel`
-    // (vitest.browser.config.js).
-    exclude: [ ...configDefaults.exclude, 'test/browser/**' ],
+    // (vitest.browser.config.js). test/network/ needs a browser and the FHIR
+    // package registries: `npm run fhir:smoke:browser` (vitest.registry.config.js).
+    exclude: [ ...configDefaults.exclude, 'test/browser/**', 'test/network/**' ],
     // On a busy machine the tests of the properties panel take longer than
     // the default of 5 seconds.
     testTimeout: 15_000,

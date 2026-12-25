@@ -1,8 +1,7 @@
 /**
- * Display options of the FHIR mapping properties-panel group and of the
- * diagram module. This is UI configuration; what can be annotated and which
- * FHIR packages are used is part of the mapping configuration
- * (`createMappingConfig()`).
+ * Display options of the FHIR mapping properties-panel group. This is UI
+ * configuration; what can be annotated and which FHIR packages are used is part
+ * of the mapping configuration (`createMappingConfig()`).
  *
  * @module properties-config
  */
@@ -11,8 +10,10 @@
  * @typedef {object} FhirMappingPropertiesConfig - Resolved display options.
  * @property {boolean} showMappings - Show the mapping list of the selected element.
  * @property {boolean} showPackages - Show the FHIR versions and packages of the catalog.
- * @property {boolean} showBadges - Draw `FM` badges initially.
+ * @property {boolean} showBadges - Draw `FM` badges initially. An option of the diagram module, which
+ *   reads it here for one more minor release when it has none of its own.
  * @property {boolean} showComments - Generate BPMN comments after import when the diagram has none.
+ *   An option of the diagram module, like `showBadges`.
  * @property {number} searchDebounceMs - Milliseconds the catalog search waits after the last keystroke.
  * @property {number} searchLimit - Maximum number of search results requested.
  */

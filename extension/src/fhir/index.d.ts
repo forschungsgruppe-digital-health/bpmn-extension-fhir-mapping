@@ -102,6 +102,11 @@ export interface FhirPackageIndex {
   fhirVersion: string;
   title?: string;
   canonical?: string;
+  /**
+   * The licence the `package.json` of the package declares, as written there; empty when it
+   * declares none. Absent in an index created before the licence was recorded.
+   */
+  license?: string;
   dependencies?: Record<string, string>;
   kinds: ReadonlyArray<FhirCatalogKind>;
   definitions: ReadonlyArray<FhirDefinition>;
@@ -121,7 +126,7 @@ export interface FhirPackageIndexReference {
 
 export type FhirPackageErrorKind =
   | 'network' | 'not-found' | 'http' | 'aborted' | 'timeout'
-  | 'too-large' | 'format' | 'argument' | 'unsupported'
+  | 'too-large' | 'integrity' | 'format' | 'argument' | 'unsupported'
   /** A core package is needed; `packageName` and `packageVersion` say which one to load. */
   | 'missing-package';
 
@@ -142,10 +147,18 @@ export declare class FhirPackageError extends Error {
   status?: number;
 }
 
+/**
+ * Test whether a value is an error of the FHIR package layer, optionally of one kind.
+ * Works across duplicated copies of the package, where `instanceof` fails.
+ *
+ * @param error - Value to test.
+ * @param kind - Required kind, for example `not-found` or `missing-package`.
+ * @returns `true` for a matching error.
+ */
 export declare function isFhirPackageError(error: unknown, kind?: FhirPackageErrorKind): error is FhirPackageError;
 
 export interface FhirPackageLimits {
-  /** Archive (download) size guard in bytes. */
+  /** Archive (download) size guard in bytes. A download that is compared with the registry's checksum is held in memory up to this size. */
   maxBytes?: number;
   /** Guard for the sum of all file sizes in the archive. */
   maxUnpackedBytes?: number;
@@ -194,6 +207,14 @@ export declare const FHIR_REGISTRIES: Readonly<Record<'fhir' | 'simplifier' | 'f
 export declare const DEFAULT_PACKAGE_LIMITS: Readonly<Required<FhirPackageLimits>>;
 export declare const DEFAULT_DESCRIPTION_LENGTH: number;
 
+/**
+ * Load a FHIR package from a registry and reduce it to a compact index of its
+ * resource types, profiles and extensions.
+ *
+ * @param options - `name` of the package and, optionally, `version`, `registry`, `cache`, `signal` and limits.
+ * @returns The package index, deeply frozen.
+ * @throws A `FhirPackageError`; its `kind` says what went wrong.
+ */
 export declare function loadFhirPackage(options: LoadFhirPackageOptions): Promise<FhirPackageIndex>;
 export declare function clearFhirPackageCache(): void;
 /** Package cache in the browser's IndexedDB. */
@@ -222,6 +243,10 @@ export declare function createFhirPackageIndex(
 ): FhirPackageIndex;
 /** What a core package says about the types of its FHIR release. */
 export declare function createFhirReleaseFacts(index: FhirPackageIndex): FhirReleaseFacts;
+/**
+ * From `fhirVersions`, else the core package the manifest describes or depends on, also of a
+ * release that is not in `FHIR_RELEASES`; empty when none of them says it.
+ */
 export declare function getPackageFhirVersion(manifest: object | undefined): string;
 export declare function isFhirPackageIndex(value: unknown): value is FhirPackageIndex;
 export declare function getStructureDefinitionKind(resource: object | null | undefined): FhirCatalogKind | undefined;
@@ -235,8 +260,11 @@ export declare function summarizeStructureDefinition(
 export interface FhirCatalogPackage {
   name: string;
   version: string;
+  /** Empty when the package depends on a core package whose FHIR version is not known. */
   fhirVersion: string;
   entries?: number;
+  /** The licence the package declares; empty when it declares none, absent when not recorded. */
+  license?: string;
   /** `registry`: from the registry or its cache; `added`: an index the application supplied. */
   source?: 'registry' | 'added';
 }
@@ -247,7 +275,10 @@ export interface FhirPackageCatalog extends FhirCatalog {
   readonly fhirVersions: ReadonlyArray<string>;
   setFhirVersions(fhirVersions: ReadonlyArray<string>): Promise<FhirCatalogLoadState>;
   readonly kinds: ReadonlyArray<FhirCatalogKind>;
-  /** Waits while packages are loading, at most until `options.signal` aborts (rejects with kind `aborted`). */
+  /**
+   * Waits while packages are loading, at most until `options.signal` aborts
+   * (rejects with kind `timeout` for `AbortSignal.timeout()`, otherwise with `aborted`).
+   */
   search(
     query?: FhirCatalogQuery,
     options?: FhirCatalogLookupOptions
@@ -285,6 +316,14 @@ export interface CreateFhirCatalogOptions {
   loadTimeout?: number;
 }
 
+/**
+ * Create the catalog of the FHIR resource types, profiles and extensions a BPMN
+ * element can be mapped to. It loads the core packages of the configured FHIR
+ * versions and the configured packages, unless `autoLoad` is `false`.
+ *
+ * @param options - Configuration, `fetch`, cache, supplied package indexes and time limit; the defaults (FHIR R4) when omitted.
+ * @returns The catalog, with methods to load and remove packages.
+ */
 export declare function createFhirCatalog(options?: CreateFhirCatalogOptions): FhirPackageCatalog;
 export declare function toFhirMappingData(entry: FhirCatalogEntry): FhirMappingData;
 

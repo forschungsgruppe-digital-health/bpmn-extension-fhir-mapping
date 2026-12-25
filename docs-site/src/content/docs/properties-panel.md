@@ -108,7 +108,7 @@ The configured packages load by themselves. The panel can be used at any time:
 | State | What the panel shows |
 | --- | --- |
 | Loading | The packages with **loading…**. The search answers with what is there, says that packages are still loading, and repeats itself when one arrives: text, filters and the selected result stay |
-| Loaded | Every package with its FHIR version and number of definitions |
+| Loaded | Every package with its FHIR version, its number of definitions and, below it, the licence the package declares (**no licence declared** when it states none; see [Licensing](/licensing/#what-the-panel-shows)) |
 | Failed | The reason, and **Retry**, in the package list and in an open search. What did load can be used |
 | Not requested | With `autoLoad: false`: **Load FHIR packages** |
 
@@ -138,10 +138,16 @@ blocks editing of existing mappings. The same error is fired on the bpmn-js even
 | Event | Payload |
 | --- | --- |
 | `fhirMapping.error` | `{ element, error, operation }` with `operation` one of `search`, `loadPackage`, `setFhirVersions`, `add`, `update`, `remove`. A configured package that fails to load is part of the load state instead |
-| `fhirMapping.packages.changed` | `{ fhirVersions, loadState }` whenever a package is loading, loaded, failed or removed, the FHIR versions were switched, or the catalog was replaced; `{ package: { name, version } }` in addition after the form loaded a package. A host whose own catalog has no `subscribe()` may fire it to refresh the panel |
+| `fhirMapping.packages.changed` | `{ fhirVersions, loadState }` whenever a package is loading, loaded, failed or removed, the FHIR versions were switched, or the catalog was replaced. A host whose own catalog has no `subscribe()` may fire it to refresh the panel |
+| `fhirMapping.package.loaded` | `{ package: { name, version } }` after the form loaded a package, with the version the catalog resolved. A package of the configuration, or one your code loads, is part of the load state instead |
+
+Before `fhirMapping.package.loaded` existed, `fhirMapping.packages.changed` reported such a
+package as `package`. It still has that member after the form loaded a package, until the next
+breaking release; do not use it in new code.
 
 The event names and the entry ids are exported from `…/properties-panel`
-(`FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`, `FHIR_MAPPING_GROUP_ID`, …).
+(`FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT`,
+`FHIR_MAPPING_PACKAGE_LOADED_EVENT`, `FHIR_MAPPING_GROUP_ID`, …).
 
 The group answers to the event `propertiesPanel.showEntry` of the properties panel, like the
 standard entries: `eventBus.fire('propertiesPanel.showEntry', { id })` with the id of the package
@@ -169,23 +175,78 @@ the entry in both cases.
 
 ## Using your own catalog
 
-The panel talks to a [`FhirCatalog`](/api/interfaces/fhircatalog/): `search(query)`,
-`get(url)` and `listPackages()`. It detects optional capabilities at runtime:
+The panel and the export talk to a [`FhirCatalog`](/api/interfaces/fhircatalog/). Three members
+are required:
+
+| Member | What it has to do |
+| --- | --- |
+| `search(query)` | Return one result per canonical URL, the best match of a text first, and in `total` the number of results before `limit` |
+| `get(url, { fhirVersions })` | Return the definition of the first of these FHIR versions that has the URL, by default of the active ones, and `undefined` when none has it. A suffix `\|version` of the URL is ignored, because a mapping keeps the canonical as the user wrote it |
+| `listPackages()` | Return the packages that are loaded at the moment, each with `name`, `version` and `fhirVersion` |
+
+A FHIR version can be given in any spelling (`R4`, `4.0`, `4.0.1`). Reject only when the catalog
+cannot answer, not when nothing is found: the panel shows the message to the user.
+
+Every other member is optional. A catalog without it works; the panel leaves out what needs it:
 
 | Capability | Effect in the panel |
 | --- | --- |
 | `loadPackage({ name, version })` | The form that loads a package is shown |
-| `kinds` | The search offers only these kinds |
+| `kinds` | The search offers only these kinds, as far as `kinds` of the [configuration](/configuration/) includes them; without the member, those of the configuration |
 | `facets(query)` | The filters, with values and counts |
 | `getLoadState()`, `subscribe(listener)` | The load state is shown and followed; without them the catalog counts as ready |
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
-| `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them |
+| `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them. Without `fhirVersions` the versions of the packages count, and without those the ones of the configuration |
 | `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
+
+The members are checked once, where you hand the catalog over: `createFhirMappingModule()`,
+`createFhirMappingServices()` and `setConfig()` throw a `TypeError` (`setConfig()` rejects with it)
+that names every required member that is missing and every optional one that is there but is not a
+function, or not an array in the case of `kinds` and `fhirVersions`. `undefined` and `null` count as
+missing. The panel then relies on the contract: the check calls no member, so it cannot tell whether
+the results have the documented form.
+
+## Accessibility
+
+The group, its switches and the badge were reviewed against WCAG 2.2, level AA, on
+2026-12-24, with the default theme of `@bpmn-io/properties-panel`. A test in a real browser
+(`extension/test/browser/accessibility.browser.test.js`, part of `npm run test:panel`) keeps
+what the review found.
+
+| What | Result |
+| --- | --- |
+| Keyboard (2.1.1, 2.4.3) | Every control is reached with **Tab**. A mapping is added, edited and removed with the keyboard alone: **Enter** or **Space** on a button, the arrow keys and **Enter** in the result list, **Escape** to close the search. The focus stays in the group afterwards |
+| Focus (2.4.7, 1.4.11) | Buttons and chips show a ring of 2 px in the focus colour of the host, 4.7:1 against the background. The result the arrow keys are on has a bar at its left edge, 4.2:1, besides its tint. Fields and switches have the focus style of the host |
+| Names and roles (1.3.1, 4.1.2) | Every control has an accessible name. The search is a combobox with a listbox. A chip states whether it is pressed (`aria-pressed`). The two switches are labelled checkboxes |
+| Status messages (4.1.3) | The load state, the result of loading a package and the number of results are announced politely (`role="status"`); a package that failed and an error are alerts |
+| Text contrast (1.4.3) | At least 4.5:1 for all text, in every state and under the pointer: 15.5:1 for text, 7.5:1 for secondary text, 5.3:1 for warnings, 4.7:1 for the accent colour of the host |
+| Not by colour alone (1.4.1) | A mapping whose package is not loaded says so in words, a failed package says **failed**, a pressed chip is also bold |
+| Target size (2.5.8) | Every button and chip is at least 24 × 24 px |
+| Forced colours | With a contrast theme of the operating system, a pressed chip has the system's selection colours and the active result a frame, because the browser removes tints and shadows |
+| Badge | It has the role `img` and a name that says how many mappings the element has; dark text on its own white disc (15.9:1) with a dark outline (12.6:1), whatever it lies on. The group and the generated comments say the same in words |
+
+The review changed three things: text in the accent colour on the tinted surface of a hovered
+button or of the active result was at 4.2:1 and now has the text colour; a pressed chip under
+the pointer was faded to 3.1:1 and is underlined instead; the styles for forced colours are new.
+
+Limits:
+
+- The group takes its colours from the custom properties of the host. With another theme the
+  numbers differ; the accent colour of the default theme is at 4.7:1 on the plain background,
+  close to the limit. Before version 3.53.0 of `@bpmn-io/properties-panel` it was lighter: with
+  such a version, text in that colour has 3.1:1 and the bar of the active result 2.8:1, below
+  the 4.5:1 for text and the 3:1 for the bar.
+- The border of fields, buttons and unpressed chips is the border colour of the host, 1.9:1.
+  The controls are recognisable by their text; the host's own fields have the same border.
+- The warning colour is fixed and made for a light background.
+- A screen reader was not part of the review.
 
 ## Properties the panel keeps
 
-- Every control is reachable and operable with the keyboard and has an accessible name.
+- Every control is reachable and operable with the keyboard and has an accessible name; see
+  [Accessibility](#accessibility).
 - Text that comes from a FHIR package (names, titles, descriptions, URLs) is rendered as
   text, never as HTML, and URLs are not turned into links.
-- All texts go through the bpmn-js `translate` service, so a host can localise them.
+- All texts go through the bpmn-js `translate` service, so a host can localise them. The
+  package ships a German translation; see [Translations](/translations/).
 - `mt:` data of bpmn-extension-medical-terminology on the same element is read, never changed.

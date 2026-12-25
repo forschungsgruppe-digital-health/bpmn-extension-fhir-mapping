@@ -5,6 +5,7 @@
 export type {
   BpmnXmlReader,
   ExportWarning,
+  ExportWarningCode,
   FhirExportOptions,
   FhirExportResult,
   FhirResource,
@@ -12,13 +13,14 @@ export type {
   WorkflowPattern
 } from '../types.d.ts';
 
+// Values, not types: TypeScript finds `types.d.ts` under this name and rejects the `.d.ts` name here.
 export {
   exportConceptMap,
   exportFhir,
   exportFhirXml,
   exportFhirXmlFromBpmnXml,
   toFhirXml
-} from '../types.d.ts';
+} from '../types.js';
 
 /** Canonical URLs of the extensions the export writes; each resolves to its StructureDefinition. */
 export declare const EXPORT_EXTENSION_URLS: Readonly<{

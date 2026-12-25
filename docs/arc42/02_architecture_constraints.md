@@ -37,7 +37,7 @@ The published package declares these peer dependencies:
 ```text
 bpmn-js                      >= 15.0.0
 bpmn-js-properties-panel     >= 5.0.0
-@bpmn-io/properties-panel    >= 3.0.0
+@bpmn-io/properties-panel    >= 3.2.0
 ```
 
 The host application supplies them.

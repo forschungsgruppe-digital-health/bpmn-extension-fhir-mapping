@@ -108,7 +108,9 @@ import { FhirMappingCopyModule } from '@forschungsgruppe-digital-health/bpmn-ext
 const modeler = new BpmnModeler({ additionalModules: [FhirMappingCopyModule], /* … */ });
 ```
 
-The panel module and the diagram module include it.
+The panel module and the diagram module include it. It also takes the mappings along when
+[bpmn-js-native-copy-paste](/schema/#copying-between-browser-windows) copies elements to
+another browser window.
 
 ## Read and edit mappings in code
 
@@ -195,9 +197,13 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 | `…/vite` | Vite plugin that exposes the scanned FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
 | `…/vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript; add `/// <reference types="…/vite/client" />` | — |
 | `…/export` | FHIR export — see [FHIR export](/export/) | yes |
+| `…/i18n` | German texts of the user interface and `createTranslateModule` — see [Translations](/translations/) | yes |
 | `…/moddle` | Raw JSON moddle descriptor | yes |
 | `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
 | `…/types` | TypeScript declarations | — |
+
+A bundler takes over only what your code uses, from the main entry point as well: the package
+declares in `sideEffects` that no module but the stylesheet does anything when it is loaded.
 
 The [API reference](/api/) is generated from the main entry point and lists exactly what it
 exports in the version this site was built from. The names of the other entry points are
