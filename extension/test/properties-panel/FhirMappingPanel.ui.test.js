@@ -1618,11 +1618,34 @@ describe('FHIR mapping properties panel', () => {
       expect(context.errors).toMatchObject([ { operation: 'setFhirVersions', error: failure } ]);
     });
 
+    it('reports a package the user loaded with an event of its own, and the state of the catalog as always', async () => {
+      const catalog = createStubCatalog({ loadable: true });
+      const context = createContext({ catalog });
+      const events = [];
+      for (const name of [ 'fhirMapping.packages.changed', 'fhirMapping.package.loaded' ]) {
+        context.eventBus.on(name, ({ type, fhirVersions, loadState, package: pkg }) => {
+          events.push({ type, fhirVersions, status: loadState?.status, package: pkg });
+        });
+      }
+      render(h(PackagesEntry, { element: context.element }));
+      fireEvent.input(screen.getByLabelText('Package name'), { target: { value: 'synthetic.second.ig' } });
+      fireEvent.input(screen.getByLabelText('Package version'), { target: { value: '2.x' } });
+      catalog.loadPackage.mockResolvedValueOnce({ name: 'synthetic.second.ig', version: '2.0.0', entries: 1 });
+      fireEvent.click(screen.getByRole('button', { name: 'Load package' }));
+
+      const loaded = { name: 'synthetic.second.ig', version: '2.0.0' };
+      await waitFor(() => expect(events).toEqual([
+        // `package` is what this event said before; it stays until the next breaking release
+        { type: 'fhirMapping.packages.changed', fhirVersions: [ '4.0.1' ], status: 'ready', package: loaded },
+        { type: 'fhirMapping.package.loaded', package: loaded }
+      ]));
+    });
+
     it('fires nothing after the modeler was destroyed during a load', async () => {
       const catalog = createStubCatalog({ loadable: true });
       const context = createContext({ catalog });
       const changed = vi.fn();
-      context.eventBus.on('fhirMapping.packages.changed', changed);
+      context.eventBus.on([ 'fhirMapping.packages.changed', 'fhirMapping.package.loaded' ], changed);
       render(h(PackagesEntry, { element: context.element }));
       for (const settle of [ 'resolve', 'reject' ]) {
         let finish;

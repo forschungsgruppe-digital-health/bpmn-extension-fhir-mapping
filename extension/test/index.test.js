@@ -175,6 +175,7 @@ export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMa
       'FHIR_MAPPING_GROUP_ID',
       'FHIR_MAPPING_PACKAGES_CHANGED_EVENT',
       'FHIR_MAPPING_PACKAGES_ENTRY_ID',
+      'FHIR_MAPPING_PACKAGE_LOADED_EVENT',
       'FHIR_MAPPING_SEARCH_ENTRY_ID',
       'SHOW_AS_COMMENT_ENTRY_ID',
       'SHOW_BADGES_ENTRY_ID',

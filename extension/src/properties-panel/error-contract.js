@@ -30,4 +30,15 @@ export const SHOW_AS_COMMENT_ENTRY_ID = 'fhir-mapping-show-as-comment';
  */
 export const FHIR_MAPPING_ERROR_EVENT = 'fhirMapping.error';
 
+/**
+ * bpmn-js EventBus event fired after the user loaded a package with the form
+ * of the properties panel. Payload: `{ package: { name, version } }` with the
+ * version the catalog resolved. The packages of the configuration, and those
+ * the host loads itself, are not reported here but in the load state of the
+ * catalog.
+ *
+ * @category Properties panel
+ */
+export const FHIR_MAPPING_PACKAGE_LOADED_EVENT = 'fhirMapping.package.loaded';
+
 export { FHIR_MAPPING_PACKAGES_CHANGED_EVENT } from '../services/events.js';
