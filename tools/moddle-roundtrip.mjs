@@ -37,25 +37,20 @@
  * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readDescriptor } from './lib/descriptor.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { readElements } from './lib/xml-elements.mjs';
 import { BpmnModdle } from 'bpmn-moddle';
 import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 import { FHIR_NAMESPACE } from '../extension/src/concept-map/vocabulary.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-
-// Load the shipped moddle descriptors via fs (portable across Node versions —
-// avoids JSON import-attribute syntax differences).
-const fm = JSON.parse(readFileSync(join(here, '../extension/src/moddle/fhir-mapping.json'), 'utf8'));
+const descriptor = readDescriptor();
 
 /** BPMN with its diagram interchange: everything else in a file is extension data. */
 const BPMN_NAMESPACES = /^http:\/\/www\.omg\.org\/spec\/(BPMN|DD)\//;
 
 /** Names of the namespaces for the report. */
-const LABELS = new Map([[fm.uri, 'fm:'], [FHIR_NAMESPACE, 'FHIR']]);
+const LABELS = new Map([[descriptor.uri, `${descriptor.prefix}:`], [FHIR_NAMESPACE, 'FHIR']]);
 
 /**
  * Number of extension elements and their attributes in a document, by namespace.
@@ -85,7 +80,7 @@ export function countExtensionData(xml) {
  *   as failed and the other fields are absent.
  */
 export async function roundtrip(xml) {
-  const moddle = new BpmnModdle({ fm });
+  const moddle = new BpmnModdle({ [descriptor.prefix]: descriptor });
   let stage = 'parse';
   try {
     const { rootElement, warnings = [] } = await moddle.fromXML(xml);
@@ -133,7 +128,7 @@ async function main(args) {
     if (result.error) {
       console.log(`✖ ${file}\n    ${result.error}`);
       if (/no namespace uri given for prefix/.test(result.error)) {
-        console.log(`    hint: is the fm: prefix bound to a namespace other than ${fm.uri},`);
+        console.log(`    hint: is the ${descriptor.prefix}: prefix bound to a namespace other than ${descriptor.uri},`);
         console.log(`          or ${FHIR_NAMESPACE} declared with several prefixes? Declare it once, on bpmn:definitions.`);
       }
       console.log('');

@@ -20,20 +20,15 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { ROOT as repoRoot } from './lib/config.mjs';
+import { DESCRIPTOR_PATH, describeXml, readDescriptor } from './lib/descriptor.mjs';
 import { isMain } from './lib/is-main.mjs';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const descriptorPath = join(repoRoot, 'extension/src/moddle/fhir-mapping.json');
 const schemaPath = join(repoRoot, 'schema/fhir-mapping.xsd');
 const siteRoot = new URL(
   'https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/'
 );
-
-function lowerCaseFirst(value) {
-  return value.charAt(0).toLowerCase() + value.slice(1);
-}
 
 export function namespaceLocation(descriptor) {
   const namespace = new URL(descriptor.uri);
@@ -63,12 +58,13 @@ export function namespaceLocation(descriptor) {
   };
 }
 
-function propertyRow(property, descriptor) {
-  const xml = property.isAttr
-    ? `attribute \`@${property.name}\``
-    : `child \`<${descriptor.prefix}:${lowerCaseFirst(property.type)}>\``;
-  const cardinality = property.isMany ? '0..n' : '0..1';
-  return `| \`${property.name}\` | ${xml} | \`${property.type}\` | ${cardinality} |`;
+/** How each property of a type is written in XML, by its name. */
+function propertyXml({ attributes, body, children }, prefix) {
+  return new Map([
+    ...attributes.map(({ name }) => [name, `attribute \`@${name}\``]),
+    ...(body ? [[body.name, 'text of the element']] : []),
+    ...children.map(({ property, tag }) => [property.name, `child \`<${prefix}:${tag}>\``])
+  ]);
 }
 
 export function renderNamespacePage(descriptor) {
@@ -81,7 +77,7 @@ export function renderNamespacePage(descriptor) {
     '---',
     '',
     ':::note[Generated reference]',
-    'This page is generated from `extension/src/moddle/fhir-mapping.json` by',
+    `This page is generated from \`${DESCRIPTOR_PATH}\` by`,
     '`tools/generate-namespace-docs.mjs`. CI rejects changes when the descriptor,',
     'generated XSD and this reference disagree.',
     ':::',
@@ -118,9 +114,9 @@ export function renderNamespacePage(descriptor) {
     ''
   ];
 
-  for (const type of descriptor.types || []) {
-    const tag = lowerCaseFirst(type.name);
-    lines.push(`### \`${descriptor.prefix}:${tag}\``);
+  for (const element of describeXml(descriptor)) {
+    const { type } = element;
+    lines.push(`### \`${descriptor.prefix}:${element.tag}\``);
     lines.push('');
     lines.push(`Moddle type: \`${descriptor.prefix}:${type.name}\`.`);
     if (type.superClass?.length) {
@@ -130,8 +126,9 @@ export function renderNamespacePage(descriptor) {
     if (type.properties?.length) {
       lines.push('| Property | XML representation | Type | Cardinality |');
       lines.push('| --- | --- | --- | --- |');
-      for (const property of type.properties) {
-        lines.push(propertyRow(property, descriptor));
+      const xml = propertyXml(element, descriptor.prefix);
+      for (const { name, type: propertyType, isMany } of type.properties) {
+        lines.push(`| \`${name}\` | ${xml.get(name)} | \`${propertyType}\` | ${isMany ? '0..n' : '0..1'} |`);
       }
     } else {
       lines.push('This element declares no properties.');
@@ -159,10 +156,6 @@ export function renderNamespacePage(descriptor) {
   return lines.join('\n');
 }
 
-function loadDescriptor() {
-  return JSON.parse(readFileSync(descriptorPath, 'utf8'));
-}
-
 function writePage(descriptor) {
   const { markdownPath } = namespaceLocation(descriptor);
   mkdirSync(dirname(markdownPath), { recursive: true });
@@ -173,7 +166,7 @@ function writePage(descriptor) {
 function checkPage(descriptor) {
   const { markdownPath } = namespaceLocation(descriptor);
   if (!existsSync(markdownPath) || readFileSync(markdownPath, 'utf8') !== renderNamespacePage(descriptor)) {
-    console.error(`${markdownPath} is out of date with extension/src/moddle/fhir-mapping.json.`);
+    console.error(`${markdownPath} is out of date with ${DESCRIPTOR_PATH}.`);
     console.error('Run `npm run docs:namespace` and commit the result.');
     process.exitCode = 1;
     return;
@@ -185,7 +178,7 @@ function stageArtifacts(descriptor) {
   const { publicPath } = namespaceLocation(descriptor);
   rmSync(publicPath, { recursive: true, force: true });
   mkdirSync(publicPath, { recursive: true });
-  copyFileSync(descriptorPath, join(publicPath, 'fhir-mapping.json'));
+  copyFileSync(join(repoRoot, DESCRIPTOR_PATH), join(publicPath, 'fhir-mapping.json'));
   copyFileSync(schemaPath, join(publicPath, 'fhir-mapping.xsd'));
   console.log(`Staged namespace artifacts in ${publicPath}`);
 }
@@ -197,7 +190,7 @@ if (isMain(import.meta.url)) {
     process.exitCode = 2;
   } else {
     try {
-      const descriptor = loadDescriptor();
+      const descriptor = readDescriptor();
       if (modes[0] === '--check') checkPage(descriptor);
       else if (modes[0] === '--stage') stageArtifacts(descriptor);
       else writePage(descriptor);

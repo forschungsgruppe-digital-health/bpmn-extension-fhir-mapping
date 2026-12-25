@@ -31,6 +31,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { readDescriptor } from './lib/descriptor.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { FHIR_RELEASES } from '../extension/src/fhir/versions.js';
 
@@ -48,7 +49,7 @@ export const ALLOWED = Object.freeze([
 const OTHER_MEANING = Object.freeze(['Group by']);
 
 /** `bpmn:Task` is an element of BPMN; no other prefix makes a name something else. */
-const XML_PREFIX = /(?:^|[^\w:.-])(?:bpmn|fm|mt):$/;
+const XML_PREFIX = new RegExp(`(?:^|[^\\w:.-])(?:bpmn|${readDescriptor().prefix}|mt):$`);
 
 /** Names of the resource types of all supported releases; empty when a fixture is missing. */
 export function readResourceTypes(root = repoRoot) {
