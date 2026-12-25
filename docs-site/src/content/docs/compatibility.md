@@ -126,3 +126,7 @@ of the other extension.
 The [version matrix](/version-matrix/) lists the declared peer ranges of this package. Both
 extensions are bpmn-js modules and are supplied with the same `bpmn-js`,
 `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` by the host application.
+
+The group works with the lowest versions of these ranges. For text with enough contrast in the
+default theme, use `@bpmn-io/properties-panel` 3.53.0 or newer; see
+[Accessibility](/properties-panel/#accessibility).

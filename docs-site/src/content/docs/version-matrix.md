@@ -11,7 +11,7 @@ development state this site was built from, not a release.
 
 | Extension version | Source | Namespace URI | Declared peer ranges | Locked demo versions | CI Node |
 | --- | --- | --- | --- | --- | --- |
-| 0.1.0 | unreleased<br>development state | `fm: https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` | bpmn-js >=15.0.0<br>bpmn-js-properties-panel >=5.0.0<br>@bpmn-io/properties-panel >=3.0.0 | bpmn-js 18.33.1<br>bpmn-js-properties-panel 5.65.4<br>@bpmn-io/properties-panel 3.62.0<br>vite 8.4.6 | Node 22, 24 |
+| 0.1.0 | unreleased<br>development state | `fm: https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` | bpmn-js >=15.0.0<br>bpmn-js-properties-panel >=5.0.0<br>@bpmn-io/properties-panel >=3.2.0 | bpmn-js 18.33.1<br>bpmn-js-properties-panel 5.65.4<br>@bpmn-io/properties-panel 3.62.0<br>vite 8.4.6 | Node 22, 24 |
 
 The table separates declared compatibility ranges from the exact demo dependencies
 resolved in the committed lockfile. The lockfile versions are the repository's exercised

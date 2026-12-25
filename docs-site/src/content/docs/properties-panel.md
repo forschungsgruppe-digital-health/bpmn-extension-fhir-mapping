@@ -233,7 +233,9 @@ Limits:
 
 - The group takes its colours from the custom properties of the host. With another theme the
   numbers differ; the accent colour of the default theme is at 4.7:1 on the plain background,
-  close to the limit.
+  close to the limit. Before version 3.53.0 of `@bpmn-io/properties-panel` it was lighter: with
+  such a version, text in that colour has 3.1:1 and the bar of the active result 2.8:1, below
+  the 4.5:1 for text and the 3:1 for the bar.
 - The border of fields, buttons and unpressed chips is the border colour of the host, 1.9:1.
   The controls are recognisable by their text; the host's own fields have the same border.
 - The warning colour is fixed and made for a light background.
