@@ -14,10 +14,13 @@
       </div>
       <p class="app-header__subtitle">Annotate process models with HL7 FHIR resources and profiles</p>
       <div class="app-header__actions">
-        <label class="field">
-          <span>Example</span>
-          <select id="sample-select" title="Choose an example diagram"></select>
-        </label>
+        <div class="field">
+          <label for="sample-select">Example</label>
+          <select id="sample-select" title="Choose an example diagram">
+            <option value="" hidden>Choose an example</option>
+          </select>
+          <button id="btn-reload-sample" type="button" title="Open the example again, without your changes">Reload</button>
+        </div>
         <div class="field versions" role="group" aria-labelledby="fhir-versions-label">
           <span id="fhir-versions-label">FHIR versions</span>
           <span id="fhir-versions" class="versions__buttons"></span>
