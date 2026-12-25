@@ -1,3 +1,4 @@
+import { useError } from '@bpmn-io/properties-panel';
 import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useEffect, useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { useService } from 'bpmn-js-properties-panel';
@@ -76,7 +77,8 @@ export function MappingListEntry(props) {
 
   const [ addingFor, setAddingFor ] = useState(null);
   const [ expandedId, setExpandedId ] = useState(null);
-  const [ actionError, setActionError ] = useState('');
+  // With `fieldId`, that field of the open mapping shows the error itself.
+  const [ rejection, setRejection ] = useState({ message: '', fieldId: '' });
   const [ searchError, setSearchError ] = useState('');
   const [ chosenVersions, setChosenVersions ] = useState([]);
   const [ , setRefresh ] = useState(0);
@@ -99,6 +101,8 @@ export function MappingListEntry(props) {
   // that is about to go away would take the focus with it.
   const adding = addingFor === bo;
   const setAdding = open => setAddingFor(open ? bo : null);
+  const actionError = rejection.message;
+  const setActionError = (message, fieldId = '') => setRejection({ message, fieldId });
   const ctx = { moddle, modeling };
   const mappings = getMappings(bo);
   const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
@@ -138,13 +142,14 @@ export function MappingListEntry(props) {
     [FHIR_MAPPING_SEARCH_ENTRY_ID]: searchError
   }, eventBus);
   const entryError = panelErrors[id];
+  const shownError = useError(id);
 
   useShowEntry(id, { rootRef, focus: [
     '.fm-mapping--expanded .fm-mapping__edit', '.fm-add__search input', '.fm-mapping__edit', '.fm-add-button:enabled'
   ] });
   useShowEntry(FHIR_MAPPING_SEARCH_ENTRY_ID, { rootRef, focus: [ '.fm-add__search input', '.fm-add-button:enabled' ] });
 
-  function run(operation, action) {
+  function run(operation, action, fieldId = '') {
     try {
       const result = action();
       setActionError('');
@@ -152,7 +157,7 @@ export function MappingListEntry(props) {
       return result;
     } catch (error) {
       eventBus?.fire(FHIR_MAPPING_ERROR_EVENT, { element, error, operation });
-      setActionError(translate(error?.message || 'The mapping could not be changed.'));
+      setActionError(translate(error?.message || 'The mapping could not be changed.'), fieldId);
       return false;
     }
   }
@@ -275,7 +280,8 @@ export function MappingListEntry(props) {
           key: `${element.id}|${key}`,
           id: `${id}-${index}`,
           mapping,
-          apply: (patch) => run('update', () => updateMapping(element, mapping, patch, ctx)) !== false,
+          apply: (patch, fieldId) => run('update', () => updateMapping(element, mapping, patch, ctx), fieldId) !== false,
+          rejection,
           catalog,
           canSearchExtensions: canSearch && availableKinds.includes('extension'),
           annotations,
@@ -348,8 +354,9 @@ export function MappingListEntry(props) {
 
     h(PropertiesPanelErrorEntry, {
       id,
-      localError: actionError,
-      suppressError: searchError && entryError === searchError ? searchError : undefined
+      localError: rejection.fieldId ? '' : actionError,
+      // The panel still has an error that is over until it has rendered the next one.
+      suppressError: entryError ? (rejection.fieldId ? actionError : searchError) : shownError
     })
   );
 }

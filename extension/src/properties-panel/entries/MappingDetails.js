@@ -19,7 +19,9 @@ import { useFocusRestore } from './useFocusRestore.js';
  * @param {object} props - Component properties.
  * @param {string} props.id - Id prefix for the controls.
  * @param {import('../../core/types.js').FhirMappingData} props.mapping - The mapping as it is stored now.
- * @param {(patch: object) => boolean} props.apply - Applies a patch; returns `false` when it was rejected.
+ * @param {(patch: object, fieldId?: string) => boolean} props.apply - Applies a patch, for the field
+ *   that shows a rejection itself; returns `false` when it was rejected.
+ * @param {{ fieldId: string, message: string }} [props.rejection] - The edit of a field the model rejected last.
  * @param {object} [props.catalog] - FHIR catalog, for the extension search.
  * @param {boolean} props.canSearchExtensions - Whether the catalog holds extensions.
  * @param {Array<{ id: string, text: string }>} props.annotations - Terminology annotations of the BPMN element.
@@ -30,7 +32,7 @@ import { useFocusRestore } from './useFocusRestore.js';
  */
 export function MappingDetails(props) {
   const {
-    id, mapping, apply, catalog, canSearchExtensions, annotations, searchOptions, translate, eventBus, element
+    id, mapping, apply, rejection, catalog, canSearchExtensions, annotations, searchOptions, translate, eventBus, element
   } = props;
   const { loadState, revision } = useCatalogState(catalog, eventBus);
   const getType = useTypeLookup(catalog, mapping.resourceType, mapping.fhirVersion, revision);
@@ -96,6 +98,7 @@ export function MappingDetails(props) {
       id,
       mapping,
       apply,
+      rejection,
       onError: setLocalError,
       catalog,
       canSearch: canSearchExtensions,

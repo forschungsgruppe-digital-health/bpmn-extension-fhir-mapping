@@ -705,6 +705,61 @@ describe('FHIR mapping properties panel', () => {
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     });
 
+    it.each([
+      [ 'not a url', 'The extension URL "not a url" must not contain spaces.' ],
+      [ '', 'Enter the canonical URL of the extension.' ],
+      [ 'https://example.invalid/one', 'This extension is already part of the mapping.' ]
+    ])('shows at the field why the extension URL "%s" is refused, and nowhere else', async (url, message) => {
+      const { context, view } = await renderWithMapping({ extensions: [ { url: 'https://example.invalid/one' } ] });
+      const before = await xmlOf(context);
+      // Stand-in for the properties panel, which keeps the published error map.
+      context.eventBus.on('propertiesPanel.setErrors', ({ errors }) => { serviceState.current.panelErrors = errors; });
+      const alerts = [];
+      const observer = new MutationObserver(() => {
+        alerts.push(...[ ...view.container.querySelectorAll('[role="alert"]') ].map(alert => alert.closest('.fm-field')));
+      });
+      observer.observe(view.container, { childList: true, subtree: true });
+      openEditor();
+      const field = () => screen.getByLabelText('Extension URL');
+      const submit = async (value) => {
+        await act(() => { fireEvent.input(field(), { target: { value } }); });
+        await act(() => { fireEvent.submit(field().form); });
+        view.rerender(h(MappingListEntry, { element: context.element }));
+      };
+
+      await submit(url);
+      expect((await screen.findByRole('alert')).textContent).toBe(message);
+      expect(screen.getByRole('alert').closest('.has-error').contains(field())).toBe(true);
+      expect(field().value).toBe(url);
+      expect(await xmlOf(context)).toBe(before);
+      // What the model rejects is an error of the entry: findings and the marker of the element read it there.
+      const isRejected = url.includes(' ');
+      expect(context.errors.map(({ operation }) => operation)).toEqual(isRejected ? [ 'update' ] : []);
+      expect(serviceState.current.panelErrors?.['fhir-mapping']).toBe(isRejected ? message : undefined);
+
+      await submit('https://example.invalid/two');
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(mappingsOf(context)[0].extensions).toHaveLength(2);
+      expect(serviceState.current.panelErrors?.['fhir-mapping']).toBeUndefined();
+      observer.disconnect();
+      expect(alerts.length).toBeGreaterThan(0);
+      expect(alerts).not.toContain(null);
+    });
+
+    it('shows the reason for another refused edit below the mappings again', async () => {
+      const { context } = await renderWithMapping({
+        resourceType: undefined, profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign'
+      });
+      openEditor('synthetic-vital-sign');
+      fireEvent.input(screen.getByLabelText('Extension URL'), { target: { value: 'not a url' } });
+      fireEvent.submit(screen.getByLabelText('Extension URL').form);
+      expect((await screen.findByRole('alert')).closest('.fm-field')).not.toBeNull();
+      edit('Profile (canonical URL)', '');
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('A mapping needs a resourceType or a profile.'));
+      expect(screen.getByRole('alert').closest('.fm-field')).toBeNull();
+      expect(context.errors).toHaveLength(2);
+    });
+
     it('removes a mapping, cleans up the container and restores it on undo', async () => {
       const { context, view } = await renderWithMapping();
       const before = await xmlOf(context);

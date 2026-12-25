@@ -5,6 +5,7 @@ import { listPackages } from '../../services/catalog-state.js';
 import { isSameFhirRelease } from '../../fhir/versions.js';
 import { addCatalogExtension, addExtension } from '../mapping-extension.js';
 import { CatalogSearch } from './CatalogSearch.js';
+import { PropertiesPanelErrorEntry } from './PropertiesPanelErrorEntry.js';
 import { fieldLabel } from './fields.js';
 import { useFocusRestore } from './useFocusRestore.js';
 
@@ -19,8 +20,11 @@ const URL_FIELD = '[data-fm-focus="extension-url"]';
  * @param {object} props - Component properties.
  * @param {string} props.id - Id prefix for the controls.
  * @param {import('../../core/types.js').FhirMappingData} props.mapping - The mapping as it is stored now.
- * @param {(patch: object) => boolean} props.apply - Applies a patch; returns `false` when it was rejected.
- * @param {(error: string) => void} props.onError - Called with the current error text, or `''`.
+ * @param {(patch: object, fieldId?: string) => boolean} props.apply - Applies a patch, for the field
+ *   that shows a rejection itself; returns `false` when it was rejected.
+ * @param {{ fieldId: string, message: string }} [props.rejection] - The edit of a field the model rejected last.
+ * @param {(error: string) => void} props.onError - Called with the current error text of the catalog
+ *   search, or `''`.
  * @param {object} [props.catalog] - FHIR catalog.
  * @param {boolean} props.canSearch - Whether the catalog holds extensions.
  * @param {object} props.searchOptions - `{ debounceMs, limit }` for the search.
@@ -29,11 +33,15 @@ const URL_FIELD = '[data-fm-focus="extension-url"]';
  * @param {object} props.element - Selected diagram element.
  */
 export function MappingExtensions(props) {
-  const { id, mapping, apply, onError, catalog, canSearch, searchOptions, translate, eventBus, element } = props;
+  const {
+    id, mapping, apply, rejection, onError, catalog, canSearch, searchOptions, translate, eventBus, element
+  } = props;
   const [ searching, setSearching ] = useState(false);
   const [ url, setUrl ] = useState('');
+  const [ urlProblem, setUrlProblem ] = useState('');
   const rootRef = useRef(null);
   const focusAfterRender = useFocusRestore(rootRef);
+  const urlFieldId = `${id}-extension-url`;
 
   // Extensions are written for a FHIR version: offer those of the mapping's, active or not.
   const { fhirVersion: extensionVersion } =
@@ -44,9 +52,9 @@ export function MappingExtensions(props) {
     setSearching(false);
   }
 
-  function save({ patch, problem }) {
-    onError(problem || '');
-    return patch ? apply(patch) : false;
+  function showErrors({ search = '', ofUrl = '' } = {}) {
+    onError(search);
+    setUrlProblem(ofUrl);
   }
 
   function handleSelect(match) {
@@ -54,15 +62,23 @@ export function MappingExtensions(props) {
     try {
       change = addCatalogExtension(mapping, match, translate);
     } catch (conversionError) {
-      onError(translate(conversionError.message));
+      showErrors({ search: translate(conversionError.message) });
       return;
     }
-    if (save(change) !== false) closeSearch();
+    showErrors({ search: change.problem });
+    if (change.patch && apply(change.patch) !== false) closeSearch();
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const { patch, problem } = addExtension(mapping, { url: url.trim() }, translate);
+    showErrors({ ofUrl: problem });
+    if (patch && apply(patch, urlFieldId) !== false) setUrl('');
   }
 
   function remove(index) {
     focusAfterRender([ '.fm-row--extension .fm-icon-button', ADD_BUTTON, URL_FIELD ], index);
-    onError('');
+    showErrors();
     apply({ extensions: mapping.extensions.filter((_, position) => position !== index) });
   }
 
@@ -110,19 +126,15 @@ export function MappingExtensions(props) {
       }),
       h('button', { type: 'button', class: 'fm-button', onClick: closeSearch }, translate('Close'))
     ),
-    h('form', {
-      class: 'fm-inline-form',
-      onSubmit: (event) => {
-        event.preventDefault();
-        if (save(addExtension(mapping, { url: url.trim() }, translate)) !== false) {
-          setUrl('');
-        }
-      }
-    },
-      h('div', { class: 'fm-field' },
-        fieldLabel(`${id}-extension-url`, translate('Extension URL')),
+    h('form', { class: 'fm-inline-form', onSubmit: handleSubmit },
+      h(PropertiesPanelErrorEntry, {
+        id: urlFieldId,
+        className: 'fm-field',
+        localError: urlProblem || (rejection?.fieldId === urlFieldId ? rejection.message : '')
+      },
+        fieldLabel(urlFieldId, translate('Extension URL')),
         h('input', {
-          id: `${id}-extension-url`,
+          id: urlFieldId,
           'data-fm-focus': 'extension-url',
           class: 'bio-properties-panel-input',
           type: 'text',
