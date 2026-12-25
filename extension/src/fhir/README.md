@@ -342,7 +342,8 @@ fetches `{registry}/{name}/{version}`, unpacks the tarball in memory (gzip with
   is rejected with the kind `integrity` and is not kept. A registry that has
   no listing (404), or no checksum for the version, states none: the archive
   is then unpacked while it arrives, with the guards below only. A listing
-  that cannot be reached (network, HTTP 5xx) fails the load instead, because
+  that cannot be reached (network, HTTP 5xx), or that does not arrive
+  completely because the connection is lost, fails the load instead, because
   it may state one. In a page without `crypto.subtle` (served over plain http)
   nothing can be compared and the listing is not requested. The checksum is
   that of the registry in use — the registries serve different files for the
