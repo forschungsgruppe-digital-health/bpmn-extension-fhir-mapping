@@ -241,6 +241,12 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  */
 
 /**
+ * Code of an export warning.
+ *
+ * @typedef {import('./export/warning-codes.js').ExportWarningCode} ExportWarningCode
+ */
+
+/**
  * bpmn-moddle extension descriptor of the `fm:` XML namespace. Its only type,
  * `fm:GeneratedComment`, marks the comments that the extension generates.
  * Register it under `moddleExtensions: { fm: FhirMappingModdleDescriptor }`.

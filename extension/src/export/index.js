@@ -41,19 +41,21 @@ import { createTargetLookup, isForRelease, selectMappings } from './mapping-sele
 import { EXPORT_EXTENSION_URLS, isFhirDateTime } from './mapping-translation.js';
 import { buildPlanDefinition } from './plan-definition.js';
 import { createReleaseProfile, getExportFacts } from './release-profile.js';
+import { WARNING_CODES } from './warning-codes.js';
 import { toFhirXml } from './xml/serialize.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 /**
  * A construct the export could not represent, or a decision it took that the
  * user should know about.
  *
  * @typedef {object} ExportWarning - Structured export warning.
- * @property {string} code - Stable machine-readable code, for example
+ * @property {ExportWarningCode} code - Stable machine-readable code, for example
  *   `loop-not-exported`. The codes are listed in `docs/export.md`.
  * @property {string} [elementId] - Id of the BPMN element the warning is about.
  * @property {string} message - Human-readable explanation (English).
@@ -223,7 +225,7 @@ function createOutput(definitions, options = {}) {
     } else {
       canonicalBase = DEFAULT_CANONICAL_BASE;
       warn({
-        code: 'canonical-base-defaulted',
+        code: WARNING_CODES.CANONICAL_BASE_DEFAULTED,
         message: `No canonicalBase option and no usable targetNamespace; canonical URLs start with ${DEFAULT_CANONICAL_BASE}.`
       });
     }
@@ -264,7 +266,7 @@ async function prepare(definitions, options = {}) {
   const release = createReleaseProfile(facts);
   if (release.experimental) {
     warn({
-      code: 'experimental-fhir-release',
+      code: WARNING_CODES.EXPERIMENTAL_FHIR_RELEASE,
       message: `Export to FHIR ${release.release} is experimental.`
     });
   }
@@ -308,7 +310,7 @@ async function prepare(definitions, options = {}) {
       if (!reportedWithoutId.has(element)) {
         reportedWithoutId.add(element);
         warn({
-          code: 'element-without-id',
+          code: WARNING_CODES.ELEMENT_WITHOUT_ID,
           message: `A ${element.$type}${clean(element.name) ? ` ("${clean(element.name)}")` : ''} has no id. The export derives the FHIR id from its type and position (${synthetic}); the id is not stable when the model changes, and no original id is written.`
         });
       }
@@ -318,7 +320,7 @@ async function prepare(definitions, options = {}) {
       if (isForRelease(mapping, release) || mismatched.has(mapping)) return;
       mismatched.add(mapping);
       warn({
-        code: 'fhir-version-mismatch',
+        code: WARNING_CODES.FHIR_VERSION_MISMATCH,
         elementId: element.id,
         message: `Mapping ${mapping.id || '(no id)'} targets FHIR ${mapping.fhirVersion}, the export writes FHIR ${release.release}. The mapping is exported without conversion.`
       });
@@ -380,7 +382,7 @@ async function runExport(definitions, options) {
       processes.push(root);
     } else if (isAny(root, ['bpmn:Choreography', 'bpmn:GlobalTask'])) {
       warn({
-        code: 'unsupported-root-element',
+        code: WARNING_CODES.UNSUPPORTED_ROOT_ELEMENT,
         elementId: root.id,
         message: `${root.$type} is not exported.`
       });
@@ -391,7 +393,7 @@ async function runExport(definitions, options) {
           if (name) run.participantNames.set(participant.processRef, name);
         } else {
           warn({
-            code: 'participant-without-process',
+            code: WARNING_CODES.PARTICIPANT_WITHOUT_PROCESS,
             elementId: participant.id,
             message: 'The participant has no process (collapsed pool) and is not exported.'
           });
@@ -399,7 +401,7 @@ async function runExport(definitions, options) {
       }
       for (const messageFlow of root.messageFlows || []) {
         warn({
-          code: 'message-flow-not-exported',
+          code: WARNING_CODES.MESSAGE_FLOW_NOT_EXPORTED,
           elementId: messageFlow.id,
           message: 'Message flows between participants have no PlanDefinition counterpart and are not exported.'
         });
@@ -422,7 +424,7 @@ async function runExport(definitions, options) {
     if (run.consumed.has(element)) continue;
     const isData = isAny(element, DATA_TYPES);
     warn({
-      code: isData ? 'data-mapping-not-connected' : 'mapping-not-exported',
+      code: isData ? WARNING_CODES.DATA_MAPPING_NOT_CONNECTED : WARNING_CODES.MAPPING_NOT_EXPORTED,
       elementId: element.id,
       message: isData
         ? `The mappings of ${element.$type} are not exported: no exported activity reads or writes it through a data association.`
@@ -529,7 +531,7 @@ export async function exportFhirXmlFromBpmnXml(bpmnXml, options) {
     ...result,
     warnings: [
       ...parseWarnings.map(warning => ({
-        code: 'bpmn-parse-warning',
+        code: WARNING_CODES.BPMN_PARSE_WARNING,
         message: String(warning?.message || warning)
       })),
       ...result.warnings

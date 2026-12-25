@@ -24,8 +24,10 @@
  */
 
 import { is, isAny } from './bpmn-reader.js';
+import { WARNING_CODES } from './warning-codes.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 /**
  * How the export treats a type of gateway.
@@ -145,7 +147,7 @@ const ROOT = Symbol('root');
  * @property {(flow: ModdleElement, source: ModdleElement) => unknown} [conditionOf]
  *   Condition of a sequence flow, or `undefined`. The analysis only passes the
  *   values on. Defaults to "no condition".
- * @property {(warning: { code: string, elementId?: string, message: string }) => void} [warn]
+ * @property {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} [warn]
  *   Receives what the structure cannot keep, in the order it is found.
  *   Defaults to dropping the warnings, for a caller that wants the structure
  *   only; the export always passes its own, so that nothing is left out
@@ -160,7 +162,7 @@ function indexFlows(nodes, flows, warn) {
   for (const flow of flows) {
     if (!nodeSet.has(flow.sourceRef) || !nodeSet.has(flow.targetRef)) {
       warn({
-        code: 'dangling-sequence-flow',
+        code: WARNING_CODES.DANGLING_SEQUENCE_FLOW,
         elementId: flow.id,
         message: 'The sequence flow has no source or target within its scope and is not exported.'
       });
@@ -183,7 +185,7 @@ function classify(nodes, outFlows, isMapped, warn) {
     if (is(node, 'bpmn:BoundaryEvent')) {
       kind.set(node, 'excluded');
       warn({
-        code: 'boundary-event-not-exported',
+        code: WARNING_CODES.BOUNDARY_EVENT_NOT_EXPORTED,
         elementId: node.id,
         message: 'Boundary events have no PlanDefinition counterpart; the event, its attachment to the activity and its outgoing flows are not exported.'
       });
@@ -193,7 +195,7 @@ function classify(nodes, outFlows, isMapped, warn) {
       kind.set(node, 'join');
       if (!getGatewayRule(node).selectionBehavior) {
         warn({
-          code: 'unsupported-gateway',
+          code: WARNING_CODES.UNSUPPORTED_GATEWAY,
           elementId: node.id,
           message: `The converging ${node.$type} is not exported; its synchronisation semantics are lost.`
         });
@@ -292,7 +294,7 @@ function removeBackEdges({ actionNodes, outEdges, entries, handlerHeads, warn })
       if (targetState === 'open') {
         edge.removed = true;
         warn({
-          code: 'loop-not-exported',
+          code: WARNING_CODES.LOOP_NOT_EXPORTED,
           elementId: edge.flow.id,
           message: `The sequence flow closes a loop (back to ${edge.to.id}). PlanDefinition cannot express loops; the ordering constraint of this flow is not exported.`
         });
@@ -414,7 +416,7 @@ function reportUnstructuredGateways({ ordered, idom, groups, branchOfHead, warn 
     );
     if (continuations.length > 1) {
       warn({
-        code: 'unstructured-gateway',
+        code: WARNING_CODES.UNSTRUCTURED_GATEWAY,
         elementId: gateway.id,
         message: `The branches of the gateway do not rejoin in one place (${continuations.map(node => node.id).join(', ')}). The export keeps all ordering constraints, but the group does not enclose the whole branching region.`
       });

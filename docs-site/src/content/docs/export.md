@@ -130,7 +130,8 @@ releases can differ: `Contract` is a Request in R4 and an Event in R5. Pass
 ## Warnings
 
 Every warning is `{ code, elementId?, message }`. Show them to the person who exports; a
-warning names the BPMN element it is about. Examples:
+warning names the BPMN element it is about. In TypeScript, `code` has the type
+`ExportWarningCode`, the union of all codes; a new version can add codes. Examples:
 
 | Code | Meaning |
 | --- | --- |

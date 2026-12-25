@@ -501,10 +501,57 @@ export declare function isMappingTarget(
 
 // ─── FHIR export (src/export/index.js) ──────────────────────
 
+/** Code of an export warning. `docs/export.md` says what each one means; a new version can add codes. */
+export type ExportWarningCode =
+  | 'loop-not-exported'
+  | 'multi-instance-not-exported'
+  | 'unsupported-gateway'
+  | 'unstructured-gateway'
+  | 'multiple-conditions'
+  | 'boundary-event-not-exported'
+  | 'boundary-path-unconditional'
+  | 'expression-language-not-exported'
+  | 'element-without-id'
+  | 'unsupported-event-definition'
+  | 'timer-without-expression'
+  | 'trigger-not-exported'
+  | 'unsupported-subprocess'
+  | 'compensation-not-exported'
+  | 'called-element-not-resolved'
+  | 'message-flow-not-exported'
+  | 'participant-without-process'
+  | 'unsupported-root-element'
+  | 'lane-not-exported'
+  | 'dangling-sequence-flow'
+  | 'mapping-not-exported'
+  | 'mapping-partly-exported'
+  | 'data-mapping-not-connected'
+  | 'mapping-without-type'
+  | 'definition-without-canonical'
+  | 'definition-not-referenceable'
+  | 'multiple-definitions'
+  | 'activity-kind-not-allowed'
+  | 'element-value-not-exported'
+  | 'element-mapping-not-exported'
+  | 'value-type-ambiguous'
+  | 'annotation-not-found'
+  | 'annotation-without-coding'
+  | 'terminology-annotation-not-exported'
+  | 'role-defaulted'
+  | 'unknown-role'
+  | 'fhir-version-mismatch'
+  | 'other-version-not-exported'
+  | 'type-not-in-release'
+  | 'type-not-in-core-package'
+  | 'catalog-lookup-failed'
+  | 'canonical-base-defaulted'
+  | 'experimental-fhir-release'
+  | 'bpmn-parse-warning';
+
 /** A construct the export could not represent, or a decision the user should know about. */
 export interface ExportWarning {
   /** Stable machine-readable code, for example `loop-not-exported`. */
-  code: string;
+  code: ExportWarningCode;
   /** Id of the BPMN element the warning is about. */
   elementId?: string;
   /** Human-readable explanation. */

@@ -17,10 +17,12 @@ import { TARGET_PROPERTIES } from '../concept-map/vocabulary.js';
 import { normalizeFhirVersion } from '../fhir/versions.js';
 import { readTerminologyAnnotations } from './bpmn-reader.js';
 import { EXPORT_EXTENSION_URLS } from './mapping-translation.js';
+import { WARNING_CODES } from './warning-codes.js';
 
 /** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
-/** @typedef {(warning: { code: string, elementId?: string, message: string }) => void} Warn */
+/** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
+/** @typedef {(warning: { code: ExportWarningCode, elementId?: string, message: string }) => void} Warn */
 
 /**
  * Build the ConceptMap of a diagram.
@@ -97,7 +99,7 @@ function resolveAnnotation(statement, { annotations, mapping, element, warn }) {
   if (codings?.length) {
     if (statement.value) {
       warn({
-        code: 'element-value-not-exported',
+        code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
         elementId: element.id,
         message: `${label}: ${statement.path} has both annotationRef and value; the value "${statement.value}" is not exported.`
       });
@@ -106,7 +108,7 @@ function resolveAnnotation(statement, { annotations, mapping, element, warn }) {
       const isStorable = !/\s/.test(version || '');
       if (system && !isStorable) {
         warn({
-          code: 'element-value-not-exported',
+          code: WARNING_CODES.ELEMENT_VALUE_NOT_EXPORTED,
           elementId: element.id,
           message: `${label}: the version "${version}" of the code system ${system} contains a space, which FHIR does not allow here; the code of ${statement.path} is exported without it.`
         });
@@ -115,7 +117,7 @@ function resolveAnnotation(statement, { annotations, mapping, element, warn }) {
     });
   }
   warn({
-    code: codings ? 'annotation-without-coding' : 'annotation-not-found',
+    code: codings ? WARNING_CODES.ANNOTATION_WITHOUT_CODING : WARNING_CODES.ANNOTATION_NOT_FOUND,
     elementId: element.id,
     message: `${label}: ${codings
       ? `mt:Annotation "${annotationRef}" has no coding with a code`

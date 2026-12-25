@@ -262,6 +262,10 @@
             "link": "/api/interfaces/modeling/"
           },
           {
+            "label": "ExportWarningCode",
+            "link": "/api/type-aliases/exportwarningcode/"
+          },
+          {
             "label": "FhirCatalogMatch",
             "link": "/api/type-aliases/fhircatalogmatch/"
           },

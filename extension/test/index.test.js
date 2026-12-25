@@ -106,7 +106,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       symlinkSync(fileURLToPath(new URL('..', import.meta.url)), join(scope, 'bpmn-extension-fhir-mapping'), 'dir');
       const name = packageJson.name;
       writeFileSync(join(directory, 'consumer.ts'), `/// <reference types="${name}/vite/client" />
-import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId } from '${name}/export';
+import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId, type ExportWarning, type ExportWarningCode } from '${name}/export';
 import { createFhirCatalog, getFhirReleaseLabel } from '${name}/fhir';
 import { addMapping, exportConceptMap, type FhirMappingData } from '${name}';
 import { createDefaultFhirMappingModule, type FhirMappingServices } from '${name}/modeler';
@@ -117,6 +117,10 @@ import indexes from 'virtual:fdh-fhir-packages';
 
 const release: string | undefined = getFhirReleaseLabel('4.0.1');
 const id: string = toFhirId(EXPORT_EXTENSION_URLS.elementId);
+const code: ExportWarningCode = 'loop-not-exported';
+const isLoop = (warning: ExportWarning): boolean => warning.code === code;
+// @ts-expect-error the export has no such code
+const misspelt: ExportWarningCode = 'loops-not-exported';
 const services: FhirMappingServices = createFhirMappingServices({ createCatalog: config => createFhirCatalog({ config }) });
 const failed: Promise<string[]> = services.setFhirVersions(['R4', 'R5'])
   .then(({ packages }) => packages.filter(({ status }) => status === 'failed').map(pkg => pkg.name));
@@ -126,7 +130,7 @@ const several: FhirMappingData[] = addMapping({} as any, [{ resourceType: 'Task'
 const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
 const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
 const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
-export const used = [failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
+export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(),
   FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(),
   exportConceptMap({ $type: 'bpmn:Definitions' }).then(({ xml }) => xml.length),
   exportFhirXml({ $type: 'bpmn:Definitions' }, { catalog: createFhirCatalog(), fhirVersion: 'R4' })];
