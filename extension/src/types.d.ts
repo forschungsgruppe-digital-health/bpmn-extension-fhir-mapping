@@ -204,6 +204,9 @@ export interface FhirCatalogLookupOptions {
  *
  * A FHIR version may be given in any spelling (`R4`, `4.0`, `4.0.1`). `search`
  * and `get` reject only when the catalog cannot answer, not when nothing is found.
+ *
+ * The services of the user interface check the members when they are given the
+ * catalog, and throw a `TypeError` when a required one is missing or one has another type.
  */
 export interface FhirCatalog {
   /**

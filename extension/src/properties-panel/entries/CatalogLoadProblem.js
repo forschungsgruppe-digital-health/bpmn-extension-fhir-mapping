@@ -43,7 +43,7 @@ export function CatalogLoadProblem({ catalog, loadState, onRecovered, translate 
       ))
     ),
     idle && !retrying && h('div', { class: 'fm-hint' }, translate('The FHIR packages are not loaded yet.')),
-    typeof catalog?.retry === 'function' && h('button', {
+    catalog?.retry && h('button', {
       ref: buttonRef,
       type: 'button',
       class: 'fm-button',

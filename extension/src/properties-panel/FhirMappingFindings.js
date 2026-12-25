@@ -169,7 +169,7 @@ FhirMappingFindings.prototype._update = function() {
 FhirMappingFindings.prototype._getFailedPackages = function() {
   const translate = this._translate;
   const catalog = this._getCatalog();
-  const action = typeof catalog?.retry === 'function'
+  const action = catalog?.retry
     ? { label: translate('Retry'), onClick: this._retry }
     : undefined;
   const failed = new Map();

@@ -251,6 +251,8 @@
  * for them before it uses them. A catalog without `getLoadState` counts as
  * ready, one without `fhirVersions` offers what it has, one without `facets`
  * has no filters, and one without `getReleaseFacts` cannot serve the export.
+ * A member that is there has the type written here: the services of the user
+ * interface reject any other catalog with a `TypeError` when they are given it.
  *
  * The properties panel and the export rely on what is written here and on
  * nothing else. A FHIR version may be given in any spelling (`R4`, `4.0`,

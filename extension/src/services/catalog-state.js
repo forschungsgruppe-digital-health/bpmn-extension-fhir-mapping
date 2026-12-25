@@ -1,7 +1,9 @@
 /**
- * What the user interface may assume about a FHIR catalog. Only `search`,
- * `get` and `listPackages` are required of a catalog; these functions answer
- * for the members one may leave out.
+ * What the user interface may assume about a FHIR catalog. `assertCatalog()`
+ * checks the members once, where the application hands the catalog over; from
+ * there on the user interface relies on them. Only `search`, `get` and
+ * `listPackages` are required; the other functions answer for the members a
+ * catalog may leave out.
  *
  * Which FHIR versions are active and which kinds can be searched depends on the
  * catalog and on the configuration. `getActiveFhirVersions()` and
@@ -21,18 +23,38 @@ import { normalizeFhirVersion } from '../fhir/versions.js';
 /** @type {FhirCatalogLoadState} */
 const READY = Object.freeze({ status: 'ready', versions: Object.freeze([]), packages: Object.freeze([]) });
 
+const REQUIRED_FUNCTIONS = Object.freeze([ 'search', 'get', 'listPackages' ]);
+const OPTIONAL_FUNCTIONS = Object.freeze([
+  'facets', 'setFhirVersions', 'ready', 'getLoadState', 'subscribe', 'retry', 'getReleaseFacts', 'getTypeFacts',
+  'loadPackage'
+]);
+const OPTIONAL_LISTS = Object.freeze([ 'fhirVersions', 'kinds' ]);
+
 /**
- * Check a catalog supplied by the host.
+ * Check a catalog where the application hands it over: the required members
+ * are there, and every other member of the contract is what the contract says
+ * or is missing (`undefined` or `null`). No member is called, so what they
+ * return is not checked.
  *
  * @template {FhirCatalog} Catalog
  * @param {Catalog | null | undefined} catalog - The value given as catalog.
  * @returns {Catalog | undefined} The catalog, or `undefined` when none was given.
- * @throws {TypeError} When the value cannot be searched.
+ * @throws {TypeError} When the value does not follow the contract; the message names every member concerned.
  */
 export function assertCatalog(catalog) {
   if (catalog === undefined || catalog === null) return undefined;
-  if (typeof catalog.search !== 'function') {
-    throw new TypeError('catalog must implement the FhirCatalog contract: search(query) is missing.');
+  const members = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (catalog));
+  const isMissing = (/** @type {string} */ name) => members[name] === undefined || members[name] === null;
+  const isFunction = (/** @type {string} */ name) => typeof members[name] === 'function';
+  const problems = [
+    ...REQUIRED_FUNCTIONS.filter(isMissing).map(name => `${name}() is missing`),
+    ...[ ...REQUIRED_FUNCTIONS, ...OPTIONAL_FUNCTIONS ].filter(name => !isMissing(name) && !isFunction(name))
+      .map(name => `${name} is not a function`),
+    ...OPTIONAL_LISTS.filter(name => !isMissing(name) && !Array.isArray(members[name]))
+      .map(name => `${name} is not an array`)
+  ];
+  if (problems.length) {
+    throw new TypeError(`The catalog does not follow the FhirCatalog contract: ${problems.join(', ')}.`);
   }
   return catalog;
 }
@@ -44,7 +66,7 @@ export function assertCatalog(catalog) {
  * @returns {FhirCatalogLoadState} The same object until the state changes.
  */
 export function getLoadState(catalog) {
-  return typeof catalog?.getLoadState === 'function' ? catalog.getLoadState() : READY;
+  return catalog?.getLoadState?.() ?? READY;
 }
 
 /**
@@ -54,7 +76,7 @@ export function getLoadState(catalog) {
  * @returns {Array<{ name: string, version: string, fhirVersion?: string, entries?: number, license?: string }>} The packages.
  */
 export function listPackages(catalog) {
-  return typeof catalog?.listPackages === 'function' ? catalog.listPackages() : [];
+  return catalog ? catalog.listPackages() : [];
 }
 
 /**
@@ -84,5 +106,5 @@ export function getActiveFhirVersions(catalog, config) {
  */
 export function getAvailableKinds(catalog, config) {
   const held = catalog?.kinds;
-  return Array.isArray(held) && held.length ? config.kinds.filter(kind => held.includes(kind)) : [...config.kinds];
+  return held?.length ? config.kinds.filter(kind => held.includes(kind)) : [...config.kinds];
 }
