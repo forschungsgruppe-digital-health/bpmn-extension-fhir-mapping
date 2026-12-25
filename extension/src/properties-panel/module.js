@@ -8,7 +8,7 @@
 
 import { FhirMappingCopyModule } from '../concept-map/copy-module.js';
 import { createMappingConfig } from '../config/mapping-config.js';
-import FhirMappingDiagramModule from '../diagram/index.js';
+import { createFhirMappingDiagramModule } from '../diagram/index.js';
 import { assertCatalog } from '../services/catalog-state.js';
 import { createFhirMappingServices } from '../services/FhirMappingServices.js';
 import FhirMappingFindings from './FhirMappingFindings.js';
@@ -36,9 +36,9 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
  * @param {Partial<FhirMappingPropertiesConfig>} [config] - Display options.
  * @param {boolean} [config.showMappings=true] - Show the mapping list.
  * @param {boolean} [config.showPackages=true] - Show the FHIR versions and the package list.
- * @param {boolean} [config.showBadges=true] - Draw `FM` badges initially.
- * @param {boolean} [config.showComments=false] - Generate BPMN comments after
- *   import when the diagram has none.
+ * @param {boolean} [config.showBadges=true] - For the diagram module, which reads it for one more
+ *   minor release. Give it to `createFhirMappingDiagramModule()` of `…/diagram` instead.
+ * @param {boolean} [config.showComments=false] - The same.
  * @param {number} [config.searchDebounceMs=200] - Milliseconds the catalog
  *   search waits after the last keystroke; `0` searches on every keystroke.
  * @param {number} [config.searchLimit=50] - Maximum number of search results requested.
@@ -46,7 +46,7 @@ import { resolveFhirMappingPropertiesConfig } from './config.js';
  * @throws {TypeError} When an option is malformed.
  * @example
  * ```js
- * createFhirMappingPropertiesPanelModule({ showBadges: false, searchLimit: 25 });
+ * createFhirMappingPropertiesPanelModule({ showPackages: false, searchLimit: 25 });
  * ```
  * @category Properties panel
  */
@@ -140,8 +140,8 @@ export function createFhirMappingModule(options = {}) {
 
   return {
     __depends__: [
-      FhirMappingDiagramModule,
-      createFhirMappingPropertiesPanelModule(display)
+      createFhirMappingPropertiesPanelModule(display),
+      createFhirMappingDiagramModule({ showBadges: display.showBadges, showComments: display.showComments })
     ],
     fhirMappingServices: [ 'factory', fhirMappingServices ]
   };

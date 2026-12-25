@@ -189,6 +189,13 @@ describe('createFhirMappingModule', () => {
     expect(entry('fhir-mapping-show-badges')).not.toBeNull();
   });
 
+  it('passes the options of the diagram to the diagram module, and lets a host override the others', async () => {
+    const hide = { fhirMappingPropertiesConfig: [ 'value', { showBadges: false, showComments: true } ] };
+    await createModeler([ createFhirMappingModule({ catalog: createStubCatalog(), showComments: false }), hide ]);
+    expect(modeler.get('fhirMappingDiagramConfig')).toEqual({ showComments: false });
+    expect(modeler.get('fhirMappingBadgeRenderer').isVisible()).toBe(false); // not given, so the fallback counts
+  });
+
   it('loads in a modeler without a properties panel', async () => {
     await createModeler([ createFhirMappingModule({ catalog: createStubCatalog() }) ], { withPanel: false });
     expect(modeler.get('fhirMappingServices').catalog).toBeDefined();

@@ -21,6 +21,21 @@ export interface FhirMappingDiagramModuleDefinition {
 declare const FhirMappingDiagramModule: FhirMappingDiagramModuleDefinition;
 export default FhirMappingDiagramModule;
 
+/** What a diagram shows when it is opened; the two services switch it later. */
+export interface FhirMappingDiagramOptions {
+  /** Draw `FM` badges initially; default `true`. */
+  showBadges?: boolean;
+  /** Generate BPMN comments after import when the diagram has none; default `false`. */
+  showComments?: boolean;
+}
+
+/** The diagram module with options, for `additionalModules`. */
+export declare function createFhirMappingDiagramModule(options?: FhirMappingDiagramOptions): {
+  __depends__: object[];
+  /** The options that were given, as the bpmn-js service `fhirMappingDiagramConfig`. */
+  fhirMappingDiagramConfig: [string, FhirMappingDiagramOptions];
+};
+
 /** bpmn-js EventBus event fired when `setVisible()` shows or hides the badges (`{ visible }`). */
 export declare const BADGES_CHANGED_EVENT: string;
 /**

@@ -1,5 +1,6 @@
 import { COMPLETE_COMMAND, SET_VISIBLE_COMMAND, registerCommentCommands } from './comment-commands.js';
 import { getCommentTargets, getGeneratedComments, getGeneratedCommentsOf } from './comment-targets.js';
+import { readDiagramOption } from './config.js';
 import { COMMENTS_CHANGED_EVENT } from './events.js';
 import GeneratedCommentBehavior from './GeneratedCommentBehavior.js';
 import GeneratedCommentFactory from './GeneratedCommentFactory.js';
@@ -53,7 +54,7 @@ export default function FhirMappingCommentVisibility(eventBus, elementRegistry, 
   const moddle = injector.get('moddle');
   const canvas = injector.get('canvas');
   const textRenderer = injector.get('textRenderer');
-  this._showByDefault = Boolean(injector.get('fhirMappingPropertiesConfig', false)?.showComments);
+  this._showByDefault = readDiagramOption(injector, 'showComments');
   this._state = new GeneratedCommentState();
   this._comments = new GeneratedCommentFactory({
     elementRegistry,
