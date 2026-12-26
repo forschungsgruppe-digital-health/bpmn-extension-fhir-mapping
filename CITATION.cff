@@ -17,7 +17,7 @@ authors:
 license: MIT
 repository-code: https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping
 url: https://tu-dresden.de/bu/wirtschaft/winf/digital-health
-version: 0.1.0
+version: 0.1.0-rc.1
 keywords:
   - BPMN
   - bpmn-js
