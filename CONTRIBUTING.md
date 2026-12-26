@@ -20,9 +20,10 @@ the staged file types; pre-push: `npm run validate`).
 
 `--legacy-peer-deps` mirrors the sibling repository
 bpmn-extension-medical-terminology and is what CI uses: npm then neither
-auto-installs peer dependencies nor fails on their ranges; the demo workspace
-supplies bpmn-js and the properties panel. `.npmrc` sets it as well, so a plain
-`npm install` or `npm ci` gives the same tree.
+auto-installs peer dependencies nor fails on their ranges. bpmn-js and the
+properties panel come from `demo/package.json` and the `devDependencies` of
+`extension/package.json`; raise a major in both. `.npmrc` sets the flag as well,
+so a plain `npm install` or `npm ci` gives the same tree.
 
 ## Layout
 

@@ -67,6 +67,13 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     expect(packageJson.type).toBe('module');
   });
 
+  it('names every peer under devDependencies as well', () => {
+    const { peerDependencies, devDependencies = {} } = packageJson;
+    const missing = Object.keys(peerDependencies).filter(name => !devDependencies[name]);
+    expect(missing, 'Name these peers under "devDependencies" too. With legacy-peer-deps (.npmrc) npm ignores a '
+      + 'package that is only a peer, so the command Dependabot updates it with fails').toEqual([]);
+  });
+
   it.each(Object.entries(packageJson.exports))('resolves the "%s" export', async (subpath, target) => {
     const file = typeof target === 'string' ? target : target.default;
     if (file === undefined) {

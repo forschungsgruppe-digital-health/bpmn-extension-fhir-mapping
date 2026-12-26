@@ -13,18 +13,23 @@ library ships raw ESM (no build step). The central upgrade risk is
 **compatible bpmn-js peer-dependency ranges** between `extension` and `demo` — see AGENTS.md.
 
 1. **Version Assessment**
-   - Find current version:    root `package.json` (`devDependencies`) and `extension/package.json`
-   (`peerDependencies`; the package has no runtime `dependencies`). Detection only.
+   - Find current version:    root `package.json`, `demo/package.json` and `extension/package.json`
+   (`devDependencies` / `peerDependencies`; the package has no runtime `dependencies`). Detection only.
    - Check the library's changelog and breaking changes.
    - Grep the codebase for deprecated / removed APIs (`extension/src/**`, `tools/**`).
 
 2. **Compatibility Analysis**
    - For bpmn-js ecosystem deps (`bpmn-js`, `bpmn-js-properties-panel`,
      `@bpmn-io/properties-panel`, `bpmn-moddle`, `bpmnlint`): **peer ranges**
-     are declared only in `extension/package.json`; `demo` and the root
-     workspace install concrete versions as plain (dev) dependencies. Confirm
-     the versions `demo` and the root install stay inside the extension's peer
-     ranges, and widen the peer ranges deliberately rather than pinning.
+     are declared only in `extension/package.json`; its `devDependencies`,
+     `demo` and the root workspace install concrete versions. Confirm that
+     these stay inside the extension's peer ranges, and widen the peer ranges
+     deliberately rather than pinning.
+   - Raise a major of `bpmn-js`, `bpmn-js-properties-panel` or
+     `@bpmn-io/properties-panel` in `demo/package.json` and in the
+     `devDependencies` of `extension/package.json` together. Otherwise npm
+     installs two copies without an error, and the tests of the extension keep
+     running on the old one.
    - Installs use `npm install --legacy-peer-deps` (intentional, per AGENTS.md);
      do not "fix" this by tightening peers without sign-off.
 

@@ -72,6 +72,11 @@
     "bpmn-js": ">=15.0.0",
     "bpmn-js-properties-panel": ">=5.0.0"
   },
+  "devDependencies": {
+    "@bpmn-io/properties-panel": "^3.62.0",
+    "bpmn-js": "^18.33.1",
+    "bpmn-js-properties-panel": "^5.65.4"
+  },
   "keywords": [
     "bpmn",
     "bpmn-js",
