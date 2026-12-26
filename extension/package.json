@@ -1,6 +1,6 @@
 {
   "name": "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "description": "Annotate BPMN process models with HL7 FHIR resources and profiles as mapping targets",
   "type": "module",
   "scripts": {

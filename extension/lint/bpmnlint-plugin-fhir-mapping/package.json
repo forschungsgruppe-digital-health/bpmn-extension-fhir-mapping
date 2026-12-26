@@ -1,6 +1,6 @@
 {
   "name": "bpmnlint-plugin-fhir-mapping",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "description": "Custom bpmnlint rules for the FHIR mapping BPMN extension.",
   "main": "index.js",

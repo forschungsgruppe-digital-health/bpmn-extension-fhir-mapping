@@ -2,7 +2,7 @@
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
   "name": "bpmn-extension-fhir-mapping",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "codeRepository": "https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping",
   "license": "https://spdx.org/licenses/MIT",
   "copyrightYear": 2026,
