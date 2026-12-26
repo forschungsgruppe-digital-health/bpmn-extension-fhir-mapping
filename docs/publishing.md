@@ -61,7 +61,9 @@ publish in the organization `forschungsgruppe-digital-health`.
 3. **Set `NPM_PUBLISH` to `stage`,** merge the release pull request and
    [approve](#approve-a-staged-version) the version. npm publishes an empty
    version `0.0.0-stage` at once, before any approval: from then on the name is
-   taken and everybody can see it.
+   taken and everybody can see it. Until the first stable version is approved, a
+   plain `npm install` gets that empty version, and a release candidate needs
+   `@rc`.
 4. **Delete the secret `NPM_TOKEN` and revoke the token,** right after the
    approval. If the secret stayed, npm would use it without a word whenever the
    trusted publisher does not work. Under *Publishing access* of the package,

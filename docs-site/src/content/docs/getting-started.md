@@ -5,12 +5,14 @@ description: Install the package, set up a bpmn-js modeler with one call, and re
 
 ## Install
 
-**No release exists yet.** Releases will go to npmjs.com and to GitHub Packages; the first
-ones are release candidates, which npm installs only by their tag:
+There are release candidates only. npm installs them by their tag:
 
 ```bash
 npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
 ```
+
+Keep the `@rc` until a stable version is out: without it, npm installs an empty placeholder
+version.
 
 `bpmn-js`, `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` are peer dependencies.
 The [version matrix](/version-matrix/) lists the declared ranges and the versions the
