@@ -3,10 +3,10 @@
 // Validate diagrams against BPMN core (BPMN20.xsd) AND the extension's own
 // XSD, in a single pass.
 //
-// Usage: node tools/validate-xsd-ext.mjs [file.bpmn ...]
+// Usage: node tools/validate-xsd-ext.mjs [file or directory ...]
 // With no arguments every diagram of the default conformance set is checked
-// (tools/bpmn-files.mjs). With `.bpmn` arguments only those are; a named file
-// that does not exist is an error, as in the other conformance checks.
+// (tools/bpmn-files.mjs). With paths only those are; a path that does not exist
+// or holds no diagram is an error, as in the other conformance checks.
 //
 // HOW: the BPMN20.xsd declares <extensionElements> with an <xsd:any
 // processContents="lax"> wildcard — a validator checks foreign-namespace
@@ -29,18 +29,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { generateXsd, extensionTags } from './moddle-to-xsd.mjs';
-import { namedBpmnFiles, resolveBpmnFilesOrExit } from './bpmn-files.mjs';
+import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 import { readDescriptor } from './lib/descriptor.mjs';
 import { readElements } from './lib/xml-elements.mjs';
 
 const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
 
-// Resolved before anything else: a named file that is missing fails the run
+// Resolved before anything else: a path that cannot be checked fails the run
 // whatever else is installed, and before the temporary directory exists
 // (process.exit() would skip its cleanup).
-const argv = process.argv.slice(2);
-const files = resolveBpmnFilesOrExit('xsd-ext', argv);
-const scoped = namedBpmnFiles(argv).length > 0;
+const files = resolveBpmnFilesOrExit('xsd-ext', process.argv.slice(2), 'node tools/validate-xsd-ext.mjs [file or directory ...]');
 
 const bpmnXsd = fileURLToPath(
   new URL('../node_modules/bpmn-moddle/resources/bpmn/xsd/BPMN20.xsd', import.meta.url)
@@ -131,42 +129,37 @@ try {
   }
 
   if (exitCode === 0) {
-    if (!files.length) {
-      console.error('No example diagrams found under examples/.');
-      exitCode = 1;
-    } else {
-      for (const file of files) {
-        const problems = validate(file);
-        if (problems) {
+    for (const file of files) {
+      const problems = validate(file);
+      if (problems) {
+        failed++;
+        console.error(`FAIL ${file}`);
+        problems.split('\n').forEach((l) => console.error(`     ${l}`));
+      } else {
+        // The wildcard also skips an element of the extension's namespace that its schema does not
+        // declare. Below a declared one the schema is strict.
+        const own = readElements(readFileSync(file, 'utf8')).filter((e) => e.namespace === descriptor.uri);
+        const outer = own.filter((e) => !own.some((other) => other.start < e.start && e.end <= other.end));
+        const undeclared = [...new Set(outer.map((e) => e.name))]
+          .filter((name) => !extensionTags(descriptor).includes(name));
+        if (undeclared.length) {
           failed++;
           console.error(`FAIL ${file}`);
-          problems.split('\n').forEach((l) => console.error(`     ${l}`));
+          console.error(`     not declared by the extension: ${undeclared.map((n) => `${descriptor.prefix}:${n}`).join(', ')}`);
         } else {
-          // The wildcard also skips an element of the extension's namespace that its schema does not
-          // declare. Below a declared one the schema is strict.
-          const own = readElements(readFileSync(file, 'utf8')).filter((e) => e.namespace === descriptor.uri);
-          const outer = own.filter((e) => !own.some((other) => other.start < e.start && e.end <= other.end));
-          const undeclared = [...new Set(outer.map((e) => e.name))]
-            .filter((name) => !extensionTags(descriptor).includes(name));
-          if (undeclared.length) {
-            failed++;
-            console.error(`FAIL ${file}`);
-            console.error(`     not declared by the extension: ${undeclared.map((n) => `${descriptor.prefix}:${n}`).join(', ')}`);
-          } else {
-            console.log(`OK   ${file} (BPMN core + ${own.length} ${descriptor.prefix}: element(s))`);
-          }
+          console.log(`OK   ${file} (BPMN core + ${own.length} ${descriptor.prefix}: element(s))`);
         }
       }
-
-      if (!failed) {
-        console.log(
-          `All ${scoped ? `${files.length} named file(s)` : 'examples'} are valid against ` +
-            `BPMN core + the ${descriptor.prefix} extension XSD. The FHIR mappings are not covered: ` +
-            'see "npm run lint:bpmn" and "npm run check:fhir-xml".'
-        );
-      }
-      exitCode = failed ? 1 : 0;
     }
+
+    if (!failed) {
+      console.log(
+        `All ${files.length} file(s) are valid against ` +
+          `BPMN core + the ${descriptor.prefix} extension XSD. The FHIR mappings are not covered: ` +
+          'see "npm run lint:bpmn" and "npm run check:fhir-xml".'
+      );
+    }
+    exitCode = failed ? 1 : 0;
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });

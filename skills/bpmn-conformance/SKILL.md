@@ -32,8 +32,20 @@ npm run check:fhir-hl7         # the same files with the HL7 FHIR validator (not
 bash tools/validate-xsd.sh --strict        # fail on a schema-invalid core
 ```
 
-Scope to specific files by appending paths, e.g.
-`node tools/moddle-roundtrip.mjs path/to/file.bpmn`.
+`check:conformance` reads only the diagrams of this repository. To check others,
+append their paths to these four:
+
+```bash
+node tools/lint-bpmn.mjs path/to/file.bpmn
+node tools/moddle-roundtrip.mjs path/to/file.bpmn
+node tools/validate-xsd-ext.mjs path/to/file.bpmn
+bash tools/validate-xsd.sh --strict path/to/file.bpmn
+```
+
+A path is a file, whatever its name, or a directory with all `.bpmn` files below it.
+Exit 1 for a path that does not exist, holds no diagram or contains `[ ]`, `{ }`, `*`
+or `\`, and exit 2 for an unknown option, mean that nothing was checked: report "not
+checked", with the reason.
 
 The mappings of an element are stored as one FHIR `ConceptMap` in the form of FHIR
 R4 (`docs/adr/0009-store-mappings-as-conceptmap.md`). The `fm:` namespace has only

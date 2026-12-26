@@ -172,7 +172,8 @@ services of their own, so the diagram module keeps its two services.
 
 | Tool | Purpose |
 |---|---|
-| `bpmn-files.mjs` | The file set of the conformance checks: the default set, or the `.bpmn` files named on the command line; a named file that does not exist fails the check. Used by `lint-bpmn.mjs`, `moddle-roundtrip.mjs`, `validate-xsd-ext.mjs` and `validate-xsd.sh` |
+| `bpmn-files.mjs` | The file set of the conformance checks: the default set, or the files and directories named on the command line; a path that does not exist or holds no diagram fails the check. Used by `lint-bpmn.mjs`, `moddle-roundtrip.mjs`, `validate-xsd-ext.mjs` and `validate-xsd.sh` |
+| `lib/diagrams.mjs` | What a diagram is, and which paths are refused, for `bpmn-files.mjs`; an unchanged copy from the template |
 | `lib/is-main.mjs` | The one "run only when executed as the main module" guard of the tools; compares real paths, so a tool also runs in a checkout reached through a symbolic link |
 | `lint-bpmn.mjs`, `check-invalid-fixtures.mjs` | Lint the valid fixtures; make sure each negative fixture is rejected by exactly the rule it names |
 | `moddle-roundtrip.mjs` | Mappings and comment markers survive load and save, alongside foreign extension data |

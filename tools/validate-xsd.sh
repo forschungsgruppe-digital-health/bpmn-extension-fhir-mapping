@@ -14,25 +14,29 @@
 # limitations w.r.t. extensions). Pass --strict to make a schema-invalid core
 # fail the run (exit 1).
 #
-# A named file that does not exist is an error in BOTH modes (exit 1): a run
-# that skipped it would report on a file it never opened. A named path is
-# resolved against the directory the script is called from, as in the other
+# A path that does not exist or holds no diagram is an error in BOTH modes
+# (exit 1): a run that skipped it would report on a file it never opened. A path
+# is resolved against the directory the script is called from, as in the other
 # conformance checks (tools/bpmn-files.mjs); the script does not change the
 # working directory.
 #
 # Requires: node (to locate the XSD + file list) and xmllint (libxml2).
-# Usage: tools/validate-xsd.sh [--strict] [file.bpmn ...]
+# Usage: tools/validate-xsd.sh [--strict] [file or directory ...]
 
 set -uo pipefail
 
 STRICT=0
 FILE_ARGS=()
 for arg in "$@"; do
-  if [ "$arg" = "--strict" ]; then
-    STRICT=1
-  else
-    FILE_ARGS+=("$arg")
-  fi
+  case "$arg" in
+    --strict) STRICT=1 ;;
+    -*)
+      echo "validate-xsd: unknown option $arg" >&2
+      echo "Usage: bash tools/validate-xsd.sh [--strict] [file or directory ...]  (write a path that starts with \"-\" as ./-name)" >&2
+      exit 2
+      ;;
+    *) FILE_ARGS+=("$arg") ;;
+  esac
 done
 
 if ! command -v node >/dev/null 2>&1; then
@@ -44,10 +48,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Resolve the file list (explicit args, else discovery) via the shared helper,
-# before the informational skips below, so that a named file that is missing
+# before the informational skips below, so that a path that cannot be checked
 # fails the run whether or not xmllint is installed. The helper's exit status
 # is checked: read through a process substitution it would be lost. The helper
-# prints the missing names itself.
+# prints the reasons itself.
 if ! FILE_LIST="$(node "$SCRIPT_DIR/bpmn-files.mjs" "${FILE_ARGS[@]+"${FILE_ARGS[@]}"}")"; then
   echo "validate-xsd: could not resolve the file list — nothing was validated." >&2
   exit 1
@@ -75,11 +79,6 @@ fi
 XSD="$(dirname "$MODDLE_PKG")/resources/bpmn/xsd/BPMN20.xsd"
 if [ ! -f "$XSD" ]; then
   echo "validate-xsd: BPMN20.xsd not found at $XSD — skipping."
-  exit 0
-fi
-
-if [ "${#FILES[@]}" -eq 0 ]; then
-  echo "validate-xsd: no .bpmn files found — nothing to validate."
   exit 0
 fi
 
