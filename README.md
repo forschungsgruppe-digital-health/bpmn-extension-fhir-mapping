@@ -21,7 +21,7 @@ intact, and FHIR tools can read the mappings.
 > a working basis and an internal test of the research group. Do not use it in
 > production or in any clinical setting.
 
-> **Status: early development.** No version has been published. The XML format is
+> **Status: early development.** There are release candidates only. The XML format is
 > [decided](docs/adr/0009-store-mappings-as-conceptmap.md); the API and the
 > FHIR export may still change. See [Status](#status) for what exists today.
 

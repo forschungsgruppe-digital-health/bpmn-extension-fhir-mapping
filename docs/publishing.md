@@ -25,11 +25,10 @@ version alike.
 ## 1. Choose the names
 
 The package is `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`.
-No version of it has been published. The name is final once the first release
-is staged on npmjs.com (step 3 of [Set up npmjs.com](#3-set-up-npmjscom)): for
-npm, a renamed package is a new package. GitHub Packages accepts only a name in
-the scope of the owner of the repository, in lowercase, and npmjs.com needs the
-npm organization of that name.
+The name is final once the first release is staged on npmjs.com (step 3 of
+[Set up npmjs.com](#3-set-up-npmjscom)): for npm, a renamed package is a new
+package. GitHub Packages accepts only a name in the scope of the owner of the
+repository, in lowercase, and npmjs.com needs the npm organization of that name.
 
 The lint plugin `bpmnlint-plugin-fhir-mapping` is private and is not published.
 

@@ -12,7 +12,7 @@ BPMN `extensionElements`.
 > basis and an internal test of the research group. Do not use it in
 > production or in any clinical setting.
 
-> **Status: early development.** The package is not published yet, and its API and
+> **Status: early development.** There are release candidates only, and the API and
 > FHIR export may still change. See the
 > [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
 > for the current status.
