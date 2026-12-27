@@ -17,6 +17,18 @@ BPMN `extensionElements`.
 > [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
 > for the current status.
 
+## Install
+
+There are release candidates only. npm installs them by their tag:
+
+```bash
+npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
+```
+
+Keep the `@rc` until a stable version is out: without it, npm installs an empty
+placeholder version. `bpmn-js`, `bpmn-js-properties-panel` and
+`@bpmn-io/properties-panel` are peer dependencies supplied by your application.
+
 ## Use
 
 One call wires the FHIR catalog (FHIR R4 by default), the **FHIR mapping** group
