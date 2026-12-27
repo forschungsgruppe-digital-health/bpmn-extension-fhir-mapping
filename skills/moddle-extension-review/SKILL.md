@@ -54,7 +54,7 @@ proves the descriptor actually round-trips the example files losslessly).
 
 ```bash
 npm run check:roundtrip                       # all files; dropped FHIR, fm: or foreign data always fails
-node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop nothing
+node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop no extension data
 ```
 
 If the descriptor is a **breaking** schema change (renamed/removed type or
