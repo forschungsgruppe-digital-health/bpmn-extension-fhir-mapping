@@ -23,8 +23,9 @@
  *   FAIL (exit 1) always : an extension element or attribute was dropped, of whatever namespace
  *   FAIL (exit 1) always : parsing or serializing throws (reported per file)
  *   FAIL (exit 1) always : a path does not exist or holds no diagram
- *   WARN (exit 0) default : bpmn-moddle parse warnings that drop nothing
- *                           (for example an unknown attribute) -> with `--strict`, these FAIL
+ *   WARN (exit 0) default : bpmn-moddle parse warnings that drop no extension data
+ *                           (for example an unknown attribute, or an unknown `bpmn:`
+ *                           element, which the lint and the XSD checks report) -> with `--strict`, these FAIL
  *
  * A parse warning `unparsable content <fm:…>` always comes with a dropped
  * element and therefore always fails, with or without `--strict`.
@@ -157,7 +158,7 @@ async function main(args) {
 
   if (softWarnings && !strict) {
     console.log(
-      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (nothing was dropped).`
+      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (no extension data was dropped).`
     );
     console.log('roundtrip: run with --strict to treat these as failures.');
   }

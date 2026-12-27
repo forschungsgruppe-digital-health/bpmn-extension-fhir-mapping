@@ -42,7 +42,8 @@ node tools/validate-xsd-ext.mjs path/to/file.bpmn
 bash tools/validate-xsd.sh --strict path/to/file.bpmn
 ```
 
-A path is a file, whatever its name, or a directory with all `.bpmn` files below it.
+A path is a file, whatever its name, or a directory with all `.bpmn` files below it,
+except names that start with a dot and linked directories.
 Exit 1 for a path that does not exist, holds no diagram or contains `[ ]`, `{ }`, `*`
 or `\`, and exit 2 for an unknown option, mean that nothing was checked: report "not
 checked", with the reason.
@@ -81,8 +82,9 @@ the marker of generated comments.
   remove the stale content. **Always blocking**, with or without `--strict`: the
   tool counts the dropped element and fails the file. The same holds for dropped
   FHIR and foreign data (for example `mt:`).
-- **other roundtrip warnings** (for example `unknown attribute`) → nothing was
-  dropped. Non-fatal by default; `--strict` makes them block.
+- **other roundtrip warnings** (for example `unknown attribute`) → no extension
+  data was dropped. Non-fatal by default; `--strict` makes them block. An unknown
+  `bpmn:` element is lost on save all the same; the lint and the XSD checks report it.
 - Both warnings on `fm:` data mean a typo, or a diagram from a newer version of
   the extension
   ([Changing the data format later](../../docs/concepts.md#changing-the-data-format-later)).
