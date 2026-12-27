@@ -10,22 +10,16 @@
  * by `tools/moddle-roundtrip.mjs`. See `skills/bpmn-conformance/SKILL.md` for
  * the division of labour.
  *
- * Usage: node tools/lint-bpmn.mjs [file.bpmn ...]   (no args -> discover all)
- * Exit:  0 = clean, non-zero = lint errors, a named file that does not exist,
- *        no files found, or a bpmnlint failure.
+ * Usage: node tools/lint-bpmn.mjs [file or directory ...]   (no args -> discover all)
+ * Exit:  0 = clean, non-zero = lint errors, a path that does not exist or holds
+ *        no diagram, an unknown option, or a bpmnlint failure.
  */
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolveBpmnFilesOrExit } from './bpmn-files.mjs';
 
 const require = createRequire(import.meta.url);
-const files = resolveBpmnFilesOrExit('bpmnlint', process.argv.slice(2));
-
-if (!files.length) {
-  // A gate that checked nothing must not report success.
-  console.error('bpmnlint: no .bpmn files found — nothing was linted.');
-  process.exit(1);
-}
+const files = resolveBpmnFilesOrExit('bpmnlint', process.argv.slice(2), 'node tools/lint-bpmn.mjs [file or directory ...]');
 
 let bpmnlintBin;
 try {

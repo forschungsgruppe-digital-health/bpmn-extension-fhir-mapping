@@ -22,7 +22,7 @@
  *   FAIL (exit 1) always : serialization is not stable (A !== B)
  *   FAIL (exit 1) always : an extension element or attribute was dropped, of whatever namespace
  *   FAIL (exit 1) always : parsing or serializing throws (reported per file)
- *   FAIL (exit 1) always : a named file does not exist, or no files were found
+ *   FAIL (exit 1) always : a path does not exist or holds no diagram
  *   WARN (exit 0) default : bpmn-moddle parse warnings that drop nothing
  *                           (for example an unknown attribute) -> with `--strict`, these FAIL
  *
@@ -34,7 +34,7 @@
  * sections and processing instructions does not: it is no element, and comments
  * are not re-serialized.
  *
- * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
+ * Usage: node tools/moddle-roundtrip.mjs [--strict] [file or directory ...]
  */
 import { readFileSync } from 'node:fs';
 import { readDescriptor } from './lib/descriptor.mjs';
@@ -110,13 +110,11 @@ export async function roundtrip(xml) {
 
 async function main(args) {
   const strict = args.includes('--strict');
-  const files = resolveBpmnFilesOrExit('roundtrip', args.filter((a) => !a.startsWith('--')));
-
-  if (!files.length) {
-    // A gate that checked nothing must not report success.
-    console.error('roundtrip: no .bpmn files found — nothing was checked.');
-    return 1;
-  }
+  const files = resolveBpmnFilesOrExit(
+    'roundtrip',
+    args.filter((a) => a !== '--strict'),
+    'node tools/moddle-roundtrip.mjs [--strict] [file or directory ...]'
+  );
 
   let failures = 0;
   let softWarnings = 0;

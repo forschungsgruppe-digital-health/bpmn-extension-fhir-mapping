@@ -335,7 +335,8 @@ in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
 `check-versions.mjs` and `check-package-conventions.mjs` with the files of
 `tools/lib/` they use. `npm run test:tools` runs the template's tests of them;
 `npm test` covers what is specific to this repository
-(`extension/test/tools/`).
+(`extension/test/tools/`). `tools/lib/diagrams.mjs`, which the conformance checks
+use, is an unchanged copy as well; `npm test` covers it.
 
 Because they are unchanged, some of their messages name pages and scripts of the
 template that this repository does not have: `docs/using-the-template.md`,
