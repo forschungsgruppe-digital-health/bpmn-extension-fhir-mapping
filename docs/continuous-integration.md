@@ -109,6 +109,11 @@ with its reason: a major of `@types/node` above the oldest supported Node.js, a
 jsdom that needs a newer Node.js 22 or 24 than the other tools, and a TypeScript
 that TypeDoc does not support.
 
+Every peer of `extension/package.json` is also named under `devDependencies`:
+with `legacy-peer-deps` (`.npmrc`) npm ignores a package that is only a peer, and
+the command Dependabot updates it with fails. Raise its major there and in
+`demo/package.json` together; otherwise npm installs two copies.
+
 ### npm audit
 
 After the gate, CI runs `npm audit --audit-level=high` for the root lockfile,
