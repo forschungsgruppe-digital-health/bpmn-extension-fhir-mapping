@@ -105,6 +105,11 @@ leave it.
   [the next section](#a-release-without-a-change-in-the-package).
 - **On the registries** a candidate gets a tag of its own, never `latest`: see
   [Good to know](publishing.md#good-to-know).
+- **With the first stable version, take `@rc` out of the install commands,** and
+  with it the sentence about the empty placeholder version and "There are release
+  candidates only": in `extension/README.md` (the npm page), `README.md`, and
+  `getting-started.md` and `index.mdx` in `docs-site/src/content/docs/`. Do it on
+  `dev` before that release. `@rc` would go on installing the last candidate.
 - **On GitHub** a candidate is marked as a pre-release, because
   `release-please-config.json` has `"prerelease": true`. Every `0.x` release is
   marked too.

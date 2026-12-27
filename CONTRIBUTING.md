@@ -283,7 +283,12 @@ them. The root `CHANGELOG.md` is written by hand.
 Change a dependency by hand with `npm install <package>@<range>` and commit
 `package.json` and `package-lock.json` together. Use npm 11 (it comes with
 Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the `libc`
-fields that npm 11 writes into the lockfile.
+fields that npm 11 writes into the lockfile. For `bpmn-js`,
+`bpmn-js-properties-panel` and `@bpmn-io/properties-panel`, add
+`--workspace=extension --workspace=demo`, because both workspaces name them;
+otherwise npm adds the package to the root and installs several copies. After
+going back to an older version, also run `npm dedupe`. For a package that only
+the demo names, such as `vite`, add `--workspace=demo`.
 
 [Continuous integration](docs/continuous-integration.md) lists the workflows and
 their [rules](docs/continuous-integration.md#rules-for-workflows), and says what

@@ -22,7 +22,7 @@ Or individually:
 npm run lint:bpmn              # BPMN 2.0 plus the rules for the mappings (alias: lint:valid)
 npm run check:invalid          # every examples/invalid/ fixture must be rejected by lint
 npm run check:roundtrip        # lossless/stable serialization of the FHIR, fm: and foreign data
-node tools/moddle-roundtrip.mjs --strict   # also fail on parse warnings that drop nothing
+node tools/moddle-roundtrip.mjs --strict   # also fail on parse warnings that drop no extension data
 npm run xsd:gen:check          # schema/fhir-mapping.xsd matches the moddle descriptor
 npm run xsd:ext                # examples vs BPMN core + generated fm: XSD (structure)
 npm run check:xsd              # BPMN-core XSD validation (informational)
@@ -42,7 +42,8 @@ node tools/validate-xsd-ext.mjs path/to/file.bpmn
 bash tools/validate-xsd.sh --strict path/to/file.bpmn
 ```
 
-A path is a file, whatever its name, or a directory with all `.bpmn` files below it.
+A path is a file, whatever its name, or a directory with all `.bpmn` files below it,
+except names that start with a dot and linked directories.
 Exit 1 for a path that does not exist, holds no diagram or contains `[ ]`, `{ }`, `*`
 or `\`, and exit 2 for an unknown option, mean that nothing was checked: report "not
 checked", with the reason.
@@ -56,7 +57,7 @@ the marker of generated comments.
 | Layer | Tool | Checks | Blocking? |
 |---|---|---|---|
 | Structure and extension rules | `bpmnlint` | disconnected nodes, start/end events, implicit splits, dangling refs, and the `fhir-mapping/*` rules for the ConceptMap | **yes** |
-| Extension data | moddle roundtrip | FHIR, `fm:` and foreign content survives parse+serialize, stable output | **yes** on instability and on any dropped element or attribute; parse warnings that drop nothing are non-fatal (use `--strict`) |
+| Extension data | moddle roundtrip | FHIR, `fm:` and foreign content survives parse+serialize, stable output | **yes** on instability and on any dropped element or attribute; parse warnings that drop no extension data are non-fatal (use `--strict`) |
 | Negative fixtures | `check:invalid` | each `examples/invalid/**/*.bpmn` is rejected by exactly the rule named in its mandatory `expect-lint:` comment | **yes** |
 | `fm:` structure | generated XSD (`xsd:gen:check`, `xsd:ext`) | XSD is current; `fm:` elements are structurally valid. Says nothing about the mappings | **yes** |
 | FHIR structure | FHIR R4 XSD (`check:fhir-xml`) | the stored ConceptMaps and the exported resources are schema-valid | in CI; locally run separately |
@@ -81,8 +82,9 @@ the marker of generated comments.
   remove the stale content. **Always blocking**, with or without `--strict`: the
   tool counts the dropped element and fails the file. The same holds for dropped
   FHIR and foreign data (for example `mt:`).
-- **other roundtrip warnings** (for example `unknown attribute`) → nothing was
-  dropped. Non-fatal by default; `--strict` makes them block.
+- **other roundtrip warnings** (for example `unknown attribute`) → no extension
+  data was dropped. Non-fatal by default; `--strict` makes them block. An unknown
+  `bpmn:` element is lost on save all the same; the lint and the XSD checks report it.
 - Both warnings on `fm:` data mean a typo, or a diagram from a newer version of
   the extension
   ([Changing the data format later](../../docs/concepts.md#changing-the-data-format-later)).
