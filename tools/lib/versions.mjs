@@ -16,7 +16,8 @@
 //     once, in a repository created from the template.
 //
 // changelogOwner() tells whether CHANGELOG.md still holds the releases of the
-// template a repository was created from.
+// template a repository was created from. afterCandidate() names the versions
+// that usually follow a release candidate.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { ConfigError, LINT_CONFIG, loadDescriptors } from './config.mjs';
@@ -479,4 +480,18 @@ export function changelogOwner({ root, manifest, path = '.' }) {
     return linked.length > 0 && linked.every((slug) => slug === TEMPLATE_REPOSITORY);
   });
   return inherited && repositoryOf(manifest) !== TEMPLATE_REPOSITORY ? 'template' : 'own';
+}
+
+/**
+ * The versions that usually follow a release candidate: the next one and the
+ * final one. Release Please proposes neither by itself. It keeps the suffix and
+ * counts the other numbers: 1.0.1-rc.1 after 1.0.0-rc.1 and a fix.
+ * @param {string} [version]
+ * @returns {{ next: string, final: string } | null} null if `version` is no candidate
+ */
+export function afterCandidate(version) {
+  const [, final, suffix] = /^(\d+\.\d+\.\d+)-([^+]+)/.exec(version) ?? [];
+  if (!final) return null;
+  const next = /\d+$/.test(suffix) ? suffix.replace(/\d+$/, (n) => Number(n) + 1) : `${suffix}.1`;
+  return { next: `${final}-${next}`, final };
 }

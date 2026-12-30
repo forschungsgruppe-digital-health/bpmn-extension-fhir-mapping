@@ -17,7 +17,8 @@
 // release <version>` with the footer `Release-As: <version>`. Release Please then
 // proposes exactly that version, whatever the changes say: the way to a release
 // candidate such as 1.0.0-rc.1 (docs/releasing.md#release-candidates). It reads
-// the footer of a nested entry like that of a commit.
+// the footer of a nested entry like that of a commit. If the last release is a
+// candidate and the option is missing, a note names the two usual versions.
 //
 // With a package in a workspace (release-please-config.json names a directory,
 // not "."), Release Please reads a commit on `main` only if it changes a file
@@ -37,7 +38,7 @@ import { parseArgs } from 'node:util';
 import { DEV, MAIN, ReleaseError, contains, fetched, lastPullRequest } from './lib/dev-and-main.mjs';
 import { distTag } from './lib/publish.mjs';
 import { TemplateError } from './lib/template-changes.mjs';
-import { RELEASE_CONFIG, releasePackage } from './lib/versions.mjs';
+import { MANIFEST, RELEASE_CONFIG, afterCandidate, releasePackage } from './lib/versions.mjs';
 
 const USAGE = 'usage: node tools/release-changes.mjs [--root <dir>] [--release-as <version>]';
 let options;
@@ -56,6 +57,8 @@ if (releaseAs !== undefined && distTag(releaseAs).error) {
   process.exit(2);
 }
 
+// The types that make a release, the largest first.
+const RELEASING = ['feat', 'fix', 'perf'];
 const HEADER = /^(?<type>[a-z]+)(?<scope>\([^()]+\))?(?<bang>!)?: (?<text>\S.*)$/i;
 const MARKER = /(?:BEGIN|END)_(?:COMMIT_OVERRIDE|NESTED_COMMIT)/;
 
@@ -109,14 +112,17 @@ try {
   }
   if (!changes.length) throw new ReleaseError(`${dev} has no change that ${MAIN} lacks.`);
 
-  // The package path as `dev` has it, which is what `main` gets.
-  const config = git(['show', `${dev}:${RELEASE_CONFIG}`], { status: true });
-  let path = '.';
-  try {
-    if (config.status === 0) path = releasePackage(JSON.parse(config.out)).path ?? '.';
-  } catch {
-    // `npm run versions` reports a config that cannot be read.
-  }
+  // The package path and the last release as `dev` has them, which is what `main` gets.
+  const onDev = (file) => {
+    const { status, out } = git(['show', `${dev}:${file}`], { status: true });
+    try {
+      return status === 0 ? JSON.parse(out) : undefined;
+    } catch {
+      return undefined; // `npm run versions` reports a file that cannot be read.
+    }
+  };
+  const path = releasePackage(onDev(RELEASE_CONFIG)).path ?? '.';
+  const released = onDev(MANIFEST)?.[path];
   if (path !== '.' && !git(['diff', '--name-only', main, dev, '--', `${path}/`])) {
     throw new ReleaseError(
       `${dev} changes no file in ${path}/, the directory of the package (${RELEASE_CONFIG}). Release Please reads a ` +
@@ -135,11 +141,22 @@ try {
   ].join('\n'));
 
   const largest = changes.find((c) => c.breaking) ??
-    ['feat', 'fix', 'perf'].map((type) => changes.find((c) => c.type === type)).find(Boolean) ?? changes[0];
+    RELEASING.map((type) => changes.find((c) => c.type === type)).find(Boolean) ?? changes[0];
   console.error(`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} since ${last ? `#${last.number}` : main}. ` +
     `Start the title of the pull request with "${largest.type}${largest.breaking ? '!' : ''}: ".`);
   if (forced.length) {
     console.error(`The last entry asks Release Please for ${releaseAs}. Merge the release pull request only if its title names that version.`);
+  }
+  const usual = afterCandidate(released);
+  if (usual && !forced.length && (largest.breaking || RELEASING.includes(largest.type))) {
+    const command = (version) => `npm run -s release:changes -- --release-as ${version} > ../changes.md`;
+    console.error([
+      `note: the last release, ${released}, is a candidate. Without --release-as, Release Please keeps the suffix and counts`,
+      'on by itself, and "npm run versions" fails on the release pull request (docs/releasing.md#release-candidates).',
+      'Run this again with the version you want:',
+      `  next candidate: ${command(usual.next)}`,
+      `  final version:  ${command(usual.final)}`
+    ].join('\n'));
   }
 } catch (err) {
   if (!(err instanceof ReleaseError || err instanceof TemplateError)) throw err;

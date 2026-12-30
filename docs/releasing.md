@@ -57,10 +57,11 @@ Release Please opens it once the checks on `main` have passed, and updates it
 with every push to `main`. If no change
 [makes a release](../CONTRIBUTING.md#pull-requests), it opens none.
 
-1. **Read its changelog.** If a change is missing, in the wrong section or was
-   released before, correct the override in the description of the *merged* pull
-   request. Then re-run only the job `release-pr` of the run that this merge
-   started, while no other `release-please` run is queued or running:
+1. **Read its title and changelog.** If the version is wrong, or a change is
+   missing, in the wrong section or was released before, correct the override in
+   the description of the *merged* pull request. Then re-run only the job
+   `release-pr` of the run that this merge started, while no other
+   `release-please` run is queued or running:
 
    ```bash
    gh run rerun --job "$(gh run view <run id> --json jobs --jq '.jobs[] | select(.name == "release-pr") | .databaseId')"
@@ -95,12 +96,18 @@ The block then ends with the entry `chore: release 0.1.0-rc.1` and its footer
 `Release-As: 0.1.0-rc.1`, which Release Please follows instead of counting the
 changes. Merge the release pull request only if its title names that version.
 Its changelog then has the line `release 0.1.0-rc.1` under *Miscellaneous*;
-leave it.
+leave it, because `npm run versions` reads it.
 
 - **Every release after a candidate needs the option again,** the next candidate
   (`0.1.0-rc.2`) and the stable version (`0.1.0`). By itself Release Please keeps
-  the suffix and counts on: `0.1.1-rc.1` after a fix. Never write `release-as` or
+  the suffix and counts on: `0.1.1-rc.1` after a fix, `0.2.0-rc.1` after a
+  feature. `release:changes` reminds you of it. Never write `release-as` or
   `prerelease-type` into `release-please-config.json` for it.
+- **If the option was missing,** `npm run versions` fails on the release pull
+  request. Do not merge it. The message shows the entry that names a version; add
+  it to the override ([step 1 above](#the-release-pull-request)). If the merged
+  pull request has no override, use the empty commit of
+  [the next section](#a-release-without-a-change-in-the-package) instead.
 - **If `dev` has nothing new,** there is nothing to list: see
   [the next section](#a-release-without-a-change-in-the-package).
 - **On the registries** a candidate gets a tag of its own, never `latest`: see
@@ -170,6 +177,7 @@ Three rules come first:
 | `verify`, by chance (network) | Re-run the failed jobs. |
 | `verify`, a real problem | Fix it in a pull request into `main`, from a branch of `main`: through `dev`, unreleased changes would come along. If the commit was a merged release pull request, the next green run tags that commit but packs the fixed one, with a warning. |
 | `verify`, versions differ | Correct the `extra-files` entry in `release-please-config.json`. Then set the file it missed to the version in `.release-please-manifest.json`: the only time you edit a version. For the XSD run `npm run xsd:gen`, for the lockfile `npm install`. |
+| `verify`, nobody asked for the version | A release pull request was merged with a number that Release Please [counted by itself](#release-candidates). The number stays. Add the line that the message names to `extension/CHANGELOG.md`, in a pull request into `main` from a branch of `main`. |
 | `release-pr` | Nothing is lost. Fix the cause and re-run the failed job, or let the next push to `main` repeat it. |
 | `pack`, with *the release has the tag …, but … has the version …* | A re-run of this older run tagged a newer release. Nothing was packed or published. Do not re-run this run; [hand the release on again](#a-release-that-was-not-published) in the run of the commit that the tag points at. |
 | `pack`, `attest`, a publish job, anything else | Fix the cause. With `stage`, first approve what was staged. Then re-run the failed jobs, within 30 days: they publish only what is missing. |

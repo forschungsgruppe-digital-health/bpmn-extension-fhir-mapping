@@ -178,6 +178,42 @@ describe('dev and main', { skip: process.platform === 'win32' && 'the stand-in f
     assert.equal(empty.run('release-changes.mjs', '--release-as', '1.0.0').status, 1);
   });
 
+  test('release:changes names the usual versions after a release candidate, if the changes make a release', () => {
+    for (const [path, released, next, final, change] of [
+      ['.', '1.0.0-rc.1', '1.0.0-rc.2', '1.0.0', 'fix: the module (#2)'],
+      ['extension', '0.2.0-rc.9', '0.2.0-rc.10', '0.2.0', 'refactor!: the module (#2)'],
+      ['.', '1.0.0', null, null, 'feat: the module (#2)']
+    ]) {
+      const r = repository(`after-${released}`);
+      mkdirSync(join(r.dir, 'extension'));
+      r.commit('dev', 'docs: a page (#1)', {
+        'release-please-config.json': JSON.stringify({ packages: { [path]: {} } }),
+        '.release-please-manifest.json': JSON.stringify({ [path]: released }), 'extension/index.js': 'one\n'
+      });
+      // Documentation alone makes no release.
+      assert.doesNotMatch(r.run('release-changes.mjs').err, /candidate/);
+
+      r.commit('dev', change, { 'extension/index.js': 'two\n' });
+      const { status, out, err } = r.run('release-changes.mjs');
+      assert.equal(status, 0, err);
+      assert.equal(out, `BEGIN_COMMIT_OVERRIDE\ndocs: a page (#1)\n\nBEGIN_NESTED_COMMIT\n${change}\nEND_NESTED_COMMIT\nEND_COMMIT_OVERRIDE\n`);
+      if (!next) {
+        assert.doesNotMatch(err, /candidate/);
+        continue;
+      }
+      assert.ok(err.includes(`\nnote: the last release, ${released}, is a candidate. Without --release-as, Release Please keeps the suffix`), err);
+      const commands = [...err.matchAll(/^ {2}[\w ]+: +npm run -s release:changes -- (--release-as) (\S+) > \.\.\/changes\.md$/gm)];
+      assert.deepEqual(commands.map(([, , version]) => version), [next, final], err);
+      // Each command as printed gives the block with its version, and no note.
+      for (const [, ...args] of commands) {
+        const named = r.run('release-changes.mjs', ...args);
+        assert.equal(named.status, 0, named.err);
+        assert.ok(named.out.endsWith(`chore: release ${args[1]}\n\nRelease-As: ${args[1]}\nEND_NESTED_COMMIT\nEND_COMMIT_OVERRIDE\n`), named.out);
+        assert.doesNotMatch(named.err, /candidate/);
+      }
+    }
+  });
+
   test('release:changes fails when the package is in a workspace and dev changes nothing in it', () => {
     const r = repository('workspace');
     mkdirSync(join(r.dir, 'extension'));
