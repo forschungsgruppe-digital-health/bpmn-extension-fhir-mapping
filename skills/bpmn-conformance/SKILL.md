@@ -87,7 +87,7 @@ the marker of generated comments.
   `bpmn:` element is lost on save all the same; the lint and the XSD checks report it.
 - Both warnings on `fm:` data mean a typo, or a diagram from a newer version of
   the extension
-  ([Changing the data format later](../../docs/concepts.md#changing-the-data-format-later)).
+  ([Changing the data format](../../docs/changing-the-format.md)).
 - **roundtrip `parse error` / `serialize error`** → the file could not be read
   or written at all, for example because the `fm:` prefix is bound to a
   different namespace URI, or because the FHIR namespace is declared with several

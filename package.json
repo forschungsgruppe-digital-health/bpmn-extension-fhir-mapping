@@ -84,6 +84,7 @@
     "bpmnlint": "^12.2.0",
     "camunda-bpmn-moddle": "^8.0.2",
     "jsdom": "^28.1.0",
+    "mermaid": "^13.0.0",
     "playwright": "^1.66.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-coverage": "^4.0.3",

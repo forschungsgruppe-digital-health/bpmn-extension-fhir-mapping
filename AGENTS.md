@@ -29,7 +29,8 @@ Run `npm run validate` before proposing a commit or pull request
   documentation pages and the published FHIR resources are current
   (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
   namespace consistency (`check:namespace`)
-- `npm test` — Vitest suites of `extension/` and `demo/`
+- `npm test` — Vitest suites of `extension/` and `demo/`; the page test of the
+  demo (`demo/test/page.test.js`) needs the same browser as `test:panel`
 - `npm run test:panel` — `extension/test/browser/` in a real browser: a bpmn-js
   modeler with the real properties panel and this extension, used through the
   panel. It needs Google Chrome, or the Chromium of Playwright with
@@ -85,7 +86,7 @@ flag as well).
 - Once the descriptor has been released: renaming or removing a type or
   property, changing a default, adding a type, or adding a child element to a
   type. Older installations lose data, or stored files change their meaning
-  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
+  ([Changing the data format](docs/changing-the-format.md)).
   Adding an optional attribute without a default needs no question.
 - Editing files under `examples/invalid/` (they must keep failing lint).
 
@@ -132,7 +133,7 @@ flag as well).
   optional attribute without a default is not breaking. Adding a type or a
   child element is not safe after a release: an installation with the older
   descriptor drops it when it saves
-  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
+  ([Changing the data format](docs/changing-the-format.md)).
 - The extension contains no FHIR content and no list of resource types. What it
   knows about FHIR comes from packages that are scanned at run time or build
   time (ADR-0007).

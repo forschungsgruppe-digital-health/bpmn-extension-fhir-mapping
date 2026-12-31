@@ -86,7 +86,7 @@ sequenceDiagram
         L->>C: add the entries
     end
     C-->>H: load state: loading → ready or failed
-    Note over L,R: failure (network, CORS, 404, checksum mismatch, malformed archive, limit exceeded)<br/>is a FhirPackageError: shown in the panel, fired as fhirMapping.error,<br/>part of the load state; retry() tries again; existing mappings stay editable
+    Note over L,R: failure (network, CORS, 404, checksum mismatch, malformed archive, limit exceeded)<br/>is a FhirPackageError, shown in the panel. Existing mappings stay editable.<br/>Package of the configuration: status "failed" in the load state, retry() tries again.<br/>Package loaded with the form of the panel: fired as fhirMapping.error
 ```
 
 Design points from [ADR-0006](../adr/0006-fhir-package-loading.md) and
@@ -165,35 +165,21 @@ its configuration always names the versions of the catalog.
 5. Mappings in the diagram are not touched: each keeps the FHIR version and
    package it was created with.
 
-`setConfig(config)` replaces the configuration, and the catalog with it, and
-fires `propertiesPanel.providersChanged` because other elements may be
-annotatable. When the modeler is destroyed, the service and the panel stop
+`setConfig(config, { catalog }?)` replaces the configuration. The catalog is then
+the given one, else a new one when the module can create it (`createCatalog`),
+else the current one with the FHIR versions of the new configuration: such a
+catalog does not load the `packages` of the new configuration. The call fires
+`propertiesPanel.providersChanged`, because other elements may be annotatable.
+When the modeler is destroyed, the service and the panel stop
 listening and cancel a running search. A package under way is still loaded,
 because another catalog may wait for the same download.
 
 ## 6.6 Conformance pipeline
 
-```mermaid
-graph LR
-    V["npm run validate"] --> P["check:packages"]
-    V --> VS["versions"]
-    V --> TT["test:tools"]
-    V --> FN["check:fhir-names"]
-    V --> CF["check:conformance"]
-    V --> T["npm test (Vitest)"]
-    V --> TP["test:panel (properties panel in a browser)"]
-    CF --> L["lint:bpmn"]
-    CF --> I["check:invalid"]
-    CF --> RT["check:roundtrip"]
-    CF --> XG["xsd:gen:check"]
-    CF --> XE["xsd:ext"]
-    CF --> XC["check:xsd (informational)"]
-    CF --> DD["docs:defaults:check"]
-    CF --> DN["docs:namespace:check"]
-    CF --> DF["docs:fhir:check"]
-    CF --> NS["check:namespace"]
-```
+`npm run validate` runs its steps one after the other and stops at the first
+failure. [The quality gate](../../CONTRIBUTING.md#the-quality-gate) lists them
+and what each proves.
 
 The same command runs in the pre-push hook and in CI. The documentation site
-build (`npm run docs:build`) is not part of `verify`; it runs in the Pages
+build (`npm run docs:build`) is not part of `validate`; it runs in the Pages
 workflows.

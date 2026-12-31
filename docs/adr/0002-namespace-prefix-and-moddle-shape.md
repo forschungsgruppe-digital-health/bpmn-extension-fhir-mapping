@@ -16,7 +16,7 @@
 > **Note (2026-12-24).** "Adding an optional type or attribute does not" need a
 > new namespace version holds for an attribute only. An installation with the
 > older descriptor drops a new type and a new child element when it saves
-> ([Changing the data format later](../concepts.md#changing-the-data-format-later)).
+> ([Changing the data format](../changing-the-format.md)).
 
 ## Context
 

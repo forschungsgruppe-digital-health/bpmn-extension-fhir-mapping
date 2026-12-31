@@ -5,11 +5,22 @@ _Defines technical and domain terms as they are used in this repository._
 | Term | Definition |
 |---|---|
 | **BPMN 2.0** | OMG Business Process Model and Notation; the process-model format this package extends without changing its core. |
+| **BPMN20.xsd** | The official XML Schema of the BPMN core. It validates the `bpmn:` structure only, because of `processContents="lax"`. |
+| **DI / `bpmndi` / `dc` / `di`** | Diagram Interchange: the standard namespaces that store shape positions and waypoints, separate from the semantic model. |
 | **`extensionElements`** | The standard BPMN container for foreign application data. The mappings are stored here as a FHIR `ConceptMap`. |
+| **`processContents="lax"`** | The XSD setting on `extensionElements` that makes a validator skip, and not reject, content it has no schema for. This is why BPMN20.xsd never checks extension data. |
+| **Namespace / prefix / URI** | Extension data lives in an XML namespace other than that of BPMN, identified by a stable URI. Here: `fm:` for the comment marker, `http://hl7.org/fhir` for the mappings. |
+| **bpmn.io** | The open-source project that provides bpmn-js, bpmn-moddle, bpmnlint and diagram-js. |
+| **diagram-js** | The generic diagram engine bpmn-js is built on; it knows nothing about BPMN. |
 | **bpmn-js** | The bpmn.io modeler/viewer that hosts the extension. |
 | **bpmn-moddle / moddle** | The metamodel layer that parses BPMN XML into typed objects and serializes them back. |
 | **Moddle descriptor** | The JSON file declaring an XML namespace, its prefix and its types for moddle. This package has one for `fm:` and none for FHIR. |
+| **Descriptor type** | One entry of the `types` array of a descriptor: an element such as `GeneratedComment` with its `properties`. `superClass: ["Element"]` marks a type that can be stored under `extensionElements`. |
+| **`isAttr` / `isMany` / `isBody`** | Flags of a descriptor property: XML attribute, repeatable child element, text content of the element. |
 | **Generic element** | How moddle represents XML of a namespace without a descriptor: element name, attributes, text and children, without types. It is written back, except for the order of mixed text and elements. |
+| **Round-trip** | Parsing XML into objects and serialising them back; proves that nothing is lost (`npm run check:roundtrip`). |
+| **bpmnlint** | The BPMN linter. It runs its recommended rules and those of plugins over the parsed model. |
+| **Lint plugin** | A package `bpmnlint-plugin-*` with rules for what a descriptor and an XSD cannot express; here `bpmnlint-plugin-fhir-mapping`. |
 | **FHIR** | HL7 Fast Healthcare Interoperability Resources. |
 | **Resource type** | A FHIR resource definition such as `Observation` or `ServiceRequest`. |
 | **Profile** | A FHIR `StructureDefinition` that constrains a resource type, usually published in an implementation guide. |

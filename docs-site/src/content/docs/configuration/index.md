@@ -157,8 +157,9 @@ await fhirMapping.ready();                            // when nothing is loading
   It takes effect at once and loads the core packages that are missing. Packages that are
   loaded stay; those of other versions are hidden. `setFhirVersion(version)` is the short form
   for a single version.
-- `setConfig(config, { catalog })` replaces the whole configuration, with a new catalog for it
-  or with one you created.
+- `setConfig(config, { catalog })` replaces the whole configuration. The catalog is then the
+  one you pass, else a new one when the module creates its catalog itself (as
+  `createDefaultFhirMappingModule()` does), else the current one.
 - Both resolve with the load state of the catalog, also when a package could not be loaded.
   They reject with a `TypeError`, and change nothing, for a configuration that is not valid.
 - `config` always names the versions that are active, whoever switched them.
@@ -172,6 +173,10 @@ A package loaded for another version makes that version available as well.
 With `createFhirMappingModule({ catalog, config })` the service switches the versions of your
 catalog. A catalog without `setFhirVersions()` offers what it has; the versions then decide
 about the export only.
+
+The same holds for `setConfig()`: without a new `catalog` it changes the FHIR versions of your
+catalog, but does not load new `packages`. Pass a new catalog, or load the packages with
+`loadPackage()` of your catalog.
 
 ## Annotatable BPMN element types
 

@@ -40,7 +40,8 @@ the tree of the other branch, so that neither deployment removes the other.
 
 ```text
 /bpmn-extension-fhir-mapping/                  release site (main)
-├── api/                                       API reference
+├── api/                                       API reference of the main entry point
+├── api-entry-points/                          API reference of the other entry points
 ├── demo/                                      demo modeler
 ├── ns/fhir-mapping/v1/                        namespace page, fhir-mapping.json, fhir-mapping.xsd
 └── preview/dev/                               preview site (dev), same layout

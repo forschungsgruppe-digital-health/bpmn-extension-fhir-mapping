@@ -18,9 +18,12 @@ the report, explain failures — never hand-wave a pass.
 
 | Command | What it gates |
 |---|---|
-| `npm run check:conformance` | bpmnlint + negative fixtures + moddle roundtrip + extension XSD drift/validation + XSD core + namespace consistency |
+| `npm run check:conformance` | the BPMN fixtures, the schema and the generated pages |
 | `npm run check:packages` | npm / bpmn.io publishing conventions for `extension/` |
-| `npm run validate` | full gate: package/version checks, the tests of the release tools, conformance and tests (pre-push runs this; `npm run verify` is the same) |
+| `npm run validate` | the full gate (pre-push runs this; `npm run verify` is the same) |
+
+The steps of the gate are listed once, under "The quality gate" in
+[`CONTRIBUTING.md`](../CONTRIBUTING.md#the-quality-gate).
 
 ## Skills and when they apply
 

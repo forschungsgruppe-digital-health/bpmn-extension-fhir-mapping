@@ -38,7 +38,6 @@ holds the marker of generated comments
 | 11 | Risks and Technical Debt | [arc42/11_risks_and_technical_debt.md](arc42/11_risks_and_technical_debt.md) | current |
 | 12 | Glossary | [arc42/12_glossary.md](arc42/12_glossary.md) | current |
 
-The deterministic quality gate is `npm run verify`. It combines package
-convention and release-version checks, the check that the extension names no FHIR
-resource types, BPMN and FHIR mapping conformance, generated-XSD and namespace
-drift checks, and the Vitest suite.
+The deterministic quality gate is `npm run validate`.
+[The quality gate](../CONTRIBUTING.md#the-quality-gate) lists its steps and what
+each proves.
