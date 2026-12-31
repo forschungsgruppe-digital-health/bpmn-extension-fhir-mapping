@@ -119,7 +119,9 @@ An element mapping becomes a code filter, a date filter or `mustSupport` of a
 depends on the data type of the element. The FHIR package of the release says it; only for an
 element with a choice of types, such as `Observation.value`, the mapping has to. A coded
 value keeps its code system, with version if it has one. A binding to a
-[terminology annotation](/compatibility/) contributes its codings.
+[terminology annotation](/compatibility/) contributes its codings. The name of a slice is left
+out of the exported path, with a warning: `Observation.component:systolic.code` becomes
+`component.code`.
 
 ### Workflow pattern of a target
 

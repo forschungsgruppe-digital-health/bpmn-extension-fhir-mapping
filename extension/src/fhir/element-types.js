@@ -17,7 +17,8 @@ export const CODING_TYPES = Object.freeze(['Coding', 'CodeableConcept', 'Codeabl
  * @param {(name: string) => FhirTypeFacts | undefined} getType - Lookup of a
  *   resource or data type, for example `getType` of the release facts.
  * @param {string} path - Element path, for example `ActivityDefinition.code`. `[x]`
- *   may be left out; `ofType(<type>)` chooses one of several types.
+ *   may be left out; `ofType(<type>)` chooses one of several types. The name of
+ *   a slice (`Observation.component:systolic.code`) does not change the type.
  * @returns {string[]} The types; several for an element with a choice of
  *   types, none when the packages do not know the element.
  * @example
@@ -32,7 +33,9 @@ export function getElementTypes(getType, path) {
   let types = [type];
   /** @type {FhirElementFacts | undefined} */
   let element;
-  for (const name of names) {
+  for (const step of names) {
+    // A slice has the types of the element it slices.
+    const name = withoutSlices(step);
     const [, chosen] = /^ofType\((\w+)\)$/.exec(name) || [];
     if (chosen) {
       types = [chosen];
@@ -47,6 +50,17 @@ export function getElementTypes(getType, path) {
     types = element.types.map(({ code }) => code);
   }
   return names.length ? types : [];
+}
+
+/**
+ * A path without the names of its slices: `component:systolic.code` → `component.code`.
+ *
+ * @param {string} path - Element path, or one step of it.
+ * @returns {string} The path of element names.
+ * @internal
+ */
+export function withoutSlices(path) {
+  return String(path).replace(/:[^.]*/g, '');
 }
 
 function findElement(getType, path) {

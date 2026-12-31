@@ -266,7 +266,9 @@ A `dynamicValue` has a constant `text/fhirpath` expression: `'order'`, `true`,
   refuse it, but a file can contain it.
 - **Path**: relative to the type and without the choice of a type, as FHIR
   requires it here: `Observation.status` → `status`,
-  `Observation.value.ofType(Quantity).unit` → `value.unit`. A code filter on a
+  `Observation.value.ofType(Quantity).unit` → `value.unit`. The name of a slice
+  is left out and reported (`slice-not-exported`):
+  `Observation.component:systolic.code` → `component.code`. A code filter on a
   `CodeableReference` (since R4B) points to its `concept`.
 
 ### Lanes
@@ -386,6 +388,7 @@ codes. In the source they are listed in `extension/src/export/warning-codes.js`.
 | `invalid-canonical` | Canonical URL of a profile or of a FHIR extension with white space inside, which FHIR does not allow: left out |
 | `activity-kind-not-allowed` | Request type outside the `ActivityDefinition.kind` value set of the release |
 | `element-value-not-exported`, `element-mapping-not-exported` | Element mapping, or its value or code system, without a slot in the target; a value next to an `annotationRef`; a path without an element |
+| `slice-not-exported` | Element mapping whose path names a slice, for example `Observation.component:systolic.code`: exported for the path without the slice. The message names the slice and the path written |
 | `value-type-ambiguous` | Value of an element with a choice of types, without `valueType` and without code system: exported as a plain code or text |
 | `annotation-not-found`, `annotation-without-coding`, `terminology-annotation-not-exported` | Terminology binding that could not be written |
 | `role-defaulted` | Mapping of an activity or event without role: exported as output |
