@@ -1,4 +1,4 @@
-import { BpmnModdle } from 'bpmn-moddle';
+import { BpmnModdle } from '../helpers/bpmn-moddle.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EXPORT_EXTENSION_URLS,

@@ -17,6 +17,7 @@ import diagramXML from '../../../examples/valid/minimal-valid.bpmn?raw';
 import { createTranslateModule, de } from '../../src/i18n/index.js';
 import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../../src/modeler/index.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 const GROUP = '[data-group-id="group-fhir-mapping"]';
 
@@ -63,7 +64,7 @@ async function find(selector) {
 
 /** Selects an element and opens the group of the extension in the panel. */
 async function openGroup(elementId) {
-  modeler.get('selection').select(modeler.get('elementRegistry').get(elementId));
+  await selectInPanel(modeler, elementId);
   await userEvent.click(await find(`${GROUP} .bio-properties-panel-group-header`));
   return find(`${GROUP} .bio-properties-panel-group-entries.open`);
 }

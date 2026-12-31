@@ -21,6 +21,7 @@ import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json' wit
 import { createFixtureCatalog } from '../helpers/fhir-fixtures.js';
 import { createFindingsStub } from '../helpers/findings-stub.js';
 import { createStubCatalog } from '../helpers/stub-catalog.js';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 let modeler;
 let panel;
@@ -43,7 +44,7 @@ async function createModeler(modules, { withPanel = true } = {}) {
 }
 
 async function select(id) {
-  modeler.get('selection').select(modeler.get('elementRegistry').get(id));
+  await selectInPanel(modeler, id);
   await vi.waitFor(() => expect(group()).not.toBeNull());
 }
 

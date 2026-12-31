@@ -1,4 +1,4 @@
-import { BpmnModdle } from 'bpmn-moddle';
+import { BpmnModdle } from '../helpers/bpmn-moddle.js';
 import { describe, expect, it } from 'vitest';
 import { UNSUPPORTED_GATEWAYS, analyseScope, getGatewayRule } from '../../src/export/scope-analysis.js';
 

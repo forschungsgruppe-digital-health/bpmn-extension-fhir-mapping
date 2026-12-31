@@ -131,7 +131,7 @@ describe('validate.yml', () => {
     expect(gate['build-and-test'].name).toBe('build-and-test');
     expect(gate['build-and-test'].text).toMatch(/^ {8}node-version: \[22, 24\]$/m);
     expect(gate.conformance.name).toBe('BPMN conformance & conventions');
-    expect(Object.keys(gate)).toEqual(['build-and-test', 'conformance']);
+    expect(Object.keys(gate)).toEqual(['build-and-test', 'conformance', 'lowest-peers']);
     expect(validate.needs.sort()).toEqual(Object.keys(gate).sort());
     expect(validate.text).toMatch(/^ {4}if: \$\{\{ always\(\) \}\}$/m);
     expect(validate.text).toMatch(/^ {4}permissions: \{\}$/m);

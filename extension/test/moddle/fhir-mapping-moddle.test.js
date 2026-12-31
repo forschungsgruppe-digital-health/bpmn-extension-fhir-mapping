@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import descriptor from '../../src/moddle/fhir-mapping.json';
 import { getMappings } from '../../src/services/MappingHelper.js';
+import { BpmnModdle } from '../helpers/bpmn-moddle.js';
 import { MT_NS, createModdle, findById, readExample } from '../helpers/moddle.js';
 
 const count = (xml, pattern) => (xml.match(pattern) || []).length;
@@ -58,7 +59,6 @@ describe('the ConceptMap in a BPMN file', () => {
 
   it('is kept by a modeler that does not know this extension', async () => {
     const xml = readExample('lab-order.bpmn');
-    const { BpmnModdle } = await import('bpmn-moddle');
     const { first, a } = await roundtrip(new BpmnModdle(), xml);
     expect(first.warnings).toEqual([]);
     expect(conceptMaps(a)).toEqual(conceptMaps(xml));

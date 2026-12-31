@@ -27,6 +27,25 @@ test(`${GATE} keeps the contract the ruleset and the release workflow rely on`, 
   assert.equal(pkg.scripts['publish:check'], 'node tools/check-publish.mjs');
 });
 
+// A job of this repository, not of the contract. If it went missing, nothing
+// would connect the peer ranges with versions that were tested.
+test('the job lowest-peers tests the lowest peer versions, and validate needs it', () => {
+  const text = readFileSync(join(ROOT, GATE), 'utf8');
+  const job = /^  lowest-peers:\n((?: {4}.*\n|\n)+)/m.exec(text)?.[1] ?? '';
+  const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map(([, command]) => command);
+  const wanted = [
+    /^npm ci --legacy-peer-deps$/,
+    /^node tools\/peer-matrix\.mjs install$/,
+    /^npm test --workspace=extension /,
+    /^npm run test:panel --workspace=extension /
+  ];
+  // In this order, and nothing after `install` may bring other versions back.
+  assert.equal(commands.length, wanted.length, commands.join('\n'));
+  wanted.forEach((command, index) => assert.match(commands[index], command));
+  assert.doesNotMatch(job, /^\s+(?:- )?(?:if|continue-on-error):/m);
+  assert.match(text, /^    needs: \[.*\blowest-peers\b.*\]$/m);
+});
+
 test('the workflows pin their actions, leave no token on disk, and only validate.yml has a job named validate', () => {
   const files = new Map(readdirSync(join(ROOT, WORKFLOWS)).map((name) => [`${WORKFLOWS}/${name}`, {}]));
   const text = (path) => (files.has(path) ? readFileSync(join(ROOT, path), 'utf8') : null);
