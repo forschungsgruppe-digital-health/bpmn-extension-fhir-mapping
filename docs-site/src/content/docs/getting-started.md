@@ -14,6 +14,8 @@ npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
 Keep the `@rc` until a stable version is out: without it, npm installs an empty placeholder
 version.
 
+No programming? [Map a diagram](/map-a-diagram/) leads through a first mapping in the demo.
+
 `bpmn-js`, `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` are peer dependencies.
 The [version matrix](/version-matrix/) lists the declared ranges and the versions the
 repository's demo is built with.
@@ -25,6 +27,16 @@ FHIR catalog (FHIR R4 by default), the **FHIR mapping**
 group of the properties panel, the "FM" badge and the generated comments. Register the
 moddle descriptor of the `fm:` namespace next to it: the generated comments need it.
 
+The page needs an element for the diagram and one for the properties panel, and the canvas
+needs a height:
+
+```html
+<div style="display: flex; height: 100vh">
+  <div id="canvas" style="flex: 1"></div>
+  <div id="properties" style="width: 320px; overflow: auto"></div>
+</div>
+```
+
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
@@ -32,6 +44,12 @@ import {
   createDefaultFhirMappingModule,
   FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+
+// Styles of bpmn-js and the properties panel. Leave them out if your application loads them already.
+import 'bpmn-js/dist/assets/diagram-js.css';
+import 'bpmn-js/dist/assets/bpmn-js.css';
+import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
 const modeler = new BpmnModeler({
@@ -44,7 +62,12 @@ const modeler = new BpmnModeler({
   ],
   moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
+
+await modeler.createDiagram(); // or importXML(xml)
 ```
+
+Without the four stylesheets above the extension's own, the editor has no tool palette and an
+unstyled panel.
 
 :::caution[The first use downloads FHIR packages from a public server]
 The extension contains no FHIR content. With the defaults, the browser of every user loads the
@@ -190,15 +213,15 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 
 | Import | Content | Loads in plain Node.js |
 | --- | --- | --- |
-| `…/bpmn-extension-fhir-mapping` | Moddle descriptor, mapping helpers, `FhirMappingCopyModule`, configuration, and the most used names of the catalog and the export | yes |
-| `…/modeler` | `createDefaultFhirMappingModule`, `FhirMappingModdleDescriptor` — the one-call setup | no (bundler) |
-| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, the properties-panel module, entry ids and event names — see [Properties panel](/properties-panel/) | no (bundler) |
-| `…/diagram` | Badge and generated-comment module — see [Diagram](/diagram/) | yes, as a bpmn-js module |
-| `…/fhir` | FHIR catalog, package loading, classification, extensions — see [FHIR packages](/fhir-packages/) | yes |
+| `…/bpmn-extension-fhir-mapping` | `FhirMappingModdleDescriptor`, the mapping helpers, `FhirMappingCopyModule`, `createMappingConfig`, `isMappingTarget`, and the most used names of the catalog and the export — see the [API reference](/api/) | yes |
+| `…/modeler` | The one-call setup: `createDefaultFhirMappingModule(config?, options?)`, `FhirMappingModdleDescriptor`; service `fhirMappingServices` with `config`, `catalog`, `ready()`, `setFhirVersions()`, `setFhirVersion()`, `setConfig()` | no (bundler) |
+| `…/properties-panel` | `createFhirMappingModule({ catalog, config })`, `createFhirMappingServices`; the properties-panel module alone (default export) or with display options (`createFhirMappingPropertiesPanelModule`); entry ids such as `FHIR_MAPPING_GROUP_ID`; the event names `FHIR_MAPPING_ERROR_EVENT`, `FHIR_MAPPING_PACKAGES_CHANGED_EVENT` and `FHIR_MAPPING_PACKAGE_LOADED_EVENT`; `getTerminologyAnnotations(element)`, the `mt:` annotations of an element as `{ id, text }` — see [Properties panel](/properties-panel/) | no (bundler) |
+| `…/diagram` | Badge and generated-comment module: without options (default export) or `createFhirMappingDiagramModule({ showBadges, showComments })`, both with the services `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`; the event names `BADGES_CHANGED_EVENT` and `COMMENTS_CHANGED_EVENT`, fired on the event bus when badges or comments are switched; `isGeneratedComment(businessObject)`; `getGeneratedCommentLines(mappings)`, the text lines of a comment — see [Diagram](/diagram/) | yes, as a bpmn-js module |
+| `…/fhir` | FHIR catalog, package loading, classification, extensions: `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, `getFhirExtensionPackages`, `SUPPORTED_FHIR_VERSIONS` and more — see [FHIR packages](/fhir-packages/) | yes |
 | `…/fhir/node` | Build-time helpers that scan FHIR packages: installed with npm, or fetched by name | yes (Node.js only) |
 | `…/vite` | Vite plugin that exposes the scanned FHIR packages as `virtual:fdh-fhir-packages` | yes (build time) |
 | `…/vite/client` | Types only: declares `virtual:fdh-fhir-packages` for TypeScript; add `/// <reference types="…/vite/client" />` | — |
-| `…/export` | FHIR export — see [FHIR export](/export/) | yes |
+| `…/export` | `exportFhirXml`, `exportFhir`, `exportFhirXmlFromBpmnXml`, `exportConceptMap` (experimental), `toFhirXml` — see [FHIR export](/export/) | yes |
 | `…/i18n` | German texts of the user interface and `createTranslateModule` — see [Translations](/translations/) | yes |
 | `…/moddle` | Raw JSON moddle descriptor | yes |
 | `…/properties-panel.css` | Stylesheet of the properties-panel group | — |
@@ -214,8 +237,23 @@ constants and types of `…/modeler`, `…/properties-panel`, `…/diagram`, `�
 
 ## Check a diagram
 
-The repository ships a bpmnlint plugin with seven rules for the stored mappings. It looks only at
-the `ConceptMap` of this extension, not at those of other tools:
+The rules are in a bpmnlint plugin that is not on npm yet: it is a private workspace of the
+repository (`extension/lint/bpmnlint-plugin-fhir-mapping/`), and the npm package does not
+contain it. To check your own diagram, use a clone of the repository (Node.js 22.12 or later,
+or 24) and run the command in its root folder:
+
+```bash
+git clone https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping.git
+cd bpmn-extension-fhir-mapping
+npm ci
+node tools/lint-bpmn.mjs path/to/diagram.bpmn
+```
+
+Exit code 0 means that no rule found an error. Otherwise each line names the BPMN element, the
+problem and the rule. The command also applies the recommended BPMN rules of bpmnlint.
+
+The rules of the plugin look only at the `ConceptMap` of this extension, not at those of other
+tools:
 
 | Rule | Checks |
 | --- | --- |
@@ -226,6 +264,3 @@ the `ConceptMap` of this extension, not at those of other tools:
 | `element-mapping-requires-path` | every statement about an element has a path, without `[x]`, spaces, square brackets or `%`, with a colon only before the name of a slice, and with no dot at the end |
 | `fhir-extension-requires-url` | every FHIR extension of a mapping has a URL without spaces and is listed once, and a package is stated for one of them |
 | `annotation-reference-resolves` | every statement about an element that takes its value from a terminology annotation (`annotationRef`) names an `mt:annotation` of the same BPMN element, see [Compatibility](/compatibility/) |
-
-The plugin is a private workspace of the repository
-(`extension/lint/bpmnlint-plugin-fhir-mapping/`) and is not published separately yet.
