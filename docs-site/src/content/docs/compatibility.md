@@ -10,8 +10,8 @@ diagram that contains the data of both loads in a tool that knows only one of th
 
 To edit such a diagram, register both descriptors and at least `FhirMappingCopyModule`, also in
 an editor that shows only one of the two groups. Without the module, the mappings and every
-extension element that bpmn-js has no descriptor for are lost when an element is copied or its
-type is changed. The module keeps them, the `mt:` data included where its descriptor is missing.
+extension element that bpmn-js has no descriptor for are lost when an element is copied and, in
+most editors, also when its type is changed. The module keeps them, the `mt:` data included where its descriptor is missing.
 
 For diagrams with the data of Camunda 7 or Camunda 8, see
 [Use with Camunda Modeler](/camunda-modeler/).
