@@ -55,7 +55,7 @@ Following from the decision:
 - Module membership is not in the packages. It comes from a curated table per
   FHIR version, transcribed from the module pages, with the source URLs
   recorded. The research data set
-  [`fhir-resource-classification.json`](../research/fhir-resource-classification.json)
+  [`fhir-resource-classification.json`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/fhir-mapping-v0.1.0-rc.1/docs/research/fhir-resource-classification.json)
   (`modules`, `moduleLevels`) is the starting point for R4, R4B and R5.
 - The level filter and its labels use the numbers 1–5 and the front-page
   wording. The specification does not name the levels "Foundation … Reasoning".

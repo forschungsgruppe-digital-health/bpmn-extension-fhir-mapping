@@ -167,9 +167,8 @@ after a change; the dependency layers are cached, the site is rebuilt.
 
 What differs from the published site: only the checked-out branch is built, so
 there is no `/preview/dev/` tree; and the build context has no git directory, so
-pages show no "Last updated" date. For the same reason the image can be built
-only while `docs-site/published-versions.json` lists no release, because the
-version matrix reads the rows of published releases from their git tags.
+pages show no "Last updated" date. For the same reason the version matrix of the
+image is the committed page: its rows are read from the git tags of the releases.
 
 ### What a maintainer has to enable
 

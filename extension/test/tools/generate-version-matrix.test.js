@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  githubVersions, nodeVersions, npmVersions, publishedVersions, renderMatrix
+  githubVersions, hasGitRepository, nodeVersions, npmVersions, pageAction, publishedVersions, renderMatrix
 } from '../../../tools/generate-version-matrix.mjs';
 
 const NAME = '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
@@ -102,5 +102,28 @@ describe('renderMatrix', () => {
 
   it('shows the development state while nothing is published', () => {
     expect(render({})).toContain(':::caution[No release yet]');
+  });
+});
+
+// The build context of the Docker preview has no git directory.
+describe('without git', () => {
+  it('sees whether the release tags can be read', () => {
+    expect(hasGitRepository('.', () => '.git')).toBe(true);
+    expect(hasGitRepository('.', () => { throw new Error('not a git repository'); })).toBe(false);
+    expect(hasGitRepository(scratch)).toBe(false);
+  });
+
+  it('keeps the committed page once a version is published', () => {
+    expect(pageAction({ published: true, git: false, pageExists: true, check: false })).toBe('keep');
+  });
+
+  it('renders whenever the tags can be read or nothing is published', () => {
+    expect(pageAction({ published: true, git: true, pageExists: false, check: true })).toBe('render');
+    expect(pageAction({ published: false, git: false, pageExists: false, check: false })).toBe('render');
+  });
+
+  it('fails when it can neither compare nor keep the page', () => {
+    expect(() => pageAction({ published: true, git: false, pageExists: true, check: true })).toThrow(/cannot be checked without git/);
+    expect(() => pageAction({ published: true, git: false, pageExists: false, check: false })).toThrow(/committed page is needed/);
   });
 });

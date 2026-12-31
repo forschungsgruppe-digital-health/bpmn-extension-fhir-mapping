@@ -4,8 +4,9 @@ Status: research note, 2026-12-21. Everything marked **observed** was measured o
 packages downloaded into a local working directory and inspected with `python3 -I`. The downloaded packages are not
 part of this repository. Unverified items are collected in the last section.
 
-Machine-readable companion (R4, R4B and R5, generated from the packages and spec pages):
-[`fhir-resource-classification.json`](fhir-resource-classification.json)
+The machine-readable companion (R4, R4B and R5, generated from the packages and spec pages) and the complete R4
+table were removed with the levels. Both are kept at the release tag:
+[`fhir-resource-classification.json`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/fhir-mapping-v0.1.0-rc.1/docs/research/fhir-resource-classification.json).
 
 > **Editorial note.** This document is a research note imported unchanged in substance; see the
 > [research index](README.md) for the conclusions drawn from it. Decided since it was written, and taking precedence
@@ -234,7 +235,7 @@ has an "Index" of its resources, but:
 
 - 40 of the 146 R4 resource types appear in **no** module index (e.g. `Communication`, `ChargeItem`,
   `ResearchStudy`, all `MedicinalProduct*`). *(Corrected on import: the note originally said 46 and also named
-  `Task` and `SupplyRequest`. The complete table below and the companion JSON, which include the hand-transcribed
+  `Task` and `SupplyRequest`. The complete table and the companion JSON, which include the hand-transcribed
   Workflow module index, list both under Workflow and give 40.)*
 - Several appear in more than one (e.g. `Account`: Administration + Financial; `PlanDefinition`: Workflow + Clinical
   Reasoning; `ServiceRequest`: Diagnostics + Workflow).
@@ -254,21 +255,9 @@ Present on all 146 R4 resources (missing on 2 of 141 in R4B and on none of the 1
 is HTML-escaped in the package (`"Clinical.Request &amp; Response"`) — unescape it. These five rows are probably what a
 user means by "levels"; they are close to, but not the same as, the five module levels.
 
-Recommended implementation: filter primarily by **category** (authoritative, complete, read at load time). Offer
-"Level 1–5" as a derived convenience with this documented heuristic, used for the `Suggested level` column below:
-
-| Category | Suggested level |
-|---|---|
-| `Foundation.Conformance`, `Foundation.Terminology`, `Foundation.Security` | 2 |
-| `Foundation.Documents`, `Foundation.Other` | 1 if listed in the Foundation module index, else 2 |
-| `Base.*` | 3 |
-| `Clinical.*`, `Financial.*` | 4 |
-| `Specialized.*` | 5 |
-
-This heuristic is mine, not HL7's. It yields 10 / 20 / 26 / 55 / 35 resources for levels 1–5 in R4. It disagrees with
-module membership in places (e.g. `Encounter` is `Base.Management` → 3, `Schedule` is `Base.Workflow` → 3,
-`PlanDefinition` is `Specialized` → 5 but is also in the level-4 Workflow module). Where it matters, show the module
-names too.
+The note went on to recommend the category as the primary filter and a "Level 1–5" derived from it. The extension
+has no levels, so that heuristic is not repeated here; it is in the
+[note as released with 0.1.0-rc.1](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/fhir-mapping-v0.1.0-rc.1/docs/research/fhir-packages-technical-notes.md#complete-r4-table-146-resource-types).
 
 ### "Level" may also mean maturity (FMM)
 
@@ -284,318 +273,14 @@ Present on every resource StructureDefinition in R4, R4B and R5, next to
 https://hl7.org/fhir/R4/versions.html#maturity . **Clarify with the requester which "level" is meant**; both are cheap
 to support because both come from the StructureDefinition.
 
-> **Editorial note.** The extension uses neither the front-page module levels (the column `Level(s) of those modules`
-> below, `moduleLevels` in the companion JSON) nor the `Suggested level` heuristic of this section. It offers the
-> category itself as a filter. See [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md).
+> **Editorial note.** The extension uses neither the front-page module levels nor a level derived from the category.
+> It offers the category itself as a filter. See [ADR-0007](../adr/0007-no-fhir-content-scan-packages.md).
 
 ### Complete R4 table (146 resource types)
 
-Columns: `Category` is from the package. `Module index` is where the resource is listed in a module page's Index
-section. `Module level(s)` are the front-page levels of those modules. `Suggested level` is the heuristic above. `FMM`
-and `Status` are from the package. The two workflow columns are explained in section d.
-
-| Resource | Category (`structuredefinition-category`) | Module index membership (module pages) | Level(s) of those modules | Suggested level (heuristic) | FMM | Status | Workflow pattern (package mapping) | Workflow pattern (workflow.html list) |
-|---|---|---|---|---|---|---|---|---|
-| Account | Financial.General | administration, financial | 3, 4 | 4 | 2 | trial-use | — | — |
-| ActivityDefinition | Specialized.Definitional Artifacts | workflow, clinicalreasoning | 4, 5 | 5 | 2 | trial-use | Definition | Definition |
-| AdverseEvent | Clinical.Summary | clinicalsummary | 4 | 4 | 0 | trial-use | — | — |
-| AllergyIntolerance | Clinical.Summary | clinicalsummary | 4 | 4 | 3 | trial-use | — | — |
-| Appointment | Base.Workflow | administration, workflow | 3, 4 | 3 | 3 | trial-use | Request | Request |
-| AppointmentResponse | Base.Workflow | administration, workflow | 3, 4 | 3 | 3 | trial-use | Request | Request |
-| AuditEvent | Foundation.Security | secpriv | 2 | 2 | 3 | trial-use | Event | — |
-| Basic | Foundation.Other | foundation | 1 | 1 | 1 | trial-use | — | — |
-| Binary | Foundation.Other | foundation | 1 | 1 | 5 | normative | — | — |
-| BiologicallyDerivedProduct | Base.Entities | — | — | 3 | 0 | trial-use | — | — |
-| BodyStructure | Clinical.Diagnostics | diagnostics | 4 | 4 | 1 | trial-use | — | — |
-| Bundle | Foundation.Other | foundation | 1 | 1 | 5 | normative | — | — |
-| CapabilityStatement | Foundation.Conformance | conformance | 2 | 2 | 5 | normative | — | — |
-| CarePlan | Clinical.Care Provision | clinicalsummary | 4 | 4 | 2 | trial-use | Request | Request |
-| CareTeam | Clinical.Care Provision | clinicalsummary | 4 | 4 | 2 | trial-use | — | — |
-| CatalogEntry | Foundation.Documents | — | — | 2 | 0 | trial-use | — | — |
-| ChargeItem | Financial.General | — | — | 4 | 0 | trial-use | Event | Event |
-| ChargeItemDefinition | Financial.General | — | — | 4 | 0 | trial-use | — | — |
-| Claim | Financial.Billing | financial | 4 | 4 | 2 | trial-use | Request | Request |
-| ClaimResponse | Financial.Billing | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| ClinicalImpression | Clinical.Summary | clinicalsummary | 4 | 4 | 0 | trial-use | Event | Event |
-| CodeSystem | Foundation.Terminology | terminology | 2 | 2 | 5 | normative | — | — |
-| Communication | Clinical.Request & Response | — | — | 4 | 2 | trial-use | Event | Event |
-| CommunicationRequest | Clinical.Request & Response | — | — | 4 | 2 | trial-use | Request | Request |
-| CompartmentDefinition | Foundation.Conformance | conformance | 2 | 2 | 1 | trial-use | — | — |
-| Composition | Foundation.Documents | foundation | 1 | 1 | 2 | trial-use | Event | Event |
-| ConceptMap | Foundation.Terminology | terminology | 2 | 2 | 3 | trial-use | — | — |
-| Condition | Clinical.Summary | clinicalsummary | 4 | 4 | 3 | trial-use | Event | Event |
-| Consent | Foundation.Security | secpriv | 2 | 2 | 2 | trial-use | Event | Event |
-| Contract | Financial.General | financial | 4 | 4 | 1 | trial-use | Request | Request |
-| Coverage | Financial.Support | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| CoverageEligibilityRequest | Financial.Support | financial | 4 | 4 | 2 | trial-use | Request | Request |
-| CoverageEligibilityResponse | Financial.Support | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| DetectedIssue | Clinical.Summary | clinicalsummary | 4 | 4 | 1 | trial-use | Event | — |
-| Device | Base.Entities | administration | 3 | 3 | 2 | trial-use | — | — |
-| DeviceDefinition | Specialized.Definitional Artifacts | administration | 3 | 5 | 0 | trial-use | — | — |
-| DeviceMetric | Base.Entities | administration | 3 | 3 | 1 | trial-use | — | — |
-| DeviceRequest | Clinical.Request & Response | workflow | 4 | 4 | 1 | trial-use | Request | Request |
-| DeviceUseStatement | Clinical.Request & Response | workflow | 4 | 4 | 0 | trial-use | Event | Event |
-| DiagnosticReport | Clinical.Diagnostics | diagnostics | 4 | 4 | 3 | trial-use | Event | Event |
-| DocumentManifest | Foundation.Documents | foundation | 1 | 1 | 2 | trial-use | Event | Event |
-| DocumentReference | Foundation.Documents | foundation | 1 | 1 | 3 | trial-use | Event | Event |
-| EffectEvidenceSynthesis | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| Encounter | Base.Management | administration | 3 | 3 | 2 | trial-use | Event | Event |
-| Endpoint | Base.Entities | administration | 3 | 3 | 2 | trial-use | — | — |
-| EnrollmentRequest | Financial.Support | financial | 4 | 4 | 0 | trial-use | Request | Request |
-| EnrollmentResponse | Financial.Support | financial | 4 | 4 | 0 | trial-use | Event | Event |
-| EpisodeOfCare | Base.Management | administration | 3 | 3 | 2 | trial-use | Event | Event |
-| EventDefinition | Specialized.Definitional Artifacts | — | — | 5 | 0 | trial-use | Definition | — |
-| Evidence | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| EvidenceVariable | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| ExampleScenario | Foundation.Conformance | — | — | 2 | 0 | trial-use | — | — |
-| ExplanationOfBenefit | Financial.General | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| FamilyMemberHistory | Clinical.Summary | clinicalsummary | 4 | 4 | 2 | trial-use | Event | Event |
-| Flag | Base.Management | administration | 3 | 3 | 1 | trial-use | — | — |
-| Goal | Clinical.Care Provision | clinicalsummary | 4 | 4 | 2 | trial-use | — | — |
-| GraphDefinition | Foundation.Conformance | — | — | 2 | 1 | trial-use | — | — |
-| Group | Base.Individuals | administration | 3 | 3 | 1 | trial-use | — | — |
-| GuidanceResponse | Clinical.Request & Response | clinicalreasoning | 5 | 4 | 2 | trial-use | Event | Event |
-| HealthcareService | Base.Entities | administration | 3 | 3 | 2 | trial-use | — | — |
-| ImagingStudy | Clinical.Diagnostics | diagnostics | 4 | 4 | 3 | trial-use | Event | Event |
-| Immunization | Clinical.Medications | medications | 4 | 4 | 3 | trial-use | Event | Event |
-| ImmunizationEvaluation | Clinical.Medications | medications | 4 | 4 | 0 | trial-use | Event | — |
-| ImmunizationRecommendation | Clinical.Medications | medications | 4 | 4 | 1 | trial-use | Request | Request |
-| ImplementationGuide | Foundation.Conformance | conformance | 2 | 2 | 1 | trial-use | — | — |
-| InsurancePlan | Financial.General | — | — | 4 | 0 | trial-use | — | — |
-| Invoice | Financial.Billing | — | — | 4 | 0 | trial-use | — | — |
-| Library | Base.Management | clinicalreasoning | 5 | 3 | 2 | trial-use | — | — |
-| Linkage | Foundation.Other | — | — | 2 | 0 | trial-use | — | — |
-| List | Base.Management | foundation | 1 | 3 | 1 | trial-use | — | — |
-| Location | Base.Entities | administration | 3 | 3 | 3 | trial-use | — | — |
-| Measure | Specialized.Quality Reporting & Testing | clinicalreasoning | 5 | 5 | 2 | trial-use | Definition | Definition |
-| MeasureReport | Specialized.Quality Reporting & Testing | clinicalreasoning | 5 | 5 | 2 | trial-use | — | Event |
-| Media | Clinical.Diagnostics | diagnostics | 4 | 4 | 1 | trial-use | Event | Event |
-| Medication | Clinical.Medications | medications | 4 | 4 | 3 | trial-use | — | — |
-| MedicationAdministration | Clinical.Medications | medications | 4 | 4 | 2 | trial-use | Event | Event |
-| MedicationDispense | Clinical.Medications | medications | 4 | 4 | 2 | trial-use | Event | Event |
-| MedicationKnowledge | Clinical.Medications | medications | 4 | 4 | 0 | trial-use | — | — |
-| MedicationRequest | Clinical.Medications | medications | 4 | 4 | 3 | trial-use | Request | Request |
-| MedicationStatement | Clinical.Medications | medications | 4 | 4 | 3 | trial-use | Event | Event |
-| MedicinalProduct | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductAuthorization | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductContraindication | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductIndication | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductIngredient | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductInteraction | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductManufactured | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductPackaged | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductPharmaceutical | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MedicinalProductUndesirableEffect | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| MessageDefinition | Foundation.Conformance | foundation | 1 | 2 | 1 | trial-use | — | — |
-| MessageHeader | Foundation.Other | foundation | 1 | 1 | 4 | trial-use | — | — |
-| MolecularSequence | Clinical.Diagnostics | diagnostics | 4 | 4 | 1 | trial-use | — | — |
-| NamingSystem | Foundation.Terminology | terminology | 2 | 2 | 1 | trial-use | — | — |
-| NutritionOrder | Clinical.Care Provision | workflow | 4 | 4 | 2 | trial-use | Request | Request |
-| Observation | Clinical.Diagnostics | diagnostics | 4 | 4 | 5 | normative | Event | Event |
-| ObservationDefinition | Specialized.Definitional Artifacts | — | — | 5 | 0 | trial-use | — | — |
-| OperationDefinition | Foundation.Conformance | conformance | 2 | 2 | 5 | normative | Definition | Definition |
-| OperationOutcome | Foundation.Other | foundation | 1 | 1 | 5 | normative | — | — |
-| Organization | Base.Entities | administration | 3 | 3 | 3 | trial-use | — | — |
-| OrganizationAffiliation | Base.Entities | — | — | 3 | 0 | trial-use | — | — |
-| Parameters | Foundation.Other | foundation | 1 | 1 | 5 | normative | — | — |
-| Patient | Base.Individuals | administration, clinicalsummary | 3, 4 | 3 | 5 | normative | — | — |
-| PaymentNotice | Financial.Payment | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| PaymentReconciliation | Financial.Payment | financial | 4 | 4 | 2 | trial-use | Event | Event |
-| Person | Base.Individuals | administration | 3 | 3 | 2 | trial-use | — | — |
-| PlanDefinition | Specialized.Definitional Artifacts | workflow, clinicalreasoning | 4, 5 | 5 | 2 | trial-use | Definition | Definition |
-| Practitioner | Base.Individuals | administration | 3 | 3 | 3 | trial-use | — | — |
-| PractitionerRole | Base.Individuals | administration | 3 | 3 | 2 | trial-use | — | — |
-| Procedure | Clinical.Summary | clinicalsummary | 4 | 4 | 3 | trial-use | Event | Event |
-| Provenance | Foundation.Security | secpriv | 2 | 2 | 3 | trial-use | Event | — |
-| Questionnaire | Specialized.Definitional Artifacts | foundation | 1 | 5 | 3 | trial-use | Definition | Definition |
-| QuestionnaireResponse | Clinical.Diagnostics | foundation | 1 | 4 | 3 | trial-use | Event | Event |
-| RelatedPerson | Base.Individuals | administration | 3 | 3 | 2 | trial-use | — | — |
-| RequestGroup | Clinical.Care Provision | clinicalreasoning | 5 | 4 | 2 | trial-use | Request | — |
-| ResearchDefinition | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| ResearchElementDefinition | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| ResearchStudy | Specialized.Public Health & Research | — | — | 5 | 1 | trial-use | — | — |
-| ResearchSubject | Specialized.Public Health & Research | — | — | 5 | 1 | trial-use | — | — |
-| RiskAssessment | Clinical.Care Provision | clinicalsummary | 4 | 4 | 1 | trial-use | Event | Event |
-| RiskEvidenceSynthesis | Specialized.Evidence-Based Medicine | — | — | 5 | 0 | trial-use | Definition | — |
-| Schedule | Base.Workflow | administration, workflow | 3, 4 | 3 | 3 | trial-use | — | — |
-| SearchParameter | Foundation.Conformance | conformance | 2 | 2 | 3 | trial-use | — | — |
-| ServiceRequest | Clinical.Care Provision | diagnostics, workflow | 4 | 4 | 2 | trial-use | Request | Request |
-| Slot | Base.Workflow | administration, workflow | 3, 4 | 3 | 3 | trial-use | — | — |
-| Specimen | Clinical.Diagnostics | diagnostics | 4 | 4 | 2 | trial-use | — | — |
-| SpecimenDefinition | Specialized.Definitional Artifacts | — | — | 5 | 0 | trial-use | — | — |
-| StructureDefinition | Foundation.Conformance | conformance | 2 | 2 | 5 | normative | — | — |
-| StructureMap | Foundation.Conformance | implsupport | 2 | 2 | 2 | trial-use | — | — |
-| Subscription | Foundation.Other | foundation | 1 | 1 | 3 | trial-use | — | — |
-| Substance | Base.Entities | administration | 3 | 3 | 2 | trial-use | — | — |
-| SubstanceNucleicAcid | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SubstancePolymer | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SubstanceProtein | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SubstanceReferenceInformation | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SubstanceSourceMaterial | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SubstanceSpecification | Specialized.Medication Definition | — | — | 5 | 0 | trial-use | — | — |
-| SupplyDelivery | Clinical.Request & Response | workflow | 4 | 4 | 1 | trial-use | Event | Event |
-| SupplyRequest | Clinical.Request & Response | workflow | 4 | 4 | 1 | trial-use | Request | Request |
-| Task | Base.Workflow | workflow | 4 | 3 | 2 | trial-use | Event, Request | Request, Event |
-| TerminologyCapabilities | Foundation.Terminology | terminology | 2 | 2 | 0 | trial-use | — | — |
-| TestReport | Specialized.Quality Reporting & Testing | implsupport | 2 | 5 | 0 | trial-use | — | — |
-| TestScript | Specialized.Quality Reporting & Testing | implsupport | 2 | 5 | 2 | trial-use | — | — |
-| ValueSet | Foundation.Terminology | terminology | 2 | 2 | 5 | normative | — | — |
-| VerificationResult | Base.Workflow | — | — | 3 | 0 | trial-use | — | — |
-| VisionPrescription | Clinical.Care Provision | workflow, financial | 4 | 4 | 2 | trial-use | Request | Request |
-
-The same data as compact JSON (`c` category, `m` module indexes, `l` suggested level, `fmm`, `wf` workflow pattern
-from the package):
-
-```json
-{
- "Account": {"c":"Financial.General","m":["administration","financial"],"l":4,"fmm":2,"wf":[]},
- "ActivityDefinition": {"c":"Specialized.Definitional Artifacts","m":["workflow","clinicalreasoning"],"l":5,"fmm":2,"wf":["Definition"]},
- "AdverseEvent": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":0,"wf":[]},
- "AllergyIntolerance": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":3,"wf":[]},
- "Appointment": {"c":"Base.Workflow","m":["administration","workflow"],"l":3,"fmm":3,"wf":["Request"]},
- "AppointmentResponse": {"c":"Base.Workflow","m":["administration","workflow"],"l":3,"fmm":3,"wf":["Request"]},
- "AuditEvent": {"c":"Foundation.Security","m":["secpriv"],"l":2,"fmm":3,"wf":["Event"]},
- "Basic": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":1,"wf":[]},
- "Binary": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":5,"wf":[]},
- "BiologicallyDerivedProduct": {"c":"Base.Entities","m":[],"l":3,"fmm":0,"wf":[]},
- "BodyStructure": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":1,"wf":[]},
- "Bundle": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":5,"wf":[]},
- "CapabilityStatement": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":5,"wf":[]},
- "CarePlan": {"c":"Clinical.Care Provision","m":["clinicalsummary"],"l":4,"fmm":2,"wf":["Request"]},
- "CareTeam": {"c":"Clinical.Care Provision","m":["clinicalsummary"],"l":4,"fmm":2,"wf":[]},
- "CatalogEntry": {"c":"Foundation.Documents","m":[],"l":2,"fmm":0,"wf":[]},
- "ChargeItem": {"c":"Financial.General","m":[],"l":4,"fmm":0,"wf":["Event"]},
- "ChargeItemDefinition": {"c":"Financial.General","m":[],"l":4,"fmm":0,"wf":[]},
- "Claim": {"c":"Financial.Billing","m":["financial"],"l":4,"fmm":2,"wf":["Request"]},
- "ClaimResponse": {"c":"Financial.Billing","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "ClinicalImpression": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":0,"wf":["Event"]},
- "CodeSystem": {"c":"Foundation.Terminology","m":["terminology"],"l":2,"fmm":5,"wf":[]},
- "Communication": {"c":"Clinical.Request & Response","m":[],"l":4,"fmm":2,"wf":["Event"]},
- "CommunicationRequest": {"c":"Clinical.Request & Response","m":[],"l":4,"fmm":2,"wf":["Request"]},
- "CompartmentDefinition": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":1,"wf":[]},
- "Composition": {"c":"Foundation.Documents","m":["foundation"],"l":1,"fmm":2,"wf":["Event"]},
- "ConceptMap": {"c":"Foundation.Terminology","m":["terminology"],"l":2,"fmm":3,"wf":[]},
- "Condition": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":3,"wf":["Event"]},
- "Consent": {"c":"Foundation.Security","m":["secpriv"],"l":2,"fmm":2,"wf":["Event"]},
- "Contract": {"c":"Financial.General","m":["financial"],"l":4,"fmm":1,"wf":["Request"]},
- "Coverage": {"c":"Financial.Support","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "CoverageEligibilityRequest": {"c":"Financial.Support","m":["financial"],"l":4,"fmm":2,"wf":["Request"]},
- "CoverageEligibilityResponse": {"c":"Financial.Support","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "DetectedIssue": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":1,"wf":["Event"]},
- "Device": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "DeviceDefinition": {"c":"Specialized.Definitional Artifacts","m":["administration"],"l":5,"fmm":0,"wf":[]},
- "DeviceMetric": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":1,"wf":[]},
- "DeviceRequest": {"c":"Clinical.Request & Response","m":["workflow"],"l":4,"fmm":1,"wf":["Request"]},
- "DeviceUseStatement": {"c":"Clinical.Request & Response","m":["workflow"],"l":4,"fmm":0,"wf":["Event"]},
- "DiagnosticReport": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":3,"wf":["Event"]},
- "DocumentManifest": {"c":"Foundation.Documents","m":["foundation"],"l":1,"fmm":2,"wf":["Event"]},
- "DocumentReference": {"c":"Foundation.Documents","m":["foundation"],"l":1,"fmm":3,"wf":["Event"]},
- "EffectEvidenceSynthesis": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "Encounter": {"c":"Base.Management","m":["administration"],"l":3,"fmm":2,"wf":["Event"]},
- "Endpoint": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "EnrollmentRequest": {"c":"Financial.Support","m":["financial"],"l":4,"fmm":0,"wf":["Request"]},
- "EnrollmentResponse": {"c":"Financial.Support","m":["financial"],"l":4,"fmm":0,"wf":["Event"]},
- "EpisodeOfCare": {"c":"Base.Management","m":["administration"],"l":3,"fmm":2,"wf":["Event"]},
- "EventDefinition": {"c":"Specialized.Definitional Artifacts","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "Evidence": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "EvidenceVariable": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "ExampleScenario": {"c":"Foundation.Conformance","m":[],"l":2,"fmm":0,"wf":[]},
- "ExplanationOfBenefit": {"c":"Financial.General","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "FamilyMemberHistory": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":2,"wf":["Event"]},
- "Flag": {"c":"Base.Management","m":["administration"],"l":3,"fmm":1,"wf":[]},
- "Goal": {"c":"Clinical.Care Provision","m":["clinicalsummary"],"l":4,"fmm":2,"wf":[]},
- "GraphDefinition": {"c":"Foundation.Conformance","m":[],"l":2,"fmm":1,"wf":[]},
- "Group": {"c":"Base.Individuals","m":["administration"],"l":3,"fmm":1,"wf":[]},
- "GuidanceResponse": {"c":"Clinical.Request & Response","m":["clinicalreasoning"],"l":4,"fmm":2,"wf":["Event"]},
- "HealthcareService": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "ImagingStudy": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":3,"wf":["Event"]},
- "Immunization": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":3,"wf":["Event"]},
- "ImmunizationEvaluation": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":0,"wf":["Event"]},
- "ImmunizationRecommendation": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":1,"wf":["Request"]},
- "ImplementationGuide": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":1,"wf":[]},
- "InsurancePlan": {"c":"Financial.General","m":[],"l":4,"fmm":0,"wf":[]},
- "Invoice": {"c":"Financial.Billing","m":[],"l":4,"fmm":0,"wf":[]},
- "Library": {"c":"Base.Management","m":["clinicalreasoning"],"l":3,"fmm":2,"wf":[]},
- "Linkage": {"c":"Foundation.Other","m":[],"l":2,"fmm":0,"wf":[]},
- "List": {"c":"Base.Management","m":["foundation"],"l":3,"fmm":1,"wf":[]},
- "Location": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":3,"wf":[]},
- "Measure": {"c":"Specialized.Quality Reporting & Testing","m":["clinicalreasoning"],"l":5,"fmm":2,"wf":["Definition"]},
- "MeasureReport": {"c":"Specialized.Quality Reporting & Testing","m":["clinicalreasoning"],"l":5,"fmm":2,"wf":[]},
- "Media": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":1,"wf":["Event"]},
- "Medication": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":3,"wf":[]},
- "MedicationAdministration": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":2,"wf":["Event"]},
- "MedicationDispense": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":2,"wf":["Event"]},
- "MedicationKnowledge": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":0,"wf":[]},
- "MedicationRequest": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":3,"wf":["Request"]},
- "MedicationStatement": {"c":"Clinical.Medications","m":["medications"],"l":4,"fmm":3,"wf":["Event"]},
- "MedicinalProduct": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductAuthorization": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductContraindication": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductIndication": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductIngredient": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductInteraction": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductManufactured": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductPackaged": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductPharmaceutical": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MedicinalProductUndesirableEffect": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "MessageDefinition": {"c":"Foundation.Conformance","m":["foundation"],"l":2,"fmm":1,"wf":[]},
- "MessageHeader": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":4,"wf":[]},
- "MolecularSequence": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":1,"wf":[]},
- "NamingSystem": {"c":"Foundation.Terminology","m":["terminology"],"l":2,"fmm":1,"wf":[]},
- "NutritionOrder": {"c":"Clinical.Care Provision","m":["workflow"],"l":4,"fmm":2,"wf":["Request"]},
- "Observation": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":5,"wf":["Event"]},
- "ObservationDefinition": {"c":"Specialized.Definitional Artifacts","m":[],"l":5,"fmm":0,"wf":[]},
- "OperationDefinition": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":5,"wf":["Definition"]},
- "OperationOutcome": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":5,"wf":[]},
- "Organization": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":3,"wf":[]},
- "OrganizationAffiliation": {"c":"Base.Entities","m":[],"l":3,"fmm":0,"wf":[]},
- "Parameters": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":5,"wf":[]},
- "Patient": {"c":"Base.Individuals","m":["administration","clinicalsummary"],"l":3,"fmm":5,"wf":[]},
- "PaymentNotice": {"c":"Financial.Payment","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "PaymentReconciliation": {"c":"Financial.Payment","m":["financial"],"l":4,"fmm":2,"wf":["Event"]},
- "Person": {"c":"Base.Individuals","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "PlanDefinition": {"c":"Specialized.Definitional Artifacts","m":["workflow","clinicalreasoning"],"l":5,"fmm":2,"wf":["Definition"]},
- "Practitioner": {"c":"Base.Individuals","m":["administration"],"l":3,"fmm":3,"wf":[]},
- "PractitionerRole": {"c":"Base.Individuals","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "Procedure": {"c":"Clinical.Summary","m":["clinicalsummary"],"l":4,"fmm":3,"wf":["Event"]},
- "Provenance": {"c":"Foundation.Security","m":["secpriv"],"l":2,"fmm":3,"wf":["Event"]},
- "Questionnaire": {"c":"Specialized.Definitional Artifacts","m":["foundation"],"l":5,"fmm":3,"wf":["Definition"]},
- "QuestionnaireResponse": {"c":"Clinical.Diagnostics","m":["foundation"],"l":4,"fmm":3,"wf":["Event"]},
- "RelatedPerson": {"c":"Base.Individuals","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "RequestGroup": {"c":"Clinical.Care Provision","m":["clinicalreasoning"],"l":4,"fmm":2,"wf":["Request"]},
- "ResearchDefinition": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "ResearchElementDefinition": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "ResearchStudy": {"c":"Specialized.Public Health & Research","m":[],"l":5,"fmm":1,"wf":[]},
- "ResearchSubject": {"c":"Specialized.Public Health & Research","m":[],"l":5,"fmm":1,"wf":[]},
- "RiskAssessment": {"c":"Clinical.Care Provision","m":["clinicalsummary"],"l":4,"fmm":1,"wf":["Event"]},
- "RiskEvidenceSynthesis": {"c":"Specialized.Evidence-Based Medicine","m":[],"l":5,"fmm":0,"wf":["Definition"]},
- "Schedule": {"c":"Base.Workflow","m":["administration","workflow"],"l":3,"fmm":3,"wf":[]},
- "SearchParameter": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":3,"wf":[]},
- "ServiceRequest": {"c":"Clinical.Care Provision","m":["diagnostics","workflow"],"l":4,"fmm":2,"wf":["Request"]},
- "Slot": {"c":"Base.Workflow","m":["administration","workflow"],"l":3,"fmm":3,"wf":[]},
- "Specimen": {"c":"Clinical.Diagnostics","m":["diagnostics"],"l":4,"fmm":2,"wf":[]},
- "SpecimenDefinition": {"c":"Specialized.Definitional Artifacts","m":[],"l":5,"fmm":0,"wf":[]},
- "StructureDefinition": {"c":"Foundation.Conformance","m":["conformance"],"l":2,"fmm":5,"wf":[]},
- "StructureMap": {"c":"Foundation.Conformance","m":["implsupport"],"l":2,"fmm":2,"wf":[]},
- "Subscription": {"c":"Foundation.Other","m":["foundation"],"l":1,"fmm":3,"wf":[]},
- "Substance": {"c":"Base.Entities","m":["administration"],"l":3,"fmm":2,"wf":[]},
- "SubstanceNucleicAcid": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SubstancePolymer": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SubstanceProtein": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SubstanceReferenceInformation": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SubstanceSourceMaterial": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SubstanceSpecification": {"c":"Specialized.Medication Definition","m":[],"l":5,"fmm":0,"wf":[]},
- "SupplyDelivery": {"c":"Clinical.Request & Response","m":["workflow"],"l":4,"fmm":1,"wf":["Event"]},
- "SupplyRequest": {"c":"Clinical.Request & Response","m":["workflow"],"l":4,"fmm":1,"wf":["Request"]},
- "Task": {"c":"Base.Workflow","m":["workflow"],"l":3,"fmm":2,"wf":["Event","Request"]},
- "TerminologyCapabilities": {"c":"Foundation.Terminology","m":["terminology"],"l":2,"fmm":0,"wf":[]},
- "TestReport": {"c":"Specialized.Quality Reporting & Testing","m":["implsupport"],"l":5,"fmm":0,"wf":[]},
- "TestScript": {"c":"Specialized.Quality Reporting & Testing","m":["implsupport"],"l":5,"fmm":2,"wf":[]},
- "ValueSet": {"c":"Foundation.Terminology","m":["terminology"],"l":2,"fmm":5,"wf":[]},
- "VerificationResult": {"c":"Base.Workflow","m":[],"l":3,"fmm":0,"wf":[]},
- "VisionPrescription": {"c":"Clinical.Care Provision","m":["workflow","financial"],"l":4,"fmm":2,"wf":["Request"]}
-}
-```
+The table of all R4 resource types with category, module index, levels, FMM, status and workflow patterns is not part
+of this page any more, because no part of the extension uses it. It is in the
+[note as released with 0.1.0-rc.1](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/fhir-mapping-v0.1.0-rc.1/docs/research/fhir-packages-technical-notes.md#complete-r4-table-146-resource-types).
 
 ### R4B and R5 differences in the resource set (from the packages)
 
@@ -618,8 +303,8 @@ from the package):
 - Category changes for resources present in both R4 and R5: `DocumentReference` `Foundation.Documents` →
   `Clinical.Diagnostics`; `ExampleScenario` `Foundation.Conformance` → `Specialized.Definitional Artifacts`.
 
-Per-version details are in the companion JSON. Because category, FMM and pattern are read from the loaded package, the
-extension needs no hard-coded table per version — only the category → level heuristic.
+Because category, FMM and pattern are read from the loaded package, the extension needs no hard-coded table per
+version.
 
 ---
 
@@ -947,7 +632,6 @@ is lossy and should say so.
 - Module index membership was extracted with a script from each module page's "Index" section (Workflow module
   transcribed by hand); the Exchange module lists no resources in its index. Free-text mentions elsewhere on the pages
   were ignored.
-- The `Suggested level` column is my heuristic, not an HL7 classification.
 - XML rules 9–11 and 13 summarise the spec pages linked above from prior knowledge; only `xml.html` was re-read today.
   The exact contents of `fhir-all-xsd.zip` and of `hl7.fhir.r4.corexml` were not unpacked.
 - `hl7.fhir.uv.extensions.r5` and the R4B/R5 xver packages were only looked up in the registry, not opened.

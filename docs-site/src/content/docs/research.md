@@ -91,9 +91,9 @@ file. The [export](/export/#conceptmap-experimental) can collect those of a diag
 | Decision | Status |
 | --- | --- |
 | [ADR-0003](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0003-fhir-export-target-plandefinition-bundle.md) — export target: a `Bundle` centred on `PlanDefinition` | accepted |
-| [ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md) — no `StructureMap` / FML; optional `ConceptMap` export | proposed; the part on the `ConceptMap` is replaced by ADR-0009 |
+| [ADR-0004](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0004-structuremap-fml-not-core-conceptmap-optional.md) — no `StructureMap` / FML; optional `ConceptMap` export | accepted; the part on the `ConceptMap` is replaced by ADR-0009 |
 | [ADR-0005](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0005-level-1-5-module-levels.md) — Level 1–5 means the front-page module levels | superseded by ADR-0007 |
-| [ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md) — package loading from the registry without a dependency | proposed; its bundled index is superseded by ADR-0007 |
+| [ADR-0006](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0006-fhir-package-loading.md) — package loading from the registry without a dependency | accepted; its bundled index is superseded by ADR-0007 |
 | [ADR-0007](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0007-no-fhir-content-scan-packages.md) — no FHIR content in the extension; packages are scanned at run time or build time | accepted |
 | [ADR-0008](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0008-several-fhir-versions-at-once.md) — several FHIR versions at once, one mapping per version | accepted |
 | [ADR-0009](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/docs/adr/0009-store-mappings-as-conceptmap.md) — mappings are stored as a FHIR `ConceptMap` | accepted |
