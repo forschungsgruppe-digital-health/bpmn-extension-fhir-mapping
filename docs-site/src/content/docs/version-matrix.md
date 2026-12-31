@@ -4,14 +4,14 @@ description: Published packages and the versions declared or resolved by their r
 editUrl: false
 ---
 
-:::caution[No release yet]
-No version of the package has been published. The row below describes the
-development state this site was built from, not a release.
-:::
+This table lists the releases and release candidates of the package, read from their
+Git tags. *Source* names the registries that had the version when the snapshot was
+taken: installing from npmjs.com needs no login, from GitHub Packages a token. The
+snapshot is refreshed explicitly after publishing.
 
 | Extension version | Source | Namespace URI | Declared peer ranges | Locked demo versions | CI Node |
 | --- | --- | --- | --- | --- | --- |
-| 0.1.0 | unreleased<br>development state | `fm: https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` | bpmn-js >=15.0.0<br>bpmn-js-properties-panel >=5.0.0<br>@bpmn-io/properties-panel >=3.2.0 | bpmn-js 18.33.1<br>bpmn-js-properties-panel 5.65.4<br>@bpmn-io/properties-panel 3.62.0<br>vite 8.4.6 | Node 22, 24 |
+| 0.1.0-rc.1 | fhir-mapping-v0.1.0-rc.1<br>npmjs.com, GitHub Packages | `fm: https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1` | bpmn-js >=15.0.0<br>bpmn-js-properties-panel >=5.0.0<br>@bpmn-io/properties-panel >=3.2.0 | bpmn-js 18.33.1<br>bpmn-js-properties-panel 5.65.4<br>@bpmn-io/properties-panel 3.62.0<br>vite 8.4.6 | Node 22, 24 |
 
 The table separates declared compatibility ranges from the exact demo dependencies
 resolved in the committed lockfile. The lockfile versions are the repository's exercised

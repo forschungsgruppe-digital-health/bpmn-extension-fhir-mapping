@@ -15,7 +15,6 @@ _Defines the quality properties that are enforced or explicitly supported by the
 | Q9 | Generated documentation agrees with the code | `npm run docs:defaults:check`, `npm run docs:namespace:check`, `npm run docs:fhir:check` (all in `verify`) | Fails when a generated page is stale |
 | Q10 | The public API is documented | `npm run docs:gate` (coverage against `tools/api-docs-baseline.json`), `npm run docs:types` | Fails in the Pages workflows when coverage falls or a page lacks a summary |
 | Q11 | The published site has no broken internal links | `npm run docs:links` | Fails in the Pages workflows |
-
 | Q12 | The package contains no FHIR content | `npm run check:fhir-names` | Fails when code or data in `extension/src` or `extension/lint` names a FHIR resource type that ADR-0007 does not allow |
 
 BPMN-core XSD validation (`npm run check:xsd`) is informational.

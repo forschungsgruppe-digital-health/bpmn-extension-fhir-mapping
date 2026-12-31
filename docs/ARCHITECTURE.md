@@ -4,8 +4,7 @@ This document is the index to the arc42 architecture documentation for
 `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`.
 
 > All building blocks of the extension package are implemented. Chapters 5, 6
-> and 8 describe the implemented behaviour. **Proposed** marks a block whose
-> design rests on an ADR that is not accepted yet.
+> and 8 describe the implemented behaviour.
 
 For a repository overview, see the [README](../README.md). For contributor
 workflow, see [CONTRIBUTING.md](../CONTRIBUTING.md). Formal decisions are
@@ -30,7 +29,7 @@ holds the marker of generated comments
 | 2 | Architecture Constraints | [arc42/02_architecture_constraints.md](arc42/02_architecture_constraints.md) | current |
 | 3 | Context and Scope | [arc42/03_context_and_scope.md](arc42/03_context_and_scope.md) | current |
 | 4 | Solution Strategy | [arc42/04_solution_strategy.md](arc42/04_solution_strategy.md) | current |
-| 5 | Building Block View | [arc42/05_building_block_view.md](arc42/05_building_block_view.md) | current; parts that rest on a proposed ADR are marked |
+| 5 | Building Block View | [arc42/05_building_block_view.md](arc42/05_building_block_view.md) | current |
 | 6 | Runtime View | [arc42/06_runtime_view.md](arc42/06_runtime_view.md) | current |
 | 7 | Deployment View | [arc42/07_deployment_view.md](arc42/07_deployment_view.md) | current |
 | 8 | Crosscutting Concepts | [arc42/08_crosscutting_concepts.md](arc42/08_crosscutting_concepts.md) | current |

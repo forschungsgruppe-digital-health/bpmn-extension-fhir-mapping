@@ -27,8 +27,7 @@ commands below need the GitHub CLI, `gh`.
    The file holds a *commit override*. Release Please sees this pull request as
    one commit; with the override it reads every change instead. The command also
    says how the title must start. For a release candidate, name the version
-   too: [Release candidates](#release-candidates). The first release of this
-   repository is one, `0.1.0-rc.1`.
+   too: [Release candidates](#release-candidates).
 3. **Open the pull request**, with a title that names the largest change. You can
    write something above the block in the description, but without the words that
    mark the block, such as `BEGIN_COMMIT_OVERRIDE`:
@@ -84,22 +83,23 @@ with every push to `main`. If no change
 
 ## Release candidates
 
-To choose the version yourself, for a candidate such as `0.1.0-rc.1` or for the
+To choose the version yourself, for a candidate `0.1.0-rc.<N>` or for the
 stable version after it, name it in step 2 of
-[Bringing `dev` into `main`](#bringing-dev-into-main):
+[Bringing `dev` into `main`](#bringing-dev-into-main). `<N>` is one more than the
+newest candidate in `.release-please-manifest.json` on `main`:
 
 ```bash
-npm run -s release:changes -- --release-as 0.1.0-rc.1 > ../changes.md
+npm run -s release:changes -- --release-as 0.1.0-rc.<N> > ../changes.md
 ```
 
-The block then ends with the entry `chore: release 0.1.0-rc.1` and its footer
-`Release-As: 0.1.0-rc.1`, which Release Please follows instead of counting the
+The block then ends with the entry `chore: release 0.1.0-rc.<N>` and its footer
+`Release-As: 0.1.0-rc.<N>`, which Release Please follows instead of counting the
 changes. Merge the release pull request only if its title names that version.
-Its changelog then has the line `release 0.1.0-rc.1` under *Miscellaneous*;
+Its changelog then has the line `release 0.1.0-rc.<N>` under *Miscellaneous*;
 leave it, because `npm run versions` reads it.
 
 - **Every release after a candidate needs the option again,** the next candidate
-  (`0.1.0-rc.2`) and the stable version (`0.1.0`). By itself Release Please keeps
+  and the stable version (`0.1.0`). By itself Release Please keeps
   the suffix and counts on: `0.1.1-rc.1` after a fix, `0.2.0-rc.1` after a
   feature. `release:changes` reminds you of it. Never write `release-as` or
   `prerelease-type` into `release-please-config.json` for it.

@@ -1,7 +1,7 @@
 # StructureMap, ConceptMap and FHIR Mapping Language (FML) for BPMN → FHIR mappings — assessment
 
 Status: research note, 2026-12-21. The recommendation of this note is recorded as
-[ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) (proposed). Question: should `bpmn-extension-fhir-mapping` formalise and persist
+[ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md) (accepted). Question: should `bpmn-extension-fhir-mapping` formalise and persist
 "BPMN element → FHIR resource/profile" mappings as FHIR mapping artefacts *in addition to* the BPMN XML
 extension elements?
 

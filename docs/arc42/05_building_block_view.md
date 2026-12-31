@@ -3,14 +3,13 @@
 _Shows the static decomposition into packages, modules, and key runtime components._
 
 All building blocks of the extension package are implemented and covered by
-the quality gate (`npm run verify`). "Proposed" marks a block whose design
-rests on an ADR that is not accepted yet.
+the quality gate (`npm run validate`).
 
 ## Level 1: repository building blocks
 
 | Building block | Path | Published | State |
 |---|---|---|---|
-| Extension package | `extension/` | yes (npmjs.com and GitHub Packages) | available, not published yet |
+| Extension package | `extension/` | yes (npmjs.com and GitHub Packages) | available; published as release candidates |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | `extension/lint/bpmnlint-plugin-fhir-mapping/` | no (private workspace) | available |
 | XML Schema | `schema/fhir-mapping.xsd` | on the documentation site, under the namespace URI | available (generated) |
 | Demo | `demo/` | as part of the Pages site | available; built on the composition root; loads FHIR packages at run time |
@@ -80,7 +79,7 @@ graph TB
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
 | `services/FhirMappingServices` | The service `fhirMappingServices`: configuration and catalog of one modeler, changes of both at runtime, the catalog's changes as events until the modeler is destroyed | `ready`, `setFhirVersions`, `setConfig`; created by `createFhirMappingModule` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
-| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0007, ADR-0008; loading rests on ADR-0006 (proposed) |
+| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006, ADR-0007, ADR-0008 |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; FHIR versions; packages with their load state; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`, `createFhirMappingDiagramModule(options?)`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003; R5 and the `ConceptMap` of a diagram (ADR-0009) experimental |
@@ -92,8 +91,11 @@ graph TB
   `concept-map/` need the table of FHIR versions of `fhir/` (`versions.js`), and
   `config/` its `package-reference.js`; neither module imports anything. Both also
   use `core/`.
-- Only `concept-map/` knows how a mapping looks in the file. Everything else works
-  with plain mapping data.
+- In the package, only `concept-map/` knows how a mapping looks in the file.
+  Everything else works with plain mapping data. The lint plugin has its own copy
+  of the names and its own reader in `lib/`, because its CommonJS rules cannot
+  load the ES modules in every supported environment. Change both;
+  `extension/test/lint/rules.test.js` fails when they differ.
 - `services/` depends on `core/`, `concept-map/`, `config/`, the FHIR versions of
   `fhir/` and the bpmn-js services passed in (`moddle`, `modeling`, `eventBus`). It
   imports nothing from bpmn-js and nothing from the blocks of the user interface; a
@@ -123,6 +125,18 @@ graph TB
 | Mapping (`mapping-target.js`) | One mapping as a `target` of the map and back; brings mapping data into the one form it is stored in |
 | Map (`concept-map.js`) | The `ConceptMap` of an element: recognise it, keep its groups per FHIR version, add, change and remove mappings in a copy, declare the target properties in use |
 | Copy (`copy-module.js`) | `FhirMappingCopyModule`: takes the mappings along when bpmn-js copies, pastes or changes the type of an element, and writes the new BPMN type into the copy |
+
+## Level 2: lint plugin (`extension/lint/bpmnlint-plugin-fhir-mapping/`)
+
+| Part | Responsibility |
+|---|---|
+| `index.js` | The plugin and its `recommended` configuration: every rule as an error |
+| `rules/` | One file per rule |
+| `lib/vocabulary.js` | The names of the storage format and the rule for a mapping id, a copy of those in `extension/src/` |
+| `lib/concept-map.js` | Reads the mappings of a BPMN node from its `ConceptMap`; the plugin's own reader |
+| `lib/terminology.js` | Reads the `mt:` annotations of a node, for `annotation-reference-resolves` |
+
+`extension/test/lint/rules.test.js` compares the copies with the package.
 
 ## Level 2: catalog (`fhir/`)
 

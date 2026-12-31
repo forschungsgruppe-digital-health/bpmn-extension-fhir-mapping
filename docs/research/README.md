@@ -8,7 +8,7 @@ this implementation. All three documents were written on 2026-12-21.
 |---|---|---|
 | [Related work: mapping and transforming BPMN 2.0 to HL7 FHIR](related-work-bpmn-fhir.md) | What has been published on mapping BPMN to FHIR, and what follows for this extension? | [#2](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/2) |
 | [StructureMap, ConceptMap and FHIR Mapping Language — assessment](fhir-mapping-language-assessment.md) | Should mappings also be formalised as FHIR mapping artefacts? | [#3](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/3) |
-| [FHIR packages — technical notes](fhir-packages-technical-notes.md) with [`fhir-resource-classification.json`](fhir-resource-classification.json) | How do FHIR packages, registries, classification, extensions and FHIR XML work in detail? | [#9](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/9)–[#12](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/12), [#17](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/17) |
+| [FHIR packages — technical notes](fhir-packages-technical-notes.md); the data set of the dropped Level 1–5 classification is kept at the tag of 0.1.0-rc.1: [`fhir-resource-classification.json`](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/fhir-mapping-v0.1.0-rc.1/docs/research/fhir-resource-classification.json) | How do FHIR packages, registries, classification, extensions and FHIR XML work in detail? | [#9](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/9)–[#12](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/12), [#17](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/17) |
 
 ## How to read the documents
 
@@ -90,8 +90,7 @@ BPMN logical model") rest on a limited number of searches and cannot be proven.
 
 Status values: **adopted** — part of the implementation;
 **deferred** — sensible, not in the current scope; **rejected** — deliberately
-not done. "Adopted (proposed)" means the recommendation is taken up in an ADR
-that still awaits maintainer sign-off. Issue numbers refer to
+not done. Issue numbers refer to
 [this repository's issues](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues).
 
 ### From the related-work survey
@@ -120,11 +119,11 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 | 18 | Pin package and version in every annotation | #5 | adopted — implemented (`fhirVersion`, `packageName`, `packageVersion`) |
 | 19 | No bidirectional or "lossless" BPMN ↔ `PlanDefinition` round trip | #17 | rejected as a feature — non-goal in ADR-0003 |
 | 20 | No execution semantics, no Request or Event instances for real patients | #17 | rejected as a feature — non-goal in ADR-0003 |
-| 21 | No `StructureMap` / FML as primary storage or export; `ConceptMap` as optional export (*extrapolation*) | #3, #18 | adopted with a change — no `StructureMap` / FML ([ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md), proposed); the `ConceptMap` is the storage format and not only an export (ADR-0009) |
+| 21 | No `StructureMap` / FML as primary storage or export; `ConceptMap` as optional export (*extrapolation*) | #3, #18 | adopted with a change — no `StructureMap` / FML ([ADR-0004](../adr/0004-structuremap-fml-not-core-conceptmap-optional.md)); the `ConceptMap` is the storage format and not only an export (ADR-0009) |
 | 22 | No attempt to encode clinical semantics that BPMN lacks | — | rejected as a feature — non-goal |
 | 23 | State the gap in the documentation, in the vocabulary of the FHIR Workflow module | #2, #22 | adopted — this document and the documentation site |
 | 24 | Choose the default annotatable elements from the recurring correspondences | #8 | adopted — implemented; the default list is a superset |
-| 25 | Follow the HL7 BPM Community of Practice | — | deferred — no issue; proposed new issue |
+| 25 | Follow the HL7 BPM Community of Practice | #46 | deferred |
 | 26 | Keep process mining in view as a later use case | — | deferred — no issue |
 
 ### From the mapping-language assessment
@@ -141,8 +140,8 @@ Numbers are those of section 5 of the [survey](related-work-bpmn-fhir.md#5-concl
 
 | Recommendation | Issue | Status |
 |---|---|---|
-| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted (proposed) — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS confirmed in a browser on 2026-12-22 |
-| Decompress and untar in the browser without a dependency; read only `package.json`, `.index.json` and `StructureDefinition` files | #9 | adopted with a change (proposed) — ADR-0006; `.index.json` is not read, `ValueSet` and `CodeSystem` files are |
+| Fetch packages at runtime from the registry; no proxy needed | #9 | adopted — [ADR-0006](../adr/0006-fhir-package-loading.md); CORS confirmed in a browser on 2026-12-22 |
+| Decompress and untar in the browser without a dependency; read only `package.json`, `.index.json` and `StructureDefinition` files | #9 | adopted with a change — ADR-0006; `.index.json` is not read, `ValueSet` and `CodeSystem` files are |
 | Fall back to scanning files when `.index.json` is missing or empty | #9, #10 | adopted with a change — the files are always scanned |
 | Do not pin a checksum across registries; resolve version wildcards and `latest` client-side | #9 | adopted |
 | Bundled compact index of the default R4 core for offline use | #9, #59 | rejected — the extension ships no FHIR content; offline use needs packages scanned at build time ([ADR-0007](../adr/0007-no-fhir-content-scan-packages.md)) |
