@@ -43,6 +43,7 @@ export const WARNING_CODES = Object.freeze({
   ACTIVITY_KIND_NOT_ALLOWED: 'activity-kind-not-allowed',
   ELEMENT_VALUE_NOT_EXPORTED: 'element-value-not-exported',
   ELEMENT_MAPPING_NOT_EXPORTED: 'element-mapping-not-exported',
+  SLICE_NOT_EXPORTED: 'slice-not-exported',
   VALUE_TYPE_AMBIGUOUS: 'value-type-ambiguous',
   ANNOTATION_NOT_FOUND: 'annotation-not-found',
   ANNOTATION_WITHOUT_CODING: 'annotation-without-coding',

@@ -579,6 +579,7 @@ export type ExportWarningCode =
   | 'activity-kind-not-allowed'
   | 'element-value-not-exported'
   | 'element-mapping-not-exported'
+  | 'slice-not-exported'
   | 'value-type-ambiguous'
   | 'annotation-not-found'
   | 'annotation-without-coding'

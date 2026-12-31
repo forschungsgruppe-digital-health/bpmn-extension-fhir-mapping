@@ -7,7 +7,7 @@
 
 import { clean } from './bpmn-reader.js';
 import { WARNING_CODES } from './warning-codes.js';
-import { CODING_TYPES, getElementTypes } from '../fhir/element-types.js';
+import { CODING_TYPES, getElementTypes, withoutSlices } from '../fhir/element-types.js';
 
 /** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
 /** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
@@ -177,7 +177,8 @@ function toCoding({ system, value, valueType }) {
  *
  * The path becomes what `DataRequirement` and `ActivityDefinition` take: it is
  * relative to the type and consists of element names. FHIR names a choice of
- * types without `[x]` and has no place for `ofType()` in these paths.
+ * types without `[x]` and has no place for `ofType()` or for the name of a
+ * slice in these paths. A slice that is left out is reported.
  *
  * The mapping states the data type of a value only where the element has a
  * choice; otherwise it comes from the packages of the FHIR release written.
@@ -200,7 +201,7 @@ function prepareStatement(element, { type, typeFacts, release, label, elementId,
   const getType = name => (name === type && typeFacts) || release.getType(name);
   const stated = clean(element.path) || '';
   const typedPath = stated.startsWith(`${type}.`) ? stated.slice(type.length + 1) : stated;
-  const path = typedPath.replace(/\[x\]|\.ofType\([\w.]+\)/g, '');
+  const path = withoutSlices(typedPath).replace(/\[x\]|\.ofType\([\w.]+\)/g, '');
   if (!path) {
     warn({
       code: WARNING_CODES.ELEMENT_MAPPING_NOT_EXPORTED,
@@ -208,6 +209,14 @@ function prepareStatement(element, { type, typeFacts, release, label, elementId,
       message: `Mapping ${label}: the path "${stated}" names no element of ${type}; the statement${describeContent(element)} is not exported.`
     });
     return { path };
+  }
+  const slices = [...typedPath.matchAll(/:([^.]*)/g)].map(([, name]) => `"${name}"`);
+  if (slices.length) {
+    warn({
+      code: WARNING_CODES.SLICE_NOT_EXPORTED,
+      elementId,
+      message: `Mapping ${label}: the path ${stated} names the slice${slices.length > 1 ? 's' : ''} ${slices.join(', ')}, which the exported path has no place for; the export uses the path "${path}".`
+    });
   }
   const value = clean(element.value);
   const system = clean(element.system);

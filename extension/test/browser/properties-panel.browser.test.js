@@ -163,6 +163,31 @@ describe('the FHIR mapping group in a real modeler', () => {
     ]);
   });
 
+  it('takes a coded value for an element of a slice and keeps the slice in the stored path', async () => {
+    const path = 'Observation.component:systolic.code';
+    // The mapping names its FHIR version, so the panel asks the package for the element.
+    const end = shape('End_1');
+    addMapping(end, {
+      resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1'
+    }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    await openGroup('End_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    await userEvent.click(await find('.fm-mapping [data-fm-focus="add-element"]'));
+
+    await userEvent.fill(await find('[id$="-element-path"]'), path);
+    // The package knows the element of the slice: a coded value, and no question for its type.
+    await expect.poll(() => container.querySelector('[id$="-element-value"]')?.placeholder).toBe('system|code');
+    expect(container.querySelector('[id$="-element-type"]')).toBeNull();
+
+    await userEvent.fill(await find('[id$="-element-value"]'), 'http://loinc.org|8480-6');
+    await userEvent.keyboard('{Enter}');
+
+    await expect.poll(() => getMappings(end.businessObject)[0].elements.at(-1))
+      .toMatchObject({ path, system: 'http://loinc.org', value: '8480-6' });
+    expect(container.querySelector('.fm-mapping [role="alert"]')).toBeNull();
+    await expect.poll(() => container.querySelector('.fm-row--element:last-child .fm-code')?.textContent).toBe(path);
+  });
+
   it('marks a mapping whose package is not loaded, and still edits it', async () => {
     const end = shape('End_1');
     addMapping(end, {
