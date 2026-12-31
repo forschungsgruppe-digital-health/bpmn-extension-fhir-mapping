@@ -11,7 +11,7 @@ other language.
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { createDefaultFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
 import { createTranslateModule, de } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n';
 
 const modeler = new BpmnModeler({
@@ -20,7 +20,8 @@ const modeler = new BpmnModeler({
     // … the properties panel and your other modules
     createDefaultFhirMappingModule(),
     createTranslateModule(de)
-  ]
+  ],
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
 ```
 

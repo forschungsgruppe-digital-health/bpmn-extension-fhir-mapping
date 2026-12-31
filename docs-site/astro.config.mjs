@@ -137,6 +137,7 @@ export default defineConfig({
           { label: 'Default configuration', link: '/configuration/defaults/' },
           { label: 'Configuration options', link: '/configuration/' },
           { label: 'FHIR packages', link: '/fhir-packages/' },
+          { label: 'FHIR catalog', link: '/fhir-catalog/' },
           { label: 'Network and privacy', link: '/privacy/' },
           { label: 'Properties panel', link: '/properties-panel/' },
           { label: 'Translations', link: '/translations/' },

@@ -62,7 +62,7 @@ first.
 The values are not built in: they are those the loaded packages state, each with its number
 of results. A value the extension has never heard of is offered like any other, a criterion
 with a single value is left out, and entries that state nothing are under **Not stated**. See
-[FHIR packages](/fhir-packages/#classification) for where a package states them.
+[FHIR catalog](/fhir-catalog/#classification) for where a package states them.
 
 Filters and grouping are state of the panel; nothing of it is stored in the diagram.
 
