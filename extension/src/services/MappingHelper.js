@@ -29,9 +29,10 @@ const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
 /**
  * Where a mapping that was read is stored. It lets the editing functions take
- * the mapping itself, also when it has no id.
+ * the mapping itself, also when it has no id. `hasUniqueId` says whether the
+ * id was the only one of its value on the element when the mapping was read.
  *
- * @type {WeakMap<FhirMappingData, { bo: ModdleElement | undefined, conceptMap: ModdleElement, index: number }>}
+ * @type {WeakMap<FhirMappingData, { bo: ModdleElement | undefined, conceptMap: ModdleElement, index: number, hasUniqueId: boolean }>}
  */
 const sources = new WeakMap();
 

@@ -39,12 +39,22 @@ function requireContext(ctx) {
   }
 }
 
-function requireElement(element) {
+/**
+ * The moddle element that carries the mappings: the business object of the
+ * diagram element, or `ctx.target` — for example the process of a pool, which
+ * has no diagram element of its own.
+ */
+function requireElement(element, ctx) {
   const bo = getBusinessObject(element);
   if (!element?.businessObject || !bo) {
     throw new TypeError('A bpmn-js diagram element with a businessObject is required.');
   }
-  return bo;
+  const target = ctx?.target;
+  if (target === undefined || target === null) return bo;
+  if (typeof target !== 'object' || typeof target.$type !== 'string') {
+    throw new TypeError('ctx.target must be a moddle element, for example the process of a pool.');
+  }
+  return target;
 }
 
 /**
@@ -99,8 +109,7 @@ function assignIds(bo, items) {
  * Put a ConceptMap in the place of another one, add it, or take one away — in
  * one step, together with `bpmn:extensionElements` when that is new or empty.
  */
-function exchange(element, { moddle, modeling }, before, after) {
-  const bo = element.businessObject;
+function exchange(element, bo, { moddle, modeling }, before, after) {
   const { extensionElements } = bo;
   if (!extensionElements) {
     const created = moddle.create('bpmn:ExtensionElements', { values: [after] });
@@ -130,10 +139,16 @@ function exchange(element, { moddle, modeling }, before, after) {
  * missing; existing extension elements stay in place. A mapping without `id`
  * gets one that is unused in the whole model.
  *
+ * The mappings belong to the business object of `element`. With `ctx.target`
+ * they belong to that moddle element instead, and `element` is the diagram
+ * element that is redrawn: `{ moddle, modeling, target: pool.businessObject.processRef }`
+ * edits the mappings of the process of a pool. {@link updateMapping} and
+ * {@link removeMapping} take it in the same way.
+ *
  * @template {FhirMappingData | ReadonlyArray<FhirMappingData>} Data
  * @param {DiagramElement} element - bpmn-js diagram element to annotate.
  * @param {Data} data - The mapping, or a list with at least one. Each needs a `resourceType` or a `profile`.
- * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
+ * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services, and optionally `target`.
  * @returns {Data extends ReadonlyArray<FhirMappingData> ? FhirMappingData[] : FhirMappingData} The
  *   mapping as it is stored, with its id; for a list the mappings in its order.
  * @throws {TypeError} When the data is incomplete, a value cannot be stored,
@@ -158,7 +173,7 @@ function exchange(element, { moddle, modeling }, before, after) {
  * @category Mappings
  */
 export function addMapping(element, data, ctx) {
-  const bo = requireElement(element);
+  const bo = requireElement(element, ctx);
   requireContext(ctx);
   const items = Array.isArray(data) ? data : [data];
   if (!items.length || items.some(item => !item || typeof item !== 'object')) {
@@ -167,7 +182,7 @@ export function addMapping(element, data, ctx) {
 
   const mappings = assignIds(bo, items.map(item => validate(bo, changeMappingData(item))));
   const conceptMap = getConceptMaps(bo).at(-1);
-  exchange(element, ctx, conceptMap, conceptMap
+  exchange(element, bo, ctx, conceptMap, conceptMap
     ? addMappings(ctx.moddle, conceptMap, bo.$type, mappings)
     : createConceptMap(ctx.moddle, bo.$type, mappings));
 
@@ -186,7 +201,7 @@ export function addMapping(element, data, ctx) {
  * @param {DiagramElement} element - bpmn-js diagram element that carries the mapping.
  * @param {FhirMappingData | string} mappingOrId - The mapping as {@link getMappings} returned it, or its id.
  * @param {Partial<FhirMappingData>} data - The values to change.
- * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
+ * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services, and optionally `target`.
  * @returns {FhirMappingData} The mapping after the change.
  * @throws {TypeError} When the element does not carry the mapping or the
  *   result would be invalid. Values loaded from XML that could not be added —
@@ -195,7 +210,7 @@ export function addMapping(element, data, ctx) {
  * @category Mappings
  */
 export function updateMapping(element, mappingOrId, data, ctx) {
-  const bo = requireElement(element);
+  const bo = requireElement(element, ctx);
   requireContext(ctx);
   if (!data || typeof data !== 'object') {
     throw new TypeError('Mapping data is required.');
@@ -217,7 +232,7 @@ export function updateMapping(element, mappingOrId, data, ctx) {
   }
 
   const next = replaceMapping(ctx.moddle, conceptMap, bo.$type, index, changed);
-  exchange(element, ctx, conceptMap, next.conceptMap);
+  exchange(element, bo, ctx, conceptMap, next.conceptMap);
   return /** @type {FhirMappingData} */ (getMappingAt(bo, next));
 }
 
@@ -230,16 +245,16 @@ export function updateMapping(element, mappingOrId, data, ctx) {
  *
  * @param {DiagramElement} element - bpmn-js diagram element that carries the mapping.
  * @param {FhirMappingData | string} mappingOrId - The mapping as {@link getMappings} returned it, or its id.
- * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services.
+ * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services, and optionally `target`.
  * @returns {boolean} `true` when a mapping was removed, `false` when the
  *   element does not carry it.
  * @category Mappings
  */
 export function removeMapping(element, mappingOrId, ctx) {
-  const bo = requireElement(element);
+  const bo = requireElement(element, ctx);
   requireContext(ctx);
   const located = locateMapping(bo, mappingOrId);
   if (!located) return false;
-  exchange(element, ctx, located.conceptMap, dropMapping(ctx.moddle, located.conceptMap, located.index));
+  exchange(element, bo, ctx, located.conceptMap, dropMapping(ctx.moddle, located.conceptMap, located.index));
   return true;
 }

@@ -25,6 +25,7 @@ import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../
 import { getMappings } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 // In the diagram: Task_1 is mapped to Observation, End_1 has no mapping.
 const OBSERVATION = '<code value="Observation" />';
@@ -78,7 +79,7 @@ async function find(selector) {
 
 /** Selects an element and opens the group of the extension in the panel. */
 async function openGroup(elementId) {
-  modeler.get('selection').select(shape(elementId));
+  await selectInPanel(modeler, elementId);
   await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
   await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-entries.open');
 }
@@ -161,6 +162,31 @@ describe('the FHIR mapping group in a real modeler', () => {
     expect(getMappings(shape('Task_1').businessObject)[0].extensions).toEqual([
       { url: 'https://example.invalid/StructureDefinition/x' }
     ]);
+  });
+
+  it('takes a coded value for an element of a slice and keeps the slice in the stored path', async () => {
+    const path = 'Observation.component:systolic.code';
+    // The mapping names its FHIR version, so the panel asks the package for the element.
+    const end = shape('End_1');
+    addMapping(end, {
+      resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1'
+    }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    await openGroup('End_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    await userEvent.click(await find('.fm-mapping [data-fm-focus="add-element"]'));
+
+    await userEvent.fill(await find('[id$="-element-path"]'), path);
+    // The package knows the element of the slice: a coded value, and no question for its type.
+    await expect.poll(() => container.querySelector('[id$="-element-value"]')?.placeholder).toBe('system|code');
+    expect(container.querySelector('[id$="-element-type"]')).toBeNull();
+
+    await userEvent.fill(await find('[id$="-element-value"]'), 'http://loinc.org|8480-6');
+    await userEvent.keyboard('{Enter}');
+
+    await expect.poll(() => getMappings(end.businessObject)[0].elements.at(-1))
+      .toMatchObject({ path, system: 'http://loinc.org', value: '8480-6' });
+    expect(container.querySelector('.fm-mapping [role="alert"]')).toBeNull();
+    await expect.poll(() => container.querySelector('.fm-row--element:last-child .fm-code')?.textContent).toBe(path);
   });
 
   it('marks a mapping whose package is not loaded, and still edits it', async () => {
@@ -251,5 +277,45 @@ describe('the FHIR mapping group in a real modeler', () => {
     expect(comments()).toHaveLength(1);
     modeler.get('fhirMappingCommentVisibility').setVisible(false);
     expect(await exportXML()).toBe(mapped);
+  });
+
+  it('edits the mappings of a process at its pool, in a list of their own', async () => {
+    const processList = '[data-entry-id="fhir-mapping-process"]';
+    const listed = () => [ ...container.querySelectorAll(`${processList} .fm-mapping__type`) ]
+      .map(type => type.textContent);
+    addMapping(modeler.get('canvas').getRootElement(), { resourceType: 'PlanDefinition', fhirVersion: '4.0.1' },
+      { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+
+    // A pool from the palette: bpmn-js moves the process into it, and the canvas is the collaboration.
+    const pool = modeler.get('modeling').createShape(
+      modeler.get('elementFactory').createParticipantShape(), { x: 400, y: 200 }, modeler.get('canvas').getRootElement()
+    );
+    const process = pool.businessObject.processRef;
+    expect(process.id).toBe('Process_1');
+    const inPool = await exportXML();
+    await openGroup(pool.id);
+
+    expect((await find(`${processList} .fm-section__title`)).textContent).toBe('FHIR mappings of the process');
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition' ]);
+    expect(container.querySelectorAll('[data-entry-id="fhir-mapping"] .fm-mapping')).toHaveLength(0);
+
+    await userEvent.click(await find(`${processList} .fm-add-button`));
+    await userEvent.fill(await find(`${processList} .fm-search__input`), 'ActivityDefinition');
+    await expect.poll(() => container.querySelector(`${processList} .fm-result .fm-code`)?.textContent)
+      .toBe('ActivityDefinition');
+    await userEvent.click(container.querySelector(`${processList} .fm-result`));
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
+    // In the process, not in the participant.
+    expect(getMappings(process).map(mapping => mapping.resourceType)).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
+    expect(getMappings(pool)).toEqual([]);
+    expect(await exportXML()).not.toContain('<code value="bpmn:Participant" />');
+
+    await userEvent.click(await find(`${processList} button[aria-label="Remove mapping PlanDefinition"]`));
+    await expect.poll(() => listed()).toEqual([ 'ActivityDefinition' ]);
+
+    modeler.get('commandStack').undo();
+    modeler.get('commandStack').undo();
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition' ]);
+    expect(await exportXML()).toBe(inPool);
   });
 });

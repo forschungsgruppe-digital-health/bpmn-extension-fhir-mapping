@@ -33,6 +33,14 @@ describe('getElementTypes', () => {
     expect(typesOf('Observation.value[x].ofType(CodeableConcept)')).toEqual([ 'CodeableConcept' ]);
   });
 
+  it('gives a slice the types of the element it slices', () => {
+    expect(typesOf('Observation.component:systolic.code')).toEqual(typesOf('Observation.component.code'));
+    expect(typesOf('Observation.component:systolic.code')).toEqual([ 'CodeableConcept' ]);
+    expect(typesOf('Observation.component:systolic')).toEqual([ 'BackboneElement' ]);
+    expect(typesOf('Observation.value:quantity.ofType(Quantity).unit')).toEqual([ 'string' ]);
+    expect(typesOf('Observation.nope:systolic.code')).toEqual([]);
+  });
+
   it('reads the release it is given', () => {
     expect(typesOf('ServiceRequest.code', 'R4')).toEqual([ 'CodeableConcept' ]);
     expect(typesOf('ServiceRequest.code', 'R5')).toEqual([ 'CodeableReference' ]);

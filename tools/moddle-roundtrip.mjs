@@ -22,9 +22,10 @@
  *   FAIL (exit 1) always : serialization is not stable (A !== B)
  *   FAIL (exit 1) always : an extension element or attribute was dropped, of whatever namespace
  *   FAIL (exit 1) always : parsing or serializing throws (reported per file)
- *   FAIL (exit 1) always : a named file does not exist, or no files were found
- *   WARN (exit 0) default : bpmn-moddle parse warnings that drop nothing
- *                           (for example an unknown attribute) -> with `--strict`, these FAIL
+ *   FAIL (exit 1) always : a path does not exist or holds no diagram
+ *   WARN (exit 0) default : bpmn-moddle parse warnings that drop no extension data
+ *                           (for example an unknown attribute, or an unknown `bpmn:`
+ *                           element, which the lint and the XSD checks report) -> with `--strict`, these FAIL
  *
  * A parse warning `unparsable content <fm:…>` always comes with a dropped
  * element and therefore always fails, with or without `--strict`.
@@ -34,7 +35,7 @@
  * sections and processing instructions does not: it is no element, and comments
  * are not re-serialized.
  *
- * Usage: node tools/moddle-roundtrip.mjs [--strict] [file.bpmn ...]
+ * Usage: node tools/moddle-roundtrip.mjs [--strict] [file or directory ...]
  */
 import { readFileSync } from 'node:fs';
 import { readDescriptor } from './lib/descriptor.mjs';
@@ -110,13 +111,11 @@ export async function roundtrip(xml) {
 
 async function main(args) {
   const strict = args.includes('--strict');
-  const files = resolveBpmnFilesOrExit('roundtrip', args.filter((a) => !a.startsWith('--')));
-
-  if (!files.length) {
-    // A gate that checked nothing must not report success.
-    console.error('roundtrip: no .bpmn files found — nothing was checked.');
-    return 1;
-  }
+  const files = resolveBpmnFilesOrExit(
+    'roundtrip',
+    args.filter((a) => a !== '--strict'),
+    'node tools/moddle-roundtrip.mjs [--strict] [file or directory ...]'
+  );
 
   let failures = 0;
   let softWarnings = 0;
@@ -159,7 +158,7 @@ async function main(args) {
 
   if (softWarnings && !strict) {
     console.log(
-      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (nothing was dropped).`
+      `roundtrip: ${softWarnings} parse warning(s) in otherwise passing file(s) — non-fatal (no extension data was dropped).`
     );
     console.log('roundtrip: run with --strict to treat these as failures.');
   }

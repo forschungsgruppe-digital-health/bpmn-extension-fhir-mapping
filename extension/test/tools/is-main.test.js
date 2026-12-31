@@ -64,7 +64,7 @@ describe('main-module guard of the tools', () => {
   // not resolve the link is false here, so the tool would do nothing and exit
   // 0: a gate that passes without having checked anything.
   it.skipIf(!linkedRepo).each([
-    ['bpmn-files.mjs', ['nope.bpmn'], 1, /not found: nope\.bpmn/],
+    ['bpmn-files.mjs', ['nope.bpmn'], 1, /nope\.bpmn does not exist/],
     ['check-api-docs.mjs', [], 2, /No coverage report/],
     ['check-fhir-resource-names.mjs', ['empty'], 1, /core packages are missing/],
     ['check-invalid-fixtures.mjs', ['empty'], 1, /no fixtures found/],
@@ -73,7 +73,7 @@ describe('main-module guard of the tools', () => {
     ['generate-fhir-fixtures.mjs', ['--bogus'], 1, /Unknown argument: --bogus/],
     ['generate-namespace-docs.mjs', ['--bogus'], 2, /Usage:/],
     ['generate-version-matrix.mjs', ['--bogus'], 1, /Usage:/],
-    ['moddle-roundtrip.mjs', ['nope.bpmn'], 1, /not found: nope\.bpmn/],
+    ['moddle-roundtrip.mjs', ['nope.bpmn'], 1, /nope\.bpmn does not exist/],
     ['moddle-to-xsd.mjs', ['--check', '--output', 'missing.xsd'], 1, /MISSING missing\.xsd/]
   ])('%s runs when called by absolute path through a symlinked checkout', (name, args, status, message) => {
     const result = spawnSync(process.execPath, [join(linkedRepo, 'tools', name), ...args], { cwd: dir, encoding: 'utf8' });

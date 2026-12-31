@@ -18,6 +18,7 @@ import { isGeneratedComment } from '../../src/diagram/index.js';
 import { createFhirPackageIndex } from '../../src/fhir/index.js';
 import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../../src/modeler/index.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 // Each of these sets the flag when a browser treats it as markup or follows it.
 const IMG = '<img src="x" onerror="__fmUntrusted = true">';
@@ -118,7 +119,7 @@ describe('untrusted package content in a real modeler', () => {
   });
 
   it('shows markup of a package as text in the panel, the badge and the generated comment', async () => {
-    modeler.get('selection').select(modeler.get('elementRegistry').get('End_1'));
+    await selectInPanel(modeler, 'End_1');
     await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
     await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-entries.open');
     expect((await find('[data-entry-id="fhir-mapping-packages"]')).textContent)

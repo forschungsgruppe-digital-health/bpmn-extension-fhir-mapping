@@ -15,7 +15,7 @@ const MAX_META_BYTES = 1024 * 1024;
 const decoder = new TextDecoder();
 
 /**
- * @typedef {ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer | Blob | Response} ArchiveSource
+ * @typedef {ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer | Blob | Response} ArchiveSource - What a package archive (`.tgz`) can be read from.
  */
 
 /**

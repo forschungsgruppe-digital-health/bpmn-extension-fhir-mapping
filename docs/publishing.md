@@ -17,17 +17,33 @@ Unset or `false` means off; any other value fails the checks, and with both off
 a release exists on GitHub only. The second name starts with `GH_`, because
 GitHub refuses a variable or secret whose name starts with `GITHUB_`.
 
-This repository is meant to use `stage` and `true`: a person looks at each
-version before it is public on npmjs.com, because a published version can never
-be replaced. Every release goes to both registries, a candidate and a stable
-version alike.
+This repository uses `stage` and `true`: a person looks at each version before
+it is public on npmjs.com, because a published version can never be replaced.
+Every release goes to both registries, a candidate and a stable version alike.
+
+## State of this repository
+
+The setup below is done except for the end of [Set up npmjs.com](#3-set-up-npmjscom).
+The rows marked *to be confirmed* are settings on npmjs.com, which cannot be
+read from the repository.
+
+| What | State |
+|------|-------|
+| Package on npmjs.com | exists, public; release candidates only, under the tag `rc` |
+| Package on GitHub Packages | exists, private, linked to this repository |
+| Variables | `NPM_PUBLISH` is `stage`, `GH_PACKAGES_PUBLISH` is `true` |
+| Environment `npm` | exists, branch `main` only, no required reviewers |
+| Environment `github-packages` | exists, branch `main` only, with required reviewers, without a secret |
+| *Publishing access* of the package on npmjs.com | to be confirmed by a maintainer (step 4) |
+| Trusted publisher on npmjs.com | to be confirmed by a maintainer (steps 5 and 6) |
+
+`npm run template:status -- --settings` reads the rows of GitHub again.
 
 ## 1. Choose the names
 
 The package is `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping`.
-The name is final once the first release is staged on npmjs.com (step 3 of
-[Set up npmjs.com](#3-set-up-npmjscom)): for npm, a renamed package is a new
-package. GitHub Packages accepts only a name in the scope of the owner of the
+The name is final, because the package is on npmjs.com: for npm, a renamed
+package is a new package. GitHub Packages accepts only a name in the scope of the owner of the
 repository, in lowercase, and npmjs.com needs the npm organization of that name.
 
 The lint plugin `bpmnlint-plugin-fhir-mapping` is private and is not published.
@@ -47,26 +63,33 @@ each tag. It cannot see the accounts and settings on the registries.
 The repository must be public, and your npm account needs 2FA and the right to
 publish in the organization `forschungsgruppe-digital-health`.
 
-1. **Create the environment `npm`** (*Settings → Environments*) and allow only
+Steps 1 to 3 are done: the package exists, and its first version was staged and
+approved. Steps 4 to 6 are to be confirmed by a maintainer; they replace the
+token by the trusted publisher. Do not create a new token for them.
+
+1. *Done.* **Create the environment `npm`** (*Settings → Environments*) and allow only
    the branch `main` to deploy. Do not skip this: GitHub would create the
    environment by itself, without that limit. With *Required reviewers*, a person
    must also approve each run.
-2. **Add a token for the first publish.** A trusted publisher can only be added
-   to a package that exists, so the first version needs a token. On npmjs.com,
-   create a granular access token for *All Packages* (the package does not
-   exist yet) with *Read and write (publish and stage)* and an expiry of a few
+2. *Done.* **Add a token for the first publish.** A trusted publisher can only
+   be added to a package that exists, so the first version needed a token. On
+   npmjs.com, create a granular access token for *All Packages* (the package did
+   not exist yet) with *Read and write (publish and stage)* and an expiry of a few
    days. Leave *Bypass two-factor authentication* off. Save
    it as the secret `NPM_TOKEN` **of the environment `npm`**, never of the
    repository, where a workflow on any branch could read it.
-3. **Set `NPM_PUBLISH` to `stage`,** merge the release pull request and
+3. *Done.* **Set `NPM_PUBLISH` to `stage`,** merge the release pull request and
    [approve](#approve-a-staged-version) the version. npm publishes an empty
    version `0.0.0-stage` at once, before any approval: from then on the name is
-   taken and everybody can see it.
-4. **Delete the secret `NPM_TOKEN` and revoke the token,** right after the
-   approval. If the secret stayed, npm would use it without a word whenever the
+   taken and everybody can see it. Until the first stable version is approved, a
+   plain `npm install` gets that empty version, and a release candidate needs
+   `@rc`.
+4. *To be confirmed by a maintainer.* **Delete the secret `NPM_TOKEN` and revoke the token,** right after
+   the approval. If the secret stayed, npm would use it without a word whenever the
    trusted publisher does not work. Under *Publishing access* of the package,
    choose *Require two-factor authentication and disallow tokens*.
-5. **Right before the next release, add the trusted publisher.** On npmjs.com,
+5. *To be confirmed by a maintainer.* **Right before the next release, add the
+   trusted publisher.** On npmjs.com,
    open the settings of the package:
 
    | Field | Value |
@@ -80,7 +103,7 @@ publish in the organization `forschungsgruppe-digital-health`.
 
    Upper and lower case matter, and npm does not check what you type. A new
    trusted publisher expires if no publish succeeds with it within 2 days.
-6. **Merge the release pull request.** If `publish-npm` fails, delete the trusted
+6. *To be confirmed by a maintainer.* **Merge the release pull request.** If `publish-npm` fails, delete the trusted
    publisher and add it again, because npm cannot edit one. Approve what was
    staged. Then [re-run the failed job](releasing.md#when-a-release-run-fails).
 
@@ -112,6 +135,9 @@ because the tag and the release on GitHub exist already.
 
 ## 4. Set up GitHub Packages
 
+These steps are done. The package exists, is private and is linked to this
+repository.
+
 1. Check under *Settings → Packages* of the organization that members may
    create packages.
 2. Create the environment `github-packages`, for the branch `main` only and
@@ -128,7 +154,9 @@ because the tag and the release on GitHub exist already.
 
 To install from there, a user needs a line in `.npmrc`,
 `@forschungsgruppe-digital-health:registry=https://npm.pkg.github.com`, and a
-token, also for a public package. From npmjs.com neither is needed.
+token, also for a public package. While the package is private, the account of
+the token needs read access to the package as well. From npmjs.com none of this
+is needed.
 
 ## Good to know
 

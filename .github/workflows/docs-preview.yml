@@ -48,6 +48,7 @@ on:
       - 'tools/assemble-pages-site.sh'
       - 'tools/api-docs-baseline.json'
       - 'typedoc.json'
+      - 'typedoc.entry-points.json'
       - 'tsconfig.docs.json'
       - '.github/workflows/docs-preview.yml'
       - '.github/workflows/pages.yml'

@@ -53,8 +53,11 @@ coverage/
 docs-site/node_modules/
 docs-site/.astro/
 docs-site/src/content/docs/api/
+docs-site/src/content/docs/api-entry-points/
 docs-site/.typedoc-coverage.json
+docs-site/.typedoc-coverage-entry-points.json
 docs-site/.typedoc-out/
+docs-site/.typedoc-out-entry-points/
 docs-site/public/ns/fhir-mapping/
 
 # Assembled Pages tree (documentation + API reference + demo)

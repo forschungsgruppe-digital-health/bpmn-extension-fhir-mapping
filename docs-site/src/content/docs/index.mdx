@@ -28,6 +28,9 @@ the API and the FHIR export may still change.
 <LinkButton href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/demo/`} icon="right-arrow">
   Open the demo modeler
 </LinkButton>
+<LinkButton href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/map-a-diagram/`} variant="secondary">
+  Map a diagram, step by step
+</LinkButton>
 
 ## What problem does it solve?
 
@@ -64,8 +67,11 @@ consumes a FHIR `ServiceRequest` and yields an `Observation`, or which profile t
 ```
 
 Nobody has to write this by hand: the properties panel does. The diagram and the BPMN process
-semantics stay unchanged. The mappings are in standard `bpmn:extensionElements`, so a BPMN
-tool that does not know the extension keeps the model intact, and a FHIR tool can read them.
+semantics stay unchanged. The mappings are in standard `bpmn:extensionElements`. Tools that
+preserve unknown extension elements can open and save such a diagram without loss. An editor
+based on bpmn-js but without this extension
+[deletes the mappings](/schema/#bpmn-js-without-this-extension) of an element when its type is
+changed, and does not copy them. FHIR tools can read the mappings.
 
 ## Is it a good fit?
 
@@ -87,7 +93,7 @@ tool that does not know the extension keeps the model intact, and a FHIR tool ca
 | Capability | State |
 | --- | --- |
 | Mappings stored as a FHIR `ConceptMap` in the BPMN file | available ([format](/schema/)) |
-| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available (seven rules) |
+| bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | available in the repository, not on npm ([check a diagram](/getting-started/#check-a-diagram)) |
 | Programmatic read and write helpers with undo and redo | available |
 | Configuration: FHIR versions, packages, annotatable BPMN element types | available |
 | FHIR extensions on a mapping, including cross-version backports | available |
@@ -114,6 +120,7 @@ tool that does not know the extension keeps the model intact, and a FHIR tool ca
 
 ## Next steps
 
+- [Map a diagram](/map-a-diagram/) — a first mapping in the demo, without code.
 - [Getting started](/getting-started/) — set up a modeler with one call, edit and export mappings.
 - [Configuration](/configuration/) — FHIR versions, packages and annotatable element types.
 - [XML format](/schema/) — how mappings are stored, for tools other than bpmn-js.

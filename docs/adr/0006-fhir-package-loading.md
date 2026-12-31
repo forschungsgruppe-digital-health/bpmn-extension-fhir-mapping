@@ -1,11 +1,11 @@
 # ADR-0006: FHIR package loading: runtime registry fetch + bundled offline core index, no runtime dependencies
 
-- **Status:** proposed — awaiting maintainer sign-off. Item 4 is superseded by
+- **Status:** accepted. Item 4 is superseded by
   [ADR-0007](0007-no-fhir-content-scan-packages.md); the open points are answered
   [below](#answers-to-the-open-points)
-- **Date:** 2026-12-21; updated 2026-12-22
+- **Date:** 2026-12-21; updated 2026-12-22; accepted 2026-12-31
 - **Deciders:** maintainers (ADR-0007 and the default registry: decided on
-  2026-12-22; the rest not yet)
+  2026-12-22)
 - **Related:** issues [#9](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/9),
   [#10](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/10),
   [#12](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/12);
@@ -37,8 +37,6 @@ Findings of the technical notes, measured on 2026-12-21:
   tar format is simple enough to read without a library.
 
 ## Decision
-
-We propose:
 
 1. **Runtime fetch from the configured registry.** The loader requests the
    tarball of `name@version` from `registry` (default

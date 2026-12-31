@@ -180,6 +180,78 @@ describe('addMapping', () => {
   });
 });
 
+describe('the mappings of the process of a pool (ctx.target)', () => {
+  function pool() {
+    const { moddle, ctx, commandStack } = setup();
+    const process = moddle.create('bpmn:Process', { id: 'Process_Synthetic' });
+    const participant = moddle.create('bpmn:Participant', { id: 'Participant_Synthetic', processRef: process });
+    const collaboration = moddle.create('bpmn:Collaboration', { id: 'Collaboration_Synthetic', participants: [ participant ] });
+    const definitions = moddle.create('bpmn:Definitions', { rootElements: [ collaboration, process ] });
+    participant.$parent = collaboration;
+    collaboration.$parent = definitions;
+    process.$parent = definitions;
+    const element = { id: participant.id, businessObject: participant };
+    return { moddle, commandStack, process, participant, element, ctx: { ...ctx, target: process } };
+  }
+
+  it('adds, changes and removes them in the process, with the pool as the changed element', async () => {
+    const { moddle, commandStack, process, participant, element, ctx } = pool();
+    const changed = [];
+    const { modeling } = ctx;
+    ctx.modeling = {
+      updateModdleProperties(diagramElement, ...rest) {
+        changed.push(diagramElement);
+        modeling.updateModdleProperties(diagramElement, ...rest);
+      }
+    };
+    const empty = await xmlOf(moddle, process);
+
+    const added = addMapping(element, { resourceType: 'PlanDefinition', fhirVersion: '4.0.1' }, ctx);
+    expect(getMappings(process)).toEqual([ added ]);
+    expect(await xmlOf(moddle, process)).toContain('<code value="bpmn:Process" />');
+    expect(participant.extensionElements).toBeUndefined();
+    expect(getMappings(participant)).toEqual([]);
+
+    const profile = 'https://example.invalid/fhir/StructureDefinition/synthetic-plan';
+    expect(updateMapping(element, added.id, { profile }, ctx).profile).toBe(profile);
+    expect(getMapping(process, added.id).profile).toBe(profile);
+    const withProfile = await xmlOf(moddle, process);
+
+    expect(removeMapping(element, added.id, ctx)).toBe(true);
+    expect(process.extensionElements).toBeUndefined();
+    expect(participant.extensionElements).toBeUndefined();
+    expect(changed).toEqual([ element, element, element ]);
+
+    commandStack.undo();
+    expect(await xmlOf(moddle, process)).toBe(withProfile);
+    commandStack.undo();
+    commandStack.undo();
+    expect(await xmlOf(moddle, process)).toBe(empty);
+  });
+
+  it('keeps the mappings of the participant apart', () => {
+    const { process, participant, element, ctx } = pool();
+    const { target, ...own } = ctx;
+    const ofPool = addMapping(element, { resourceType: 'Organization' }, own);
+    const ofProcess = addMapping(element, { resourceType: 'PlanDefinition' }, ctx);
+
+    expect(target).toBe(process);
+    expect(ofProcess.id).not.toBe(ofPool.id);
+    expect(getMappings(participant)).toEqual([ ofPool ]);
+    expect(getMappings(process)).toEqual([ ofProcess ]);
+    // A mapping is looked up where the call says, not on the diagram element.
+    expect(removeMapping(element, ofPool.id, ctx)).toBe(false);
+    expect(() => updateMapping(element, ofProcess.id, { label: 'Synthetic' }, own)).toThrow(/not attached/);
+  });
+
+  it('rejects a target that is not a moddle element', () => {
+    const { element, ctx } = pool();
+    expect(() => addMapping(element, { resourceType: 'PlanDefinition' }, { ...ctx, target: 'Process_Synthetic' }))
+      .toThrow(/ctx\.target/);
+    expect(() => removeMapping(element, 'fm-map-1', { ...ctx, target: {} })).toThrow(/ctx\.target/);
+  });
+});
+
 describe('the role of a mapping', () => {
   it('is only for activities and events', () => {
     const { moddle, ctx } = setup();

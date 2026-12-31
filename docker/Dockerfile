@@ -14,9 +14,8 @@
 #
 # The build context is the repository root (see ../compose.yaml and
 # ../.dockerignore). It has no git directory, which shows in two places: the
-# pages carry no "Last updated" date, and the version matrix can be generated
-# only as long as docs-site/published-versions.json lists no release (its rows
-# are read from the release tags).
+# pages carry no "Last updated" date, and the version matrix is the committed
+# page, not a new one (its rows are read from the release tags).
 
 # Path the tree is served from, exactly as on GitHub Pages. The same value is
 # the default of SITE_BASE in tools/assemble-pages-site.sh and of DEFAULT_BASE

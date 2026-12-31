@@ -1396,6 +1396,64 @@ describe('FHIR mapping properties panel', () => {
       expect(screen.getByRole('note').textContent).toContain('Annotation "mt-missing" was not found on this element.');
     });
 
+    it('binds a fixed value although the element has a terminology annotation', async () => {
+      const context = createContext({ withTerminology: true });
+      await importElement(context, `
+        <mt:annotations><mt:annotation id="mt-ann-1" text="Synthetic" /></mt:annotations>
+        ${conceptMapXml('<target id="fm-map-1"><code value="Observation" /><equivalence value="relatedto" /></target>')}`);
+      render(h(MappingListEntry, { element: context.element }));
+      openEditor();
+      fireEvent.click(screen.getByRole('button', { name: '+ Add element mapping' }));
+      expect(screen.getByLabelText('Bound to').value).toBe('annotation');
+
+      fireEvent.change(screen.getByLabelText('Bound to'), { target: { value: 'value' } });
+      fireEvent.input(screen.getByLabelText('Element path'), { target: { value: 'Observation.status' } });
+      fireEvent.input(await screen.findByLabelText('Value'), { target: { value: 'final' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add element mapping' }));
+
+      const [ statement ] = mappingsOf(context)[0].elements;
+      expect(statement).toMatchObject({ path: 'Observation.status', value: 'final' });
+      expect(statement.annotationRef).toBeUndefined();
+    });
+
+    it('closes an open mapping', async () => {
+      await renderWithMapping();
+      openEditor();
+      expect(screen.getByLabelText('Label')).not.toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close mapping Observation' }));
+      await waitFor(() => expect(screen.queryByLabelText('Label')).toBeNull());
+      expect(screen.getByRole('button', { name: 'Edit mapping Observation' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('attaches an extension chosen in the main search to the only mapping, once', async () => {
+      const { context } = await renderWithMapping();
+      const priority = () => options().find(option => option.textContent.includes('SyntheticPriority'));
+      const url = 'https://example.invalid/fhir/StructureDefinition/synthetic-priority';
+
+      await openSearch();
+      fireEvent.click(priority());
+      expect(mappingsOf(context)[0].extensions).toMatchObject([ { url } ]);
+      await waitFor(() => expect(searchInput()).toBeNull());
+
+      await openSearch();
+      fireEvent.click(priority());
+      expect((await screen.findByRole('alert')).textContent).toBe('This extension is already part of the mapping.');
+      expect(mappingsOf(context)[0].extensions).toHaveLength(1);
+    });
+
+    it('selects the last and the first result with Ctrl+End and Ctrl+Home', async () => {
+      await renderWithMapping();
+      await openSearch();
+      const selected = () => options().findIndex(option => option.getAttribute('aria-selected') === 'true');
+      expect(options().length).toBeGreaterThan(2);
+
+      fireEvent.keyDown(searchInput(), { key: 'End', ctrlKey: true });
+      await waitFor(() => expect(selected()).toBe(options().length - 1));
+      fireEvent.keyDown(searchInput(), { key: 'Home', ctrlKey: true });
+      await waitFor(() => expect(selected()).toBe(0));
+    });
+
     it('closes the editor and the search when another element is selected', async () => {
       const { context, view } = await renderWithMapping();
       openEditor();

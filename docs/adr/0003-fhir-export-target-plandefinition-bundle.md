@@ -126,7 +126,7 @@ Decided by the maintainer on 2026-12-22:
    `output`, only at activities and events.*
 4. **`Bundle.type` is `collection`,** as proposed. A server does not process
    such a `Bundle` at its base URL; how to load one is described in
-   [export.md](../export.md#loading-an-export-into-a-fhir-server).
+   [Load it into a FHIR server](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#load-it-into-a-fhir-server).
 
 ## Alternatives considered
 

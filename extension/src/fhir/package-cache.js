@@ -125,6 +125,13 @@ function complete(transaction, request) {
 }
 
 /**
+ * What the cache in the browser's IndexedDB has in addition to a package cache.
+ *
+ * @typedef {object} ClearablePackageCache - A cache that can be emptied.
+ * @property {() => Promise<void>} clear - Empties the cache.
+ */
+
+/**
  * A package cache in the browser's IndexedDB. `createDefaultFhirMappingModule()`
  * uses one unless it is given another cache, `cache: false` or a `fetch` of its own.
  *
@@ -135,7 +142,7 @@ function complete(transaction, request) {
  * @param {object} [options] - Options.
  * @param {string} [options.name] - Database name; `fdh-fhir-packages` when omitted.
  * @param {IDBFactory} [options.indexedDB] - IndexedDB implementation; the global one when omitted.
- * @returns {FhirPackageCache & { clear: () => Promise<void> }} The cache. Where
+ * @returns {FhirPackageCache & ClearablePackageCache} The cache. Where
  *   IndexedDB is missing or blocked, every call rejects, which the loader ignores.
  * @example
  * ```js

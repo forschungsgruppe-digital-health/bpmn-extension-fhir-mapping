@@ -17,6 +17,7 @@ import { getMappings } from '../../src/services/MappingHelper.js';
 import { fakeIndexedDb } from '../fhir/helpers/indexed-db.js';
 import { fakeRegistry, isListingUrl, syntheticIgTarball } from '../fhir/helpers/packages.js';
 import { noNetwork, readCoreIndexes } from '../helpers/fhir-fixtures.js';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 /** The core packages of all releases are supplied, so no request is needed. */
 const OFFLINE = { fetch: noNetwork, indexes: readCoreIndexes() };
@@ -59,7 +60,7 @@ const versionChips = () => [ ...entry('fhir-mapping-packages').querySelectorAll(
 const loadResult = () => entry('fhir-mapping-packages').querySelector('.fm-packages__result').textContent;
 
 async function select(id) {
-  modeler.get('selection').select(modeler.get('elementRegistry').get(id));
+  await selectInPanel(modeler, id);
   await vi.waitFor(() => expect(group()).not.toBeNull());
   if (!group().querySelector('.bio-properties-panel-group-entries.open')) {
     group().querySelector('.bio-properties-panel-group-header').click();

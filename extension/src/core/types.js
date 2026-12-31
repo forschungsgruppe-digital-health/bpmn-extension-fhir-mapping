@@ -61,6 +61,9 @@
  * @typedef {object} MappingContext - bpmn-js services passed to the editing functions.
  * @property {Moddle} moddle - The `moddle` service (`modeler.get('moddle')`).
  * @property {Modeling} modeling - The `modeling` service (`modeler.get('modeling')`).
+ * @property {ModdleElement} [target] - The moddle element that carries the
+ *   mappings, when it is not the business object of the diagram element: the
+ *   process of a pool (`pool.businessObject.processRef`).
  * @category Core types
  */
 

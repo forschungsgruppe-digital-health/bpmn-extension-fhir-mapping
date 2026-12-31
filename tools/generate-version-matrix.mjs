@@ -12,6 +12,10 @@
  * As long as nothing is published, the page says so and shows the development
  * state of the checkout instead, clearly labelled as unreleased.
  *
+ * The release tags need git. In a copy of the repository without git, such as
+ * the build context of the Docker preview, the committed page is the snapshot:
+ * it is kept as it is, and `--check` fails because it cannot compare.
+ *
  * Usage:
  *   node tools/generate-version-matrix.mjs            write the page
  *   node tools/generate-version-matrix.mjs --check    fail when the page is stale
@@ -55,6 +59,48 @@ function readText(source, path) {
       encoding: 'utf8',
       stdio: [ 'ignore', 'pipe', 'ignore' ]
     });
+}
+
+/**
+ * Whether the release tags can be read: git is installed and `root` is inside
+ * a repository.
+ *
+ * @param {string} [root] - Directory to look at.
+ * @param {typeof execFileSync} [run]
+ * @returns {boolean}
+ */
+export function hasGitRepository(root = repoRoot, run = execFileSync) {
+  try {
+    // A git hook in a linked worktree gets GIT_DIR, which would answer for every
+    // directory.
+    const env = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined };
+    run('git', [ 'rev-parse', '--git-dir' ], { cwd: root, env, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What to do with the page.
+ *
+ * @param {object} state
+ * @param {boolean} state.published - `published-versions.json` lists a version.
+ * @param {boolean} state.git - The release tags can be read.
+ * @param {boolean} state.pageExists - The page is in the tree.
+ * @param {boolean} state.check - Called with `--check`.
+ * @returns {'render' | 'keep'} `keep`: leave the committed page as it is.
+ * @throws {Error} When the page can be neither rendered nor kept.
+ */
+export function pageAction({ published, git, pageExists, check }) {
+  if (!published || git) return 'render';
+  if (check) {
+    throw new Error('The version matrix is read from the release tags and cannot be checked without git.');
+  }
+  if (!pageExists) {
+    throw new Error('The version matrix is read from the release tags. Without git, the committed page is needed, and it is missing.');
+  }
+  return 'keep';
 }
 
 function readJson(source, path) {
@@ -280,6 +326,16 @@ async function run() {
   }
 
   if (args[0] === '--refresh') await refreshPublishedVersions();
+  const action = pageAction({
+    published: Object.keys(readJson(WORKING_TREE, 'docs-site/published-versions.json')).length > 0,
+    git: hasGitRepository(),
+    pageExists: existsSync(outputPath),
+    check: args[0] === '--check'
+  });
+  if (action === 'keep') {
+    console.log(`Kept ${outputPath}: no git repository to read the release tags from.`);
+    return;
+  }
   const rendered = renderMatrix();
   if (args[0] === '--check') {
     if (!existsSync(outputPath) || readFileSync(outputPath, 'utf8') !== rendered) {

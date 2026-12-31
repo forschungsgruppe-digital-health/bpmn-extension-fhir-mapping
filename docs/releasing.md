@@ -27,8 +27,7 @@ commands below need the GitHub CLI, `gh`.
    The file holds a *commit override*. Release Please sees this pull request as
    one commit; with the override it reads every change instead. The command also
    says how the title must start. For a release candidate, name the version
-   too: [Release candidates](#release-candidates). The first release of this
-   repository is one, `0.1.0-rc.1`.
+   too: [Release candidates](#release-candidates).
 3. **Open the pull request**, with a title that names the largest change. You can
    write something above the block in the description, but without the words that
    mark the block, such as `BEGIN_COMMIT_OVERRIDE`:
@@ -57,10 +56,11 @@ Release Please opens it once the checks on `main` have passed, and updates it
 with every push to `main`. If no change
 [makes a release](../CONTRIBUTING.md#pull-requests), it opens none.
 
-1. **Read its changelog.** If a change is missing, in the wrong section or was
-   released before, correct the override in the description of the *merged* pull
-   request. Then re-run only the job `release-pr` of the run that this merge
-   started, while no other `release-please` run is queued or running:
+1. **Read its title and changelog.** If the version is wrong, or a change is
+   missing, in the wrong section or was released before, correct the override in
+   the description of the *merged* pull request. Then re-run only the job
+   `release-pr` of the run that this merge started, while no other
+   `release-please` run is queued or running:
 
    ```bash
    gh run rerun --job "$(gh run view <run id> --json jobs --jq '.jobs[] | select(.name == "release-pr") | .databaseId')"
@@ -83,28 +83,40 @@ with every push to `main`. If no change
 
 ## Release candidates
 
-To choose the version yourself, for a candidate such as `0.1.0-rc.1` or for the
+To choose the version yourself, for a candidate `0.1.0-rc.<N>` or for the
 stable version after it, name it in step 2 of
-[Bringing `dev` into `main`](#bringing-dev-into-main):
+[Bringing `dev` into `main`](#bringing-dev-into-main). `<N>` is one more than the
+newest candidate in `.release-please-manifest.json` on `main`:
 
 ```bash
-npm run -s release:changes -- --release-as 0.1.0-rc.1 > ../changes.md
+npm run -s release:changes -- --release-as 0.1.0-rc.<N> > ../changes.md
 ```
 
-The block then ends with the entry `chore: release 0.1.0-rc.1` and its footer
-`Release-As: 0.1.0-rc.1`, which Release Please follows instead of counting the
+The block then ends with the entry `chore: release 0.1.0-rc.<N>` and its footer
+`Release-As: 0.1.0-rc.<N>`, which Release Please follows instead of counting the
 changes. Merge the release pull request only if its title names that version.
-Its changelog then has the line `release 0.1.0-rc.1` under *Miscellaneous*;
-leave it.
+Its changelog then has the line `release 0.1.0-rc.<N>` under *Miscellaneous*;
+leave it, because `npm run versions` reads it.
 
 - **Every release after a candidate needs the option again,** the next candidate
-  (`0.1.0-rc.2`) and the stable version (`0.1.0`). By itself Release Please keeps
-  the suffix and counts on: `0.1.1-rc.1` after a fix. Never write `release-as` or
+  and the stable version (`0.1.0`). By itself Release Please keeps
+  the suffix and counts on: `0.1.1-rc.1` after a fix, `0.2.0-rc.1` after a
+  feature. `release:changes` reminds you of it. Never write `release-as` or
   `prerelease-type` into `release-please-config.json` for it.
+- **If the option was missing,** `npm run versions` fails on the release pull
+  request. Do not merge it. The message shows the entry that names a version; add
+  it to the override ([step 1 above](#the-release-pull-request)). If the merged
+  pull request has no override, use the empty commit of
+  [the next section](#a-release-without-a-change-in-the-package) instead.
 - **If `dev` has nothing new,** there is nothing to list: see
   [the next section](#a-release-without-a-change-in-the-package).
 - **On the registries** a candidate gets a tag of its own, never `latest`: see
   [Good to know](publishing.md#good-to-know).
+- **With the first stable version, take `@rc` out of the install commands,** and
+  with it the sentence about the empty placeholder version and "There are release
+  candidates only": in `extension/README.md` (the npm page), `README.md`, and
+  `getting-started.md` and `index.mdx` in `docs-site/src/content/docs/`. Do it on
+  `dev` before that release. `@rc` would go on installing the last candidate.
 - **On GitHub** a candidate is marked as a pre-release, because
   `release-please-config.json` has `"prerelease": true`. Every `0.x` release is
   marked too.
@@ -131,21 +143,27 @@ open a pull request into `main` with only this commit and the title
 From `1.0.0` on, a change to any of this breaks the users and needs a major
 version. So check it first:
 
-- [ ] **Every documented import path works in an application.** No check
-      installs the packed package. Install a candidate in an empty project and
+- [ ] **Every documented import path works in an application.**
+      `extension/test/package-consumer.test.js` loads the paths for Node.js
+      (the main entry, `./moddle`, `./fhir/node`, `./vite`) and runs
+      `fdh-fhir-index` from the packed package. Check the other paths, which
+      are for the browser, by hand: install a candidate in an empty project and
       compare `exports` in `extension/package.json` with the
-      [documentation](../extension/README.md) by hand.
-- [ ] **The lowest version of every peer range works.** No check does this.
-      Install the lowest versions of the
-      [declared ranges](../docs-site/src/content/docs/compatibility.md) there,
-      and raise a range that does not hold.
+      [documentation](../extension/README.md).
+- [ ] **The lowest version of every peer range works.** The job `lowest-peers`
+      of `validate.yml` checks this: `node tools/peer-matrix.mjs install`
+      installs the lowest versions of the
+      [declared ranges](../docs-site/src/content/docs/compatibility.md), and
+      the tests of `extension/` run with them. Check by hand what the job leaves
+      out; its comments name it. To run it locally, use the same commands;
+      `npm ci` then restores the versions of the lockfile.
 - [ ] **Every export, option, event and service name is documented or removed.**
       What is exported is public once somebody uses it.
 - [ ] **One user action is one undo step, and what a user adds can be removed.**
 - [ ] **The data format is final:** the form of the stored `ConceptMap`, and
       prefix, namespace URI, types and attributes of the `fm:` namespace.
       Diagrams keep them for good. See
-      [Changing the data format later](concepts.md#changing-the-data-format-later).
+      [Changing the data format](changing-the-format.md).
 
 ## When a release run fails
 
@@ -165,6 +183,7 @@ Three rules come first:
 | `verify`, by chance (network) | Re-run the failed jobs. |
 | `verify`, a real problem | Fix it in a pull request into `main`, from a branch of `main`: through `dev`, unreleased changes would come along. If the commit was a merged release pull request, the next green run tags that commit but packs the fixed one, with a warning. |
 | `verify`, versions differ | Correct the `extra-files` entry in `release-please-config.json`. Then set the file it missed to the version in `.release-please-manifest.json`: the only time you edit a version. For the XSD run `npm run xsd:gen`, for the lockfile `npm install`. |
+| `verify`, nobody asked for the version | A release pull request was merged with a number that Release Please [counted by itself](#release-candidates). The number stays. Add the line that the message names to `extension/CHANGELOG.md`, in a pull request into `main` from a branch of `main`. |
 | `release-pr` | Nothing is lost. Fix the cause and re-run the failed job, or let the next push to `main` repeat it. |
 | `pack`, with *the release has the tag …, but … has the version …* | A re-run of this older run tagged a newer release. Nothing was packed or published. Do not re-run this run; [hand the release on again](#a-release-that-was-not-published) in the run of the commit that the tag points at. |
 | `pack`, `attest`, a publish job, anything else | Fix the cause. With `stage`, first approve what was staged. Then re-run the failed jobs, within 30 days: they publish only what is missing. |

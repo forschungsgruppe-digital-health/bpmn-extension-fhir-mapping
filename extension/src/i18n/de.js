@@ -9,7 +9,12 @@
  * @module i18n/de
  */
 
-/** @type {Readonly<Record<string, string>>} */
+/**
+ * German texts of the user interface, by English text.
+ *
+ * @type {Readonly<Record<string, string>>}
+ * @category Translations
+ */
 export default Object.freeze({
   // Group, switches and badge
   'FHIR mapping': 'FHIR-Mapping',
@@ -20,6 +25,7 @@ export default Object.freeze({
 
   // List of mappings
   'FHIR mappings': 'FHIR-Mappings',
+  'FHIR mappings of the process': 'FHIR-Mappings des Prozesses',
   'No FHIR mapping yet.': 'Noch kein FHIR-Mapping.',
   '+ Add mapping': '+ Mapping hinzufügen',
   'No FHIR catalog is configured; mappings cannot be searched.':

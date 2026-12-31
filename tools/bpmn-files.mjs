@@ -9,22 +9,25 @@
  *   - tools/validate-xsd.sh      (CLI: `node tools/bpmn-files.mjs`)
  *
  * Behaviour:
- *   - With explicit `.bpmn` path arguments  -> use those, resolved against the
- *     current directory. This lets git hooks pass the staged files only. A
- *     named file that does not exist is an error: a check that silently
- *     skipped it would pass without having checked anything.
- *   - With no arguments                     -> discover every `.bpmn` under the
- *     ROOTS below (resolved against the repository root, so the result does
- *     not depend on the current directory), excluding build output and
- *     dependencies.
+ *   - With path arguments -> use those, read against the current directory. A
+ *     file stands for itself, whatever its name, a directory for the diagrams
+ *     in it. This lets git hooks pass the staged files only.
+ *   - With no arguments   -> discover every diagram under the ROOTS below (read
+ *     against the repository root, so the result does not depend on the current
+ *     directory), excluding build output and dependencies.
+ *   - A path that does not exist, a directory without a diagram and an unknown
+ *     option are errors: a check that silently skipped them would pass without
+ *     having checked anything.
+ *
+ * What a diagram is, and which paths are refused: tools/lib/diagrams.mjs.
  *
  * CLI usage:
- *   node tools/bpmn-files.mjs            # print discovered files, one per line
- *   node tools/bpmn-files.mjs a.bpmn b   # echo the given files; exit 1 if one is missing
+ *   node tools/bpmn-files.mjs               # print discovered files, one per line
+ *   node tools/bpmn-files.mjs a.bpmn dir/   # print the given file and those in dir/
  */
-import { readdirSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DiagramsError, findDiagrams, resolveDiagrams } from './lib/diagrams.mjs';
 import { isMain } from './lib/is-main.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,85 +36,53 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The valid FHIR mapping fixtures, diagrams of the documentation and the demo's own examples.
 const ROOTS = ['examples/valid', 'docs', 'demo/src'];
 
-/** Directory names never descended into (build output, deps, VCS). */
-const EXCLUDE_DIRS = new Set(['node_modules', 'dist', '.git', 'coverage']);
-
-function walk(dir, acc) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return acc; // missing root -> nothing to add
-  }
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (EXCLUDE_DIRS.has(entry.name)) continue;
-      walk(join(dir, entry.name), acc);
-    } else if (entry.isFile() && entry.name.endsWith('.bpmn')) {
-      acc.push(join(dir, entry.name));
-    }
-  }
-  return acc;
-}
-
-/** Thrown when an explicitly named `.bpmn` file does not exist. */
-export class MissingBpmnFileError extends Error {
-  /** @param {string[]} missing */
-  constructor(missing) {
-    super(`.bpmn file(s) not found: ${missing.join(', ')}`);
-    this.name = 'MissingBpmnFileError';
-    this.missing = missing;
-  }
-}
+/** Directory names whose files are left out of the default set (build output, deps). */
+const EXCLUDE_DIRS = new Set(['node_modules', 'dist', 'coverage']);
 
 /**
- * The `.bpmn` files named on a command line. When there are none the checks
- * cover the default set, so this is also the answer to "was the run given
- * files, or did it discover them".
- *
- * @param {string[]} argv command-line arguments (may contain flags and paths)
- * @returns {string[]} the arguments that name a `.bpmn` file, in order
- */
-export function namedBpmnFiles(argv = []) {
-  return argv.filter((a) => a.endsWith('.bpmn'));
-}
-
-/**
- * @param {string[]} argv command-line arguments (may contain flags and paths)
+ * @param {string[]} [paths] files and directories; none for the default set
  * @param {{ root?: string, cwd?: string }} [options] repository root that the
- *   default ROOTS are resolved against, and the directory discovered paths are
- *   reported relative to
- * @returns {string[]} sorted list of existing `.bpmn` file paths
- * @throws {MissingBpmnFileError} when an explicitly named file does not exist
+ *   default ROOTS are resolved against, and the directory that `paths` are read
+ *   against and discovered paths are reported relative to
+ * @returns {string[]} the diagrams to check, never empty
+ * @throws {DiagramsError} when a path cannot be checked, one of the ROOTS does
+ *   not exist, or there is no diagram under them
  */
-export function resolveBpmnFiles(argv = [], { root = REPO_ROOT, cwd = process.cwd() } = {}) {
-  const explicit = namedBpmnFiles(argv);
-  if (explicit.length) {
-    const missing = explicit.filter((f) => !existsSync(resolve(cwd, f)));
-    if (missing.length) throw new MissingBpmnFileError(missing);
-    return explicit.sort();
+export function resolveBpmnFiles(paths = [], { root = REPO_ROOT, cwd = process.cwd() } = {}) {
+  if (paths.length) {
+    // The files of a directory come without a leading "./", and bpmnlint and
+    // xmllint read a name that starts with "-" as an option.
+    return resolveDiagrams(paths, { cwd }).map((file) => file.replace(/^-/, './-'));
   }
-  const found = [];
-  for (const dir of ROOTS) walk(join(root, dir), found);
+  const found = ROOTS.flatMap((dir) => findDiagrams(dir, { cwd: root }))
+    .filter((file) => !file.split('/').some((part) => EXCLUDE_DIRS.has(part)));
+  if (!found.length) throw new DiagramsError(`no diagram (*.bpmn) under ${ROOTS.join('/, ')}/.`);
   // Report paths relative to the working directory (repo-relative when run
   // from the root, as the npm scripts do) to keep the output readable.
-  return found.map((file) => relative(cwd, file) || file).sort();
+  return found.map((file) => relative(cwd, join(root, file))).sort();
 }
 
 /**
- * CLI wrapper around {@link resolveBpmnFiles}: prints the error and exits 1
- * when a named file is missing.
+ * CLI wrapper around {@link resolveBpmnFiles}: prints the error and exits, with
+ * 1 for a path that cannot be checked and 2 for an unknown option.
  *
  * @param {string} tool name used as the message prefix
- * @param {string[]} argv
+ * @param {string[]} args the command line without the options the tool knows
+ * @param {string} usage how to call the tool
  * @returns {string[]}
  */
-export function resolveBpmnFilesOrExit(tool, argv = []) {
+export function resolveBpmnFilesOrExit(tool, args, usage) {
+  const option = args.find((arg) => arg.startsWith('-'));
+  if (option !== undefined) {
+    console.error(`${tool}: unknown option ${option}`);
+    console.error(`Usage: ${usage}  (write a path that starts with "-" as ./-name)`);
+    process.exit(2);
+  }
   try {
-    return resolveBpmnFiles(argv);
+    return resolveBpmnFiles(args);
   } catch (error) {
-    if (!(error instanceof MissingBpmnFileError)) throw error;
-    console.error(`${tool}: ${error.message}`);
+    if (!(error instanceof DiagramsError)) throw error;
+    for (const line of error.message.split('\n')) console.error(`${tool}: ${line}`);
     process.exit(1);
   }
 }
@@ -121,6 +92,6 @@ if (isMain(import.meta.url)) {
   process.stdout.on('error', (e) => {
     if (e && e.code === 'EPIPE') process.exit(0);
   });
-  const files = resolveBpmnFilesOrExit('bpmn-files', process.argv.slice(2));
-  if (files.length) process.stdout.write(files.join('\n') + '\n');
+  const files = resolveBpmnFilesOrExit('bpmn-files', process.argv.slice(2), 'node tools/bpmn-files.mjs [file or directory ...]');
+  process.stdout.write(files.join('\n') + '\n');
 }

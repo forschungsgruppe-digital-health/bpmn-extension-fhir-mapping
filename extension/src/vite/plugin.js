@@ -12,7 +12,7 @@ const VIRTUAL_MODULE_ID = 'virtual:fdh-fhir-packages';
 const INDEX_PREFIX = `${VIRTUAL_MODULE_ID}/`;
 
 /**
- * @typedef {object} FhirMappingVitePluginOptions
+ * @typedef {object} FhirMappingVitePluginOptions - Options of the Vite plugin: which FHIR packages it indexes at build time.
  * @property {string[]} [packages] - Installed packages to index, by name; every
  *   installed FHIR package when omitted, `[]` for none.
  * @property {string[]} [exclude] - Installed packages to leave out.
@@ -50,8 +50,11 @@ const INDEX_PREFIX = `${VIRTUAL_MODULE_ID}/`;
  * TypeScript: declare the virtual module once with
  * `/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />`.
  *
+ * The function is the default export of the entry point as well.
+ *
  * @param {FhirMappingVitePluginOptions} [options] - Plugin options.
  * @returns {object} A Vite plugin.
+ * @category Vite plugin
  */
 export function fhirMappingVitePlugin(options = {}) {
   let root = options.root;

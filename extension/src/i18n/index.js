@@ -18,8 +18,8 @@
 
 import de from './de.js';
 
-/** @typedef {Readonly<Record<string, string>>} TranslationDictionary */
-/** @typedef {(template: string, replacements?: Record<string, unknown>) => string} Translate */
+/** @typedef {Readonly<Record<string, string>>} TranslationDictionary - Translations by English text; `{name}` marks a value that is filled in. */
+/** @typedef {(template: string, replacements?: Record<string, unknown>) => string} Translate - The `translate` service of bpmn-js. */
 
 export { de };
 
@@ -28,6 +28,7 @@ export { de };
  * dictionary are the English texts of the extension.
  *
  * @type {Readonly<{ de: TranslationDictionary }>}
+ * @category Translations
  */
 export const FHIR_MAPPING_TRANSLATIONS = Object.freeze({ de });
 
@@ -48,6 +49,7 @@ const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
  * @param {...(TranslationDictionary | null | undefined)} dictionaries - Translations by English text.
  * @returns {Translate} The function.
  * @throws {TypeError} When a dictionary is not an object.
+ * @category Translations
  */
 export function createTranslate(...dictionaries) {
   const used = dictionaries.filter(dictionary => dictionary !== null && dictionary !== undefined);
@@ -73,6 +75,7 @@ export function createTranslate(...dictionaries) {
  *
  * @param {...(TranslationDictionary | null | undefined)} dictionaries - Translations by English text.
  * @returns {{ translate: ['value', Translate] }} The module.
+ * @category Translations
  */
 export function createTranslateModule(...dictionaries) {
   return { translate: [ 'value', createTranslate(...dictionaries) ] };

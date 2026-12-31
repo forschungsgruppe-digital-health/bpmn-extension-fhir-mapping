@@ -40,21 +40,21 @@ proves the descriptor actually round-trips the example files losslessly).
 8. **No descriptor for the FHIR namespace** — neither here nor in an application.
    bpmn-moddle would drop all FHIR content such a descriptor does not declare.
 9. **Changes after a release** — compare the descriptor with the one of the last
-   release tag (`git diff <tag> -- extension/src/moddle/`). No release exists
-   yet; until the first one this item finds nothing. Report each of these as
+   release tag (`git diff <tag> -- extension/src/moddle/`). The first one
+   is `fhir-mapping-v0.1.0-rc.1`; release candidates count. Report each of these as
    unsafe: a type or property that is renamed or removed, a changed default, a
    new type, and a new child element (a property without `isAttr` and `isBody`)
    in an existing type. Installations with the older descriptor drop such data
    on save, or stored files change their meaning. Only a new optional attribute
    without a default passes. More structure belongs in the `ConceptMap`, or in a
    new element with its own namespace and descriptor. See
-   [Changing the data format later](../../docs/concepts.md#changing-the-data-format-later).
+   [Changing the data format](../../docs/changing-the-format.md).
 
 ## Prove it round-trips
 
 ```bash
 npm run check:roundtrip                       # all files; dropped FHIR, fm: or foreign data always fails
-node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop nothing
+node tools/moddle-roundtrip.mjs --strict      # additionally fail on parse warnings that drop no extension data
 ```
 
 If the descriptor is a **breaking** schema change (renamed/removed type or

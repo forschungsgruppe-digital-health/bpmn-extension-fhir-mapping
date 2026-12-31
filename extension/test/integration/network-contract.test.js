@@ -29,6 +29,7 @@ import {
   tgz
 } from '../fhir/helpers/packages.js';
 import { readCoreIndexes } from '../helpers/fhir-fixtures.js';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 const REGISTRY = 'https://registry.example.invalid/fhir/packages';
 const SECOND = { ...SYNTHETIC_IG, name: 'example.second.ig', version: '2.0.0' };
@@ -126,7 +127,7 @@ describe('network and privacy contract', () => {
 
     // Select the element and open the group.
     const task = modeler.get('elementRegistry').get('A');
-    modeler.get('selection').select(task);
+    await selectInPanel(modeler, 'A');
     await vi.waitFor(() => expect(group()).not.toBeNull());
     group().querySelector('.bio-properties-panel-group-header').click();
     await vi.waitFor(() => expect(group().querySelector('.bio-properties-panel-group-entries.open')).not.toBeNull());
@@ -205,7 +206,7 @@ describe('network and privacy contract', () => {
       { indexes: readCoreIndexes(), autoLoad: false, showPackages: false, cache: false, searchDebounceMs: 0 }
     ));
     await modeler.get('fhirMappingServices').ready();
-    modeler.get('selection').select(modeler.get('elementRegistry').get('A'));
+    await selectInPanel(modeler, 'A');
     await vi.waitFor(() => expect(group()).not.toBeNull());
     group().querySelector('.bio-properties-panel-group-header').click();
     await vi.waitFor(() => expect(button('+ Add mapping')).toBeDefined());

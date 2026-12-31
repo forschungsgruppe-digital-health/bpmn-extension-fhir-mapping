@@ -1,0 +1,49 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "extends": [
+    "./typedoc.json"
+  ],
+  "name": "API reference of the other entry points",
+  "entryPoints": [
+    "extension/src/fhir/index.js",
+    "extension/src/fhir/node.js",
+    "extension/src/export/index.js",
+    "extension/src/diagram/index.js",
+    "extension/src/properties-panel/index.js",
+    "extension/src/modeler/index.js",
+    "extension/src/vite/plugin.js",
+    "extension/src/i18n/index.js"
+  ],
+  "out": "docs-site/.typedoc-out-entry-points",
+  "coverageOutputPath": "docs-site/.typedoc-coverage-entry-points.json",
+  "defaultCategory": "Types",
+  "categoryOrder": [
+    "*",
+    "Types"
+  ],
+  "intentionallyNotExported": [
+    "DiagramElement",
+    "FhirCatalog",
+    "FhirCatalogEntry",
+    "FhirCatalogFacets",
+    "FhirCatalogKind",
+    "FhirCatalogLoadState",
+    "FhirCatalogLoading",
+    "FhirCatalogLookupOptions",
+    "FhirCatalogMatch",
+    "FhirCatalogQuery",
+    "FhirExtensionData",
+    "FhirMappingConfig",
+    "FhirMappingConfigOverrides",
+    "FhirMappingData",
+    "FhirPackageCache",
+    "FhirPackageRef",
+    "FhirReleaseFacts",
+    "FhirTypeFacts",
+    "ModdleElement",
+    "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndex",
+    "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndexReference"
+  ],
+  "excludeExternals": true,
+  "excludeReferences": true
+}

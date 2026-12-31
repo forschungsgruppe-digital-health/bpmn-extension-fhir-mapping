@@ -235,7 +235,7 @@ try {
       ]);
       say('Yours, not touched, though the template changed its own version (--include <path> merges it, now or after this update is committed):', yours.map((f) => f.path + (f.theirs ? '' : ' (removed)')));
       say('New in the template, but not taken over by themselves (--include <path> adds them; demo/ and tools/test/ may need some):', added);
-      console.log('\nNext: "npm install", then "npm run validate" and the other checks of this repository, commit, and a pull request into dev.');
+      console.log('\nNext: "npm install" with npm 11 (on Node.js 22: "npx npm@11 install"), then "npm run validate" and the other checks of this repository, commit, and a pull request into dev.');
     }
   }
 } catch (err) {

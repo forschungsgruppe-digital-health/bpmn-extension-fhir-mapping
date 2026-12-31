@@ -1,11 +1,12 @@
 import { DEFAULT_MAPPING_CONFIG, isMappingTarget } from '../config/mapping-config.js';
-import { hasMappings } from '../services/MappingHelper.js';
+import { getBusinessObject, hasMappings } from '../services/MappingHelper.js';
 import { assertCatalog } from '../services/catalog-state.js';
 import { resolveFhirMappingPropertiesConfig } from './config.js';
 import {
   FHIR_MAPPING_ENTRY_ID,
   FHIR_MAPPING_GROUP_ID,
   FHIR_MAPPING_PACKAGES_ENTRY_ID,
+  FHIR_MAPPING_PROCESS_ENTRY_ID,
   SHOW_AS_COMMENT_ENTRY_ID,
   SHOW_BADGES_ENTRY_ID
 } from './error-contract.js';
@@ -20,7 +21,8 @@ const LOW_PRIORITY = 500;
  * Properties-panel provider that contributes the "FHIR mapping" group: the
  * switches for `FM` badges and generated comments for every element, and the
  * package list and the mapping list for elements that can be annotated under
- * the mapping configuration.
+ * the mapping configuration. A pool gets a second mapping list for its
+ * process, which has no diagram element of its own once it is in a pool.
  *
  * The provider registers itself only when the host has a properties panel, so
  * the module is safe in a modeler without one.
@@ -55,18 +57,30 @@ FhirMappingPropertiesProvider.prototype.getGroups = function(element) {
       { id: SHOW_AS_COMMENT_ENTRY_ID, component: ShowAsCommentEntry }
     ];
 
-    if (isMappingTarget(element, mappingConfig)) {
-      if (config.showPackages) {
-        entries.push({ id: FHIR_MAPPING_PACKAGES_ENTRY_ID, component: PackagesEntry });
-      }
-      if (config.showMappings) {
-        entries.push({
-          id: FHIR_MAPPING_ENTRY_ID,
-          component: MappingListEntry,
-          displayConfig: config,
-          isEdited: () => hasMappings(element)
-        });
-      }
+    const isTarget = isMappingTarget(element, mappingConfig);
+    const process = getPoolProcess(element);
+    const hasProcessList = Boolean(process) && isMappingTarget(process, mappingConfig);
+
+    if ((isTarget || hasProcessList) && config.showPackages) {
+      entries.push({ id: FHIR_MAPPING_PACKAGES_ENTRY_ID, component: PackagesEntry });
+    }
+    if (isTarget && config.showMappings) {
+      entries.push({
+        id: FHIR_MAPPING_ENTRY_ID,
+        component: MappingListEntry,
+        displayConfig: config,
+        isEdited: () => hasMappings(element)
+      });
+    }
+    if (hasProcessList && config.showMappings) {
+      entries.push({
+        id: FHIR_MAPPING_PROCESS_ENTRY_ID,
+        component: MappingListEntry,
+        displayConfig: config,
+        target: process,
+        title: translate('FHIR mappings of the process'),
+        isEdited: () => hasMappings(process)
+      });
     }
 
     groups.push({
@@ -78,3 +92,9 @@ FhirMappingPropertiesProvider.prototype.getGroups = function(element) {
     return groups;
   };
 };
+
+/** The process of a pool; `undefined` for every other element and for a pool without one. */
+function getPoolProcess(element) {
+  const bo = getBusinessObject(element);
+  return bo?.$type === 'bpmn:Participant' ? bo.processRef || undefined : undefined;
+}

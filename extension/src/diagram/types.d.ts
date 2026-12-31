@@ -29,7 +29,11 @@ export interface FhirMappingDiagramOptions {
   showComments?: boolean;
 }
 
-/** The diagram module with options, for `additionalModules`. */
+/**
+ * The diagram module with options, for `additionalModules`.
+ *
+ * @throws {TypeError} When an option is malformed.
+ */
 export declare function createFhirMappingDiagramModule(options?: FhirMappingDiagramOptions): {
   __depends__: object[];
   /** The options that were given, as the bpmn-js service `fhirMappingDiagramConfig`. */

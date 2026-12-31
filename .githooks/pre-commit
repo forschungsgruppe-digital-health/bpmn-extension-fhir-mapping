@@ -17,7 +17,8 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
+# Without quotePath=false, git writes a name with an umlaut in quotes, and the patterns below miss it.
+staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
 
 status=0

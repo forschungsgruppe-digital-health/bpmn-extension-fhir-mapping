@@ -24,6 +24,7 @@ import { getMappings } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
 import { backgroundOf, contrast, contrastOn, parseColor, textContrast, textElements } from './helpers/contrast.js';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 /** WCAG 1.4.3: text. */
 const TEXT = 4.5;
@@ -85,7 +86,7 @@ async function find(selector) {
 }
 
 async function openGroup(elementId) {
-  modeler.get('selection').select(shape(elementId));
+  await selectInPanel(modeler, elementId);
   await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
   await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-entries.open');
 }
@@ -265,8 +266,16 @@ describe('accessibility of the FHIR mapping group in a real modeler', () => {
     const active = await find('.fm-result--active');
     expect(input.getAttribute('aria-activedescendant')).toBe(active.id);
     expect(active.getAttribute('aria-selected')).toBe('true');
-    const [ , bar ] = /^(rgba?\([^)]+\)|color\([^)]+\)).* inset$|^(?:.*)$/.exec(getComputedStyle(active).boxShadow) || [];
     expect(getComputedStyle(active).boxShadow).toContain('inset');
+  });
+
+  it('gives the bar of the active result a contrast of at least 3:1', async () => {
+    await openGroup('Task_1');
+    await openSearch();
+    (await find('.fm-search__input')).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const active = await find('.fm-result--active');
+    const [ , bar ] = /^(rgba?\([^)]+\)|color\([^)]+\)).* inset$|^(?:.*)$/.exec(getComputedStyle(active).boxShadow) || [];
     expect(contrastOn(active, bar, backgroundOf(active).color)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 

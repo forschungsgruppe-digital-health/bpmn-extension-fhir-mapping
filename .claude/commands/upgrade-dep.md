@@ -13,18 +13,23 @@ library ships raw ESM (no build step). The central upgrade risk is
 **compatible bpmn-js peer-dependency ranges** between `extension` and `demo` — see AGENTS.md.
 
 1. **Version Assessment**
-   - Find current version:    root `package.json` (`devDependencies`) and `extension/package.json`
-   (`peerDependencies`; the package has no runtime `dependencies`). Detection only.
+   - Find current version:    root `package.json`, `demo/package.json` and `extension/package.json`
+   (`devDependencies` / `peerDependencies`; the package has no runtime `dependencies`). Detection only.
    - Check the library's changelog and breaking changes.
    - Grep the codebase for deprecated / removed APIs (`extension/src/**`, `tools/**`).
 
 2. **Compatibility Analysis**
    - For bpmn-js ecosystem deps (`bpmn-js`, `bpmn-js-properties-panel`,
      `@bpmn-io/properties-panel`, `bpmn-moddle`, `bpmnlint`): **peer ranges**
-     are declared only in `extension/package.json`; `demo` and the root
-     workspace install concrete versions as plain (dev) dependencies. Confirm
-     the versions `demo` and the root install stay inside the extension's peer
-     ranges, and widen the peer ranges deliberately rather than pinning.
+     are declared only in `extension/package.json`; its `devDependencies`,
+     `demo` and the root workspace install concrete versions. Confirm that
+     these stay inside the extension's peer ranges, and widen the peer ranges
+     deliberately rather than pinning.
+   - Raise a major of `bpmn-js`, `bpmn-js-properties-panel` or
+     `@bpmn-io/properties-panel` in `demo/package.json` and in the
+     `devDependencies` of `extension/package.json` together. Otherwise npm
+     installs two copies without an error, and the tests of the extension keep
+     running on the old one.
    - Installs use `npm install --legacy-peer-deps` (intentional, per AGENTS.md);
      do not "fix" this by tightening peers without sign-off.
 
@@ -37,20 +42,17 @@ library ships raw ESM (no build step). The central upgrade risk is
      a properties-panel provider, follow `skills/moddle-extension-review/SKILL.md`.
 
 4. **Testing**
-   - `npm run validate` (runs `check:packages` + `versions` + `test:tools` +
-     `check:fhir-names` + `check:conformance` + `npm test` +
-     `npm run test:panel`, which needs Google Chrome). This is the gate; the narrower commands
-     below are for iterating, not a substitute.
+   - `npm run validate` is the gate; its panel test and the page test of the
+     demo (a part of `npm test`) need Google Chrome. Its
+     steps are listed under "The quality gate" in `CONTRIBUTING.md`. The
+     narrower commands below are for iterating, not a substitute.
    - Narrower: `npm test` (Vitest), `npm run check:packages`,
-     `npm run versions` (release version lockstep, including the
-     workspace entries in `package-lock.json` — run it after every reinstall),
-     `npm run check:conformance` (bpmnlint + negative fixtures + moddle
-     roundtrip + XSD drift guard + extension XSD + XSD core + namespace
-     consistency).
+     `npm run versions` (run it after every reinstall: it also compares the
+     workspace entries in `package-lock.json`), `npm run check:conformance`.
    - If `.bpmn` files or moddle descriptors are affected, the
      `skills/bpmn-conformance/SKILL.md` gate is `npm run check:conformance`.
-   - The `verify` script is the same gate the git hooks (`.githooks/pre-push`) and
-     CI run — a green local `verify` means a green CI run.
+   - The git hook `.githooks/pre-push` and CI run the same gate. CI also runs
+     the coverage threshold, the demo build, the FHIR validators and `npm audit`.
 
 5. **Commit**
    - One logical commit per step.

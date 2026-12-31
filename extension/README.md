@@ -14,15 +14,37 @@ BPMN `extensionElements`.
 
 > **Status: early development.** There are release candidates only, and the API and
 > FHIR export may still change. See the
-> [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#readme)
+> [repository README](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping#status)
 > for the current status.
+
+## Install
+
+There are release candidates only. npm installs them by their tag:
+
+```bash
+npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
+```
+
+Keep the `@rc` until a stable version is out: without it, npm installs an empty
+placeholder version. Your application supplies the peer dependencies:
+`bpmn-js` 18.9.1, `bpmn-js-properties-panel` 5.45.0 and
+`@bpmn-io/properties-panel` 3.35.1, or newer. Every pull request is tested with
+these versions and with newer ones.
 
 ## Use
 
 One call wires the FHIR catalog (FHIR R4 by default), the **FHIR mapping** group
 of the properties panel, the `FM` badge and the generated comments. With the
 defaults, the first use
-[downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it):
+[downloads FHIR packages from a public server](#fhir-packages-what-is-downloaded-and-how-to-avoid-it).
+The page needs the two containers, and the canvas needs a height:
+
+```html
+<div style="display: flex; height: 100vh">
+  <div id="canvas" style="flex: 1"></div>
+  <div id="properties" style="width: 320px; overflow: auto"></div>
+</div>
+```
 
 ```js
 import BpmnModeler from 'bpmn-js/lib/Modeler';
@@ -31,6 +53,12 @@ import {
   createDefaultFhirMappingModule,
   FhirMappingModdleDescriptor
 } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/modeler';
+
+// Styles of bpmn-js and the properties panel. Leave them out if your application loads them already.
+import 'bpmn-js/dist/assets/diagram-js.css';
+import 'bpmn-js/dist/assets/bpmn-js.css';
+import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 
 const modeler = new BpmnModeler({
@@ -43,6 +71,8 @@ const modeler = new BpmnModeler({
   ],
   moddleExtensions: { fm: FhirMappingModdleDescriptor }
 });
+
+await modeler.createDiagram(); // or importXML(xml)
 
 // Other FHIR versions at runtime, the default first; the open panel follows.
 await modeler.get('fhirMappingServices').setFhirVersions(['R5', 'R4']);
@@ -86,8 +116,8 @@ createDefaultFhirMappingModule({}, { indexes, autoLoad: false, showPackages: fal
 `autoLoad: false` forbids requests the user does not ask for;
 `showPackages: false` removes the form that loads a further package. Or point
 `registry` in the configuration to a server of your own. Without Vite, `npx fdh-fhir-index --out-dir src/fhir-packages --fetch hl7.fhir.r4.core@4.0.1`
-writes the same as files. See the
-[reference](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/blob/dev/extension/src/fhir/README.md).
+writes the same as files. See
+[FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/#without-a-registry-in-the-browser).
 
 ### Read and edit mappings
 
@@ -140,7 +170,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
-| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [`src/fhir/README.md`](src/fhir/README.md) |
+| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [FHIR catalog](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-catalog/) and [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/) |
 | `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
 | `./i18n` | Translations of the user interface: the German texts `de`, and `createTranslateModule(...dictionaries)` for the bpmn-js `translate` service. Loads in plain Node.js |
 | `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |

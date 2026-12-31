@@ -22,6 +22,36 @@
  * @module properties-panel
  */
 
+/**
+ * Options of `createFhirMappingModule()`: catalog, configuration and display options.
+ *
+ * @typedef {import('./module.js').FhirMappingModuleOptions} FhirMappingModuleOptions
+ */
+
+/**
+ * Display options of the properties-panel group.
+ *
+ * @typedef {import('./config.js').FhirMappingPropertiesConfig} FhirMappingPropertiesConfig
+ */
+
+/**
+ * The bpmn-js module for the "FHIR mapping" properties group.
+ *
+ * @typedef {import('./module.js').FhirMappingPropertiesPanelModuleDefinition} FhirMappingPropertiesPanelModuleDefinition
+ */
+
+/**
+ * The value of the bpmn-js service `fhirMappingServices`.
+ *
+ * @typedef {import('../services/FhirMappingServices.js').FhirMappingServices} FhirMappingServices
+ */
+
+/**
+ * Optional package loading a catalog may offer; the properties panel detects it at runtime.
+ *
+ * @typedef {import('../services/FhirMappingServices.js').FhirCatalogLoading} FhirCatalogLoading
+ */
+
 export {
   default,
   createFhirMappingModule,
@@ -39,6 +69,7 @@ export {
   FHIR_MAPPING_GROUP_ID,
   FHIR_MAPPING_ENTRY_ID,
   FHIR_MAPPING_SEARCH_ENTRY_ID,
+  FHIR_MAPPING_PROCESS_ENTRY_ID,
   FHIR_MAPPING_PACKAGES_ENTRY_ID,
   SHOW_BADGES_ENTRY_ID,
   SHOW_AS_COMMENT_ENTRY_ID,

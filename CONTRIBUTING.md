@@ -11,8 +11,9 @@ npm install --legacy-peer-deps
 Use Node.js 22 (22.12 or later) or 24. CI tests these two, and `devEngines` in
 `package.json` lists them, so npm stops on any other version. A test fails if the
 two lists differ. The XSD checks need `xmllint` (libxml2; on
-Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
-`npm run validate`, needs Google Chrome. Without Chrome, run
+Debian/Ubuntu `apt-get install libxml2-utils`). `npm test` (the page test of
+the demo) and `npm run test:panel`, both parts of `npm run validate`, need
+Google Chrome. Without Chrome, run
 `npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;
 the dev container does this by itself. `npm install` points git at the
 committed hooks in `.githooks/` (pre-commit: conformance and package checks for
@@ -20,9 +21,10 @@ the staged file types; pre-push: `npm run validate`).
 
 `--legacy-peer-deps` mirrors the sibling repository
 bpmn-extension-medical-terminology and is what CI uses: npm then neither
-auto-installs peer dependencies nor fails on their ranges; the demo workspace
-supplies bpmn-js and the properties panel. `.npmrc` sets it as well, so a plain
-`npm install` or `npm ci` gives the same tree.
+auto-installs peer dependencies nor fails on their ranges. bpmn-js and the
+properties panel come from `demo/package.json` and the `devDependencies` of
+`extension/package.json`; raise a major in both. `.npmrc` sets the flag as well,
+so a plain `npm install` or `npm ci` gives the same tree.
 
 ## Layout
 
@@ -50,7 +52,7 @@ npm run test:coverage       # the suite of extension/ with the 80 % coverage gat
 npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, and copying between two modelers through the system clipboard, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
-npm run versions            # release metadata agrees on one version
+npm run versions            # release metadata agrees on one version, and somebody asked for it after a release candidate
 npm run test:tools          # the template's tests of the release tools and workflows
 npm run publish:check       # can the next release be published? (not part of validate; CI runs it once publishing is on)
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
@@ -65,16 +67,45 @@ npm run dev                 # demo modeler
 npm run build               # build the demo
 ```
 
-`npm run validate` is the required local quality gate and is what CI runs.
-BPMN-core XSD validation (`check:xsd`) is informational, because the standard
-schema does not validate foreign extension content; BPMN linting, the negative
-fixtures, moddle roundtrip stability, the generated-XSD drift guard and
-extension XSD validation are blocking. `npm run lint:invalid` is expected to
-exit non-zero; `npm run check:invalid` passes when each negative fixture is
-rejected by exactly the rule it names.
+### The quality gate
+
+`npm run validate` is the required local gate. The pre-push hook and CI run the
+same command. It runs the steps below in this order and stops at the first one
+that fails. This table is the full description; other pages link to it.
+
+| Step | Script | Proves |
+|---|---|---|
+| Publishing conventions | `check:packages` | name, ESM, licence, entry points and peer dependencies of `extension/package.json` |
+| Version consistency | `versions` | one version across all release files and the lockfile, and somebody asked for it after a release candidate |
+| Release tools | `test:tools` | the release workflow and its tools keep what a release relies on (the template's tests) |
+| FHIR names | `check:fhir-names` | the code and data of `extension/src` and `extension/lint` name no FHIR resource type ([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)) |
+| Conformance | `check:conformance` | the ten steps that follow |
+| – BPMN lint | `lint:bpmn` | `examples/valid/` and the demo's examples pass the BPMN rules and those for the mappings |
+| – Negative fixtures | `check:invalid` | each fixture under `examples/invalid/` is rejected by exactly the rule it names |
+| – Roundtrip | `check:roundtrip` | mappings and comment markers survive load and save, alongside foreign data |
+| – Schema drift | `xsd:gen:check` | the committed XSD of the `fm:` namespace matches the descriptor |
+| – Schema validation | `xsd:ext` | the fixtures are valid against BPMN core plus the extension XSD |
+| – BPMN core XSD | `check:xsd` | informational: the standard schema does not check extension content |
+| – Generated pages | `docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check` | the generated documentation pages and the published FHIR resources match the code |
+| – Namespace | `check:namespace` | one namespace across descriptor, schema, fixtures and documents |
+| Tests | `test` | behaviour: the Vitest suites of `extension/` and `demo/` |
+| Panel test | `test:panel` | the properties panel works in a real bpmn-js modeler in a browser, without mocks |
+
+"XSD passed" is not "extension valid": the schema checks the structure of the
+`fm:` namespace, the lint rules check the mappings. `npm run lint:invalid` is
+expected to exit non-zero.
+
+CI runs more than the gate: the tests on Node.js 22 and 24 with the coverage
+threshold, the demo build, the exported FHIR XML against the FHIR XML schema and
+with the HL7 validator, and `npm audit`
+([Continuous integration](docs/continuous-integration.md)).
 
 `npm run validate` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
+
+`npm test` needs the same browser as `npm run test:panel`:
+`demo/test/page.test.js` builds the demo into a temporary folder, opens the page,
+switches the comments on and exports.
 
 `npm run test:panel` opens a bpmn-js modeler with the properties panel in a
 browser without a window and uses the panel as a person does:
@@ -95,24 +126,35 @@ reason, renew its base image with `docker compose build --pull`.
 ```bash
 npm run docs:install        # once: install the site's dependencies
 npm run docs:dev            # live preview
-npm run docs:build          # API reference + generated pages + site build
-npm run docs:types          # type gate for the JSDoc behind the API reference
-npm run docs:gate           # API reference and its coverage gate
+npm run docs:build          # API references + generated pages + site build
+npm run docs:types          # type gate for the JSDoc behind the API references
+npm run docs:gate           # both API references and their coverage gate
 npm run docs:defaults       # regenerate the default-configuration page
 npm run docs:namespace      # regenerate the namespace page
 npm run docs:fhir           # regenerate the published FHIR extensions and code system
 npm run docs:versions       # regenerate the version matrix
+npm run docs:links          # link check of an assembled _site
+bash tools/build-site-tree.sh . /bpmn-extension-fhir-mapping _site   # what the workflows publish: site, API reference and demo, link-checked
 ```
 
-Generated pages say so at the top; do not edit them by hand. `npm run validate`
-runs `docs:defaults:check`, `docs:namespace:check` and `docs:fhir:check`, so run
-`npm run docs:defaults` after changing `extension/src/config/mapping-config.json`,
-`npm run docs:namespace` after changing the moddle descriptor and
-`npm run docs:fhir` after changing a URL the export writes or the version of
-bpmn-moddle. The site build
-itself is not part of `validate`. Every exported symbol needs a JSDoc summary and
-a `@category`; `npm run docs:gate` fails when coverage falls below
-`tools/api-docs-baseline.json`.
+Generated pages say so at the top; do not edit them by hand. Run the generator
+after a change of its source; `npm run validate` checks the first three.
+
+| Page | Generator | Source |
+|---|---|---|
+| Default configuration | `npm run docs:defaults` | `mapping-config.json`, `mapping-config.js` |
+| Namespace v1 | `npm run docs:namespace` | the moddle descriptor |
+| FHIR extensions and code system of the export | `npm run docs:fhir` | `tools/generate-conformance-resources.mjs`, the URLs the export writes, the BPMN metamodel of bpmn-moddle |
+| Version matrix | `npm run docs:versions` | release tags, lockfile, `docs-site/published-versions.json` |
+| API reference of the main entry point (`/api/`) and of the other entry points (`/api-entry-points/`) | `npm run docs:api` (TypeDoc) | JSDoc and type declarations of the entry points |
+
+`npm test` parses every Mermaid block of the Markdown files
+(`extension/test/tools/mermaid-blocks.test.js`), because a block with a syntax
+error shows an error box on GitHub. The site build itself is not part of
+`validate`. Every symbol exported from an entry point of the package needs a
+JSDoc summary, typed parameters and a `@category`; `npm run docs:gate` fails when
+coverage falls below `tools/api-docs-baseline.json`. After an improvement, record
+the new floor with `node tools/check-api-docs.mjs --update`.
 
 Two workflows publish to the one GitHub Pages site of the repository:
 
@@ -127,6 +169,13 @@ its own branch and adds the tree of the other
 (`tools/assemble-pages-site.sh`). If the other branch has no documentation site
 yet, a placeholder page takes its place. If the build of either tree fails, the
 run fails and nothing is deployed, so the site that is live stays.
+
+To look at the site of a pull request:
+
+```bash
+gh run download <run-id> --name site-preview --dir preview
+npx serve preview
+```
 
 ### Local preview in Docker
 
@@ -147,7 +196,8 @@ Without npm: `docker compose up --build --detach --wait` and
 | URL | Content |
 |---|---|
 | <http://localhost:8090/bpmn-extension-fhir-mapping/> | documentation site |
-| <http://localhost:8090/bpmn-extension-fhir-mapping/api/> | API reference |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/api/> | API reference of the main entry point |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/api-entry-points/> | API reference of the other entry points |
 | <http://localhost:8090/bpmn-extension-fhir-mapping/demo/> | demo modeler |
 | <http://localhost:8090/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1/> | namespace documents |
 | <http://localhost:8090/> | redirects to the documentation site |
@@ -162,9 +212,8 @@ after a change; the dependency layers are cached, the site is rebuilt.
 
 What differs from the published site: only the checked-out branch is built, so
 there is no `/preview/dev/` tree; and the build context has no git directory, so
-pages show no "Last updated" date. For the same reason the image can be built
-only while `docs-site/published-versions.json` lists no release, because the
-version matrix reads the rows of published releases from their git tags.
+pages show no "Last updated" date. For the same reason the version matrix of the
+image is the committed page: its rows are read from the git tags of the releases.
 
 ### What a maintainer has to enable
 
@@ -197,11 +246,13 @@ not register a moddle descriptor for the FHIR namespace. Generated `bpmn:TextAnn
 removed completely when hidden. Examples and tests must use clearly synthetic
 data.
 
-`extension/src/concept-map/` is the only place that knows the form of the
-`ConceptMap`; everything else works with plain mapping data. The types of that data and
-of the other contracts are in `extension/src/core/types.js` and, for TypeScript, in
-`extension/src/types.d.ts`. Change both: `extension/test/core/types.test.js` fails when a
-field differs.
+In the package, `extension/src/concept-map/` is the only place that knows the
+form of the `ConceptMap`; everything else works with plain mapping data. The lint
+plugin has a copy in `extension/lint/bpmnlint-plugin-fhir-mapping/lib/`. Change
+both: `extension/test/lint/rules.test.js` fails when they differ. The types of
+the mapping data and of the other contracts are in
+`extension/src/core/types.js` and, for TypeScript, in `extension/src/types.d.ts`.
+Change both: `extension/test/core/types.test.js` fails when a field differs.
 
 The moddle descriptor `extension/src/moddle/fhir-mapping.json` describes the `fm:`
 namespace, which holds the marker of generated comments. After changing it, run
@@ -209,10 +260,7 @@ namespace, which holds the marker of generated comments. After changing it, run
 
 The defaults (FHIR R4, `hl7.fhir.r4.core`, annotatable BPMN element types)
 live in `extension/src/config/mapping-config.json`; consumers override them
-with `createMappingConfig()`. A new lint rule needs a fixture under
-`examples/invalid/` with an `expect-lint:` comment naming the rule and no other
-lint problem, or tests in `extension/test/lint/` where a fixture would not add
-anything.
+with `createMappingConfig()`.
 
 The extension contains no FHIR content and no list of FHIR resource types
 ([ADR-0007](docs/adr/0007-no-fhir-content-scan-packages.md)). When the code needs
@@ -228,12 +276,26 @@ Ask a maintainer before you
   mappings),
 - rename or remove a moddle type or property, or change the `uri` or `prefix`
   (breaking: existing diagrams stop loading correctly),
-- after the first release: add a moddle type, add a child element to a type or
-  change a default (installations with the older descriptor lose data, or
-  stored files change their meaning; see
-  [Changing the data format later](docs/concepts.md#changing-the-data-format-later)),
+- add a moddle type, add a child element to a type or change a default
+  (installations with the older descriptor lose data, or stored files change
+  their meaning). These rules for a released format apply since `0.1.0-rc.1`;
+  [Changing the data format](docs/changing-the-format.md) has them with the
+  measurements. Only a new optional attribute without a default is safe,
 - add a runtime dependency to `extension/package.json`,
 - edit a fixture under `examples/invalid/`.
+
+### Where to change what
+
+The files that belong to a typical change, besides the code that uses it and its
+tests. Paths without a folder are in the folder the row names first.
+
+| Change | Files |
+|---|---|
+| Lint rule | In `extension/lint/bpmnlint-plugin-fhir-mapping/`: `rules/<name>.js`, and the rule in `configs.recommended` of `index.js`. A fixture `examples/invalid/<name>.bpmn` with the comment `expect-lint: fhir-mapping/<name>` and no other lint problem. In `extension/test/lint/rules.test.js`: the list of the recommended rules, the mapping that breaks every rule, and tests of the rule. A row of the table in `docs-site/src/content/docs/getting-started.md` |
+| Panel option | In `extension/src/properties-panel/`: `config.js` (default and check) and the JSDoc of `module.js`. The JSDoc of `extension/src/modeler/index.js`; `extension/src/types.d.ts`; `docs-site/src/content/docs/configuration/index.md`; `extension/README.md`; `extension/test/properties-panel/panel-units.test.js` |
+| Panel text | The English text in the call of `translate`; the German one in `extension/src/i18n/de.js`. `extension/test/i18n/i18n.test.js` fails on a missing and on an unused text |
+| Export warning | `extension/src/export/warning-codes.js`; `ExportWarningCode` in `extension/src/types.d.ts`; the table "Warnings" in `docs/export.md`. `extension/test/export/warning-codes.test.js` compares the three |
+| Configuration key | In `extension/src/config/`: `mapping-config.json` and `mapping-config.js`. `extension/src/core/types.js`; `extension/src/types.d.ts`; then `npm run docs:defaults` |
 
 ## Pull requests
 
@@ -275,14 +337,20 @@ has failed or has not run. Do not push to `main`. Only a maintainer brings `dev`
 into `main`, as [Releasing](docs/releasing.md#bringing-dev-into-main) says.
 
 Never edit a release version or `extension/CHANGELOG.md`: Release Please writes
-them. The root `CHANGELOG.md` is written by hand.
+them. Only [When a release run fails](docs/releasing.md#when-a-release-run-fails)
+names repairs by hand. The root `CHANGELOG.md` is written by hand.
 
 ## Dependency updates and pinned actions
 
 Change a dependency by hand with `npm install <package>@<range>` and commit
 `package.json` and `package-lock.json` together. Use npm 11 (it comes with
 Node.js 24; on Node.js 22 run `npx npm@11 install …`): npm 10 drops the `libc`
-fields that npm 11 writes into the lockfile.
+fields that npm 11 writes into the lockfile. For `bpmn-js`,
+`bpmn-js-properties-panel` and `@bpmn-io/properties-panel`, add
+`--workspace=extension --workspace=demo`, because both workspaces name them;
+otherwise npm adds the package to the root and installs several copies. After
+going back to an older version, also run `npm dedupe`. For a package that only
+the demo names, such as `vite`, add `--workspace=demo`.
 
 [Continuous integration](docs/continuous-integration.md) lists the workflows and
 their [rules](docs/continuous-integration.md#rules-for-workflows), and says what
@@ -330,12 +398,14 @@ the template changes again.
    `.template.json`. Do not edit that file by hand.
 
 These are unchanged copies from the template, so fix problems there first:
-`release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`, and
-in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
+`release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`
+(except `peer-matrix.test.mjs` and the test of the job `lowest-peers` in
+`validate-workflow.test.mjs`, which belong to this repository), and in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
 `check-versions.mjs` and `check-package-conventions.mjs` with the files of
 `tools/lib/` they use. `npm run test:tools` runs the template's tests of them;
 `npm test` covers what is specific to this repository
-(`extension/test/tools/`).
+(`extension/test/tools/`). `tools/lib/diagrams.mjs`, which the conformance checks
+use, is an unchanged copy as well; `npm test` covers it.
 
 Because they are unchanged, some of their messages name pages and scripts of the
 template that this repository does not have: `docs/using-the-template.md`,

@@ -5,6 +5,8 @@
 //   - every file that carries the release version is compared, and a file that
 //     differs fails the check; the nine places are fixed here, because the tool
 //     compares only what `extra-files` lists;
+//   - after a release candidate, a version that nobody asked for fails it, by
+//     extension/CHANGELOG.md and not by the root one, which is written by hand;
 //   - the publish check accepts the package for npmjs.com (staged) and GitHub
 //     Packages, and packs exactly one tarball with the dist-tag of its version;
 //   - the tarball holds the licence texts and the source, and nothing else;
@@ -53,18 +55,51 @@ describe('npm run versions', () => {
     expect(status).toBe(0);
   });
 
-  it('fails when one of them differs, and names it', () => {
-    const copy = join(scratch, 'versions');
+  /** A copy of the files the check reads, in the scratch directory `name`. */
+  function copyOf(name) {
+    const copy = join(scratch, name);
     for (const file of [...carriers, 'release-please-config.json', 'package.json', '.bpmnlintrc']) {
       mkdirSync(dirname(join(copy, file)), { recursive: true });
       cpSync(join(root, file), join(copy, file));
     }
+    return copy;
+  }
+
+  it('fails when one of them differs, and names it', () => {
+    const copy = copyOf('versions');
     expect(tool('check-versions.mjs', ['--root', copy]).status).toBe(0);
     const codemeta = JSON.parse(read('codemeta.json'));
     writeFileSync(join(copy, 'codemeta.json'), `${JSON.stringify({ ...codemeta, version: '0.0.1' }, null, 2)}\n`);
     const { status, out } = tool('check-versions.mjs', ['--root', copy]);
     expect(status).toBe(1);
     expect(out).toMatch(/0\.0\.1\s+codemeta\.json "version"\s+<- differs/);
+  });
+
+  it('fails on a version that nobody asked for after a release candidate', () => {
+    const copy = copyOf('candidate');
+    // The headings as Release Please writes them here, with the component in the tags.
+    const compare = `https://github.com/${REPOSITORY}/compare/fhir-mapping-v`;
+    const changelog = (...lines) => [
+      '# Changelog', `## [${pkg.version}](${compare}0.0.9-rc.1...fhir-mapping-v${pkg.version}) (2026-12-30)`,
+      '### Bug Fixes', '* a fix (abc1234)', ...lines, '## 0.0.9-rc.1 (2026-12-29)', '* release 0.0.9-rc.1 (abc1234)', ''
+    ].join('\n\n');
+    const asked = `* release ${pkg.version} (abc1234)`;
+
+    writeFileSync(join(copy, 'CHANGELOG.md'), changelog(asked));
+    writeFileSync(join(copy, 'extension/CHANGELOG.md'), changelog());
+    const { status, out } = tool('check-versions.mjs', ['--root', copy]);
+    expect(out).toContain(`FAIL versions: nobody asked for ${pkg.version}: its entry in extension/CHANGELOG.md has no line`);
+    expect(out).toContain('Release-As: 0.0.9-rc.2');
+    expect(status).toBe(1);
+    // The message is the one of the template: the headings it names have to exist here too.
+    const headings = read('docs/releasing.md').match(/^#+ .+$/gm)
+      .map(heading => heading.replace(/^#+ /, '').toLowerCase().replaceAll(' ', '-'));
+    const named = [...out.matchAll(/docs\/releasing\.md#([\w-]+)/g)].map(match => match[1]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(headings).toEqual(expect.arrayContaining(named));
+
+    writeFileSync(join(copy, 'extension/CHANGELOG.md'), changelog(asked));
+    expect(tool('check-versions.mjs', ['--root', copy]).status).toBe(0);
   });
 
   it('has one version in CITATION.cff', () => {

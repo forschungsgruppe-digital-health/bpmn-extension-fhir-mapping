@@ -13,7 +13,8 @@ Run `npm run validate` before proposing a commit or pull request
 (`npm run verify` is the same). It combines:
 
 - `npm run check:packages` — publish conventions for `extension/package.json`
-- `npm run versions` — coupled release metadata and lockfile versions
+- `npm run versions` — coupled release metadata and lockfile versions, and no
+  version that nobody asked for after a release candidate
 - `npm run test:tools` — the template's tests of the release tools and workflows
 - `npm run check:fhir-names` — no FHIR resource type is named in the code or
   data of `extension/src` and `extension/lint`, except the few in the allowlist
@@ -28,7 +29,8 @@ Run `npm run validate` before proposing a commit or pull request
   documentation pages and the published FHIR resources are current
   (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
   namespace consistency (`check:namespace`)
-- `npm test` — Vitest suites of `extension/` and `demo/`
+- `npm test` — Vitest suites of `extension/` and `demo/`; the page test of the
+  demo (`demo/test/page.test.js`) needs the same browser as `test:panel`
 - `npm run test:panel` — `extension/test/browser/` in a real browser: a bpmn-js
   modeler with the real properties panel and this extension, used through the
   panel. It needs Google Chrome, or the Chromium of Playwright with
@@ -58,7 +60,10 @@ the package scanner, regenerate the test fixtures with `npm run fhir:fixtures`
 documentation site build (`npm run docs:build`, after `npm run docs:install`)
 and the API documentation gate (`npm run docs:gate`, `npm run docs:types`) are
 not part of `validate`; they run in the Pages workflows. Every symbol exported
-from `extension/src/index.js` needs a JSDoc summary and a `@category`.
+from an entry point of the package (`exports` in `extension/package.json`) needs
+a JSDoc summary and a `@category` (TypeDoc reads none from a `@typedef`), every
+function in its `.d.ts` file a description, and every name the `.d.ts` file of
+another entry point than the main one exports a page (`npm run docs:gate`).
 
 Install dependencies with `npm install --legacy-peer-deps` (`.npmrc` sets the
 flag as well).
@@ -84,7 +89,7 @@ flag as well).
 - Once the descriptor has been released: renaming or removing a type or
   property, changing a default, adding a type, or adding a child element to a
   type. Older installations lose data, or stored files change their meaning
-  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
+  ([Changing the data format](docs/changing-the-format.md)).
   Adding an optional attribute without a default needs no question.
 - Editing files under `examples/invalid/` (they must keep failing lint).
 
@@ -97,8 +102,10 @@ flag as well).
 - Never hand-edit a released version in `extension/package.json`,
   `.release-please-manifest.json`, the moddle descriptor, the XSD,
   `CITATION.cff`, `codemeta.json` or the lockfile, or `extension/CHANGELOG.md`;
-  Release Please owns them. If `npm run versions` fails, report which file
-  differs. Never write `release-as` into `release-please-config.json`.
+  Release Please owns them. The only exceptions are the repairs in
+  [When a release run fails](docs/releasing.md#when-a-release-run-fails), if you
+  are asked for one. If `npm run versions` fails, report the file or the version
+  it names. Never write `release-as` into `release-please-config.json`.
 - Never publish manually or outside `release-please.yml` without an explicit
   request. Never set the variables `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`,
   add `NPM_TOKEN`, or create or change the environments `npm` and
@@ -129,7 +136,7 @@ flag as well).
   optional attribute without a default is not breaking. Adding a type or a
   child element is not safe after a release: an installation with the older
   descriptor drops it when it saves
-  ([Changing the data format later](docs/concepts.md#changing-the-data-format-later)).
+  ([Changing the data format](docs/changing-the-format.md)).
 - The extension contains no FHIR content and no list of resource types. What it
   knows about FHIR comes from packages that are scanned at run time or build
   time (ADR-0007).

@@ -18,7 +18,7 @@ See CONTRIBUTING.md#pull-requests.
 - [ ] Base branch is `dev` (or the parent branch of a stacked PR — name it below)
 - [ ] The title's type fits the change (`feat:`, `fix:`, `docs:`, …; `!` for a breaking one)
 - [ ] Only synthetic data in diagrams, fixtures, tests and screenshots
-- [ ] No hand-edited versions (`package.json`, manifest, descriptor, XSD) and no entry in `extension/CHANGELOG.md` — Release Please owns them
+- [ ] No hand-edited versions (`package.json`, manifest, descriptor, XSD) and no entry in `extension/CHANGELOG.md` — Release Please owns them, except for a repair that `docs/releasing.md` describes
 
 ## Needs maintainer sign-off
 

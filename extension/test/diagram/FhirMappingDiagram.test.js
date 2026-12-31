@@ -185,6 +185,18 @@ describe('FM badge', () => {
     expect(badgeCount('B')).toBe('1');
   });
 
+  it('keeps the badge of a sequence flow in place when badges are switched off and on', async () => {
+    await createModeler();
+    map('F2');
+    const before = badge('F2').getAttribute('transform');
+    const badges = modeler.get('fhirMappingBadgeRenderer');
+
+    badges.setVisible(false);
+    expect(badge('F2')).toBeNull();
+    badges.setVisible(true);
+    expect(badge('F2').getAttribute('transform')).toBe(before);
+  });
+
   it('respects showBadges: false from the properties configuration', async () => {
     await createModeler({
       modules: [ FhirMappingDiagramModule, { fhirMappingPropertiesConfig: [ 'value', { showBadges: false } ] } ]
@@ -348,11 +360,17 @@ describe('untrusted content in badge and comment', () => {
     elements: [ { path: 'Observation.status', value: SCRIPT, valueType: 'code' } ]
   };
 
-  /** No element, attribute or link that markup or a URL in the data could have created. */
-  function expectTextOnly(node) {
+  const markupIn = (node) =>
+    [ ...node.querySelectorAll('img, script, a, b, iframe, object, embed, foreignObject, image, [href], [src]') ]
+      .map(found => found.outerHTML);
+
+  /**
+   * No element, attribute or link that markup or a URL in the data could have
+   * created: none at all, or only what was there before the data.
+   */
+  function expectTextOnly(node, before = []) {
     expect(globalThis.__fmUntrusted).toBeUndefined();
-    expect([ ...node.querySelectorAll('img, script, a, b, iframe, object, embed, foreignObject, image, [href], [src]') ]
-      .map(found => found.outerHTML)).toEqual([]);
+    expect(markupIn(node)).toEqual(before);
     for (const child of node.querySelectorAll('*')) {
       expect(child.getAttributeNames().filter(name => name.startsWith('on') || name === 'xlink:href')).toEqual([]);
     }
@@ -362,6 +380,8 @@ describe('untrusted content in badge and comment', () => {
 
   it('draws markup in mapping data as text, in the diagram and in the SVG export', async () => {
     await createModeler();
+    // Some releases of bpmn-js name the process in a link of their own.
+    const ownLinks = markupIn(modeler.get('canvas').getContainer());
     map('A', [ HOSTILE, { resourceType: 'Observation', fhirVersion: '4.0.1' } ]);
     visibility().setVisible(true);
 
@@ -379,7 +399,7 @@ describe('untrusted content in badge and comment', () => {
       expect(drawn).toContain(tight(text));
     }
     expectTextOnly(gfx(comment.id));
-    expectTextOnly(modeler.get('canvas').getContainer());
+    expectTextOnly(modeler.get('canvas').getContainer(), ownLinks);
 
     // The export escapes the text; parsed again it holds no such element either.
     const { svg } = await modeler.saveSVG();
@@ -677,6 +697,17 @@ describe('generated comments', () => {
 
     visibility().setVisible(false);
     expect(await saveXML()).toBe(xml);
+  });
+
+  it('follows mappings that the application changes with modeling.updateProperties', async () => {
+    await createModeler();
+    map('B');
+    visibility().setVisible(true);
+
+    modeler.get('modeling').updateProperties(get('B'), { extensionElements: undefined });
+    expect(comments()).toHaveLength(0);
+    modeler.get('commandStack').undo();
+    expect(comments()).toHaveLength(1);
   });
 
   it('shows comments independently of the badge switch', async () => {

@@ -3,14 +3,13 @@
 _Shows the static decomposition into packages, modules, and key runtime components._
 
 All building blocks of the extension package are implemented and covered by
-the quality gate (`npm run verify`). "Proposed" marks a block whose design
-rests on an ADR that is not accepted yet.
+the quality gate (`npm run validate`).
 
 ## Level 1: repository building blocks
 
 | Building block | Path | Published | State |
 |---|---|---|---|
-| Extension package | `extension/` | yes (npmjs.com and GitHub Packages) | available, not published yet |
+| Extension package | `extension/` | yes (npmjs.com and GitHub Packages) | available; published as release candidates |
 | bpmnlint plugin `bpmnlint-plugin-fhir-mapping` | `extension/lint/bpmnlint-plugin-fhir-mapping/` | no (private workspace) | available |
 | XML Schema | `schema/fhir-mapping.xsd` | on the documentation site, under the namespace URI | available (generated) |
 | Demo | `demo/` | as part of the Pages site | available; built on the composition root; loads FHIR packages at run time |
@@ -80,7 +79,7 @@ graph TB
 | `services/MappingModeling` | Edits through the command stack, one step each | `addMapping`, `updateMapping`, `removeMapping` | available |
 | `services/FhirMappingServices` | The service `fhirMappingServices`: configuration and catalog of one modeler, changes of both at runtime, the catalog's changes as events until the modeler is destroyed | `ready`, `setFhirVersions`, `setConfig`; created by `createFhirMappingModule` | available |
 | `config/` | Defaults (`mapping-config.json`) and validation of user configuration | `createMappingConfig`, `isMappingTarget`, `DEFAULT_MAPPING_CONFIG`, `FHIR_CORE_PACKAGES` | available |
-| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0007, ADR-0008; loading rests on ADR-0006 (proposed) |
+| `fhir/` | Load FHIR packages from a registry, a cache or the application, scan them, provide the searchable catalog and the facts of a FHIR release; contains no FHIR content | `createFhirCatalog`, `loadFhirPackage`, `toFhirMappingData`, `toFhirExtensionData`, …; contract `FhirCatalog`; subpaths `./fhir`, `./fhir/node`, `./vite` | available — ADR-0006, ADR-0007, ADR-0008 |
 | `properties-panel/` | Panel group "FHIR mapping": list, add, edit and remove mappings; search and filters; FHIR versions; packages with their load state; toggles | `createFhirMappingModule({ catalog, config })`, the provider module, entry ids, event names; stylesheet; subpath `./properties-panel` | available |
 | `diagram/` | "FM" badge drawn into the element graphics; generated `bpmn:TextAnnotation` comments with `fm:GeneratedComment` marker and their placement | diagram module with the services `fhirMappingBadgeRenderer`, `fhirMappingCommentVisibility`, `createFhirMappingDiagramModule(options?)`; subpath `./diagram` | available |
 | `export/` | Apply the mappings and serialise FHIR XML; report what could not be exported | `exportFhir`, `exportFhirXml`, `exportFhirXmlFromBpmnXml`, `exportConceptMap`, `toFhirXml`; subpath `./export` | available — ADR-0003; R5 and the `ConceptMap` of a diagram (ADR-0009) experimental |
@@ -92,8 +91,11 @@ graph TB
   `concept-map/` need the table of FHIR versions of `fhir/` (`versions.js`), and
   `config/` its `package-reference.js`; neither module imports anything. Both also
   use `core/`.
-- Only `concept-map/` knows how a mapping looks in the file. Everything else works
-  with plain mapping data.
+- In the package, only `concept-map/` knows how a mapping looks in the file.
+  Everything else works with plain mapping data. The lint plugin has its own copy
+  of the names and its own reader in `lib/`, because its CommonJS rules cannot
+  load the ES modules in every supported environment. Change both;
+  `extension/test/lint/rules.test.js` fails when they differ.
 - `services/` depends on `core/`, `concept-map/`, `config/`, the FHIR versions of
   `fhir/` and the bpmn-js services passed in (`moddle`, `modeling`, `eventBus`). It
   imports nothing from bpmn-js and nothing from the blocks of the user interface; a
@@ -123,6 +125,18 @@ graph TB
 | Mapping (`mapping-target.js`) | One mapping as a `target` of the map and back; brings mapping data into the one form it is stored in |
 | Map (`concept-map.js`) | The `ConceptMap` of an element: recognise it, keep its groups per FHIR version, add, change and remove mappings in a copy, declare the target properties in use |
 | Copy (`copy-module.js`) | `FhirMappingCopyModule`: takes the mappings along when bpmn-js copies, pastes or changes the type of an element, and writes the new BPMN type into the copy |
+
+## Level 2: lint plugin (`extension/lint/bpmnlint-plugin-fhir-mapping/`)
+
+| Part | Responsibility |
+|---|---|
+| `index.js` | The plugin and its `recommended` configuration: every rule as an error |
+| `rules/` | One file per rule |
+| `lib/vocabulary.js` | The names of the storage format and the rule for a mapping id, a copy of those in `extension/src/` |
+| `lib/concept-map.js` | Reads the mappings of a BPMN node from its `ConceptMap`; the plugin's own reader |
+| `lib/terminology.js` | Reads the `mt:` annotations of a node, for `annotation-reference-resolves` |
+
+`extension/test/lint/rules.test.js` compares the copies with the package.
 
 ## Level 2: catalog (`fhir/`)
 
@@ -172,7 +186,8 @@ services of their own, so the diagram module keeps its two services.
 
 | Tool | Purpose |
 |---|---|
-| `bpmn-files.mjs` | The file set of the conformance checks: the default set, or the `.bpmn` files named on the command line; a named file that does not exist fails the check. Used by `lint-bpmn.mjs`, `moddle-roundtrip.mjs`, `validate-xsd-ext.mjs` and `validate-xsd.sh` |
+| `bpmn-files.mjs` | The file set of the conformance checks: the default set, or the files and directories named on the command line; a path that does not exist or holds no diagram fails the check. Used by `lint-bpmn.mjs`, `moddle-roundtrip.mjs`, `validate-xsd-ext.mjs` and `validate-xsd.sh` |
+| `lib/diagrams.mjs` | What a diagram is, and which paths are refused, for `bpmn-files.mjs`; an unchanged copy from the template |
 | `lib/is-main.mjs` | The one "run only when executed as the main module" guard of the tools; compares real paths, so a tool also runs in a checkout reached through a symbolic link |
 | `lint-bpmn.mjs`, `check-invalid-fixtures.mjs` | Lint the valid fixtures; make sure each negative fixture is rejected by exactly the rule it names |
 | `moddle-roundtrip.mjs` | Mappings and comment markers survive load and save, alongside foreign extension data |
@@ -182,7 +197,11 @@ services of their own, so the diagram module keeps its two services.
 | `check-fhir-resource-names.mjs` | No FHIR resource type is named in the code or data of `extension/src` and `extension/lint`, except the few of ADR-0007; takes the names from the test fixtures |
 | `generate-fhir-fixtures.mjs` | The indexes of the three core packages for the offline tests; needs the registry. `--check` compares without writing |
 | `fhir-registry-smoke.mjs`, `validate-fhir-xml.mjs`, `validate-fhir-hl7.mjs` | Checks that need the network: the loader against the real registry (by hand), exported XML against the FHIR XML Schema and with the HL7 validator (in CI, with the schema and the validator from a cache) |
-| `fhir-server-smoke.mjs` | By hand, against a running FHIR server: stores the exported golden files, reads them back, compares them and searches for them ([export.md](../export.md#loading-an-export-into-a-fhir-server)) |
+| `fhir-server-smoke.mjs` | By hand, against a running FHIR server: stores the exported golden files, reads them back, compares them and searches for them ([Load it into a FHIR server](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#load-it-into-a-fhir-server)) |
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
 | `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |
+
+Which files belong to a typical change, such as a new lint rule or a new option of
+the panel, is listed in
+[Where to change what](../../CONTRIBUTING.md#where-to-change-what).

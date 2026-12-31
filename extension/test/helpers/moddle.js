@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BpmnModdle } from 'bpmn-moddle';
 import FhirMappingModdleDescriptor from '../../src/moddle/fhir-mapping.json';
 import medicalTerminologyModdle from '../fixtures/medical-terminology.moddle.json';
+import { BpmnModdle } from './bpmn-moddle.js';
 import { createCommandStack } from './command-stack.js';
 
 export const FM_NS = FhirMappingModdleDescriptor.uri;

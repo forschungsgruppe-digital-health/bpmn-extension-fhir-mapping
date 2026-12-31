@@ -6,9 +6,13 @@ description: The FHIR mapping group of the bpmn-js properties panel — search w
 The extension adds a group **FHIR mapping** to the bpmn-js properties panel. It is part of
 the [one-call setup](/getting-started/#one-call-setup-in-a-modeler); to add it on its own, use
 `createFhirMappingModule({ catalog, config })` from the `…/properties-panel` entry point.
-Try it in the [demo](/demo/).
+Try it in the [demo](/demo/). This page is a reference for developers;
+[Map a diagram](/map-a-diagram/) leads through a first mapping without code.
+
+The stylesheet of the group comes in addition to the one of `@bpmn-io/properties-panel`:
 
 ```js
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 ```
 
@@ -20,6 +24,12 @@ import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-
 | Show FHIR mappings as BPMN comments | every element | Switch for the [generated comments](/diagram/#generated-comments) |
 | FHIR versions and FHIR packages | annotatable elements | The FHIR versions to choose from, the packages of the catalog with their load state, and a form that loads another package |
 | Mapping list | annotatable elements | The mappings of the selected element: add, edit, remove |
+| FHIR mappings of the process | a pool with a process | The mappings of the process in the pool: add, edit, remove |
+
+A process in a pool has no shape of its own, so its mappings are edited at the pool, in the
+second list. They are stored in the process, those of the first list in the participant.
+With the API, pass the process as `target`:
+`addMapping(pool, data, { moddle, modeling, target: pool.businessObject.processRef })`.
 
 Which elements are annotatable is part of the
 [configuration](/configuration/#annotatable-bpmn-element-types). The group appears only when
@@ -56,7 +66,7 @@ first.
 The values are not built in: they are those the loaded packages state, each with its number
 of results. A value the extension has never heard of is offered like any other, a criterion
 with a single value is left out, and entries that state nothing are under **Not stated**. See
-[FHIR packages](/fhir-packages/#classification) for where a package states them.
+[FHIR catalog](/fhir-catalog/#classification) for where a package states them.
 
 Filters and grouping are state of the panel; nothing of it is stored in the diagram.
 

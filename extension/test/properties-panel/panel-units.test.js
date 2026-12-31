@@ -251,6 +251,9 @@ describe('element statement of the form', () => {
     expect(describe('Observation.code')).toMatchObject({ types: [ 'CodeableConcept' ], valueType: '', isCoded: true });
     expect(describe('Observation.code.coding')).toMatchObject({ types: [ 'Coding' ], isCoded: true });
     expect(describe('Observation.code.coding.code')).toMatchObject({ types: [ 'code' ], isCoded: false });
+    // a slice has the type of its element, and stays in the path
+    expect(describe('Observation.code:synthetic.coding'))
+      .toEqual({ path: 'Observation.code:synthetic.coding', types: [ 'Coding' ], valueType: '', isCoded: true });
     // several types
     expect(describe(' Observation.value[x] ')).toEqual({
       path: 'Observation.value', types: [ 'Quantity', 'CodeableConcept', 'string' ], valueType: '', isCoded: false
