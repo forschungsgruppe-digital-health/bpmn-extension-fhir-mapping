@@ -239,12 +239,53 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit --audit-level=high
 
+  # The tests of the extension with the lowest bpmn.io versions that
+  # `peerDependencies` of extension/package.json allows. The lockfile holds
+  # newer ones, so no other job uses them. A range that names a version that
+  # does not work fails here.
+  lowest-peers:
+    name: Tests with the lowest bpmn.io versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      # Changes node_modules only. It prints the versions, and fails if the
+      # tests of extension/ would get others.
+      - name: Install the lowest peer versions
+        run: node tools/peer-matrix.mjs install
+
+      # Without test/tools: those tests check the tools of this repository,
+      # which use the versions of the lockfile. Some of them need xmllint.
+      - name: Run the tests of the extension
+        run: npm test --workspace=extension -- --exclude 'test/tools/**'
+
+      # In the Google Chrome of the runner image. Left out are:
+      # - three tests of contrast. The documentation promises enough contrast
+      #   only from @bpmn-io/properties-panel 3.53.0 on
+      #   (docs-site/src/content/docs/properties-panel.md#accessibility);
+      # - the tests with bpmn-js-native-copy-paste, a package that needs
+      #   bpmn-js 18.10.0 itself.
+      - name: Run the tests of the properties panel in a browser
+        run: npm run test:panel --workspace=extension -- --exclude '**/native-copy-paste.browser.test.js' --testNamePattern '^(?!.*(text a contrast|keeps that contrast|result a contrast))'
+
   # The check for the ruleset on main to require: green only if every job
   # above succeeded. needs must list every other job of this workflow. GitHub
   # counts a skipped job as passed, so `always()` makes this one run, and
   # fail, when a job above failed or was cancelled.
   validate:
-    needs: [build-and-test, conformance]
+    needs: [build-and-test, conformance, lowest-peers]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     # Checks out nothing and calls no API: it only reads the results.

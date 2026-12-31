@@ -150,17 +150,13 @@ version. So check it first:
       are for the browser, by hand: install a candidate in an empty project and
       compare `exports` in `extension/package.json` with the
       [documentation](../extension/README.md).
-- [ ] **The lowest version of every peer range works.** No job of the gate
-      does this yet. `node tools/peer-matrix.mjs install` installs the lowest
-      versions of the
-      [declared ranges](../docs-site/src/content/docs/compatibility.md) for the
-      tests of `extension/` and checks that the tests get them. Then run
-      `npm test --workspace=extension -- test/modeler test/diagram` and
-      `npm run test:panel -- test/browser/properties-panel.browser.test.js`,
-      and raise a range that does not hold. `npm ci` restores the versions of
-      the lockfile. With the ranges declared today both commands fail
-      ([#205](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/205)):
-      this item is open until a range is raised or the code is corrected.
+- [ ] **The lowest version of every peer range works.** The job `lowest-peers`
+      of `validate.yml` checks this: `node tools/peer-matrix.mjs install`
+      installs the lowest versions of the
+      [declared ranges](../docs-site/src/content/docs/compatibility.md), and
+      the tests of `extension/` run with them. Check by hand what the job leaves
+      out; its comments name it. To run it locally, use the same commands;
+      `npm ci` then restores the versions of the lockfile.
 - [ ] **Every export, option, event and service name is documented or removed.**
       What is exported is public once somebody uses it.
 - [ ] **One user action is one undo step, and what a user adds can be removed.**

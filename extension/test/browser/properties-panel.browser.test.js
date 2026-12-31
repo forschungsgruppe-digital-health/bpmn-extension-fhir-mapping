@@ -25,6 +25,7 @@ import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../
 import { getMappings } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
+import { selectInPanel } from '../helpers/select-in-panel.js';
 
 // In the diagram: Task_1 is mapped to Observation, End_1 has no mapping.
 const OBSERVATION = '<code value="Observation" />';
@@ -78,7 +79,7 @@ async function find(selector) {
 
 /** Selects an element and opens the group of the extension in the panel. */
 async function openGroup(elementId) {
-  modeler.get('selection').select(shape(elementId));
+  await selectInPanel(modeler, elementId);
   await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
   await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-entries.open');
 }

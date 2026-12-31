@@ -4,6 +4,15 @@ import { afterAll } from 'vitest';
 // Import this module before creating a bpmn-js modeler in a jsdom test.
 
 globalThis.CSS ??= { escape: (value) => String(value) };
+// The properties panel works without this one, but older releases read the name
+// without a check whether it is defined.
+globalThis.IntersectionObserver ??= undefined;
+// Nothing has a size in jsdom, so there is nothing to report.
+globalThis.ResizeObserver ??= class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 SVGElement.prototype.getBBox ??= function() {
   return {
     x: 0,

@@ -35,12 +35,13 @@ architectural freedom._
 The published package declares these peer dependencies:
 
 ```text
-bpmn-js                      >= 15.0.0
-bpmn-js-properties-panel     >= 5.0.0
-@bpmn-io/properties-panel    >= 3.2.0
+bpmn-js                      >= 18.9.1
+bpmn-js-properties-panel     >= 5.45.0
+@bpmn-io/properties-panel    >= 3.35.1
 ```
 
-The host application supplies them.
+The host application supplies them. The job `lowest-peers` of `validate.yml` runs the tests
+with the lowest of these versions, the other jobs with those of the lockfile.
 
 ## 2.2 Organizational constraints
 
