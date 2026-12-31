@@ -119,7 +119,9 @@ Where to go from here:
   export FHIR XML, check a diagram, and the names of every entry point.
 - [Configuration](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/configuration/): FHIR versions, packages and the
   annotatable BPMN element types.
-- [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/): the catalog, loading, and scanning at
+- [FHIR catalog](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-catalog/): search, filters, several FHIR versions
+  and the functions of the entry point `…/fhir`.
+- [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/): registries, loading, and scanning at
   build time with the Vite plugin or the command
   [`fdh-fhir-index`](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/#without-a-registry-in-the-browser).
 - [XML format](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/schema/): the `ConceptMap` of an element. The namespace

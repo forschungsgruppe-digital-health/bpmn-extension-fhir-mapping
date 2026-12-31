@@ -9,8 +9,9 @@ This extension is designed to be used together with
 diagram that contains the data of both loads in a tool that knows only one of them.
 
 To edit such a diagram, register both descriptors and at least `FhirMappingCopyModule`, also in
-an editor that shows only one of the two groups. Otherwise data of the missing extension is lost
-when an element is copied or its type is changed.
+an editor that shows only one of the two groups. Without the module, the mappings and every
+extension element that bpmn-js has no descriptor for are lost when an element is copied or its
+type is changed. The module keeps them, the `mt:` data included where its descriptor is missing.
 
 For diagrams with the data of Camunda 7 or Camunda 8, see
 [Use with Camunda Modeler](/camunda-modeler/).
@@ -156,6 +157,10 @@ newer versions than this one: together with medical-terminology you need at leas
 18.9.1, bpmn-js-properties-panel 5.45.0 and @bpmn-io/properties-panel 3.35.1. With an older
 version, npm stops with `ERESOLVE`.
 
-Alone, the group of this extension works with the lowest versions of its ranges. For text with enough contrast in the
-default theme, use `@bpmn-io/properties-panel` 3.53.0 or newer; see
+The lowest versions of the ranges of this extension are not covered by a check yet. In a trial
+with bpmn-js 15.0.0, bpmn-js-properties-panel 5.0.0 and @bpmn-io/properties-panel 3.2.0 the group
+did not list the mappings of a diagram and did not store a new one
+([issue 205](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/205)).
+The tests run with the versions in the column "Locked demo versions" of the version matrix. For
+text with enough contrast in the default theme, use `@bpmn-io/properties-panel` 3.53.0 or newer; see
 [Accessibility](/properties-panel/#accessibility).

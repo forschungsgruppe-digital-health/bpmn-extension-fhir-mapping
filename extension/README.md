@@ -170,7 +170,7 @@ const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
 | `./properties-panel` | bpmn-js UI: `createFhirMappingModule({ catalog, config })` and the properties-panel module. Needs a bundler |
 | `./diagram` | Diagram module: `FM` badges and generated BPMN comments |
 | `./export` | FHIR export: `PlanDefinition` bundle as objects or FHIR XML, all mappings as one `ConceptMap` (experimental). Loads in plain Node.js |
-| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/) |
+| `./fhir` | FHIR catalog, package loading, FHIR versions, extensions — see [FHIR catalog](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-catalog/) and [FHIR packages](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-packages/) |
 | `./fhir/node` | Node-only build-time helpers that scan FHIR packages, installed or fetched by name |
 | `./i18n` | Translations of the user interface: the German texts `de`, and `createTranslateModule(...dictionaries)` for the bpmn-js `translate` service. Loads in plain Node.js |
 | `./vite` | Vite plugin exposing the scanned FHIR packages as `virtual:fdh-fhir-packages` |
