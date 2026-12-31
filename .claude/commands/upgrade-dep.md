@@ -42,7 +42,8 @@ library ships raw ESM (no build step). The central upgrade risk is
      a properties-panel provider, follow `skills/moddle-extension-review/SKILL.md`.
 
 4. **Testing**
-   - `npm run validate` is the gate; its panel test needs Google Chrome. Its
+   - `npm run validate` is the gate; its panel test and the page test of the
+     demo (a part of `npm test`) need Google Chrome. Its
      steps are listed under "The quality gate" in `CONTRIBUTING.md`. The
      narrower commands below are for iterating, not a substitute.
    - Narrower: `npm test` (Vitest), `npm run check:packages`,

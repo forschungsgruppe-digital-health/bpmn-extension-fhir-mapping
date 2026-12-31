@@ -11,8 +11,9 @@ npm install --legacy-peer-deps
 Use Node.js 22 (22.12 or later) or 24. CI tests these two, and `devEngines` in
 `package.json` lists them, so npm stops on any other version. A test fails if the
 two lists differ. The XSD checks need `xmllint` (libxml2; on
-Debian/Ubuntu `apt-get install libxml2-utils`). `npm run test:panel`, a part of
-`npm run validate`, needs Google Chrome. Without Chrome, run
+Debian/Ubuntu `apt-get install libxml2-utils`). `npm test` (the page test of
+the demo) and `npm run test:panel`, both parts of `npm run validate`, need
+Google Chrome. Without Chrome, run
 `npx playwright install chromium` once and set `TEST_BROWSER_CHANNEL=chromium`;
 the dev container does this by itself. `npm install` points git at the
 committed hooks in `.githooks/` (pre-commit: conformance and package checks for
@@ -245,7 +246,8 @@ data.
 In the package, `extension/src/concept-map/` is the only place that knows the
 form of the `ConceptMap`; everything else works with plain mapping data. The lint
 plugin has a copy in `extension/lint/bpmnlint-plugin-fhir-mapping/lib/`. Change
-both. The types of the mapping data and of the other contracts are in
+both: `extension/test/lint/rules.test.js` fails when they differ. The types of
+the mapping data and of the other contracts are in
 `extension/src/core/types.js` and, for TypeScript, in `extension/src/types.d.ts`.
 Change both: `extension/test/core/types.test.js` fails when a field differs.
 

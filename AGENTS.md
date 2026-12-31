@@ -29,7 +29,8 @@ Run `npm run validate` before proposing a commit or pull request
   documentation pages and the published FHIR resources are current
   (`docs:defaults:check`, `docs:namespace:check`, `docs:fhir:check`), and
   namespace consistency (`check:namespace`)
-- `npm test` — Vitest suites of `extension/` and `demo/`
+- `npm test` — Vitest suites of `extension/` and `demo/`; the page test of the
+  demo (`demo/test/page.test.js`) needs the same browser as `test:panel`
 - `npm run test:panel` — `extension/test/browser/` in a real browser: a bpmn-js
   modeler with the real properties panel and this extension, used through the
   panel. It needs Google Chrome, or the Chromium of Playwright with
