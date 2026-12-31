@@ -976,6 +976,40 @@ describe('exportFhir – mappings', () => {
     expect(plan.action).toHaveLength(1);
     expect(JSON.stringify(bundle)).not.toContain('FHIR: Observation');
   });
+
+  it('keeps the first of two definitions, and writes and reports the second', async () => {
+    const questionnaire = name => ({
+      id: name, resourceType: 'Questionnaire', role: 'output',
+      elements: [{ path: 'Questionnaire.url', value: `https://example.invalid/fhir/Questionnaire/${name}` }]
+    });
+    const { plan, warnings } = await run(task([questionnaire('a'), questionnaire('b')]));
+    expect(plan.action[0].definitionCanonical).toBe('https://example.invalid/fhir/Questionnaire/a');
+    expect(plan.action[0].output).toMatchObject([{ type: 'Questionnaire' }]);
+    expect(codes(warnings)).toContain('multiple-definitions');
+  });
+
+  it('writes a decimal and a time as FHIRPath literals', async () => {
+    const { resources, warnings } = await run(task({
+      id: 'm1', resourceType: 'ServiceRequest', role: 'output',
+      elements: [
+        { path: 'ServiceRequest.quantityQuantity.value', value: '1.5', valueType: 'decimal' },
+        { path: 'ServiceRequest.occurrenceTiming.repeat.timeOfDay', value: '08:30:00', valueType: 'time' }
+      ]
+    }));
+    expect(resources[1].dynamicValue).toEqual([
+      { path: 'quantityQuantity.value', expression: { language: 'text/fhirpath', expression: '1.5' } },
+      { path: 'occurrenceTiming.repeat.timeOfDay', expression: { language: 'text/fhirpath', expression: '@T08:30:00' } }
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('names the trigger of a conditional start event without a name after its condition', async () => {
+    const { plan } = await run(processXml(`
+      <bpmn:startEvent id="S"><bpmn:conditionalEventDefinition><bpmn:condition xsi:type="bpmn:tFormalExpression">Potassium above 5.5</bpmn:condition></bpmn:conditionalEventDefinition></bpmn:startEvent>
+      <bpmn:task id="A" />
+      <bpmn:sequenceFlow id="F1" sourceRef="S" targetRef="A" />`));
+    expect(plan.action[0].trigger).toEqual([{ type: 'named-event', name: 'Potassium above 5.5' }]);
+  });
 });
 
 describe('exportFhir – values of element mappings', () => {
