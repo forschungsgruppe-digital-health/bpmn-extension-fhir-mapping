@@ -395,8 +395,9 @@ the template changes again.
    `.template.json`. Do not edit that file by hand.
 
 These are unchanged copies from the template, so fix problems there first:
-`release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`, and
-in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
+`release-please.yml`, `pr-title.yml`, `template-status.yml`, `tools/test/`
+(except `peer-matrix.test.mjs` and the test of the job `lowest-peers` in
+`validate-workflow.test.mjs`, which belong to this repository), and in `tools/` the scripts `template-*.mjs`, `release-*.mjs`, `check-publish.mjs`,
 `check-versions.mjs` and `check-package-conventions.mjs` with the files of
 `tools/lib/` they use. `npm run test:tools` runs the template's tests of them;
 `npm test` covers what is specific to this repository
