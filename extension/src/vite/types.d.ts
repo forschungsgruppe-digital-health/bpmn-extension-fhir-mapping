@@ -1,5 +1,6 @@
 import type { FhirCatalogKind } from '../types.d.ts';
 
+/** Options of the Vite plugin. */
 export interface FhirMappingVitePluginOptions {
   /** Installed packages to index, by name; every installed FHIR package when omitted, `[]` for none. */
   packages?: string[];
@@ -21,6 +22,11 @@ export interface FhirMappingVitePluginOptions {
   root?: string;
 }
 
+/**
+ * Creates the Vite plugin that indexes FHIR packages at build time. The default export of
+ * `virtual:fdh-fhir-packages` is an array of references for `createFhirCatalog({ indexes })`;
+ * each index is a chunk of its own that the catalog loads when it needs the package.
+ */
 export function fhirMappingVitePlugin(options?: FhirMappingVitePluginOptions): unknown;
 export default fhirMappingVitePlugin;
 

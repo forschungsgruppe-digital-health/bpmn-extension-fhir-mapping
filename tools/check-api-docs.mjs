@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
- * Coverage and quality gate for the generated API reference.
+ * Coverage and quality gate for the two generated API references: the one of
+ * the main entry point (`typedoc.json`) and the one of the other entry points
+ * (`typedoc.entry-points.json`).
  *
  * Compares the coverage report written by typedoc-plugin-coverage against a
  * committed baseline AND inspects the generated Markdown pages under
- * `docs-site/.typedoc-out/` so `@category` re-exports cannot mask missing
- * summaries, untyped `{ }` parameter objects, or bare `any` types.
+ * `docs-site/.typedoc-out/` and `docs-site/.typedoc-out-entry-points/` so
+ * `@category` re-exports cannot mask missing summaries, untyped `{ }`
+ * parameter objects, or bare `any` types.
  *
  * Run `node tools/check-api-docs.mjs --update` after an improvement to record
  * the new floor.
@@ -17,6 +20,20 @@ import { isMain } from './lib/is-main.mjs';
 const DEFAULT_COVERAGE = 'docs-site/.typedoc-coverage.json';
 const DEFAULT_OUT_DIR = 'docs-site/.typedoc-out';
 const DEFAULT_BASELINE = 'tools/api-docs-baseline.json';
+
+/**
+ * The references the gate covers. The baseline of the first one is the
+ * baseline file itself, that of every other one the value of `baselineKey` in it.
+ */
+const REFERENCES = [
+  { label: 'main entry point', coveragePath: DEFAULT_COVERAGE, outDir: DEFAULT_OUT_DIR },
+  {
+    label: 'other entry points',
+    coveragePath: 'docs-site/.typedoc-coverage-entry-points.json',
+    outDir: 'docs-site/.typedoc-out-entry-points',
+    baselineKey: 'entryPoints'
+  }
+];
 
 function markdownFiles(directory) {
   if (!existsSync(directory)) return [];
@@ -79,6 +96,7 @@ export function checkApiDocs({
   coveragePath = DEFAULT_COVERAGE,
   outDir = DEFAULT_OUT_DIR,
   baselinePath = DEFAULT_BASELINE,
+  baselineKey,
   checkQuality = true
 } = {}) {
   if (!existsSync(coveragePath)) {
@@ -88,7 +106,11 @@ export function checkApiDocs({
   const report = JSON.parse(readFileSync(coveragePath, 'utf8'));
   const undocumented = (report.notDocumented || []).length;
   const percent = report.percent;
-  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  const baselines = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  const baseline = baselineKey ? baselines[baselineKey] : baselines;
+  if (!baseline) {
+    throw new Error(`No baseline "${baselineKey}" in ${baselinePath}. Run \`node tools/check-api-docs.mjs --update\`.`);
+  }
   const regressions = [];
 
   if (percent < baseline.percent) {
@@ -134,49 +156,54 @@ export function checkApiDocs({
 }
 
 function cli() {
-  if (!existsSync(DEFAULT_COVERAGE)) {
-    console.error(`No coverage report at ${DEFAULT_COVERAGE}. Run \`npm run docs:api\` first.`);
+  const missing = REFERENCES.find(reference => !existsSync(reference.coveragePath));
+  if (missing) {
+    console.error(`No coverage report at ${missing.coveragePath}. Run \`npm run docs:api\` first.`);
     process.exit(2);
   }
 
-  const report = JSON.parse(readFileSync(DEFAULT_COVERAGE, 'utf8'));
-  const undocumented = (report.notDocumented || []).length;
-  const percent = report.percent;
-
   if (process.argv.includes('--update')) {
-    writeFileSync(
-      DEFAULT_BASELINE,
-      `${JSON.stringify({ percent, undocumented, documented: report.actual, expected: report.expected }, null, 2)}\n`
-    );
-    console.log(`Baseline updated: ${percent}% documented, ${undocumented} undocumented.`);
+    const baselines = {};
+    for (const { label, coveragePath, baselineKey } of REFERENCES) {
+      const report = JSON.parse(readFileSync(coveragePath, 'utf8'));
+      const undocumented = (report.notDocumented || []).length;
+      const baseline = { percent: report.percent, undocumented, documented: report.actual, expected: report.expected };
+      Object.assign(baselines, baselineKey ? { [baselineKey]: baseline } : baseline);
+      console.log(`Baseline updated (${label}): ${report.percent}% documented, ${undocumented} undocumented.`);
+    }
+    writeFileSync(DEFAULT_BASELINE, `${JSON.stringify(baselines, null, 2)}\n`);
     process.exit(0);
   }
 
-  const result = checkApiDocs({
-    checkQuality: !process.argv.includes('--skip-quality')
-  });
+  let failed = false;
+  for (const { label, ...reference } of REFERENCES) {
+    const result = checkApiDocs({ ...reference, checkQuality: !process.argv.includes('--skip-quality') });
+    const { percent, undocumented } = result;
 
-  if (result.regressions.length > 0) {
-    console.error('::error::API documentation gate failed');
-    for (const line of result.regressions) console.error(`  ${line}`);
-    if (result.notDocumented.length > 0) {
-      console.error('\nFirst undocumented symbols:');
-      for (const name of result.notDocumented.slice(0, 20)) console.error(`  ${name}`);
+    if (result.regressions.length > 0) {
+      failed = true;
+      console.error(`::error::API documentation gate failed (${label})`);
+      for (const line of result.regressions) console.error(`  ${line}`);
+      if (result.notDocumented.length > 0) {
+        console.error('\nFirst undocumented symbols:');
+        for (const name of result.notDocumented.slice(0, 20)) console.error(`  ${name}`);
+      }
+      continue;
     }
-    process.exit(1);
-  }
 
-  if (percent > result.baseline.percent || undocumented < result.baseline.undocumented) {
+    if (percent > result.baseline.percent || undocumented < result.baseline.undocumented) {
+      console.log(
+        `::notice::API documentation improved to ${percent}% (${undocumented} undocumented, ${label}). ` +
+        'Run `node tools/check-api-docs.mjs --update` to lower the baseline.'
+      );
+    }
+
     console.log(
-      `::notice::API documentation improved to ${percent}% (${undocumented} undocumented). ` +
-      'Run `node tools/check-api-docs.mjs --update` to lower the baseline.'
+      `API documentation gate passed (${label}): ${percent}% documented, ${undocumented} undocumented ` +
+      `(baseline ${result.baseline.percent}% / ${result.baseline.undocumented}), 0 quality defects.`
     );
   }
-
-  console.log(
-    `API documentation gate passed: ${percent}% documented, ${undocumented} undocumented ` +
-    `(baseline ${result.baseline.percent}% / ${result.baseline.undocumented}), 0 quality defects.`
-  );
+  if (failed) process.exit(1);
 }
 
 if (isMain(import.meta.url)) {

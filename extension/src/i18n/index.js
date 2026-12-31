@@ -18,8 +18,8 @@
 
 import de from './de.js';
 
-/** @typedef {Readonly<Record<string, string>>} TranslationDictionary */
-/** @typedef {(template: string, replacements?: Record<string, unknown>) => string} Translate */
+/** @typedef {Readonly<Record<string, string>>} TranslationDictionary - Translations by English text; `{name}` marks a value that is filled in. */
+/** @typedef {(template: string, replacements?: Record<string, unknown>) => string} Translate - The `translate` service of bpmn-js. */
 
 export { de };
 

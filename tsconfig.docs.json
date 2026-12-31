@@ -1,5 +1,5 @@
 {
-  "//": "Type-checking and API-reference configuration. Not used to build or ship anything: the package is plain ESM JavaScript and has no compile step. Two consumers: `npm run docs:types` (tsc --noEmit, the type gate) and `npm run docs:api` (TypeDoc, the generated API reference).",
+  "//": "Type-checking and API-reference configuration. Not used to build or ship anything: the package is plain ESM JavaScript and has no compile step. Two consumers: `npm run docs:types` (tsc --noEmit, the type gate) and `npm run docs:api` (TypeDoc, the generated API reference). `files` names the entry points that have a `.d.ts` file of the same name beside them: TypeScript would otherwise read only the declaration file, and TypeDoc would skip the entry point.",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": false,
@@ -21,6 +21,12 @@
       "node"
     ]
   },
+  "files": [
+    "extension/src/modeler/index.js",
+    "extension/src/fhir/index.js",
+    "extension/src/fhir/node.js",
+    "extension/src/i18n/index.js"
+  ],
   "include": [
     "extension/src/**/*.js",
     "extension/src/**/*.d.ts"

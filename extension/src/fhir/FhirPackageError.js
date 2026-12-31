@@ -21,7 +21,7 @@
  * - `missing-package` — a core package is needed and the catalog does not hold
  *   it; `packageName` and `packageVersion` say which one to load.
  *
- * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'integrity'|'format'|'argument'|'unsupported'|'missing-package'} FhirPackageErrorKind
+ * @typedef {'network'|'not-found'|'http'|'aborted'|'timeout'|'too-large'|'integrity'|'format'|'argument'|'unsupported'|'missing-package'} FhirPackageErrorKind - What went wrong in the FHIR package layer.
  * @category FHIR packages
  */
 

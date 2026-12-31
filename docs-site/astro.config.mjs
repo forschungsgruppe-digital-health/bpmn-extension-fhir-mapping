@@ -2,11 +2,11 @@
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
-import starlightTypeDoc from 'starlight-typedoc';
+import starlightTypeDoc, { createStarlightTypeDocPlugin } from 'starlight-typedoc';
 import { readFileSync } from 'node:fs';
 
 // Built by scripts/build-api-sidebar.mjs from the @category tags on the entry
-// point. starlight-typedoc's own sidebar group is organised by declaration kind
+// points. starlight-typedoc's own sidebar group is organised by declaration kind
 // — classes, functions, interfaces — which says what a symbol is rather than
 // what it is for, so the generated one replaces it.
 const apiSidebar = JSON.parse(readFileSync(new URL('./src/generated/api-sidebar.json', import.meta.url), 'utf8'));
@@ -51,6 +51,27 @@ function rehypeBaseLinks() {
 
 const REPO = 'https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 
+// The second reference, of the entry points other than the main one, at
+// /api-entry-points/. A reference of its own, because with all entry points in
+// one the pages of the main entry point would move from /api/ to /api/index/.
+const [starlightTypeDocEntryPoints] = createStarlightTypeDocPlugin();
+
+// What both references share. Keep in step with typedoc.json.
+const typeDocOptions = {
+  plugin: ['typedoc-plugin-markdown'],
+  // Route the index of a reference at its folder rather than at …/readme/.
+  entryFileName: 'index.md',
+  excludeInternal: true,
+  excludePrivate: true,
+  exclude: ['**/moddle/fhir-mapping.json'],
+  readme: 'none',
+  useCodeBlocks: true,
+  expandObjects: true,
+  parametersFormat: 'table',
+  skipErrorChecking: true,
+  categorizeByGroup: false
+};
+
 export default defineConfig({
   // The site is published under the repository path on GitHub Pages, with the
   // interactive demo mounted alongside it at /demo/. Both values are needed:
@@ -86,18 +107,7 @@ export default defineConfig({
           tsconfig: '../tsconfig.docs.json',
           output: 'api',
           typeDoc: {
-            plugin: ['typedoc-plugin-markdown'],
-            // Route the reference index at /api/ rather than /api/readme/.
-            entryFileName: 'index.md',
-            excludeInternal: true,
-            excludePrivate: true,
-            exclude: ['**/moddle/fhir-mapping.json'],
-            readme: 'none',
-            useCodeBlocks: true,
-            expandObjects: true,
-            parametersFormat: 'table',
-            skipErrorChecking: true,
-            categorizeByGroup: false,
+            ...typeDocOptions,
             // TypeDoc ignores @category on a JSDoc @typedef alias, so the shared data
             // shapes fall through to the default bucket. Name it for what it holds.
             defaultCategory: 'Core types',
@@ -111,8 +121,8 @@ export default defineConfig({
               'Core types',
               '*'
             ],
-            // Types of the `…/fhir` entry point, which has no reference pages: the page
-            // "FHIR packages" describes them. Keep in step with typedoc.json.
+            // Types of the `…/fhir` entry point: the reference of the other entry points
+            // describes them. Keep in step with typedoc.json.
             intentionallyNotExported: [
               'CreateFhirCatalogOptions',
               'FhirPackageCatalog',
@@ -120,6 +130,47 @@ export default defineConfig({
               'FhirPackageErrorKind',
               'FhirPackageIndex',
               'LoadFhirPackageOptions'
+            ]
+          }
+        }),
+        starlightTypeDocEntryPoints({
+          // The entry point that defines a type comes before those that pass it on, so
+          // that the page of the type is its own. Keep in step with typedoc.entry-points.json.
+          entryPoints: [
+            '../extension/src/fhir/index.js',
+            '../extension/src/fhir/node.js',
+            '../extension/src/export/index.js',
+            '../extension/src/diagram/index.js',
+            '../extension/src/properties-panel/index.js',
+            '../extension/src/modeler/index.js',
+            '../extension/src/vite/plugin.js',
+            '../extension/src/i18n/index.js'
+          ],
+          tsconfig: '../tsconfig.docs.json',
+          output: 'api-entry-points',
+          typeDoc: {
+            ...typeDocOptions,
+            name: 'API reference of the other entry points',
+            // Members a class inherits from `Error` are those of the runtime, not of this package.
+            excludeExternals: true,
+            defaultCategory: 'Types',
+            categoryOrder: ['*', 'Types'],
+            // Types of the main entry point: its reference describes them. Keep in step
+            // with typedoc.entry-points.json.
+            intentionallyNotExported: [
+              'DiagramElement',
+              'ElementMappingData',
+              'FhirCatalogEntry',
+              'FhirCatalogFacets',
+              'FhirCatalogLoadState',
+              'FhirCatalogLookupOptions',
+              'FhirCatalogMatch',
+              'FhirCatalogQuery',
+              'FhirElementFacts',
+              'FhirExtensionData',
+              'FhirMappingConfig',
+              'FhirPackageRef',
+              'FhirReleaseFacts'
             ]
           }
         })

@@ -12,7 +12,7 @@ const VIRTUAL_MODULE_ID = 'virtual:fdh-fhir-packages';
 const INDEX_PREFIX = `${VIRTUAL_MODULE_ID}/`;
 
 /**
- * @typedef {object} FhirMappingVitePluginOptions
+ * @typedef {object} FhirMappingVitePluginOptions - Options of the Vite plugin: which FHIR packages it indexes at build time.
  * @property {string[]} [packages] - Installed packages to index, by name; every
  *   installed FHIR package when omitted, `[]` for none.
  * @property {string[]} [exclude] - Installed packages to leave out.

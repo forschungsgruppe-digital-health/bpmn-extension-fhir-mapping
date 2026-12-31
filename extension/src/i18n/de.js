@@ -9,7 +9,11 @@
  * @module i18n/de
  */
 
-/** @type {Readonly<Record<string, string>>} */
+/**
+ * German texts of the user interface, by English text.
+ *
+ * @type {Readonly<Record<string, string>>}
+ */
 export default Object.freeze({
   // Group, switches and badge
   'FHIR mapping': 'FHIR-Mapping',

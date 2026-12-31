@@ -13,6 +13,8 @@ export declare const FHIR_MAPPING_TRANSLATIONS: Readonly<{ de: TranslationDictio
 /**
  * Create a `translate` function as bpmn-js expects it. The first dictionary that knows a text
  * wins; a text none of them knows stays as it is.
+ *
+ * @throws {TypeError} When a dictionary is not an object.
  */
 export declare function createTranslate(...dictionaries: Array<TranslationDictionary | null | undefined>): Translate;
 

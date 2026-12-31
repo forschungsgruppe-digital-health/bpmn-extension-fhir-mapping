@@ -1,6 +1,12 @@
 {
   "percent": 100,
   "undocumented": 0,
-  "documented": 32,
-  "expected": 32
+  "documented": 74,
+  "expected": 74,
+  "entryPoints": {
+    "percent": 100,
+    "undocumented": 0,
+    "documented": 137,
+    "expected": 137
+  }
 }

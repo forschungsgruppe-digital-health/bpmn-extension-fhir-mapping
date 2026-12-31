@@ -520,7 +520,9 @@ export async function exportFhirXml(definitions, options) {
  * @returns {Promise<{ xml: string, warnings: ExportWarning[], fhirVersion: string }>}
  *   The XML document, the warnings (parse warnings first, code
  *   `bpmn-parse-warning`) and the FHIR version written.
- * @throws {TypeError} When `options.moddle` is missing.
+ * @throws {TypeError} When `options.moddle` is missing or another option is
+ *   invalid, for example `status: 'nope'`.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
  * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
  *   when the catalog does not hold the core package of the release.
  * @example

@@ -59,7 +59,9 @@ the package scanner, regenerate the test fixtures with `npm run fhir:fixtures`
 documentation site build (`npm run docs:build`, after `npm run docs:install`)
 and the API documentation gate (`npm run docs:gate`, `npm run docs:types`) are
 not part of `validate`; they run in the Pages workflows. Every symbol exported
-from `extension/src/index.js` needs a JSDoc summary and a `@category`.
+from an entry point of the package (`exports` in `extension/package.json`) needs
+a JSDoc summary and a `@category`, and every function in its `.d.ts` file a
+description.
 
 Install dependencies with `npm install --legacy-peer-deps` (`.npmrc` sets the
 flag as well).
