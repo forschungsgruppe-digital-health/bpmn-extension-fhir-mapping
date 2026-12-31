@@ -77,6 +77,10 @@ rejected by exactly the rule it names.
 `npm run validate` and the builds of the demo, the site and the Docker preview do
 not download FHIR packages. The demo does so in the browser when it is opened.
 
+`npm test` needs the same browser as `npm run test:panel`:
+`demo/test/page.test.js` builds the demo into a temporary folder, opens the page,
+switches the comments on and exports.
+
 `npm run test:panel` opens a bpmn-js modeler with the properties panel in a
 browser without a window and uses the panel as a person does:
 `extension/test/browser/properties-panel.browser.test.js` selects an element,

@@ -7,8 +7,9 @@ its composition root `createDefaultFhirMappingModule()`.
 
 It is a playground for trying the extension by hand. It is not published, and
 it is **not a conformance gate**: conformance is decided by `npm run validate`.
-The tests in `test/` cover the [findings](#findings-trial-of-bpm-plus-diagnostics)
-and the opening of files only; they are part of `npm test`.
+The tests in `test/` cover the [findings](#findings-trial-of-bpm-plus-diagnostics),
+the opening of files and, in a browser (Google Chrome, or
+`TEST_BROWSER_CHANNEL=chromium`), the built page; they are part of `npm test`.
 
 > **Not for production use — AI-generated working basis.** See the notice in
 > the [repository README](../README.md). All examples are synthetic. Do not
@@ -181,7 +182,7 @@ and add its modules to `additionalModules`.
 | `src/diagnostics.js` | The modules, options and stylesheets of bpm-plus-diagnostics, and the findings list |
 | `src/export-findings.js` | Turns the warnings of the export into findings and removes them when the diagram changes |
 | `src/style.css` | Styles of the page; the panel's own styles come from the package |
-| `test/` | Tests of the findings and of opening a file, in a real modeler and without a network |
+| `test/` | Tests of the findings and of opening a file, in a real modeler, and of the built page, in a browser; all without a network |
 
 The demo is deployed to GitHub Pages next to the documentation site
 (`BASE_PATH` sets the sub-path; see `vite.config.js`).

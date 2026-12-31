@@ -185,6 +185,18 @@ describe('FM badge', () => {
     expect(badgeCount('B')).toBe('1');
   });
 
+  it('keeps the badge of a sequence flow in place when badges are switched off and on', async () => {
+    await createModeler();
+    map('F2');
+    const before = badge('F2').getAttribute('transform');
+    const badges = modeler.get('fhirMappingBadgeRenderer');
+
+    badges.setVisible(false);
+    expect(badge('F2')).toBeNull();
+    badges.setVisible(true);
+    expect(badge('F2').getAttribute('transform')).toBe(before);
+  });
+
   it('respects showBadges: false from the properties configuration', async () => {
     await createModeler({
       modules: [ FhirMappingDiagramModule, { fhirMappingPropertiesConfig: [ 'value', { showBadges: false } ] } ]
@@ -677,6 +689,17 @@ describe('generated comments', () => {
 
     visibility().setVisible(false);
     expect(await saveXML()).toBe(xml);
+  });
+
+  it('follows mappings that the application changes with modeling.updateProperties', async () => {
+    await createModeler();
+    map('B');
+    visibility().setVisible(true);
+
+    modeler.get('modeling').updateProperties(get('B'), { extensionElements: undefined });
+    expect(comments()).toHaveLength(0);
+    modeler.get('commandStack').undo();
+    expect(comments()).toHaveLength(1);
   });
 
   it('shows comments independently of the badge switch', async () => {
