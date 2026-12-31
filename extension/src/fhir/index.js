@@ -33,6 +33,126 @@
  * Extension entries, cross-version extensions and R5 backports.
  */
 
+/**
+ * A FHIR release whose core package the extension knows by name.
+ *
+ * @typedef {import('./versions.js').FhirRelease} FhirRelease
+ */
+
+/**
+ * The compact, JSON-serialisable content of one FHIR package.
+ *
+ * @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex
+ */
+
+/**
+ * A supplied package index that is loaded only when it is needed.
+ *
+ * @typedef {import('./package-sources.js').FhirPackageIndexReference} FhirPackageIndexReference
+ */
+
+/**
+ * The facts kept from one StructureDefinition, as a package index stores them.
+ *
+ * @typedef {import('./definitions.js').FhirDefinition} FhirDefinition
+ */
+
+/**
+ * One element of a type, as a package index stores it.
+ *
+ * @typedef {import('./structures.js').FhirElementRow} FhirElementRow
+ */
+
+/**
+ * The structure of one resource type or complex data type.
+ *
+ * @typedef {import('./structures.js').FhirTypeStructure} FhirTypeStructure
+ */
+
+/**
+ * The codes of a value set that a `code` element is bound to.
+ *
+ * @typedef {import('./structures.js').FhirValueSetCodes} FhirValueSetCodes
+ */
+
+/**
+ * What went wrong in the FHIR package layer.
+ *
+ * @typedef {import('./FhirPackageError.js').FhirPackageErrorKind} FhirPackageErrorKind
+ */
+
+/**
+ * One published version of a FHIR package, as listed by a registry.
+ *
+ * @typedef {import('./registry.js').FhirPackageVersionInfo} FhirPackageVersionInfo
+ */
+
+/**
+ * What a package archive (`.tgz`) can be read from.
+ *
+ * @typedef {import('./tar.js').ArchiveSource} FhirArchiveSource
+ */
+
+/**
+ * What the cache in the browser's IndexedDB has in addition to a package cache.
+ *
+ * @typedef {import('./package-cache.js').ClearablePackageCache} ClearablePackageCache
+ */
+
+/**
+ * A package of a catalog.
+ *
+ * @typedef {import('./catalog-store.js').FhirCatalogPackage} FhirCatalogPackage
+ */
+
+/**
+ * The catalog `createFhirCatalog()` returns: the `FhirCatalog` contract plus package management.
+ *
+ * @typedef {import('./catalog.js').FhirPackageCatalog} FhirPackageCatalog
+ */
+
+/**
+ * The parts of a cross-version extension or profile URL.
+ *
+ * @typedef {import('./extensions.js').CrossVersionReference} CrossVersionReference
+ */
+
+/**
+ * A package that supplies extension definitions or backports.
+ *
+ * @typedef {import('./extensions.js').FhirExtensionPackage} FhirExtensionPackage
+ */
+
+/**
+ * Size guards applied while reading a package archive.
+ *
+ * @typedef {import('./index.d.ts').FhirPackageLimits} FhirPackageLimits
+ */
+
+/**
+ * Options of `readFhirPackageArchive()`.
+ *
+ * @typedef {import('./index.d.ts').ReadFhirPackageOptions} ReadFhirPackageOptions
+ */
+
+/**
+ * A request to a FHIR package registry.
+ *
+ * @typedef {import('./index.d.ts').FhirRegistryRequest} FhirRegistryRequest
+ */
+
+/**
+ * Options of `loadFhirPackage()`.
+ *
+ * @typedef {import('./index.d.ts').LoadFhirPackageOptions} LoadFhirPackageOptions
+ */
+
+/**
+ * Options of `createFhirCatalog()`.
+ *
+ * @typedef {import('./index.d.ts').CreateFhirCatalogOptions} CreateFhirCatalogOptions
+ */
+
 export { createFhirCatalog, toFhirMappingData } from './catalog.js';
 export { createFhirReleaseFacts } from './release-facts.js';
 export { createIndexedDbPackageCache } from './package-cache.js';

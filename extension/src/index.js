@@ -26,6 +26,10 @@
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram` — `FM` badge and generated-comment diagram module
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export` — FHIR export (`PlanDefinition` bundle as objects or FHIR XML)
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir` — FHIR package loading and catalog
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir/node` — build-time helpers that scan FHIR packages (Node.js only)
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite` — Vite plugin that exposes the scanned FHIR packages as `virtual:fdh-fhir-packages`
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client` — types only: declares `virtual:fdh-fhir-packages` for TypeScript
+ * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/i18n` — German texts of the user interface and `createTranslateModule()`
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css` — stylesheet for the properties panel
  * - `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/types` — standalone TypeScript declarations
  *
@@ -34,6 +38,9 @@
  * entry point stays loadable in plain Node.js (for example for the export).
  * Import `createDefaultFhirMappingModule` from the `modeler` subpath, or
  * `createFhirMappingModule` from the `properties-panel` subpath.
+ *
+ * This reference describes the main entry point. A second one, the reference
+ * of the other entry points, describes the subpaths that export code.
  *
  * @packageDocumentation
  *
@@ -250,6 +257,30 @@ import fhirMappingModdleDescriptorJson from './moddle/fhir-mapping.json' with { 
  * Code of an export warning.
  *
  * @typedef {import('./export/warning-codes.js').ExportWarningCode} ExportWarningCode
+ */
+
+/**
+ * A bpmn-moddle extension descriptor (package definition).
+ *
+ * @typedef {import('./types.d.ts').ModdleDescriptor} ModdleDescriptor
+ */
+
+/**
+ * Whether a BPMN activity or event uses the FHIR resource, or creates or changes it.
+ *
+ * @typedef {import('./types.d.ts').MappingRole} MappingRole
+ */
+
+/**
+ * What a catalog entry is.
+ *
+ * @typedef {import('./types.d.ts').FhirCatalogKind} FhirCatalogKind
+ */
+
+/**
+ * The patterns of the FHIR Workflow module; a package may state others.
+ *
+ * @typedef {import('./types.d.ts').FhirWorkflowPattern} FhirWorkflowPattern
  */
 
 /**

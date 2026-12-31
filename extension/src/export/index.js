@@ -44,10 +44,28 @@ import { createReleaseProfile, getExportFacts } from './release-profile.js';
 import { WARNING_CODES } from './warning-codes.js';
 import { toFhirXml } from './xml/serialize.js';
 
-/** @typedef {import('../core/types.js').ModdleElement} ModdleElement */
-/** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
-/** @typedef {import('../core/types.js').FhirMappingData} FhirMappingData */
-/** @typedef {import('../core/types.js').FhirTypeFacts} FhirTypeFacts */
+// Imported, not passed on: they belong to the main entry point.
+/** @import { ModdleElement, FhirCatalog, FhirMappingData, FhirTypeFacts } from '../core/types.js' */
+
+/**
+ * A pattern of the FHIR Workflow module; `null` for a type that follows none.
+ *
+ * @typedef {import('../types.d.ts').WorkflowPattern} WorkflowPattern
+ */
+
+/**
+ * @typedef {object} FhirXmlExportResult - Result of `exportFhirXml()`: the bundle as FHIR XML, and the warnings.
+ * @property {string} xml - The bundle as FHIR XML.
+ * @property {ExportWarning[]} warnings - Warnings in the order they arose.
+ * @property {string} fhirVersion - FHIR version of the output, for example `4.0.1`.
+ */
+
+/**
+ * The part of `BpmnModdle` that `exportFhirXmlFromBpmnXml()` uses.
+ *
+ * @typedef {import('../types.d.ts').BpmnXmlReader} BpmnXmlReader
+ */
+
 /** @typedef {import('./warning-codes.js').ExportWarningCode} ExportWarningCode */
 
 /**
@@ -520,7 +538,9 @@ export async function exportFhirXml(definitions, options) {
  * @returns {Promise<{ xml: string, warnings: ExportWarning[], fhirVersion: string }>}
  *   The XML document, the warnings (parse warnings first, code
  *   `bpmn-parse-warning`) and the FHIR version written.
- * @throws {TypeError} When `options.moddle` is missing.
+ * @throws {TypeError} When `options.moddle` is missing or another option is
+ *   invalid, for example `status: 'nope'`.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
  * @throws {import('../fhir/index.js').FhirPackageError} Of kind `missing-package`
  *   when the catalog does not hold the core package of the release.
  * @example

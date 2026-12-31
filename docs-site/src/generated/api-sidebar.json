@@ -254,6 +254,10 @@
             "link": "/api/interfaces/moddle/"
           },
           {
+            "label": "ModdleDescriptor",
+            "link": "/api/interfaces/moddledescriptor/"
+          },
+          {
             "label": "ModdleElement",
             "link": "/api/interfaces/moddleelement/"
           },
@@ -266,6 +270,10 @@
             "link": "/api/type-aliases/exportwarningcode/"
           },
           {
+            "label": "FhirCatalogKind",
+            "link": "/api/type-aliases/fhircatalogkind/"
+          },
+          {
             "label": "FhirCatalogMatch",
             "link": "/api/type-aliases/fhircatalogmatch/"
           },
@@ -274,12 +282,626 @@
             "link": "/api/type-aliases/fhirresource/"
           },
           {
+            "label": "FhirWorkflowPattern",
+            "link": "/api/type-aliases/fhirworkflowpattern/"
+          },
+          {
+            "label": "MappingRole",
+            "link": "/api/type-aliases/mappingrole/"
+          },
+          {
             "label": "FM_TYPES",
             "link": "/api/variables/fm_types/"
           },
           {
             "label": "SUPPORTED_FHIR_VERSIONS",
             "link": "/api/variables/supported_fhir_versions/"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "API reference: other entry points",
+    "collapsed": true,
+    "items": [
+      {
+        "label": "Overview",
+        "link": "/api-entry-points/"
+      },
+      {
+        "label": "…/diagram",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/diagram/"
+          },
+          {
+            "label": "default",
+            "link": "/api-entry-points/diagram/variables/default/"
+          },
+          {
+            "label": "createFhirMappingDiagramModule",
+            "link": "/api-entry-points/diagram/functions/createfhirmappingdiagrammodule/"
+          },
+          {
+            "label": "getGeneratedCommentLines",
+            "link": "/api-entry-points/diagram/functions/getgeneratedcommentlines/"
+          },
+          {
+            "label": "isGeneratedComment",
+            "link": "/api-entry-points/diagram/functions/isgeneratedcomment/"
+          },
+          {
+            "label": "FhirMappingDiagramModuleDefinition",
+            "link": "/api-entry-points/diagram/interfaces/fhirmappingdiagrammoduledefinition/"
+          },
+          {
+            "label": "FhirMappingDiagramOptions",
+            "link": "/api-entry-points/diagram/interfaces/fhirmappingdiagramoptions/"
+          },
+          {
+            "label": "FhirMappingVisibilityService",
+            "link": "/api-entry-points/diagram/interfaces/fhirmappingvisibilityservice/"
+          },
+          {
+            "label": "BADGES_CHANGED_EVENT",
+            "link": "/api-entry-points/diagram/variables/badges_changed_event/"
+          },
+          {
+            "label": "COMMENTS_CHANGED_EVENT",
+            "link": "/api-entry-points/diagram/variables/comments_changed_event/"
+          },
+          {
+            "label": "GENERATED_COMMENT_TYPE",
+            "link": "/api-entry-points/diagram/variables/generated_comment_type/"
+          }
+        ]
+      },
+      {
+        "label": "…/export",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/export/"
+          },
+          {
+            "label": "BPMN_ELEMENT_TYPE_SYSTEM",
+            "link": "/api-entry-points/export/variables/bpmn_element_type_system/"
+          },
+          {
+            "label": "EXPORT_EXTENSION_URLS",
+            "link": "/api-entry-points/export/variables/export_extension_urls/"
+          },
+          {
+            "label": "exportConceptMap",
+            "link": "/api-entry-points/export/functions/exportconceptmap/"
+          },
+          {
+            "label": "exportFhir",
+            "link": "/api-entry-points/export/functions/exportfhir/"
+          },
+          {
+            "label": "exportFhirXml",
+            "link": "/api-entry-points/export/functions/exportfhirxml/"
+          },
+          {
+            "label": "exportFhirXmlFromBpmnXml",
+            "link": "/api-entry-points/export/functions/exportfhirxmlfrombpmnxml/"
+          },
+          {
+            "label": "toFhirId",
+            "link": "/api-entry-points/export/functions/tofhirid/"
+          },
+          {
+            "label": "toFhirXml",
+            "link": "/api-entry-points/export/functions/tofhirxml/"
+          },
+          {
+            "label": "BpmnXmlReader",
+            "link": "/api-entry-points/export/interfaces/bpmnxmlreader/"
+          },
+          {
+            "label": "ExportWarning",
+            "link": "/api-entry-points/export/interfaces/exportwarning/"
+          },
+          {
+            "label": "FhirExportOptions",
+            "link": "/api-entry-points/export/interfaces/fhirexportoptions/"
+          },
+          {
+            "label": "FhirExportResult",
+            "link": "/api-entry-points/export/interfaces/fhirexportresult/"
+          },
+          {
+            "label": "FhirXmlExportResult",
+            "link": "/api-entry-points/export/interfaces/fhirxmlexportresult/"
+          },
+          {
+            "label": "ExportWarningCode",
+            "link": "/api-entry-points/export/type-aliases/exportwarningcode/"
+          },
+          {
+            "label": "FhirResource",
+            "link": "/api-entry-points/export/type-aliases/fhirresource/"
+          },
+          {
+            "label": "WorkflowPattern",
+            "link": "/api-entry-points/export/type-aliases/workflowpattern/"
+          }
+        ]
+      },
+      {
+        "label": "…/fhir",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/fhir/"
+          },
+          {
+            "label": "createFhirCatalog",
+            "link": "/api-entry-points/fhir/functions/createfhircatalog/"
+          },
+          {
+            "label": "toFhirMappingData",
+            "link": "/api-entry-points/fhir/functions/tofhirmappingdata/"
+          },
+          {
+            "label": "FHIR_EXTENSION_PACKAGES",
+            "link": "/api-entry-points/fhir/variables/fhir_extension_packages/"
+          },
+          {
+            "label": "buildCrossVersionExtensionUrl",
+            "link": "/api-entry-points/fhir/functions/buildcrossversionextensionurl/"
+          },
+          {
+            "label": "extensionAppliesTo",
+            "link": "/api-entry-points/fhir/functions/extensionappliesto/"
+          },
+          {
+            "label": "getFhirExtensionPackages",
+            "link": "/api-entry-points/fhir/functions/getfhirextensionpackages/"
+          },
+          {
+            "label": "isCrossVersionExtensionUrl",
+            "link": "/api-entry-points/fhir/functions/iscrossversionextensionurl/"
+          },
+          {
+            "label": "parseCrossVersionExtensionUrl",
+            "link": "/api-entry-points/fhir/functions/parsecrossversionextensionurl/"
+          },
+          {
+            "label": "toFhirExtensionData",
+            "link": "/api-entry-points/fhir/functions/tofhirextensiondata/"
+          },
+          {
+            "label": "FhirPackageError",
+            "link": "/api-entry-points/fhir/classes/fhirpackageerror/"
+          },
+          {
+            "label": "DEFAULT_DESCRIPTION_LENGTH",
+            "link": "/api-entry-points/fhir/variables/default_description_length/"
+          },
+          {
+            "label": "DEFAULT_FHIR_REGISTRY",
+            "link": "/api-entry-points/fhir/variables/default_fhir_registry/"
+          },
+          {
+            "label": "DEFAULT_PACKAGE_LIMITS",
+            "link": "/api-entry-points/fhir/variables/default_package_limits/"
+          },
+          {
+            "label": "FHIR_PACKAGE_INDEX_FORMAT",
+            "link": "/api-entry-points/fhir/variables/fhir_package_index_format/"
+          },
+          {
+            "label": "FHIR_REGISTRIES",
+            "link": "/api-entry-points/fhir/variables/fhir_registries/"
+          },
+          {
+            "label": "FHIR_RELEASES",
+            "link": "/api-entry-points/fhir/variables/fhir_releases/"
+          },
+          {
+            "label": "SUPPORTED_FHIR_VERSIONS",
+            "link": "/api-entry-points/fhir/variables/supported_fhir_versions/"
+          },
+          {
+            "label": "clearFhirPackageCache",
+            "link": "/api-entry-points/fhir/functions/clearfhirpackagecache/"
+          },
+          {
+            "label": "compareFhirPackageVersions",
+            "link": "/api-entry-points/fhir/functions/comparefhirpackageversions/"
+          },
+          {
+            "label": "createFhirPackageIndex",
+            "link": "/api-entry-points/fhir/functions/createfhirpackageindex/"
+          },
+          {
+            "label": "createFhirReleaseFacts",
+            "link": "/api-entry-points/fhir/functions/createfhirreleasefacts/"
+          },
+          {
+            "label": "createIndexedDbPackageCache",
+            "link": "/api-entry-points/fhir/functions/createindexeddbpackagecache/"
+          },
+          {
+            "label": "getFhirPackageUrl",
+            "link": "/api-entry-points/fhir/functions/getfhirpackageurl/"
+          },
+          {
+            "label": "getFhirRelease",
+            "link": "/api-entry-points/fhir/functions/getfhirrelease/"
+          },
+          {
+            "label": "getFhirReleaseLabel",
+            "link": "/api-entry-points/fhir/functions/getfhirreleaselabel/"
+          },
+          {
+            "label": "getFhirVersionOfCorePackage",
+            "link": "/api-entry-points/fhir/functions/getfhirversionofcorepackage/"
+          },
+          {
+            "label": "getPackageFhirVersion",
+            "link": "/api-entry-points/fhir/functions/getpackagefhirversion/"
+          },
+          {
+            "label": "getStructureDefinitionKind",
+            "link": "/api-entry-points/fhir/functions/getstructuredefinitionkind/"
+          },
+          {
+            "label": "isFhirPackageError",
+            "link": "/api-entry-points/fhir/functions/isfhirpackageerror/"
+          },
+          {
+            "label": "isFhirPackageIndex",
+            "link": "/api-entry-points/fhir/functions/isfhirpackageindex/"
+          },
+          {
+            "label": "isSameFhirRelease",
+            "link": "/api-entry-points/fhir/functions/issamefhirrelease/"
+          },
+          {
+            "label": "isSupportedFhirVersion",
+            "link": "/api-entry-points/fhir/functions/issupportedfhirversion/"
+          },
+          {
+            "label": "listFhirPackageVersions",
+            "link": "/api-entry-points/fhir/functions/listfhirpackageversions/"
+          },
+          {
+            "label": "loadFhirPackage",
+            "link": "/api-entry-points/fhir/functions/loadfhirpackage/"
+          },
+          {
+            "label": "normalizeFhirVersion",
+            "link": "/api-entry-points/fhir/functions/normalizefhirversion/"
+          },
+          {
+            "label": "readFhirPackageArchive",
+            "link": "/api-entry-points/fhir/functions/readfhirpackagearchive/"
+          },
+          {
+            "label": "resolveFhirPackageVersion",
+            "link": "/api-entry-points/fhir/functions/resolvefhirpackageversion/"
+          },
+          {
+            "label": "summarizeStructureDefinition",
+            "link": "/api-entry-points/fhir/functions/summarizestructuredefinition/"
+          },
+          {
+            "label": "ClearablePackageCache",
+            "link": "/api-entry-points/fhir/interfaces/clearablepackagecache/"
+          },
+          {
+            "label": "CreateFhirCatalogOptions",
+            "link": "/api-entry-points/fhir/interfaces/createfhircatalogoptions/"
+          },
+          {
+            "label": "CrossVersionReference",
+            "link": "/api-entry-points/fhir/interfaces/crossversionreference/"
+          },
+          {
+            "label": "FhirCatalogPackage",
+            "link": "/api-entry-points/fhir/interfaces/fhircatalogpackage/"
+          },
+          {
+            "label": "FhirDefinition",
+            "link": "/api-entry-points/fhir/interfaces/fhirdefinition/"
+          },
+          {
+            "label": "FhirExtensionPackage",
+            "link": "/api-entry-points/fhir/interfaces/fhirextensionpackage/"
+          },
+          {
+            "label": "FhirPackageCatalog",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackagecatalog/"
+          },
+          {
+            "label": "FhirPackageIndex",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackageindex/"
+          },
+          {
+            "label": "FhirPackageIndexReference",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackageindexreference/"
+          },
+          {
+            "label": "FhirPackageLimits",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackagelimits/"
+          },
+          {
+            "label": "FhirPackageVersionInfo",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackageversioninfo/"
+          },
+          {
+            "label": "FhirRegistryRequest",
+            "link": "/api-entry-points/fhir/interfaces/fhirregistryrequest/"
+          },
+          {
+            "label": "FhirRelease",
+            "link": "/api-entry-points/fhir/interfaces/fhirrelease/"
+          },
+          {
+            "label": "FhirTypeStructure",
+            "link": "/api-entry-points/fhir/interfaces/fhirtypestructure/"
+          },
+          {
+            "label": "FhirValueSetCodes",
+            "link": "/api-entry-points/fhir/interfaces/fhirvaluesetcodes/"
+          },
+          {
+            "label": "LoadFhirPackageOptions",
+            "link": "/api-entry-points/fhir/interfaces/loadfhirpackageoptions/"
+          },
+          {
+            "label": "ReadFhirPackageOptions",
+            "link": "/api-entry-points/fhir/interfaces/readfhirpackageoptions/"
+          },
+          {
+            "label": "FhirArchiveSource",
+            "link": "/api-entry-points/fhir/type-aliases/fhirarchivesource/"
+          },
+          {
+            "label": "FhirElementRow",
+            "link": "/api-entry-points/fhir/type-aliases/fhirelementrow/"
+          },
+          {
+            "label": "FhirPackageErrorKind",
+            "link": "/api-entry-points/fhir/type-aliases/fhirpackageerrorkind/"
+          }
+        ]
+      },
+      {
+        "label": "…/fhir/node",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/fhir/node/"
+          },
+          {
+            "label": "buildFhirPackageIndexes",
+            "link": "/api-entry-points/fhir/node/functions/buildfhirpackageindexes/"
+          },
+          {
+            "label": "createFilePackageCache",
+            "link": "/api-entry-points/fhir/node/functions/createfilepackagecache/"
+          },
+          {
+            "label": "discoverFhirPackages",
+            "link": "/api-entry-points/fhir/node/functions/discoverfhirpackages/"
+          },
+          {
+            "label": "isFhirPackageManifest",
+            "link": "/api-entry-points/fhir/node/functions/isfhirpackagemanifest/"
+          },
+          {
+            "label": "loadFhirPackageIndexes",
+            "link": "/api-entry-points/fhir/node/functions/loadfhirpackageindexes/"
+          },
+          {
+            "label": "readFhirPackageDirectory",
+            "link": "/api-entry-points/fhir/node/functions/readfhirpackagedirectory/"
+          },
+          {
+            "label": "toIndexModule",
+            "link": "/api-entry-points/fhir/node/functions/toindexmodule/"
+          },
+          {
+            "label": "toReferenceModule",
+            "link": "/api-entry-points/fhir/node/functions/toreferencemodule/"
+          },
+          {
+            "label": "DiscoveredFhirPackage",
+            "link": "/api-entry-points/fhir/node/interfaces/discoveredfhirpackage/"
+          },
+          {
+            "label": "FhirPackageDirectoryOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/fhirpackagedirectoryoptions/"
+          },
+          {
+            "label": "FhirPackageDiscoveryOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/fhirpackagediscoveryoptions/"
+          },
+          {
+            "label": "LoadFhirPackageIndexesOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/loadfhirpackageindexesoptions/"
+          }
+        ]
+      },
+      {
+        "label": "…/i18n",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/i18n/"
+          },
+          {
+            "label": "de",
+            "link": "/api-entry-points/i18n/variables/de/"
+          },
+          {
+            "label": "FHIR_MAPPING_TRANSLATIONS",
+            "link": "/api-entry-points/i18n/variables/fhir_mapping_translations/"
+          },
+          {
+            "label": "createTranslate",
+            "link": "/api-entry-points/i18n/functions/createtranslate/"
+          },
+          {
+            "label": "createTranslateModule",
+            "link": "/api-entry-points/i18n/functions/createtranslatemodule/"
+          },
+          {
+            "label": "Translate",
+            "link": "/api-entry-points/i18n/type-aliases/translate/"
+          },
+          {
+            "label": "TranslationDictionary",
+            "link": "/api-entry-points/i18n/type-aliases/translationdictionary/"
+          }
+        ]
+      },
+      {
+        "label": "…/modeler",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/modeler/"
+          },
+          {
+            "label": "createDefaultFhirMappingModule",
+            "link": "/api-entry-points/modeler/functions/createdefaultfhirmappingmodule/"
+          },
+          {
+            "label": "FhirMappingModdleDescriptor",
+            "link": "/api-entry-points/modeler/variables/fhirmappingmoddledescriptor/"
+          },
+          {
+            "label": "DefaultFhirMappingModuleOptions",
+            "link": "/api-entry-points/modeler/interfaces/defaultfhirmappingmoduleoptions/"
+          },
+          {
+            "label": "FhirMappingServices",
+            "link": "/api-entry-points/modeler/interfaces/fhirmappingservices/"
+          }
+        ]
+      },
+      {
+        "label": "…/properties-panel",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/properties-panel/"
+          },
+          {
+            "label": "default",
+            "link": "/api-entry-points/properties-panel/variables/default/"
+          },
+          {
+            "label": "DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG",
+            "link": "/api-entry-points/properties-panel/variables/default_fhir_mapping_properties_config/"
+          },
+          {
+            "label": "FHIR_MAPPING_ERROR_EVENT",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_error_event/"
+          },
+          {
+            "label": "FHIR_MAPPING_PACKAGE_LOADED_EVENT",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_package_loaded_event/"
+          },
+          {
+            "label": "FHIR_MAPPING_PACKAGES_CHANGED_EVENT",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_packages_changed_event/"
+          },
+          {
+            "label": "createFhirMappingPropertiesPanelModule",
+            "link": "/api-entry-points/properties-panel/functions/createfhirmappingpropertiespanelmodule/"
+          },
+          {
+            "label": "getTerminologyAnnotations",
+            "link": "/api-entry-points/properties-panel/functions/getterminologyannotations/"
+          },
+          {
+            "label": "resolveFhirMappingPropertiesConfig",
+            "link": "/api-entry-points/properties-panel/functions/resolvefhirmappingpropertiesconfig/"
+          },
+          {
+            "label": "createFhirMappingModule",
+            "link": "/api-entry-points/properties-panel/functions/createfhirmappingmodule/"
+          },
+          {
+            "label": "createFhirMappingServices",
+            "link": "/api-entry-points/properties-panel/functions/createfhirmappingservices/"
+          },
+          {
+            "label": "FhirCatalogLoading",
+            "link": "/api-entry-points/properties-panel/interfaces/fhircatalogloading/"
+          },
+          {
+            "label": "FhirMappingModuleOptions",
+            "link": "/api-entry-points/properties-panel/interfaces/fhirmappingmoduleoptions/"
+          },
+          {
+            "label": "FhirMappingPropertiesConfig",
+            "link": "/api-entry-points/properties-panel/interfaces/fhirmappingpropertiesconfig/"
+          },
+          {
+            "label": "FhirMappingPropertiesPanelModuleDefinition",
+            "link": "/api-entry-points/properties-panel/interfaces/fhirmappingpropertiespanelmoduledefinition/"
+          },
+          {
+            "label": "FhirMappingServices",
+            "link": "/api-entry-points/properties-panel/interfaces/fhirmappingservices/"
+          },
+          {
+            "label": "FHIR_MAPPING_ENTRY_ID",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_entry_id/"
+          },
+          {
+            "label": "FHIR_MAPPING_GROUP_ID",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_group_id/"
+          },
+          {
+            "label": "FHIR_MAPPING_PACKAGES_ENTRY_ID",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_packages_entry_id/"
+          },
+          {
+            "label": "FHIR_MAPPING_SEARCH_ENTRY_ID",
+            "link": "/api-entry-points/properties-panel/variables/fhir_mapping_search_entry_id/"
+          },
+          {
+            "label": "SHOW_AS_COMMENT_ENTRY_ID",
+            "link": "/api-entry-points/properties-panel/variables/show_as_comment_entry_id/"
+          },
+          {
+            "label": "SHOW_BADGES_ENTRY_ID",
+            "link": "/api-entry-points/properties-panel/variables/show_badges_entry_id/"
+          }
+        ]
+      },
+      {
+        "label": "…/vite",
+        "collapsed": true,
+        "items": [
+          {
+            "label": "Overview",
+            "link": "/api-entry-points/vite/"
+          },
+          {
+            "label": "fhirMappingVitePlugin",
+            "link": "/api-entry-points/vite/functions/fhirmappingviteplugin/"
+          },
+          {
+            "label": "FhirMappingVitePluginOptions",
+            "link": "/api-entry-points/vite/interfaces/fhirmappingvitepluginoptions/"
           }
         ]
       }

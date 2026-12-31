@@ -28,7 +28,7 @@ import { getDerivation } from './definitions.js';
  *   XML attribute.
  * - Value set and strength are present for bound `code` elements only.
  *
- * @typedef {readonly [path: string, types: string | ReadonlyArray<string | ReadonlyArray<string>>, flags?: string, valueSet?: string, strength?: string]} FhirElementRow
+ * @typedef {readonly [path: string, types: string | ReadonlyArray<string | ReadonlyArray<string>>, flags?: string, valueSet?: string, strength?: string]} FhirElementRow - One element of a type, as a package index stores it.
  * @category FHIR packages
  */
 

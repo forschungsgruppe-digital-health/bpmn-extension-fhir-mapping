@@ -11,7 +11,7 @@
 import { normalizeCategory, readWorkflowPatterns } from './classification.js';
 import { normalizeFhirVersion } from './versions.js';
 
-/** @typedef {'resource'|'profile'|'extension'} FhirCatalogKind */
+/** @typedef {'resource'|'profile'|'extension'} FhirCatalogKind - What a catalog entry is. */
 
 /**
  * The facts kept from one StructureDefinition. This is the serialisable form

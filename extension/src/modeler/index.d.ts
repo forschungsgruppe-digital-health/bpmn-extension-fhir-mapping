@@ -38,6 +38,8 @@ export interface DefaultFhirMappingModuleOptions extends Partial<FhirMappingProp
  * One bpmn-js module with the default FHIR catalog, the properties-panel
  * group, the `FM` badges and the generated comments. The service `fhirMappingServices` it
  * provides is a `FhirMappingServices`.
+ *
+ * @throws {TypeError} When the configuration or an option is malformed.
  */
 export declare function createDefaultFhirMappingModule(
   config?: FhirMappingConfigOverrides | FhirMappingConfig,

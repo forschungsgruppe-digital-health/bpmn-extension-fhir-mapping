@@ -51,7 +51,7 @@
     "docs:versions": "node tools/generate-version-matrix.mjs",
     "docs:versions:check": "node tools/generate-version-matrix.mjs --check",
     "check:conformance": "npm run lint:bpmn && npm run check:invalid && npm run check:roundtrip && npm run xsd:gen:check && npm run xsd:ext && npm run check:xsd && npm run docs:defaults:check && npm run docs:namespace:check && npm run docs:fhir:check && npm run check:namespace",
-    "docs:api": "typedoc",
+    "docs:api": "typedoc && typedoc --options typedoc.entry-points.json",
     "docs:types": "node tools/check-doc-types.mjs",
     "docs:gate": "npm run docs:api && node tools/check-api-docs.mjs",
     "docs:install": "npm --prefix docs-site install",

@@ -21,6 +21,12 @@ import { checkDiagramOptions } from './config.js';
 /** @typedef {import('./config.js').FhirMappingDiagramOptions} FhirMappingDiagramOptions */
 
 /**
+ * The two services of the diagram module, `fhirMappingBadgeRenderer` and `fhirMappingCommentVisibility`.
+ *
+ * @typedef {import('../types.d.ts').FhirMappingVisibilityService} FhirMappingVisibilityService
+ */
+
+/**
  * @typedef {object} FhirMappingDiagramModuleDefinition - bpmn-js module for `FM` badges and generated comments.
  * @property {object[]} __depends__ - Modules it needs: the one that keeps mappings on copy and paste.
  * @property {string[]} __init__ - Services initialized when the modeler starts.

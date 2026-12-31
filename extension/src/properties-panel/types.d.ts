@@ -32,7 +32,11 @@ export interface FhirMappingPropertiesPanelModuleDefinition {
 declare const FhirMappingPropertiesPanelModule: FhirMappingPropertiesPanelModuleDefinition;
 export default FhirMappingPropertiesPanelModule;
 
-/** Build the properties-panel module with display options. */
+/**
+ * Build the properties-panel module with display options.
+ *
+ * @throws {TypeError} When an option is malformed.
+ */
 export declare function createFhirMappingPropertiesPanelModule(
   config?: Partial<FhirMappingPropertiesConfig>
 ): FhirMappingPropertiesPanelModuleDefinition;
@@ -40,10 +44,16 @@ export declare function createFhirMappingPropertiesPanelModule(
 /**
  * The bpmn-js module of the extension: the `fhirMappingServices` service, the
  * properties-panel group and the diagram module.
+ *
+ * @throws {TypeError} When an option is malformed.
  */
 export declare function createFhirMappingModule(options?: FhirMappingModuleOptions): object;
 
-/** Create the value of the bpmn-js service `fhirMappingServices`. */
+/**
+ * Create the value of the bpmn-js service `fhirMappingServices`.
+ *
+ * @throws {TypeError} When the catalog does not follow the `FhirCatalog` contract or the configuration is malformed.
+ */
 export declare function createFhirMappingServices(
   options?: Pick<FhirMappingModuleOptions, 'catalog' | 'createCatalog' | 'config'> & {
     /** The bpmn-js `eventBus`; changes are reported there as `fhirMapping.packages.changed`. */
@@ -54,7 +64,11 @@ export declare function createFhirMappingServices(
 /** Default display options. */
 export declare const DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG: Readonly<FhirMappingPropertiesConfig>;
 
-/** Merge display options into the defaults and validate them. */
+/**
+ * Merge display options into the defaults and validate them.
+ *
+ * @throws {TypeError} When a value has the wrong type or a key is unknown.
+ */
 export declare function resolveFhirMappingPropertiesConfig(
   config?: Partial<FhirMappingPropertiesConfig>
 ): FhirMappingPropertiesConfig;

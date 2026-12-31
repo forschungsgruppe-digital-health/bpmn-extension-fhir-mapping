@@ -107,6 +107,7 @@ export interface FhirMappingData {
 
 // ─── FHIR catalog ───────────────────────────────────────────
 
+/** What a catalog entry is. */
 export type FhirCatalogKind = 'resource' | 'profile' | 'extension';
 /** The patterns of the FHIR Workflow module; a package may state others. */
 export type FhirWorkflowPattern = 'definition' | 'request' | 'event' | (string & {});
@@ -373,6 +374,7 @@ export interface FhirElementBinding {
 
 // ─── Configuration ──────────────────────────────────────────
 
+/** A FHIR package by name and version. */
 export interface FhirPackageRef {
   name: string;
   version: string;
@@ -421,16 +423,24 @@ export interface FhirCatalogLoading {
 
 /** Display options of the properties-panel group. */
 export interface FhirMappingPropertiesConfig {
+  /** Show the mapping list of the selected element. Default `true`. */
   showMappings: boolean;
+  /** Show the FHIR versions and packages of the catalog. Default `true`. */
   showPackages: boolean;
   /**
-   * An option of the diagram module, which reads it here for one more minor release when it has
-   * none of its own. Give it to `createFhirMappingDiagramModule()` of `…/diagram`.
+   * Draw `FM` badges initially. Default `true`. An option of the diagram module, which reads it
+   * here for one more minor release when it has none of its own. Give it to
+   * `createFhirMappingDiagramModule()` of `…/diagram`.
    */
   showBadges: boolean;
-  /** An option of the diagram module, like `showBadges`. */
+  /**
+   * Generate BPMN comments after import when the diagram has none. Default `false`. An option of
+   * the diagram module, like `showBadges`.
+   */
   showComments: boolean;
+  /** Milliseconds the catalog search waits after the last keystroke. Default `200`. */
   searchDebounceMs: number;
+  /** Maximum number of search results requested. Default `50`. */
   searchLimit: number;
 }
 
@@ -496,40 +506,62 @@ export declare const FhirMappingModdleDescriptor: ModdleDescriptor;
 /** Package version. */
 export declare const version: string;
 
+/** Namespaced moddle type names of the `fm:` extension. */
 export declare const FM_TYPES: Readonly<{
   GENERATED_COMMENT: 'fm:GeneratedComment';
 }>;
 
 /** The FHIR ConceptMaps of an element that hold its mappings. */
 export declare function getConceptMaps(element: DiagramElement | ModdleElement): ModdleElement[];
+/** Reads all FHIR mappings of a BPMN element, in document order. Empty when there are none. */
 export declare function getMappings(element: DiagramElement | ModdleElement): FhirMappingData[];
+/** Finds one mapping of a BPMN element by its id; `undefined` when there is none. */
 export declare function getMapping(element: DiagramElement | ModdleElement, id: string): FhirMappingData | undefined;
+/** Tests whether a BPMN element carries at least one mapping. */
 export declare function hasMappings(element: DiagramElement | ModdleElement): boolean;
+/** Collects the mapping ids used on one BPMN element, in document order. */
 export declare function getUsedMappingIds(element: DiagramElement | ModdleElement): string[];
+/** Tests whether a value is acceptable as a mapping id: letters, digits, dot, underscore and hyphen. */
 export declare function isValidMappingId(id: unknown): boolean;
+/** Mints a mapping id `fm-map-<n>` that is not among `existingIds`. */
 export declare function createMappingId(existingIds?: Iterable<string>): string;
 /** Whether the mappings of an element have a role: activities and events. */
 export declare function hasMappingRole(element: DiagramElement | ModdleElement): boolean;
 
-/** Adds a mapping and returns it as stored, with its id. */
+/**
+ * Adds a mapping and returns it as stored, with its id.
+ *
+ * @throws {TypeError} When the data is incomplete, a value cannot be stored, the element cannot
+ *   have a role, or an id is malformed or already used on the element.
+ */
 export declare function addMapping(
   element: DiagramElement,
   data: FhirMappingData,
   ctx: MappingContext
 ): FhirMappingData;
-/** Adds a list of mappings, at least one, in one undo step. */
+/**
+ * Adds a list of mappings, at least one, in one undo step and only as a whole.
+ *
+ * @throws {TypeError} When one of the mappings is invalid; then nothing is added.
+ */
 export declare function addMapping(
   element: DiagramElement,
   data: ReadonlyArray<FhirMappingData>,
   ctx: MappingContext
 ): FhirMappingData[];
-/** Changes the given fields and returns the mapping as stored. */
+/**
+ * Changes the given fields and returns the mapping as stored. A field set to `undefined`, `null`
+ * or an empty string is removed.
+ *
+ * @throws {TypeError} When the element does not carry the mapping or the result would be invalid.
+ */
 export declare function updateMapping(
   element: DiagramElement,
   mappingOrId: FhirMappingData | string,
   data: Partial<FhirMappingData>,
   ctx: MappingContext
 ): FhirMappingData;
+/** Removes a mapping from a BPMN element. `false` when the element does not carry it. */
 export declare function removeMapping(
   element: DiagramElement,
   mappingOrId: FhirMappingData | string,
@@ -539,11 +571,19 @@ export declare function removeMapping(
 /** bpmn-js module that keeps the mappings when an element is copied or changes its type. */
 export declare const FhirMappingCopyModule: Record<string, unknown>;
 
+/** The default configuration: FHIR R4 with its core package, resource types and profiles, and the default BPMN element types. Deeply frozen. */
 export declare const DEFAULT_MAPPING_CONFIG: Readonly<FhirMappingConfig>;
+/** The FHIR core packages by FHIR version. Every active FHIR version loads its core package. */
 export declare const FHIR_CORE_PACKAGES: Readonly<Record<string, string>>;
+/**
+ * Merges user configuration into the defaults, validates the result and returns it frozen.
+ *
+ * @throws {TypeError} When a value is malformed or a key is unknown.
+ */
 export declare function createMappingConfig(
   overrides?: FhirMappingConfigOverrides | FhirMappingConfig
 ): Readonly<FhirMappingConfig>;
+/** Tests whether a BPMN element can be annotated under a configuration; the default configuration when omitted. */
 export declare function isMappingTarget(
   element: DiagramElement | ModdleElement,
   config?: FhirMappingConfig
@@ -611,6 +651,7 @@ export interface ExportWarning {
   message: string;
 }
 
+/** A pattern of the FHIR Workflow module; `null` for a type that follows none. */
 export type WorkflowPattern = 'definition' | 'request' | 'event' | null;
 
 /** Options of the FHIR export. */
@@ -628,16 +669,20 @@ export interface FhirExportOptions {
     type: string,
     mapping: FhirMappingData
   ) => WorkflowPattern | undefined | Promise<WorkflowPattern | undefined>;
-  /** Base of the canonical URLs of the generated resources. */
+  /**
+   * Base of the canonical URLs of the generated resources. Default: the `targetNamespace` of the
+   * BPMN definitions when that is an http(s) URL, else `http://example.org/fhir` with a warning.
+   */
   canonicalBase?: string;
-  /** `Identifier.system` for identifiers that carry the original BPMN ids. */
+  /** `Identifier.system` for identifiers that carry the original BPMN ids. Default: the `targetNamespace`. */
   identifierSystem?: string;
+  /** Publication status of the generated resources. Default `draft`. */
   status?: 'draft' | 'active' | 'retired' | 'unknown';
   /** FHIR `dateTime` written to `date`; omitted by default. */
   date?: string;
-  /** `Expression.language` for conditions whose BPMN language is not a media type. */
+  /** `Expression.language` for conditions whose BPMN language is not a media type. Default `text/plain`. */
   expressionLanguage?: string;
-  /** Also write `mt:` annotations of a flow node to `action.code`. */
+  /** Also write `mt:` annotations of a flow node to `action.code`. Default `false`. */
   includeTerminology?: boolean;
 }
 
@@ -647,6 +692,7 @@ export interface FhirResource {
   [key: string]: unknown;
 }
 
+/** Result of `exportFhir()`: the bundle, its resources one by one, and the warnings. */
 export interface FhirExportResult {
   fhirVersion: string;
   bundle: FhirResource;
@@ -654,6 +700,7 @@ export interface FhirExportResult {
   warnings: ExportWarning[];
 }
 
+/** Result of `exportFhirXml()`: the bundle as FHIR XML, and the warnings. */
 export interface FhirXmlExportResult {
   xml: string;
   warnings: ExportWarning[];
@@ -662,38 +709,90 @@ export interface FhirXmlExportResult {
 
 /** The part of `BpmnModdle` that `exportFhirXmlFromBpmnXml()` uses. */
 export interface BpmnXmlReader {
+  /** Parses BPMN XML into its root element (`bpmn:Definitions`). */
   fromXML(xml: string): Promise<{ rootElement: ModdleElement; warnings?: Array<{ message?: string }> }>;
 }
 
-/** Rejects with a `FhirPackageError` of kind `missing-package` when the catalog lacks the core package of the release. */
+/**
+ * Exports the annotated BPMN model as FHIR resources (plain objects in FHIR JSON form).
+ *
+ * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element or an option is invalid.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {FhirPackageError} Of kind `missing-package` when the catalog does not hold the core package of the release;
+ *   `packageName` and `packageVersion` say which one is needed.
+ */
 export declare function exportFhir(definitions: ModdleElement, options: FhirExportOptions): Promise<FhirExportResult>;
+/**
+ * Exports the annotated BPMN model as FHIR XML.
+ *
+ * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element or an option is invalid.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {FhirPackageError} Of kind `missing-package` when the catalog does not hold the core package of the release.
+ */
 export declare function exportFhirXml(
   definitions: ModdleElement,
   options: FhirExportOptions
 ): Promise<FhirXmlExportResult>;
+/**
+ * Parses BPMN 2.0 XML and exports it as FHIR XML. `options.moddle` is a `BpmnModdle` instance
+ * created with `{ fm: FhirMappingModdleDescriptor }`.
+ *
+ * @throws {TypeError} When `options.moddle` is missing or an option is invalid.
+ * @throws {RangeError} When `options.fhirVersion` names no FHIR version.
+ * @throws {FhirPackageError} Of kind `missing-package` when the catalog does not hold the core package of the release.
+ */
 export declare function exportFhirXmlFromBpmnXml(
   bpmnXml: string,
   options: FhirExportOptions & { moddle: BpmnXmlReader }
 ): Promise<FhirXmlExportResult>;
-/** Experimental. All mappings of a diagram, for every FHIR version, as one ConceptMap of FHIR R4. */
+/**
+ * Experimental. All mappings of a diagram, for every FHIR version, as one ConceptMap of FHIR R4.
+ *
+ * @throws {TypeError} When `definitions` is not a `bpmn:Definitions` element or an option is invalid.
+ */
 export declare function exportConceptMap(
   definitions: ModdleElement,
   options?: Pick<FhirExportOptions, 'canonicalBase' | 'identifierSystem' | 'status' | 'date'>
 ): Promise<{ conceptMap: FhirResource; xml: string; warnings: ExportWarning[]; fhirVersion: string }>;
-/** `facts`: `await catalog.getReleaseFacts(version)`. */
+/**
+ * Serialises a FHIR resource to FHIR XML. `facts`: `await catalog.getReleaseFacts(version)`.
+ *
+ * @throws {TypeError} When `options.facts` is missing, the release does not define the resource
+ *   type or one of its elements, or a value has the wrong JSON type.
+ */
 export declare function toFhirXml(
   resource: FhirResource,
   options: { facts: FhirReleaseFacts; xmlDeclaration?: boolean; indent?: string }
 ): string;
 // ─── FHIR catalog and packages (full API: the `…/fhir` entry point) ──
 
+/** `['4.0.1', '4.3.0', '5.0.0']` — the versions of the supported FHIR releases. */
 export declare const SUPPORTED_FHIR_VERSIONS: ReadonlyArray<string>;
+/**
+ * Creates the catalog of the FHIR resource types, profiles and extensions a BPMN element can be
+ * mapped to. It loads the core packages of the configured FHIR versions and the configured
+ * packages, unless `autoLoad` is `false`. The defaults (FHIR R4) when `options` is omitted.
+ *
+ * @throws {TypeError} When the configuration is malformed.
+ * @throws {FhirPackageError} Of kind `format` when a supplied index is damaged or was created by
+ *   another version of this extension.
+ */
 export declare function createFhirCatalog(
   options?: import('./fhir/index.js').CreateFhirCatalogOptions
 ): import('./fhir/index.js').FhirPackageCatalog;
+/**
+ * Loads a FHIR package from a registry and reduces it to a compact index of its resource types,
+ * profiles and extensions. The index is deeply frozen.
+ *
+ * @throws {FhirPackageError} A `FhirPackageError`; its `kind` says what went wrong.
+ */
 export declare function loadFhirPackage(
   options: import('./fhir/index.js').LoadFhirPackageOptions
 ): Promise<import('./fhir/index.js').FhirPackageIndex>;
+/**
+ * Tests whether a value is an error of the FHIR package layer, optionally of one kind such as
+ * `not-found`. Works across duplicated copies of the package, where `instanceof` fails.
+ */
 export declare function isFhirPackageError(
   error: unknown,
   kind?: import('./fhir/index.js').FhirPackageErrorKind
