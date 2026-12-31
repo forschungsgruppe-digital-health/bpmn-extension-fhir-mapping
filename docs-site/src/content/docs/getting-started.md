@@ -67,8 +67,7 @@ await modeler.createDiagram(); // or importXML(xml)
 ```
 
 Without the four stylesheets above the extension's own, the editor has no tool palette and an
-unstyled panel. The one of `@bpmn-io/properties-panel` has this path from version 3.4.0 on; the
-peer range starts at 3.2.0, but a new installation gets a later version.
+unstyled panel.
 
 :::caution[The first use downloads FHIR packages from a public server]
 The extension contains no FHIR content. With the defaults, the browser of every user loads the

@@ -57,9 +57,11 @@ dependencies:
 
 | Peer dependency | Minimum |
 |---|---|
-| `bpmn-js` | 15.0.0 |
-| `bpmn-js-properties-panel` | 5.0.0 |
-| `@bpmn-io/properties-panel` | 3.2.0 |
+| `bpmn-js` | 18.9.1 |
+| `bpmn-js-properties-panel` | 5.45.0 |
+| `@bpmn-io/properties-panel` | 3.35.1 |
+
+Every pull request is tested with these versions and with newer ones.
 
 ## Quick start
 
@@ -105,8 +107,7 @@ const modeler = new BpmnModeler({
 await modeler.createDiagram(); // or importXML(xml)
 ```
 
-This entry point needs a bundler such as Vite. The stylesheet of
-`@bpmn-io/properties-panel` has this path from version 3.4.0 on.
+This entry point needs a bundler such as Vite.
 
 **With the defaults, the browser of every user downloads the FHIR R4 core
 package (4.5 MB) from `packages2.fhir.org` on first use.** To avoid that, scan

@@ -152,15 +152,21 @@ of the other extension.
 
 The [version matrix](/version-matrix/) lists the declared peer ranges of this package. Both
 extensions are bpmn-js modules, and the host application supplies one copy of `bpmn-js`,
-`bpmn-js-properties-panel` and `@bpmn-io/properties-panel` for both. The other extension needs
-newer versions than this one: together with medical-terminology you need at least bpmn-js
-18.9.1, bpmn-js-properties-panel 5.45.0 and @bpmn-io/properties-panel 3.35.1. With an older
-version, npm stops with `ERESOLVE`.
+`bpmn-js-properties-panel` and `@bpmn-io/properties-panel` for both. Both need at least the same
+versions:
 
-The lowest versions of the ranges of this extension are not covered by a check yet. In a trial
-with bpmn-js 15.0.0, bpmn-js-properties-panel 5.0.0 and @bpmn-io/properties-panel 3.2.0 the group
-did not list the mappings of a diagram and did not store a new one
-([issue 205](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/205)).
-The tests run with the versions in the column "Locked demo versions" of the version matrix. For
-text with enough contrast in the default theme, use `@bpmn-io/properties-panel` 3.53.0 or newer; see
-[Accessibility](/properties-panel/#accessibility).
+| Peer dependency | Minimum |
+|---|---|
+| `bpmn-js` | 18.9.1 |
+| `bpmn-js-properties-panel` | 5.45.0 |
+| `@bpmn-io/properties-panel` | 3.35.1 |
+
+With an older version, npm stops with `ERESOLVE`.
+
+Every pull request is tested with exactly these versions, and with the newer ones in the column
+"Locked demo versions" of the version matrix. Two things need more than the minimum:
+
+- text with enough contrast in the default theme: `@bpmn-io/properties-panel` 3.53.0 or newer, see
+  [Accessibility](/properties-panel/#accessibility);
+- [copying between browser windows](/schema/#copying-between-browser-windows): the package
+  `bpmn-js-native-copy-paste` needs bpmn-js 18.10.0 or newer.

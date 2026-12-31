@@ -26,8 +26,10 @@ npm install @forschungsgruppe-digital-health/bpmn-extension-fhir-mapping@rc
 ```
 
 Keep the `@rc` until a stable version is out: without it, npm installs an empty
-placeholder version. `bpmn-js`, `bpmn-js-properties-panel` and
-`@bpmn-io/properties-panel` are peer dependencies supplied by your application.
+placeholder version. Your application supplies the peer dependencies:
+`bpmn-js` 18.9.1, `bpmn-js-properties-panel` 5.45.0 and
+`@bpmn-io/properties-panel` 3.35.1, or newer. Every pull request is tested with
+these versions and with newer ones.
 
 ## Use
 
@@ -75,8 +77,6 @@ await modeler.createDiagram(); // or importXML(xml)
 // Other FHIR versions at runtime, the default first; the open panel follows.
 await modeler.get('fhirMappingServices').setFhirVersions(['R5', 'R4']);
 ```
-
-The stylesheet of `@bpmn-io/properties-panel` has this path from version 3.4.0 on.
 
 `createDefaultFhirMappingModule(config?, options?)`: `config` takes the
 overrides of `createMappingConfig()` (`fhirVersions` or `fhirVersion`,
