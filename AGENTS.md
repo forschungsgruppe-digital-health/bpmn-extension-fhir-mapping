@@ -13,7 +13,8 @@ Run `npm run validate` before proposing a commit or pull request
 (`npm run verify` is the same). It combines:
 
 - `npm run check:packages` — publish conventions for `extension/package.json`
-- `npm run versions` — coupled release metadata and lockfile versions
+- `npm run versions` — coupled release metadata and lockfile versions, and no
+  version that nobody asked for after a release candidate
 - `npm run test:tools` — the template's tests of the release tools and workflows
 - `npm run check:fhir-names` — no FHIR resource type is named in the code or
   data of `extension/src` and `extension/lint`, except the few in the allowlist
@@ -97,8 +98,10 @@ flag as well).
 - Never hand-edit a released version in `extension/package.json`,
   `.release-please-manifest.json`, the moddle descriptor, the XSD,
   `CITATION.cff`, `codemeta.json` or the lockfile, or `extension/CHANGELOG.md`;
-  Release Please owns them. If `npm run versions` fails, report which file
-  differs. Never write `release-as` into `release-please-config.json`.
+  Release Please owns them. The only exceptions are the repairs in
+  [When a release run fails](docs/releasing.md#when-a-release-run-fails), if you
+  are asked for one. If `npm run versions` fails, report the file or the version
+  it names. Never write `release-as` into `release-please-config.json`.
 - Never publish manually or outside `release-please.yml` without an explicit
   request. Never set the variables `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`,
   add `NPM_TOKEN`, or create or change the environments `npm` and

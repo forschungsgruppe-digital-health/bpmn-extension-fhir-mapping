@@ -29,7 +29,9 @@ passes them; locally it reports that publishing is off.
 - **`versions`:** every file that `release-please-config.json` lists under
   `extra-files` agrees with `.release-please-manifest.json`. That the list
   keeps all nine places is checked by
-  `extension/test/tools/release-setup.test.js`.
+  `extension/test/tools/release-setup.test.js`. After a release candidate it
+  also fails on a version that nobody asked for
+  (`docs/releasing.md#release-candidates`).
 - **`publish:check`:** everything in the repository that would stop a release:
   an unknown value of `NPM_PUBLISH` or `GH_PACKAGES_PUBLISH`, a version
   without a usable dist-tag, a `repository.url` other than this repository, a
@@ -53,7 +55,9 @@ passes them; locally it reports that publishing is off.
   `AGENTS.md`). The `demo` workspace and the lint plugin are private.
 - Never add `publishConfig.registry`, a `prepare`/`prepack` script or a build
   step: the release packs the files as committed, with `--ignore-scripts`.
-- Never edit a version to make `versions` pass; report which file differs.
+- Never edit a version to make `versions` pass; report the file or the version it
+  names. The only exceptions are the repairs in `docs/releasing.md`, if you are
+  asked for one.
 - Never publish by hand, and never set a publish variable, secret or
   environment without an explicit request. `docs/publishing.md` has the setup,
   `docs/releasing.md` the release.

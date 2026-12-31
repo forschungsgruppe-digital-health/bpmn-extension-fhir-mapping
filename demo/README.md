@@ -110,7 +110,7 @@ looks up the service by name and works without it.
 | `fhir-export` | The warnings of **Export FHIR XML**. A marker on the shape leads to those with an element. They describe the diagram as it was exported: any change, an undo or another file removes them, and the next export brings the current ones |
 | `import` | What bpmn-js could not read in a file |
 | `fhir-mapping` | Reported by the extension: a FHIR package that could not be loaded, and problems of the package form. They belong to no element and stay whatever is selected, until they are solved. **Retry** loads the package again, **Dismiss** removes a problem of the form |
-| `external` | Errors of the group **FHIR mapping** that belong to the selected element: of the search and of adding or changing a mapping |
+| `external` | Errors of the group **FHIR mapping** that belong to the selected element: of the search and of adding or changing a mapping. A click also opens the group at the error |
 
 "No findings" is no all-clear. Errors inside an open mapping are shown only there.
 

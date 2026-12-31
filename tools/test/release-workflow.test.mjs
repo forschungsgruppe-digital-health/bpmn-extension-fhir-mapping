@@ -18,6 +18,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../lib/config.mjs';
+import { releasePackagePath } from '../lib/versions.mjs';
 
 const RELEASE = '.github/workflows/release-please.yml';
 
@@ -1000,15 +1001,13 @@ test('pack fails unless the tag of the release is the one of the version it pack
     for (const part of ['extension', 'tools']) cpSync(join(ROOT, part), join(repo, part), { recursive: true, filter: (src) => !skip(src) });
     mkdirSync(join(repo, 'demo'));
     cpSync(join(ROOT, 'demo', 'package.json'), join(repo, 'demo', 'package.json'));
-    // Changed here: the template reads the root package.json, which it releases.
-    // This repository releases the package in extension/, from its own GitHub
-    // repository, so the test takes both from release-please-config.json and
-    // from the package.
-    const [packagePath] = Object.keys(JSON.parse(readFileSync(join(repo, 'release-please-config.json'), 'utf8')).packages);
-    const manifest = packagePath === '.' ? 'package.json' : `${packagePath}/package.json`;
-    const pkg = JSON.parse(readFileSync(join(repo, manifest), 'utf8'));
-    const { version } = pkg;
-    const repository = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(pkg.repository?.url ?? '')?.[1] ?? 'acme-org/bpmn-js-acme';
+    // The released package is the root, or a workspace such as extension/.
+    const { path } = releasePackagePath({ root: repo });
+    const manifest = path === '.' ? 'package.json' : `${path}/package.json`;
+    const { version, repository } = JSON.parse(readFileSync(join(repo, manifest), 'utf8'));
+    // The repository the package names: the publish check accepts no other one.
+    const url = typeof repository === 'string' ? repository : repository?.url ?? '';
+    const ownRepository = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? 'acme-org/bpmn-js-acme';
     const [major, minor, patch] = version.split('-')[0].split('.').map(Number);
     const newer = `${major}.${minor + 1}.0`;
     let count = 0;
@@ -1020,7 +1019,7 @@ test('pack fails unless the tag of the release is the one of the version it pack
         cwd: repo,
         env: {
           PATH: process.env.PATH, HOME: dir, RUNNER_TEMP: out, GITHUB_OUTPUT: join(out, 'output'),
-          GITHUB_REPOSITORY: repository,
+          GITHUB_REPOSITORY: ownRepository,
           ...stepEnv(step, (expr) => values[expr] ?? vars[expr.replace(/^vars\./, '')] ?? '')
         },
         encoding: 'utf8'

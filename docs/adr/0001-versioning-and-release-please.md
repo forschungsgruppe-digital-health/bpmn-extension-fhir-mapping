@@ -62,7 +62,9 @@ missing or mismatched version. It compares only what the list names, so
 `extension/test/tools/release-setup.test.js` fixes all nine places: removing an
 entry fails `npm run validate` too. The check runs in `validate`, in every pull
 request and before each tag. It needs no network access and accepts a
-consistent future release PR before that release exists. `xsd:gen:check` continues to validate the full
+consistent future release PR before that release exists. After a release candidate
+it also rejects a version that nobody asked for
+([Releasing](../releasing.md#release-candidates)). `xsd:gen:check` continues to validate the full
 generated schema, including its namespace and structure.
 
 The private demo retains its independent version (its lock entry must match

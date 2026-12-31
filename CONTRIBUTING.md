@@ -51,7 +51,7 @@ npm run test:coverage       # the suite of extension/ with the 80 % coverage gat
 npm run test:panel          # extension/test/browser/: the properties panel in a real modeler, and copying between two modelers through the system clipboard, in a browser
 npm run check:conformance   # lint + negative fixtures + roundtrip + XSD + namespace
 npm run check:packages      # publishing conventions
-npm run versions            # release metadata agrees on one version
+npm run versions            # release metadata agrees on one version, and somebody asked for it after a release candidate
 npm run test:tools          # the template's tests of the release tools and workflows
 npm run publish:check       # can the next release be published? (not part of validate; CI runs it once publishing is on)
 npm run check:fhir-names    # the extension names no FHIR resource types (ADR-0007)
@@ -276,7 +276,8 @@ has failed or has not run. Do not push to `main`. Only a maintainer brings `dev`
 into `main`, as [Releasing](docs/releasing.md#bringing-dev-into-main) says.
 
 Never edit a release version or `extension/CHANGELOG.md`: Release Please writes
-them. The root `CHANGELOG.md` is written by hand.
+them. Only [When a release run fails](docs/releasing.md#when-a-release-run-fails)
+names repairs by hand. The root `CHANGELOG.md` is written by hand.
 
 ## Dependency updates and pinned actions
 
