@@ -143,14 +143,24 @@ open a pull request into `main` with only this commit and the title
 From `1.0.0` on, a change to any of this breaks the users and needs a major
 version. So check it first:
 
-- [ ] **Every documented import path works in an application.** No check
-      installs the packed package. Install a candidate in an empty project and
+- [ ] **Every documented import path works in an application.**
+      `extension/test/package-consumer.test.js` loads the paths for Node.js
+      (the main entry, `./moddle`, `./fhir/node`, `./vite`) and runs
+      `fdh-fhir-index` from the packed package. Check the other paths, which
+      are for the browser, by hand: install a candidate in an empty project and
       compare `exports` in `extension/package.json` with the
-      [documentation](../extension/README.md) by hand.
-- [ ] **The lowest version of every peer range works.** No check does this.
-      Install the lowest versions of the
-      [declared ranges](../docs-site/src/content/docs/compatibility.md) there,
-      and raise a range that does not hold.
+      [documentation](../extension/README.md).
+- [ ] **The lowest version of every peer range works.** No job of the gate
+      does this yet. `node tools/peer-matrix.mjs install` installs the lowest
+      versions of the
+      [declared ranges](../docs-site/src/content/docs/compatibility.md) for the
+      tests of `extension/` and checks that the tests get them. Then run
+      `npm test --workspace=extension -- test/modeler test/diagram` and
+      `npm run test:panel -- test/browser/properties-panel.browser.test.js`,
+      and raise a range that does not hold. `npm ci` restores the versions of
+      the lockfile. With the ranges declared today both commands fail
+      ([#205](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/205)):
+      this item is open until a range is raised or the code is corrected.
 - [ ] **Every export, option, event and service name is documented or removed.**
       What is exported is public once somebody uses it.
 - [ ] **One user action is one undo step, and what a user adds can be removed.**
