@@ -176,11 +176,9 @@ because another catalog may wait for the same download.
 
 ## 6.6 Conformance pipeline
 
-`npm run validate` runs the package and version checks, the tests of the release
-tools, the conformance checks of the fixtures, the Vitest suites and the panel
-test in a browser, one after the other, and stops at the first failure.
-[The quality gate](../../CONTRIBUTING.md#the-quality-gate) lists the steps and
-what each proves.
+`npm run validate` runs its steps one after the other and stops at the first
+failure. [The quality gate](../../CONTRIBUTING.md#the-quality-gate) lists them
+and what each proves.
 
 The same command runs in the pre-push hook and in CI. The documentation site
 build (`npm run docs:build`) is not part of `validate`; it runs in the Pages
