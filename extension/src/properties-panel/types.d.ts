@@ -65,6 +65,8 @@ export declare const FHIR_MAPPING_GROUP_ID: string;
 export declare const FHIR_MAPPING_ENTRY_ID: string;
 /** Id of the catalog search entry. */
 export declare const FHIR_MAPPING_SEARCH_ENTRY_ID: string;
+/** Id of the mapping list of the process of a pool; its catalog search has this id with `-search` at the end. */
+export declare const FHIR_MAPPING_PROCESS_ENTRY_ID: string;
 /** Id of the FHIR version and packages entry. */
 export declare const FHIR_MAPPING_PACKAGES_ENTRY_ID: string;
 /** Id of the badge switch. */

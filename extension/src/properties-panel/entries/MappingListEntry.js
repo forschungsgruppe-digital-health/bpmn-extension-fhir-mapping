@@ -15,11 +15,7 @@ import { addMapping, removeMapping, updateMapping } from '../../services/Mapping
 import { toFhirMappingData } from '../../fhir/mapping-data.js';
 import { getTargetReleases, getUnresolvedPart } from '../catalog-utils.js';
 import { DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } from '../config.js';
-import {
-  FHIR_MAPPING_ENTRY_ID,
-  FHIR_MAPPING_ERROR_EVENT,
-  FHIR_MAPPING_SEARCH_ENTRY_ID
-} from '../error-contract.js';
+import { FHIR_MAPPING_ENTRY_ID, FHIR_MAPPING_ERROR_EVENT } from '../error-contract.js';
 import { addCatalogExtension } from '../mapping-extension.js';
 import { getTerminologyAnnotations } from '../terminology-annotations.js';
 import { useCatalogState } from '../useCatalogState.js';
@@ -58,12 +54,17 @@ export function hasDanglingAnnotationRef(mapping, annotationIds) {
  *
  * @param {object} props - Entry properties.
  * @param {object} props.element - Selected diagram element.
- * @param {string} [props.id] - Entry id.
+ * @param {string} [props.id] - Entry id. The catalog search of the list has this id with `-search` at the end.
+ * @param {object} [props.target] - The moddle element whose mappings are listed, when it is not the
+ *   business object of the element: the process of a pool.
+ * @param {string} [props.title] - Translated title of the list; "FHIR mappings" when omitted.
  * @param {import('../config.js').FhirMappingPropertiesConfig} [props.displayConfig] - Resolved display
  *   options, from the provider; the defaults when omitted.
  */
 export function MappingListEntry(props) {
   const { element, id = FHIR_MAPPING_ENTRY_ID, displayConfig = DEFAULT_FHIR_MAPPING_PROPERTIES_CONFIG } = props;
+  // Two lists of one element must not share the errors of their searches.
+  const searchEntryId = `${id}-search`;
   const moddle = useService('moddle');
   const modeling = useService('modeling');
   const translate = useService('translate');
@@ -95,7 +96,7 @@ export function MappingListEntry(props) {
   // Until the user chooses, new mappings are made for the default version.
   const targetVersions = stillActive.length ? stillActive : activeVersions.slice(0, 1);
 
-  const bo = element.businessObject;
+  const bo = props.target || element.businessObject;
   // The search belongs to the element it was opened for. It must not be there
   // for another one, not even until the effect below has closed it: a control
   // that is about to go away would take the focus with it.
@@ -103,7 +104,7 @@ export function MappingListEntry(props) {
   const setAdding = open => setAddingFor(open ? bo : null);
   const actionError = rejection.message;
   const setActionError = (message, fieldId = '') => setRejection({ message, fieldId });
-  const ctx = { moddle, modeling };
+  const ctx = { moddle, modeling, target: bo };
   const mappings = getMappings(bo);
   const hasSeveralVersions = getMappedVersionNames(mappings).length > 1;
   const annotations = getTerminologyAnnotations(bo);
@@ -139,7 +140,7 @@ export function MappingListEntry(props) {
 
   const panelErrors = usePropertiesPanelErrors({
     [id]: actionError,
-    [FHIR_MAPPING_SEARCH_ENTRY_ID]: searchError
+    [searchEntryId]: searchError
   }, eventBus);
   const entryError = panelErrors[id];
   const shownError = useError(id);
@@ -147,7 +148,7 @@ export function MappingListEntry(props) {
   useShowEntry(id, { rootRef, focus: [
     '.fm-mapping--expanded .fm-mapping__edit', '.fm-add__search input', '.fm-mapping__edit', '.fm-add-button:enabled'
   ] });
-  useShowEntry(FHIR_MAPPING_SEARCH_ENTRY_ID, { rootRef, focus: [ '.fm-add__search input', '.fm-add-button:enabled' ] });
+  useShowEntry(searchEntryId, { rootRef, focus: [ '.fm-add__search input', '.fm-add-button:enabled' ] });
 
   function run(operation, action, fieldId = '') {
     try {
@@ -288,14 +289,15 @@ export function MappingListEntry(props) {
           searchOptions,
           translate,
           eventBus,
-          element
+          element,
+          target: bo
         })
       )
     );
   }
 
   return h('div', { class: 'fhir-mapping', 'data-entry-id': id, ref: rootRef },
-    h('div', { class: 'fm-section__title', id: `${id}-list-label` }, translate('FHIR mappings')),
+    h('div', { class: 'fm-section__title', id: `${id}-list-label` }, props.title || translate('FHIR mappings')),
     mappings.length > 0 && h('ul', { class: 'fm-mapping-list', 'aria-labelledby': `${id}-list-label` },
       mappings.map(renderMapping)
     ),
@@ -329,7 +331,7 @@ export function MappingListEntry(props) {
           : [ ...targetVersions, fhirVersion ])
       }),
       h(PropertiesPanelErrorEntry, {
-        id: FHIR_MAPPING_SEARCH_ENTRY_ID,
+        id: searchEntryId,
         className: 'fm-add__search',
         localError: searchError
       },

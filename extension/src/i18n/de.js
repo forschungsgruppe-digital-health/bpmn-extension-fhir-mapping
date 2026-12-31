@@ -20,6 +20,7 @@ export default Object.freeze({
 
   // List of mappings
   'FHIR mappings': 'FHIR-Mappings',
+  'FHIR mappings of the process': 'FHIR-Mappings des Prozesses',
   'No FHIR mapping yet.': 'Noch kein FHIR-Mapping.',
   '+ Add mapping': '+ Mapping hinzufügen',
   'No FHIR catalog is configured; mappings cannot be searched.':

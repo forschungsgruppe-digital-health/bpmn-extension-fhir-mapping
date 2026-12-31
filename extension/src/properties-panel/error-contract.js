@@ -12,6 +12,11 @@ export const FHIR_MAPPING_GROUP_ID = 'fhir-mapping';
 export const FHIR_MAPPING_ENTRY_ID = 'fhir-mapping';
 /** Entry id of the catalog search. */
 export const FHIR_MAPPING_SEARCH_ENTRY_ID = 'fhir-mapping-search';
+/**
+ * Entry id of the mapping list of the process of a pool. Its catalog search
+ * has this id with `-search` at the end.
+ */
+export const FHIR_MAPPING_PROCESS_ENTRY_ID = 'fhir-mapping-process';
 /** Entry id of the FHIR versions and the package list. */
 export const FHIR_MAPPING_PACKAGES_ENTRY_ID = 'fhir-mapping-packages';
 /** Entry id of the `FM` badge switch. */
