@@ -170,6 +170,23 @@ describe('FhirMappingCopyModule', () => {
     expect(await saveConceptMap()).toBe(after);
   });
 
+  it.each([['before'], ['after']])('names the new type when a module that copies generic elements unchanged is registered %s it', async position => {
+    function CopyUnchanged(eventBus, moddle) {
+      const clone = node => Object.assign(moddle.createAny(node.$type, node.$descriptor.ns.uri, { ...node.$attrs, $body: node.$body }),
+        { $children: (node.$children || []).map(clone) });
+      eventBus.on('moddleCopy.canCopyProperty', ({ parent, property }) =>
+        (parent?.$type === 'bpmn:ExtensionElements' && property?.$descriptor?.isGeneric ? clone(property) : undefined));
+    }
+    CopyUnchanged.$inject = ['eventBus', 'moddle'];
+    const other = { __init__: ['copyUnchanged'], copyUnchanged: ['type', CopyUnchanged] };
+    const { element, ctx } = await open({ modules: position === 'before' ? [other, FhirMappingCopyModule] : [FhirMappingCopyModule, other] });
+    addMapping(element, mappings, ctx);
+
+    const replaced = modeler.get('bpmnReplace').replaceElement(element, { type: 'bpmn:UserTask' });
+    expect(typesIn(replaced.businessObject)).toEqual(['bpmn:UserTask', 'bpmn:UserTask']);
+    expect(getMappings(replaced)).toHaveLength(2);
+  });
+
   it('names the new type for an element without target as well', async () => {
     const xml = PROCESS_DIAGRAM.replace('<bpmn:task id="A" name="Synthetic task A" />', `<bpmn:task id="A" name="Synthetic task A"><bpmn:extensionElements>
       ${conceptMapXml('').replace('<element>', '<element><code value="bpmn:Task"/></element><element>')}</bpmn:extensionElements></bpmn:task>`);

@@ -18,6 +18,9 @@ import { fromPlainNode, toPlainNode } from './fhir-nodes.js';
 /** After bpmn-js, which copies the business objects at 750 and pastes them at 1000. */
 const AFTER_BPMN_JS = 500;
 
+/** Above the default priority (1000), at which other modules copy generic extension elements. */
+const BEFORE_OTHER_MODULES = 1500;
+
 /** Where a copied element keeps its business objects; `processRef` is the process of a participant. */
 const BUSINESS_OBJECTS = [ 'businessObject', 'processRef' ];
 
@@ -52,8 +55,15 @@ function copyGeneric(moddle, node, bpmnType) {
  * @param {import('../core/types.js').Moddle} moddle - The `moddle` service.
  */
 function MappingCopyBehavior(eventBus, moddle) {
+  // `parent` is the new bpmn:ExtensionElements, which already belongs to the new element.
+  // The first listener that returns a copy decides, so the own ConceptMap is
+  // handled before any module that copies generic entries as they are.
+  eventBus.on('moddleCopy.canCopyProperty', BEFORE_OTHER_MODULES, ({ parent, property }) => {
+    if (parent?.$type !== 'bpmn:ExtensionElements' || !isMappingConceptMap(property)) return undefined;
+    return copyConceptMap(moddle, property, parent.$parent?.$type);
+  });
+
   eventBus.on('moddleCopy.canCopyProperty', ({ parent, property }) => {
-    // `parent` is the new bpmn:ExtensionElements, which already belongs to the new element.
     if (parent?.$type !== 'bpmn:ExtensionElements' || !isGeneric(property)) return undefined;
     return copyGeneric(moddle, property, parent.$parent?.$type);
   });
