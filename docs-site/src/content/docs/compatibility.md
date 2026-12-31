@@ -150,8 +150,7 @@ of the other extension.
 
 ## Peer dependency ranges
 
-The [version matrix](/version-matrix/) lists the declared peer ranges of this package. Both
-extensions are bpmn-js modules, and the host application supplies one copy of `bpmn-js`,
+Both extensions are bpmn-js modules, and the host application supplies one copy of `bpmn-js`,
 `bpmn-js-properties-panel` and `@bpmn-io/properties-panel` for both. Both need at least the same
 versions:
 
@@ -161,10 +160,13 @@ versions:
 | `bpmn-js-properties-panel` | 5.45.0 |
 | `@bpmn-io/properties-panel` | 3.35.1 |
 
-With an older version, npm stops with `ERESOLVE`.
+The [version matrix](/version-matrix/) lists the peer ranges that each release declares.
+`0.1.0-rc.1` still declares lower ones; use the versions above with it as well. With a later
+release, npm stops with `ERESOLVE` if one of them is older.
 
-Every pull request is tested with exactly these versions, and with the newer ones in the column
-"Locked demo versions" of the version matrix. Two things need more than the minimum:
+Every pull request is tested with exactly these versions, and with newer ones: the version matrix
+names those of each release in the column "Locked demo versions". Two things need more than the
+minimum:
 
 - text with enough contrast in the default theme: `@bpmn-io/properties-panel` 3.53.0 or newer, see
   [Accessibility](/properties-panel/#accessibility);
