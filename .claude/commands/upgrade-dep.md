@@ -42,20 +42,16 @@ library ships raw ESM (no build step). The central upgrade risk is
      a properties-panel provider, follow `skills/moddle-extension-review/SKILL.md`.
 
 4. **Testing**
-   - `npm run validate` (runs `check:packages` + `versions` + `test:tools` +
-     `check:fhir-names` + `check:conformance` + `npm test` +
-     `npm run test:panel`, which needs Google Chrome). This is the gate; the narrower commands
-     below are for iterating, not a substitute.
+   - `npm run validate` is the gate; its panel test needs Google Chrome. Its
+     steps are listed under "The quality gate" in `CONTRIBUTING.md`. The
+     narrower commands below are for iterating, not a substitute.
    - Narrower: `npm test` (Vitest), `npm run check:packages`,
-     `npm run versions` (release version lockstep, including the
-     workspace entries in `package-lock.json` — run it after every reinstall),
-     `npm run check:conformance` (bpmnlint + negative fixtures + moddle
-     roundtrip + XSD drift guard + extension XSD + XSD core + namespace
-     consistency).
+     `npm run versions` (run it after every reinstall: it also compares the
+     workspace entries in `package-lock.json`), `npm run check:conformance`.
    - If `.bpmn` files or moddle descriptors are affected, the
      `skills/bpmn-conformance/SKILL.md` gate is `npm run check:conformance`.
-   - The `verify` script is the same gate the git hooks (`.githooks/pre-push`) and
-     CI run — a green local `verify` means a green CI run.
+   - The git hook `.githooks/pre-push` and CI run the same gate. CI also runs
+     the coverage threshold, the demo build, the FHIR validators and `npm audit`.
 
 5. **Commit**
    - One logical commit per step.

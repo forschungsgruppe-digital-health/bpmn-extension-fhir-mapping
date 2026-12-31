@@ -187,3 +187,7 @@ services of their own, so the diagram module keeps its two services.
 | `generate-config-defaults.mjs`, `generate-namespace-docs.mjs`, `generate-version-matrix.mjs` | Generated documentation pages, each with a `--check` mode |
 | `generate-conformance-resources.mjs` | The StructureDefinitions and the CodeSystem behind the URLs the export writes, as JSON, XML and page; with a `--check` mode |
 | `check-doc-types.mjs`, `check-api-docs.mjs`, `check-site-links.mjs` | Documentation type gate, API coverage gate, link check of the built site |
+
+Which files belong to a typical change, such as a new lint rule or a new option of
+the panel, is listed in
+[Where to change what](../../CONTRIBUTING.md#where-to-change-what).

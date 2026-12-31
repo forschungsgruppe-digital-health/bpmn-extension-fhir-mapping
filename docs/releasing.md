@@ -157,7 +157,7 @@ version. So check it first:
 - [ ] **The data format is final:** the form of the stored `ConceptMap`, and
       prefix, namespace URI, types and attributes of the `fm:` namespace.
       Diagrams keep them for good. See
-      [Changing the data format later](concepts.md#changing-the-data-format-later).
+      [Changing the data format](changing-the-format.md).
 
 ## When a release run fails
 
