@@ -703,6 +703,7 @@ export interface FhirXmlExportResult {
 
 /** The part of `BpmnModdle` that `exportFhirXmlFromBpmnXml()` uses. */
 export interface BpmnXmlReader {
+  /** Parses BPMN XML into its root element (`bpmn:Definitions`). */
   fromXML(xml: string): Promise<{ rootElement: ModdleElement; warnings?: Array<{ message?: string }> }>;
 }
 

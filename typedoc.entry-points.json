@@ -23,18 +23,27 @@
   ],
   "intentionallyNotExported": [
     "DiagramElement",
-    "ElementMappingData",
+    "FhirCatalog",
     "FhirCatalogEntry",
     "FhirCatalogFacets",
+    "FhirCatalogKind",
     "FhirCatalogLoadState",
+    "FhirCatalogLoading",
     "FhirCatalogLookupOptions",
     "FhirCatalogMatch",
     "FhirCatalogQuery",
-    "FhirElementFacts",
     "FhirExtensionData",
     "FhirMappingConfig",
+    "FhirMappingConfigOverrides",
+    "FhirMappingData",
+    "FhirPackageCache",
     "FhirPackageRef",
-    "FhirReleaseFacts"
+    "FhirReleaseFacts",
+    "FhirTypeFacts",
+    "ModdleElement",
+    "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndex",
+    "@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndexReference"
   ],
-  "excludeExternals": true
+  "excludeExternals": true,
+  "excludeReferences": true
 }

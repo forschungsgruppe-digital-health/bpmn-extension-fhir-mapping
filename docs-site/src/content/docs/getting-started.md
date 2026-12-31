@@ -207,10 +207,10 @@ See [FHIR export](/export/) for what is written and what is reported as a warnin
 A bundler takes over only what your code uses, from the main entry point as well: the package
 declares in `sideEffects` that no module but the stylesheet does anything when it is loaded.
 
-The [API reference](/api/) is generated from the main entry point and lists exactly what it
-exports in the version this site was built from. The
-[reference of the other entry points](/api-entry-points/) does the same for `…/modeler`,
-`…/properties-panel`, `…/diagram`, `…/fhir`, `…/fhir/node`, `…/vite`, `…/export` and `…/i18n`.
+The [API reference](/api/) is generated from the main entry point, in the version this site was
+built from. The [reference of the other entry points](/api-entry-points/) describes the functions,
+constants and types of `…/modeler`, `…/properties-panel`, `…/diagram`, `…/fhir`, `…/fhir/node`,
+`…/vite`, `…/export` and `…/i18n`: every name their type declarations export has a page there.
 
 ## Check a diagram
 

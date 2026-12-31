@@ -50,8 +50,11 @@ const INDEX_PREFIX = `${VIRTUAL_MODULE_ID}/`;
  * TypeScript: declare the virtual module once with
  * `/// <reference types="@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/vite/client" />`.
  *
+ * The function is the default export of the entry point as well.
+ *
  * @param {FhirMappingVitePluginOptions} [options] - Plugin options.
  * @returns {object} A Vite plugin.
+ * @category Vite plugin
  */
 export function fhirMappingVitePlugin(options = {}) {
   let root = options.root;

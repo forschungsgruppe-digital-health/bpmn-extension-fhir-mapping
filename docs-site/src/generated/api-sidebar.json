@@ -254,6 +254,10 @@
             "link": "/api/interfaces/moddle/"
           },
           {
+            "label": "ModdleDescriptor",
+            "link": "/api/interfaces/moddledescriptor/"
+          },
+          {
             "label": "ModdleElement",
             "link": "/api/interfaces/moddleelement/"
           },
@@ -266,12 +270,24 @@
             "link": "/api/type-aliases/exportwarningcode/"
           },
           {
+            "label": "FhirCatalogKind",
+            "link": "/api/type-aliases/fhircatalogkind/"
+          },
+          {
             "label": "FhirCatalogMatch",
             "link": "/api/type-aliases/fhircatalogmatch/"
           },
           {
             "label": "FhirResource",
             "link": "/api/type-aliases/fhirresource/"
+          },
+          {
+            "label": "FhirWorkflowPattern",
+            "link": "/api/type-aliases/fhirworkflowpattern/"
+          },
+          {
+            "label": "MappingRole",
+            "link": "/api/type-aliases/mappingrole/"
           },
           {
             "label": "FM_TYPES",
@@ -324,6 +340,10 @@
           {
             "label": "FhirMappingDiagramOptions",
             "link": "/api-entry-points/diagram/interfaces/fhirmappingdiagramoptions/"
+          },
+          {
+            "label": "FhirMappingVisibilityService",
+            "link": "/api-entry-points/diagram/interfaces/fhirmappingvisibilityservice/"
           },
           {
             "label": "BADGES_CHANGED_EVENT",
@@ -380,12 +400,12 @@
             "link": "/api-entry-points/export/functions/tofhirxml/"
           },
           {
-            "label": "ExportWarning",
-            "link": "/api-entry-points/export/interfaces/exportwarning/"
+            "label": "BpmnXmlReader",
+            "link": "/api-entry-points/export/interfaces/bpmnxmlreader/"
           },
           {
-            "label": "FhirCatalog",
-            "link": "/api-entry-points/export/interfaces/fhircatalog/"
+            "label": "ExportWarning",
+            "link": "/api-entry-points/export/interfaces/exportwarning/"
           },
           {
             "label": "FhirExportOptions",
@@ -396,16 +416,8 @@
             "link": "/api-entry-points/export/interfaces/fhirexportresult/"
           },
           {
-            "label": "FhirMappingData",
-            "link": "/api-entry-points/export/interfaces/fhirmappingdata/"
-          },
-          {
-            "label": "FhirTypeFacts",
-            "link": "/api-entry-points/export/interfaces/fhirtypefacts/"
-          },
-          {
-            "label": "ModdleElement",
-            "link": "/api-entry-points/export/interfaces/moddleelement/"
+            "label": "FhirXmlExportResult",
+            "link": "/api-entry-points/export/interfaces/fhirxmlexportresult/"
           },
           {
             "label": "ExportWarningCode",
@@ -414,6 +426,10 @@
           {
             "label": "FhirResource",
             "link": "/api-entry-points/export/type-aliases/fhirresource/"
+          },
+          {
+            "label": "WorkflowPattern",
+            "link": "/api-entry-points/export/type-aliases/workflowpattern/"
           }
         ]
       },
@@ -582,6 +598,10 @@
             "link": "/api-entry-points/fhir/interfaces/clearablepackagecache/"
           },
           {
+            "label": "CreateFhirCatalogOptions",
+            "link": "/api-entry-points/fhir/interfaces/createfhircatalogoptions/"
+          },
+          {
             "label": "CrossVersionReference",
             "link": "/api-entry-points/fhir/interfaces/crossversionreference/"
           },
@@ -610,8 +630,16 @@
             "link": "/api-entry-points/fhir/interfaces/fhirpackageindexreference/"
           },
           {
+            "label": "FhirPackageLimits",
+            "link": "/api-entry-points/fhir/interfaces/fhirpackagelimits/"
+          },
+          {
             "label": "FhirPackageVersionInfo",
             "link": "/api-entry-points/fhir/interfaces/fhirpackageversioninfo/"
+          },
+          {
+            "label": "FhirRegistryRequest",
+            "link": "/api-entry-points/fhir/interfaces/fhirregistryrequest/"
           },
           {
             "label": "FhirRelease",
@@ -624,6 +652,14 @@
           {
             "label": "FhirValueSetCodes",
             "link": "/api-entry-points/fhir/interfaces/fhirvaluesetcodes/"
+          },
+          {
+            "label": "LoadFhirPackageOptions",
+            "link": "/api-entry-points/fhir/interfaces/loadfhirpackageoptions/"
+          },
+          {
+            "label": "ReadFhirPackageOptions",
+            "link": "/api-entry-points/fhir/interfaces/readfhirpackageoptions/"
           },
           {
             "label": "FhirArchiveSource",
@@ -670,6 +706,30 @@
           {
             "label": "readFhirPackageDirectory",
             "link": "/api-entry-points/fhir/node/functions/readfhirpackagedirectory/"
+          },
+          {
+            "label": "toIndexModule",
+            "link": "/api-entry-points/fhir/node/functions/toindexmodule/"
+          },
+          {
+            "label": "toReferenceModule",
+            "link": "/api-entry-points/fhir/node/functions/toreferencemodule/"
+          },
+          {
+            "label": "DiscoveredFhirPackage",
+            "link": "/api-entry-points/fhir/node/interfaces/discoveredfhirpackage/"
+          },
+          {
+            "label": "FhirPackageDirectoryOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/fhirpackagedirectoryoptions/"
+          },
+          {
+            "label": "FhirPackageDiscoveryOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/fhirpackagediscoveryoptions/"
+          },
+          {
+            "label": "LoadFhirPackageIndexesOptions",
+            "link": "/api-entry-points/fhir/node/interfaces/loadfhirpackageindexesoptions/"
           }
         ]
       },
@@ -680,14 +740,6 @@
           {
             "label": "Overview",
             "link": "/api-entry-points/i18n/"
-          },
-          {
-            "label": "Translate",
-            "link": "/api-entry-points/i18n/type-aliases/translate/"
-          },
-          {
-            "label": "TranslationDictionary",
-            "link": "/api-entry-points/i18n/type-aliases/translationdictionary/"
           },
           {
             "label": "de",
@@ -704,6 +756,14 @@
           {
             "label": "createTranslateModule",
             "link": "/api-entry-points/i18n/functions/createtranslatemodule/"
+          },
+          {
+            "label": "Translate",
+            "link": "/api-entry-points/i18n/type-aliases/translate/"
+          },
+          {
+            "label": "TranslationDictionary",
+            "link": "/api-entry-points/i18n/type-aliases/translationdictionary/"
           }
         ]
       },
@@ -722,6 +782,14 @@
           {
             "label": "FhirMappingModdleDescriptor",
             "link": "/api-entry-points/modeler/variables/fhirmappingmoddledescriptor/"
+          },
+          {
+            "label": "DefaultFhirMappingModuleOptions",
+            "link": "/api-entry-points/modeler/interfaces/defaultfhirmappingmoduleoptions/"
+          },
+          {
+            "label": "FhirMappingServices",
+            "link": "/api-entry-points/modeler/interfaces/fhirmappingservices/"
           }
         ]
       },
@@ -828,12 +896,12 @@
             "link": "/api-entry-points/vite/"
           },
           {
-            "label": "FhirMappingVitePluginOptions",
-            "link": "/api-entry-points/vite/interfaces/fhirmappingvitepluginoptions/"
-          },
-          {
             "label": "fhirMappingVitePlugin",
             "link": "/api-entry-points/vite/functions/fhirmappingviteplugin/"
+          },
+          {
+            "label": "FhirMappingVitePluginOptions",
+            "link": "/api-entry-points/vite/interfaces/fhirmappingvitepluginoptions/"
           }
         ]
       }

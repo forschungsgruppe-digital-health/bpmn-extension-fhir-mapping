@@ -13,6 +13,7 @@
  * German texts of the user interface, by English text.
  *
  * @type {Readonly<Record<string, string>>}
+ * @category Translations
  */
 export default Object.freeze({
   // Group, switches and badge

@@ -123,6 +123,36 @@
  * @typedef {import('./extensions.js').FhirExtensionPackage} FhirExtensionPackage
  */
 
+/**
+ * Size guards applied while reading a package archive.
+ *
+ * @typedef {import('./index.d.ts').FhirPackageLimits} FhirPackageLimits
+ */
+
+/**
+ * Options of `readFhirPackageArchive()`.
+ *
+ * @typedef {import('./index.d.ts').ReadFhirPackageOptions} ReadFhirPackageOptions
+ */
+
+/**
+ * A request to a FHIR package registry.
+ *
+ * @typedef {import('./index.d.ts').FhirRegistryRequest} FhirRegistryRequest
+ */
+
+/**
+ * Options of `loadFhirPackage()`.
+ *
+ * @typedef {import('./index.d.ts').LoadFhirPackageOptions} LoadFhirPackageOptions
+ */
+
+/**
+ * Options of `createFhirCatalog()`.
+ *
+ * @typedef {import('./index.d.ts').CreateFhirCatalogOptions} CreateFhirCatalogOptions
+ */
+
 export { createFhirCatalog, toFhirMappingData } from './catalog.js';
 export { createFhirReleaseFacts } from './release-facts.js';
 export { createIndexedDbPackageCache } from './package-cache.js';

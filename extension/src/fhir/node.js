@@ -31,9 +31,28 @@ import { readPackageReference } from './package-reference.js';
 import { DEFAULT_FHIR_REGISTRY, loadFhirPackage } from './registry.js';
 import { getFhirVersionOfCorePackage } from './versions.js';
 
-/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
-/** @typedef {import('./package.js').FhirPackageIndex} FhirPackageIndex */
-/** @typedef {import('./definitions.js').FhirCatalogKind} FhirCatalogKind */
+// Imported, not passed on: the declaration file of this entry point does not export them.
+/** @import { FhirPackageCache } from '../core/types.js' */
+/** @import { FhirPackageIndex } from './package.js' */
+/** @import { FhirCatalogKind } from './definitions.js' */
+
+/**
+ * Where to look for installed FHIR packages, and for which.
+ *
+ * @typedef {import('./node.d.ts').FhirPackageDiscoveryOptions} FhirPackageDiscoveryOptions
+ */
+
+/**
+ * What to keep when a package directory is indexed.
+ *
+ * @typedef {import('./node.d.ts').FhirPackageDirectoryOptions} FhirPackageDirectoryOptions
+ */
+
+/**
+ * Options of `loadFhirPackageIndexes()`.
+ *
+ * @typedef {import('./node.d.ts').LoadFhirPackageIndexesOptions} LoadFhirPackageIndexesOptions
+ */
 
 /**
  * A FHIR package found on disk.
@@ -345,6 +364,7 @@ export async function loadFhirPackageIndexes(options = {}) {
  *
  * @param {FhirPackageIndex} index - The index.
  * @returns {string} Source text of the module.
+ * @category FHIR packages
  */
 export function toIndexModule(index) {
   return `export default JSON.parse(${JSON.stringify(JSON.stringify(index))});\n`;
@@ -357,6 +377,7 @@ export function toIndexModule(index) {
  * @param {ReadonlyArray<FhirPackageIndex>} indexes - The indexes.
  * @param {(index: FhirPackageIndex) => string} specifierOf - Module specifier of the module with an index.
  * @returns {string} Source text of the module.
+ * @category FHIR packages
  */
 export function toReferenceModule(indexes, specifierOf) {
   const references = indexes.map(index => '  { '

@@ -24,13 +24,17 @@ import { createIndexedDbPackageCache } from '../fhir/package-cache.js';
 import fhirMappingModdleDescriptorJson from '../moddle/fhir-mapping.json' with { type: 'json' };
 import { createFhirMappingModule } from '../properties-panel/module.js';
 
-/** @typedef {import('../core/types.js').FhirCatalog} FhirCatalog */
-/** @typedef {import('../core/types.js').FhirMappingConfig} FhirMappingConfig */
-/** @typedef {import('../core/types.js').FhirMappingConfigOverrides} FhirMappingConfigOverrides */
-/** @typedef {import('../core/types.js').FhirPackageCache} FhirPackageCache */
-/** @typedef {import('../fhir/package.js').FhirPackageIndex} FhirPackageIndex */
-/** @typedef {import('../fhir/package-sources.js').FhirPackageIndexReference} FhirPackageIndexReference */
-/** @typedef {import('../services/FhirMappingServices.js').FhirCatalogLoading} FhirCatalogLoading */
+// Imported, not passed on: the declaration file of this entry point does not export them.
+/** @import { FhirCatalog, FhirMappingConfig, FhirMappingConfigOverrides, FhirPackageCache } from '../core/types.js' */
+/** @import { FhirPackageIndex } from '../fhir/package.js' */
+/** @import { FhirPackageIndexReference } from '../fhir/package-sources.js' */
+/** @import { FhirCatalogLoading } from '../services/FhirMappingServices.js' */
+
+/**
+ * The service `fhirMappingServices` the module provides.
+ *
+ * @typedef {import('../types.d.ts').FhirMappingServices} FhirMappingServices
+ */
 
 /**
  * Options of {@link createDefaultFhirMappingModule} beyond the mapping

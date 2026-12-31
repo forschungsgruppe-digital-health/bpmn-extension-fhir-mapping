@@ -155,22 +155,33 @@ export default defineConfig({
             excludeExternals: true,
             defaultCategory: 'Types',
             categoryOrder: ['*', 'Types'],
-            // Types of the main entry point: its reference describes them. Keep in step
-            // with typedoc.entry-points.json.
+            // The default export of `…/vite` is the function of the same module: one page, not two.
+            excludeReferences: true,
+            // Types of the main entry point: its reference describes them. The last two are
+            // the declaration-file twins of types this reference describes from the JSDoc.
+            // Keep in step with typedoc.entry-points.json.
             intentionallyNotExported: [
               'DiagramElement',
-              'ElementMappingData',
+              'FhirCatalog',
               'FhirCatalogEntry',
               'FhirCatalogFacets',
+              'FhirCatalogKind',
               'FhirCatalogLoadState',
+              'FhirCatalogLoading',
               'FhirCatalogLookupOptions',
               'FhirCatalogMatch',
               'FhirCatalogQuery',
-              'FhirElementFacts',
               'FhirExtensionData',
               'FhirMappingConfig',
+              'FhirMappingConfigOverrides',
+              'FhirMappingData',
+              'FhirPackageCache',
               'FhirPackageRef',
-              'FhirReleaseFacts'
+              'FhirReleaseFacts',
+              'FhirTypeFacts',
+              'ModdleElement',
+              '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndex',
+              '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/src/fhir/index.d.ts:FhirPackageIndexReference'
             ]
           }
         })

@@ -193,6 +193,7 @@ export interface FhirRegistryRequest {
   name: string;
   /** Registry base URL. Default `DEFAULT_FHIR_REGISTRY`. */
   registry?: string;
+  /** Fetch implementation, for example one that signs in to a private registry. */
   fetch?: typeof fetch;
   signal?: AbortSignal;
 }
@@ -240,12 +241,17 @@ export declare const DEFAULT_DESCRIPTION_LENGTH: number;
 export declare function loadFhirPackage(options: LoadFhirPackageOptions): Promise<FhirPackageIndex>;
 /** Forgets the packages `loadFhirPackage()` keeps in memory. Persistent caches are not touched. */
 export declare function clearFhirPackageCache(): void;
+/** What the cache in the browser's IndexedDB has in addition to a package cache. */
+export interface ClearablePackageCache {
+  /** Empties the cache. */
+  clear(): Promise<void>;
+}
 /** Package cache in the browser's IndexedDB. */
 export declare function createIndexedDbPackageCache(options?: {
   /** Database name; `fdh-fhir-packages` when omitted. */
   name?: string;
   indexedDB?: IDBFactory;
-}): FhirPackageCache & { clear(): Promise<void> };
+}): FhirPackageCache & ClearablePackageCache;
 /**
  * Lists the published versions of a FHIR package, newest first.
  *
@@ -373,6 +379,7 @@ export interface CreateFhirCatalogOptions {
   autoLoad?: boolean;
   /** Indexes created by `fdh-fhir-index` or the Vite plugin, complete or loaded on demand. */
   indexes?: Array<FhirPackageIndex | FhirPackageIndexReference>;
+  /** Called when a configured package fails to load. */
   onError?: (error: Error, reference: FhirPackageRef) => void;
   /** Time limit in ms for loading one configured or supplied package. Default 300000; `0` waits without limit. */
   loadTimeout?: number;
