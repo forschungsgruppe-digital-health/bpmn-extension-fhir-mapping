@@ -43,6 +43,11 @@ export interface Modeling {
 export interface MappingContext {
   moddle: Moddle;
   modeling: Modeling;
+  /**
+   * The moddle element that carries the mappings, when it is not the business object of the
+   * diagram element: the process of a pool (`pool.businessObject.processRef`).
+   */
+  target?: ModdleElement;
 }
 
 /** A bpmn-moddle extension descriptor (package definition). */

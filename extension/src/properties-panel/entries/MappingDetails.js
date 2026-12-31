@@ -29,6 +29,8 @@ import { useFocusRestore } from './useFocusRestore.js';
  * @param {Function} props.translate - The `translate` service.
  * @param {object} [props.eventBus] - The `eventBus` service.
  * @param {object} props.element - Selected diagram element.
+ * @param {object} [props.target] - The moddle element that carries the mapping, when it is not the
+ *   business object of the element.
  */
 export function MappingDetails(props) {
   const {
@@ -42,7 +44,7 @@ export function MappingDetails(props) {
 
   // A role from the XML that is not known, or that the BPMN element cannot
   // have, stays until the user changes it.
-  const roles = [ ...new Set([ ...(hasMappingRole(element) ? MAPPING_ROLES : []), mapping.role ]) ].filter(Boolean);
+  const roles = [ ...new Set([ ...(hasMappingRole(props.target || element) ? MAPPING_ROLES : []), mapping.role ]) ].filter(Boolean);
   const versionName = getFhirVersionName(mapping.fhirVersion);
   const unresolved = catalog ? getUnresolvedPart(mapping, listPackages(catalog), loadState) : undefined;
 

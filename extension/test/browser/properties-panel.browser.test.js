@@ -277,4 +277,44 @@ describe('the FHIR mapping group in a real modeler', () => {
     modeler.get('fhirMappingCommentVisibility').setVisible(false);
     expect(await exportXML()).toBe(mapped);
   });
+
+  it('edits the mappings of a process at its pool, in a list of their own', async () => {
+    const processList = '[data-entry-id="fhir-mapping-process"]';
+    const listed = () => [ ...container.querySelectorAll(`${processList} .fm-mapping__type`) ]
+      .map(type => type.textContent);
+    addMapping(modeler.get('canvas').getRootElement(), { resourceType: 'PlanDefinition', fhirVersion: '4.0.1' },
+      { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+
+    // A pool from the palette: bpmn-js moves the process into it, and the canvas is the collaboration.
+    const pool = modeler.get('modeling').createShape(
+      modeler.get('elementFactory').createParticipantShape(), { x: 400, y: 200 }, modeler.get('canvas').getRootElement()
+    );
+    const process = pool.businessObject.processRef;
+    expect(process.id).toBe('Process_1');
+    const inPool = await exportXML();
+    await openGroup(pool.id);
+
+    expect((await find(`${processList} .fm-section__title`)).textContent).toBe('FHIR mappings of the process');
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition' ]);
+    expect(container.querySelectorAll('[data-entry-id="fhir-mapping"] .fm-mapping')).toHaveLength(0);
+
+    await userEvent.click(await find(`${processList} .fm-add-button`));
+    await userEvent.fill(await find(`${processList} .fm-search__input`), 'ActivityDefinition');
+    await expect.poll(() => container.querySelector(`${processList} .fm-result .fm-code`)?.textContent)
+      .toBe('ActivityDefinition');
+    await userEvent.click(container.querySelector(`${processList} .fm-result`));
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
+    // In the process, not in the participant.
+    expect(getMappings(process).map(mapping => mapping.resourceType)).toEqual([ 'PlanDefinition', 'ActivityDefinition' ]);
+    expect(getMappings(pool)).toEqual([]);
+    expect(await exportXML()).not.toContain('<code value="bpmn:Participant" />');
+
+    await userEvent.click(await find(`${processList} button[aria-label="Remove mapping PlanDefinition"]`));
+    await expect.poll(() => listed()).toEqual([ 'ActivityDefinition' ]);
+
+    modeler.get('commandStack').undo();
+    modeler.get('commandStack').undo();
+    await expect.poll(() => listed()).toEqual([ 'PlanDefinition' ]);
+    expect(await exportXML()).toBe(inPool);
+  });
 });
