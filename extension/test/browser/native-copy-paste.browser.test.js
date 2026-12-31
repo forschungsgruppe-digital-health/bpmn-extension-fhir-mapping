@@ -113,7 +113,7 @@ describe('bpmn-js-native-copy-paste and FhirMappingCopyModule', () => {
       const source = await openMapped(modules);
       const before = (await source.modeler.saveXML()).xml;
       await copy(source);
-      // Copying takes the ConceptMaps out of the copies, not out of the diagram.
+      // Copying takes the generic extension elements out of the copies, not out of the diagram.
       expect((await source.modeler.saveXML()).xml).toBe(before);
       const text = await navigator.clipboard.readText();
       expect(text).toContain('"fhirConceptMaps"');
@@ -137,6 +137,29 @@ describe('bpmn-js-native-copy-paste and FhirMappingCopyModule', () => {
       expect(await conceptMapsIn(target)).toEqual([]);
       target.modeler.get('commandStack').redo();
       expect(await conceptMapsIn(target)).toEqual(await conceptMapsIn(source));
+    });
+
+    it('copies the extension data of another tool with them', async () => {
+      const other = `<other:setting xmlns:other="https://example.invalid/other" key="synthetic">
+        <other:entry name="first">Synthetic text</other:entry>
+        <other:list><other:item value="1" /><other:item value="2" /></other:list>
+      </other:setting>`;
+      const source = await open(modules, { xml: DIAGRAM.replace('<bpmn:task id="A" name="Synthetic task A" />',
+        `<bpmn:task id="A" name="Synthetic task A"><bpmn:extensionElements>${other}</bpmn:extensionElements></bpmn:task>`) });
+      addMapping(source.get('A'), MAPPINGS.A, { moddle: source.modeler.get('moddle'), modeling: source.modeler.get('modeling') });
+      const extensionsOf = async ({ modeler }, id) => new RegExp(`<bpmn:task id="${id}"[^>]*>\\s*(<bpmn:extensionElements>[\\s\\S]*?</bpmn:extensionElements>)`)
+        .exec((await modeler.saveXML({ format: true })).xml)?.[1];
+      const stored = await extensionsOf(source, 'A');
+      expect(stored).toContain('<other:entry name="first">Synthetic text</other:entry>');
+      expect(stored).toContain('<ConceptMap');
+      await copy(source);
+      expect(await extensionsOf(source, 'A')).toBe(stored);
+      expect(await navigator.clipboard.readText()).not.toContain('"$type":"other:');
+
+      const target = await open(modules, { xml: EMPTY });
+      const pasted = await paste(target);
+      expect(await extensionsOf(target, pasted['Synthetic task A'].id)).toBe(stored);
+      expect([ ...source.errors, ...target.errors ]).toEqual([]);
     });
 
     it('copies them within one modeler', async () => {

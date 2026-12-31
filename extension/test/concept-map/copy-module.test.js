@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import '../helpers/bpmn-js-dom.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import Modeler from 'bpmn-js/lib/Modeler.js';
 import { FhirMappingCopyModule, addMapping, FhirMappingModdleDescriptor, getMappings } from '../../src/index.js';
@@ -176,16 +178,75 @@ describe('FhirMappingCopyModule', () => {
     expect((await saveConceptMap()).match(/value="bpmn:\w+"/g)).toEqual(['value="bpmn:UserTask"', 'value="bpmn:UserTask"']);
   });
 
-  it('leaves other generic elements to bpmn-js, which does not copy them', async () => {
-    const xml = PROCESS_DIAGRAM.replace(
-      '<bpmn:task id="A" name="Synthetic task A" />', `<bpmn:task id="A" name="Synthetic task A">${FOREIGN}</bpmn:task>`
-    );
-    const values = async (modules) => {
-      const { element } = await open({ xml, modules });
-      expect(element.businessObject.extensionElements.values).toHaveLength(1);
-      return pasteCopyOf(element).businessObject.extensionElements?.values ?? [];
-    };
-    expect(await values([FhirMappingCopyModule])).toEqual(await values([]));
+  describe('extension data of other tools', () => {
+    // Attributes, text, children, and a ConceptMap that maps something else.
+    const OTHER = `<other:setting xmlns:other="https://example.invalid/other" key="synthetic" other:mode="a &amp; b">
+        <other:entry name="first">Synthetic text</other:entry>
+        <other:list><other:item value="1" /><other:item value="2"><other:note>bpmn:Task</other:note></other:item></other:list>
+      </other:setting>
+      <f:ConceptMap xmlns:f="http://hl7.org/fhir"><f:status value="draft" /><f:group>
+        <f:source value="https://example.invalid/cs" /><f:element><f:code value="bpmn:Task" /></f:element>
+      </f:group></f:ConceptMap>`;
+    const task = content => PROCESS_DIAGRAM.replace('xmlns:di=', `xmlns:fm="${FhirMappingModdleDescriptor.uri}" xmlns:di=`).replace('<bpmn:task id="A" name="Synthetic task A" />',
+      `<bpmn:task id="A" name="Synthetic task A"><bpmn:extensionElements>${content}</bpmn:extensionElements></bpmn:task>`);
+    const MAPPED = conceptMapXml('<target id="fm-map-1"><code value="Observation"/><equivalence value="relatedto"/></target>');
+    const FM = '<fm:generatedComment />';
+    /** The extension elements of an element as they are saved, whatever bpmn-js does to the rest. */
+    const savedOf = async id => new RegExp(`<bpmn:\\w+ id="${id}"[^>]*>\\s*(<bpmn:extensionElements>[\\s\\S]*?</bpmn:extensionElements>)`)
+      .exec((await modeler.saveXML({ format: true })).xml)?.[1];
+
+    it.each([
+      ['alone', OTHER],
+      ['beside mappings and an element with a descriptor', `${FOREIGN.replace(/<\/?bpmn:extensionElements>/g, '')}${MAPPED}${FM}${OTHER}`]
+    ])('is kept %s when the element is copied or gets another type', async (name, content) => {
+      const { element } = await open({ xml: task(content) });
+      const before = await savedOf('A');
+      expect(before).toContain('<other:entry name="first">Synthetic text</other:entry>');
+
+      const copy = pasteCopyOf(element);
+      expect(await savedOf(copy.id)).toBe(before);
+      expect(await savedOf('A')).toBe(before);
+      modeler.get('commandStack').undo();
+
+      const replaced = modeler.get('bpmnReplace').replaceElement(element, { type: 'bpmn:UserTask' });
+      // Only the ConceptMap of this extension names the new type.
+      expect(await savedOf(replaced.id)).toBe(before.replace('<code value="bpmn:Task" />', '<code value="bpmn:UserTask" />'));
+      expect((await savedOf(replaced.id)).match(/bpmn:Task/g)).toHaveLength(2);
+      modeler.get('commandStack').undo();
+      expect(await savedOf('A')).toBe(before);
+    });
+
+    it.each([[true], [false]])('is kept in another window, where the clipboard arrives as JSON (unknown types skipped: %s)', async skipUnknownTypes => {
+      const { element } = await open({ xml: task(`${OTHER}${MAPPED}${FM}`) });
+      const before = await savedOf('A');
+      modeler.get('copyPaste').copy([element]);
+      const text = JSON.stringify(modeler.get('clipboard').get());
+      expect(text).not.toMatch(/"\$type":"(other|f):/);
+      expect(await savedOf('A')).toBe(before);
+
+      await open();
+      const [copy] = pasteFromText(text, { skipUnknownTypes });
+      expect(copy).not.toHaveProperty('fhirConceptMaps');
+      expect(await savedOf(copy.id)).toBe(before);
+    });
+
+    it('keeps the annotation that a mapping refers to (examples/valid/terminology-and-fhir-mapping.bpmn)', async () => {
+      const xml = readFileSync(join(import.meta.dirname, '../../../examples/valid/terminology-and-fhir-mapping.bpmn'), 'utf8');
+      await open({ xml });
+      const task = modeler.get('elementRegistry').get('Task_1');
+      const before = await savedOf('Task_1');
+      expect(before).toContain('<mt:annotation id="mt-ann-1"');
+      expect(getMappings(task)[0].elements[0].annotationRef).toBe('mt-ann-1');
+
+      const replaced = modeler.get('bpmnReplace').replaceElement(task, { type: 'bpmn:BusinessRuleTask' });
+      expect(await savedOf(replaced.id)).toBe(before.replace('<code value="bpmn:Task" />', '<code value="bpmn:BusinessRuleTask" />'));
+      expect(await savedOf(pasteCopyOf(replaced).id)).toBe(await savedOf(replaced.id));
+    });
+
+    it('is lost by bpmn-js alone', async () => {
+      const { element } = await open({ xml: task(OTHER), modules: [] });
+      expect(pasteCopyOf(element).businessObject.extensionElements).toBeUndefined();
+    });
   });
 
   it('is what keeps them: bpmn-js alone loses the mappings', async () => {
