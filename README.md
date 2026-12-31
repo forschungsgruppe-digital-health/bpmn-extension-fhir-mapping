@@ -138,6 +138,9 @@ Where to go from here:
   [bpmn-extension-medical-terminology](https://github.com/forschungsgruppe-digital-health/bpmn-extension-medical-terminology):
   both store their data side by side, and neither depends on the other. See
   [Use with bpmn-extension-medical-terminology](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/compatibility/).
+- [Several extensions in one editor](https://github.com/forschungsgruppe-digital-health/bpm-plus-diagnostics/blob/dev/docs/several-extensions.md):
+  a modeler with this extension, bpmn-extension-medical-terminology,
+  bpmn-extension-synthea-module and bpm-plus-diagnostics, and the versions they need together.
 - [Use with Camunda Modeler](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/camunda-modeler/).
 
 ## Development
