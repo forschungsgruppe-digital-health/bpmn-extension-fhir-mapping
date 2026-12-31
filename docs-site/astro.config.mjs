@@ -128,6 +128,7 @@ export default defineConfig({
       sidebar: [
         { label: 'Start', items: [
           { label: 'Is this package for me?', link: '/' },
+          { label: 'Map a diagram', link: '/map-a-diagram/' },
           { label: 'Getting started', link: '/getting-started/' },
           { label: 'With medical terminology', link: '/compatibility/' },
           { label: 'With Camunda Modeler', link: '/camunda-modeler/' },

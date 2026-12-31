@@ -6,9 +6,13 @@ description: The FHIR mapping group of the bpmn-js properties panel — search w
 The extension adds a group **FHIR mapping** to the bpmn-js properties panel. It is part of
 the [one-call setup](/getting-started/#one-call-setup-in-a-modeler); to add it on its own, use
 `createFhirMappingModule({ catalog, config })` from the `…/properties-panel` entry point.
-Try it in the [demo](/demo/).
+Try it in the [demo](/demo/). This page is a reference for developers;
+[Map a diagram](/map-a-diagram/) leads through a first mapping without code.
+
+The stylesheet of the group comes in addition to the one of `@bpmn-io/properties-panel`:
 
 ```js
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel.css';
 ```
 
