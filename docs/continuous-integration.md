@@ -157,7 +157,7 @@ before a release.
 ### HL7 validator
 
 CI also runs `npm run check:fhir-hl7`
-([what it checks](export.md#xml-and-validation)). The validator is a Java
+([what it checks](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#xml-and-validation)). The validator is a Java
 program of 200 MB and not part of the repository. `tools/lib/hl7-validator.mjs`
 pins one release by its SHA-256; the tool downloads it on first use and never
 runs a file with another digest. The validator downloads the FHIR packages it

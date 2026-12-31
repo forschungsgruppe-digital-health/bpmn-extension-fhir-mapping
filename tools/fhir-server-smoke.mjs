@@ -9,7 +9,7 @@
  * THE SERVER IS WRITTEN TO: every resource is created or replaced under its
  * own id (`PUT <type>/<id>`), and nothing is deleted afterwards. Use a server
  * that holds nothing of value, for example a local container
- * (docs/export.md#loading-an-export-into-a-fhir-server).
+ * (https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#load-it-into-a-fhir-server).
  *
  * The FHIR version comes from the server (`metadata`). Without files, the
  * tool loads the golden files of that version: `examples/export/*.xml` for

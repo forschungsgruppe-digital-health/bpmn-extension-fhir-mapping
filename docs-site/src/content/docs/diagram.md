@@ -13,13 +13,22 @@ modeler without a properties panel. It also keeps the mappings when an element i
 changes its type:
 
 ```js
+import { FhirMappingModdleDescriptor } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 import FhirMappingDiagramModule from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/diagram';
 
-const modeler = new BpmnModeler({ additionalModules: [FhirMappingDiagramModule], /* … */ });
+const modeler = new BpmnModeler({
+  container: '#canvas',
+  additionalModules: [FhirMappingDiagramModule],
+  moddleExtensions: { fm: FhirMappingModdleDescriptor }
+});
+await modeler.importXML(xml);
 
 modeler.get('fhirMappingBadgeRenderer').setVisible(false);
 modeler.get('fhirMappingCommentVisibility').setVisible(true);
 ```
+
+The generated comments need the `fm` descriptor. Without it, showing them fails with
+`unknown type <fm:GeneratedComment>`. The badges work without it.
 
 What a diagram shows when it is opened is an option. The one-call setup and
 `createFhirMappingModule()` [take both options](/configuration/#where-the-configuration-goes);

@@ -22,64 +22,13 @@ One call writes one FHIR release: R4 (4.0.1), R4B (4.3.0) or, **experimentally**
 R5 (5.0.0) and any other release whose core package the catalog holds. What the
 export has to know about the release — element order, workflow patterns, allowed
 codes and references — it reads from that core package through the
-[FHIR catalog](#fhir-catalog). The extension carries no tables of FHIR content.
+[FHIR catalog](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/fhir-catalog/). The extension carries no tables of FHIR content.
 
-## API
+This page holds the rules of the translation. How to use the export — functions,
+options, the catalog, validation and loading into a server — is on the
+documentation site: [FHIR export](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/).
 
-Entry point: `@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export`.
-The five functions marked ● are also exported from the package root.
-
-| Export | Purpose |
-|---|---|
-| ● `exportFhir(definitions, options)` | `Promise<{ fhirVersion, bundle, resources, warnings }>` — resources as objects |
-| ● `exportFhirXml(definitions, options)` | `Promise<{ xml, warnings, fhirVersion }>` — the bundle as FHIR XML |
-| ● `exportFhirXmlFromBpmnXml(bpmnXml, { moddle, ...options })` | Same, from BPMN XML; for Node.js and command-line use. The caller passes a `BpmnModdle` instance, so the package needs no runtime dependency |
-| ● `exportConceptMap(definitions, options?)` | `Promise<{ conceptMap, xml, warnings, fhirVersion }>` — experimental, needs no catalog, see [ConceptMap](#conceptmap-experimental) |
-| ● `toFhirXml(resource, { facts })` | FHIR XML serialiser for any resource of a release; `facts` is `await catalog.getReleaseFacts(version)` |
-| `toFhirId(text)` | The id rewrite described under [Ids](#ids-and-traceability) |
-| `EXPORT_EXTENSION_URLS`, `BPMN_ELEMENT_TYPE_SYSTEM` | URLs the export writes, see [Ids and traceability](#ids-and-traceability) |
-
-`definitions` is the `bpmn:Definitions` element: `modeler.getDefinitions()` in
-bpmn-js, or the `rootElement` of `BpmnModdle#fromXML`, not a copy made with JSON
-or `structuredClone()`. The model is not changed. The functions need no DOM and produce the same output for the same
-input (no timestamps, no random ids).
-
-```js
-import { exportFhirXml } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/export';
-
-const { xml, warnings } = await exportFhirXml(modeler.getDefinitions(), {
-  catalog: modeler.get('fhirMappingServices').catalog,
-  canonicalBase: 'https://example.org/fhir'
-});
-```
-
-### Options
-
-| Option | Default | Meaning |
-|---|---|---|
-| `catalog` | required | The [FHIR catalog](#fhir-catalog) with the core package of the release |
-| `fhirVersion` | default version of the catalog: its first active FHIR version | The release to write: `4.0.1`, `4.3.0`, `5.0.0` or `R4`, `R4B`, `R5`; for another release its full version. A value that is no FHIR version is a `RangeError` |
-| `getWorkflowPattern(type, mapping)` | — | Workflow pattern of a target, instead of the one in the FHIR package; return `undefined` to use the package |
-| `canonicalBase` | `targetNamespace` of the definitions if it is an http(s) URL, else `http://example.org/fhir` with a warning | Base of the canonical URLs: `<base>/PlanDefinition/<id>` |
-| `identifierSystem` | `targetNamespace` | `Identifier.system` of the identifiers that carry BPMN ids |
-| `status` | `draft` | Publication status of the generated resources |
-| `date` | omitted | FHIR `dateTime` for `date`. Omitted by default so the output does not depend on the export time |
-| `expressionLanguage` | `text/plain` | Media type for condition expressions whose BPMN `language` is not a media type |
-| `includeTerminology` | `false` | Also write the `mt:` annotations of a flow node to `action.code` |
-
-### FHIR catalog
-
-The export asks the catalog of `createFhirCatalog()` for the facts of the
-release (`getReleaseFacts()`), for types the core package does not define
-(`getTypeFacts()`), and for profiles (`get()`). It waits until the packages are
-loaded.
-
-Without the core package of the release the export fails with a
-`FhirPackageError` of kind `missing-package` that names the package, for example
-`hl7.fhir.r4.core@4.0.1`. This also happens when no catalog is passed. The
-export never guesses what a release looks like. In plain Node.js, give the
-catalog a scanned package (`indexes`) or let it load from the registry; see
-[`extension/src/fhir/README.md`](../extension/src/fhir/README.md).
+## Which mappings are exported
 
 ### Several FHIR versions in one model
 
@@ -113,7 +62,7 @@ becomes a data requirement.
 ### Workflow pattern of a target
 
 The export translates a mapping by the workflow pattern of its target. The
-pattern comes from `getWorkflowPattern`, else from the profile the mapping
+pattern comes from the option `getWorkflowPattern`, else from the profile the mapping
 names, if the catalog holds it, else from the resource type. The last two are
 what the `StructureDefinition` in the FHIR package states.
 
@@ -450,7 +399,7 @@ const { conceptMap, xml, warnings } = await exportConceptMap(modeler.getDefiniti
 
 - **Always FHIR R4** (`fhirVersion` of the result is `4.0.1`), whatever versions
   the mappings point to. It needs no FHIR package and no catalog. Of the
-  [options](#options) it reads `canonicalBase`, `identifierSystem`, `status` and
+  [options](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#options) it reads `canonicalBase`, `identifierSystem`, `status` and
   `date`.
 - **All mappings are in it**, of every element and every FHIR version. There is
   one group per FHIR version of the targets (`targetVersion`), and one without
@@ -485,119 +434,10 @@ release.
 
 ## XML and validation
 
-`toFhirXml()` follows <https://hl7.org/fhir/R4/xml.html>: namespace
-`http://hl7.org/fhir` on the root, primitives as `value` attributes, elements
-in StructureDefinition order, repeated elements as siblings, inline resources
-wrapped (`Bundle.entry.resource`), extensions on primitives merged into the
-element, empty values omitted, line breaks and tabs in values written as
-character references. The element order comes from the core package of the
-release (`facts`). The serialiser throws on a resource type, datatype or element
-the release does not define; it does not write XHTML narrative.
-
-Checks:
-
-- `npm test` compares the export of every diagram in `examples/valid/` with
-  the golden files in `examples/export/` (R4), `examples/export/r4b/` and
-  `examples/export/r5/`, and one exported ConceptMap. It also compares the XML of the ConceptMap, which is
-  written without a FHIR package, with that of `toFhirXml()`. Regenerate after an
-  intended change with `UPDATE_FHIR_EXAMPLES=1 npm test` and review the diff.
-- `npm run check:fhir-xml` validates the golden files, the ConceptMaps in the
-  example diagrams and the published StructureDefinitions and CodeSystem with
-  `xmllint` against the official FHIR XML schema (`fhir-single.xsd` from
-  `fhir-all-xsd.zip` of the release; the golden files of R4, R4B and R5 each
-  against the schema of their release). It downloads the schema on first use into a cache directory
-  outside the repository, so it is not part of `npm run verify`. CI runs it in the
-  `validate` workflow after `verify`, with the schema from a cache of the workflow; a
-  document that is not schema-valid fails the run, also when the schema of
-  another release could not be downloaded (exit code 1; 3 only says that a
-  schema was missing and everything else is valid).
-
-- `npm run check:fhir-hl7` validates the same files with the
-  [HL7 FHIR validator](https://confluence.hl7.org/display/FHIR/Using+the+FHIR+Validator):
-  the golden files of R4, R4B and R5 each as their release, and as R4 the
-  ConceptMaps in the example diagrams and the published StructureDefinitions and
-  CodeSystem. It needs Java. On first use it downloads the release of the
-  validator that `tools/lib/hl7-validator.mjs` pins (200 MB, run only with the
-  pinned SHA-256) and the validator downloads its FHIR packages, both into a
-  cache directory outside the repository, so it is not part of `npm run verify`.
-  CI runs it in the `validate` workflow, after the check against the schema. An error of the validator fails the run; warnings are listed.
-
-Schema-valid is not the same as valid FHIR: the schema does not check
-invariants, terminology bindings, profiles or extension definitions. The HL7
-validator checks the invariants of the specification, the extensions against
-their definitions and the codes of the value sets that a FHIR package contains.
-
-What the check with the HL7 validator does not say:
-
-- It runs without a terminology server (`-tx n/a`), so that the result does not
-  depend on a server. Codes of code systems that no loaded package contains,
-  such as those of a terminology annotation, are not checked.
-- The validator gets the resources this project publishes, and no other
-  package. A profile that a mapping names is not loaded; the validator notes
-  that it could not find the definition.
-- Two errors are accepted, both in a `ConceptMap`, which always has the form of
-  R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)): the validator for
-  R4 knows neither the URI of the property `role`
-  (`http://hl7.org/fhir/conceptmap-properties#relationshipRefinement`, defined
-  in R5) nor the code system of the resource types of R5
-  (`http://hl7.org/fhir/fhir-types`), the target of a mapping for R5. The list
-  with the reasons is `ACCEPTED_FINDINGS` in `tools/lib/hl7-validator.mjs`; the
-  check fails when an entry no longer occurs.
-- The warnings that remain: a resource without narrative (the export writes
-  none), a `code` without system in a `DataRequirement` code filter whose path
-  is a `code` element, a reference `#<id>` to a terminology annotation that is
-  not in the `ConceptMap`, and for R5 the media type of an expression, which
-  cannot be checked without a terminology server.
-
-Validate your own export with your profiles and your terminology server before
-relying on it:
-
-```bash
-npm run check:fhir-hl7 -- --release r4 path/to/export.xml
-```
+Moved to the documentation site:
+[XML and validation](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#xml-and-validation).
 
 ## Loading an export into a FHIR server
 
-The export writes files; it does not talk to a server. What a server does with
-them was tried with [HAPI FHIR](https://hapifhir.io/) 8.12.0
-(`hapiproject/hapi:v8.12.0-2`, default configuration, one container each for
-R4, R4B and R5) and the golden files in `examples/export/`, on 2026-12-24:
-
-| Question | Result |
-|---|---|
-| Does the server take the `Bundle` as it is? | Not at its base URL: the type is `collection`, and a server processes only a `transaction` or a `batch` there (HAPI: HTTP 400, `HAPI-0527`). `POST [base]/Bundle` stores the whole `Bundle` as one resource; the `PlanDefinition` in it is then not found by a search |
-| Does it take the resources? | Yes, each with `PUT [base]/<type>/<id>`, which keeps the id of the export. Or in one request: the same `Bundle` with the type `transaction` and in every entry a `request` with the method `PUT` and the URL `<type>/<id>` |
-| Does it keep the extensions? | Yes. Every `PlanDefinition` and `ActivityDefinition` of R4, R4B and R5 came back with every element and every extension, in the same order. The server adds `meta` |
-| Does it accept canonical URLs it cannot resolve? | Yes: the `url` of the resources, the `definitionCanonical` of an action and the profiles are stored as they are |
-| Is a resource found by its `url`? | Yes, also the `ActivityDefinition`s by `identifier` |
-| Is the `ConceptMap` kept and found? | By a server for R4 or R4B: yes, unchanged, and found by `url`, by `source-code` (the BPMN element type, for example `bpmn:UserTask`), `target-code` (the resource type), `source-system` and `target-system`; `ConceptMap/$translate` answers with the mapped types. The id of a BPMN element is in an extension and cannot be searched |
-| And by a server for R5? | **No.** The map has the form of R4 ([ADR-0009](adr/0009-store-mappings-as-conceptmap.md)). The server for R5 answered with HTTP 201 and stored it without `targetVersion`, `equivalence` and `product`, which R5 does not have: the relationship and the element mappings were lost without a message. Load the `ConceptMap` only into a server for R4 or R4B |
-
-Three things to know before loading:
-
-- An id of the export is unique in one diagram, not on a server. Two diagrams
-  whose process has the same id (`Process_1`) both write
-  `PlanDefinition/Process-1`, and the second `PUT` replaces the first. Give the
-  processes ids of their own, or let the server assign ids (`POST`) and refer
-  to the resources by their canonical `url`.
-- The server did not validate what it stored. Whether it accepts a resource
-  says nothing about [validity](#xml-and-validation).
-- Other servers, and HAPI FHIR with validation of requests switched on, were
-  not tried.
-
-To repeat it, start a server that holds nothing of value and run the smoke test
-against it. **It writes to the server** and deletes nothing:
-
-```bash
-docker run --rm -p 127.0.0.1:8080:8080 -e hapi.fhir.fhir_version=R4 hapiproject/hapi:v8.12.0-2
-npm run fhir:server -- http://localhost:8080/fhir                 # one PUT per resource
-npm run fhir:server -- http://localhost:8080/fhir --transaction   # one transaction per Bundle
-npm run fhir:server -- http://localhost:8080/fhir path/to/export.xml
-```
-
-`tools/fhir-server-smoke.mjs` reads the FHIR version from the server and takes
-the golden files of that version (`R4B` or `R5` as `hapi.fhir.fhir_version` for
-the other two). It stores each resource, reads it back, compares every element
-and attribute with what was sent, and searches for it. It exits with 1 when a
-resource was refused, came back changed or was not found. It is not part of
-`npm run verify` and does not run in CI: it needs a running server.
+Moved to the documentation site:
+[Load it into a FHIR server](https://forschungsgruppe-digital-health.github.io/bpmn-extension-fhir-mapping/export/#load-it-into-a-fhir-server).
