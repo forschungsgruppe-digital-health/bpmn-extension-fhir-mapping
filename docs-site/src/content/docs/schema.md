@@ -147,7 +147,8 @@ rules:
 bpmn-js keeps the mappings when a diagram is opened and saved. It **drops them when an
 element is copied and pasted or changed into another type**, because it does not copy
 extension elements it has no descriptor for. The module `FhirMappingCopyModule` prevents that;
-see [Getting started](/getting-started/#compose-the-parts-yourself).
+see [Getting started](/getting-started/#compose-the-parts-yourself). It keeps every such
+extension element, so the data of other tools at the element survives as well, unchanged.
 
 This concerns every application that is built on bpmn-js and does not load this extension, such as
 [Camunda Modeler](/camunda-modeler/).
@@ -157,7 +158,8 @@ This concerns every application that is built on bpmn-js and does not load this 
 bpmn-js keeps what was copied in the modeler, so it cannot be pasted into another one.
 [bpmn-js-native-copy-paste](https://github.com/nikku/bpmn-js-native-copy-paste) passes it
 through the clipboard of the system as JSON, to another tab, window or application. The
-mappings go along:
+mappings go along, and so do the extension elements of other tools that bpmn-js has no
+descriptor for:
 
 ```js
 import NativeCopyPasteModule from 'bpmn-js-native-copy-paste';

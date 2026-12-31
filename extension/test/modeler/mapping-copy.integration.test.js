@@ -26,7 +26,7 @@ const MAPPED = conceptMapXml(`
     <product><property value="Observation.status" /><value value="final" /></product>
   </target>
   <target id="fm-map-2"><code value="ServiceRequest" /><equivalence value="relatedto" /></target>`);
-/** A ConceptMap that maps something else, and an element of another tool. */
+/** A ConceptMap that maps something else, and an element of another tool; no descriptor is registered for either. */
 const FOREIGN = `
   <f:ConceptMap xmlns:f="http://hl7.org/fhir">
     <f:status value="draft" />
@@ -120,25 +120,35 @@ describe.each(Object.entries(MODULES))('copy and change of a mapped element with
     expect(linesOf(redone)).toEqual(linesOf(replaced));
   });
 
-  it('leaves foreign extension elements to bpmn-js', async () => {
-    const contentOf = ({ businessObject }) => (businessObject.extensionElements?.values || []).map(({ $type }) => $type);
+  it('keeps the extension elements of other tools, with and without a descriptor', async () => {
     for (const action of [ 'paste', 'replace' ]) {
-      const plain = await open([], FOREIGN + TERMINOLOGY);
       const extended = await open(modules, FOREIGN + TERMINOLOGY + MAPPED);
       const before = extensionXmlOf(await extended.saveXML(), 'A');
-      for (const foreign of [ '<f:ConceptMap', 'https://example.invalid/cs', '<other:setting', '<mt:annotation ' ]) {
+      for (const foreign of [ '<f:ConceptMap', 'https://example.invalid/cs', '<other:setting', '<other:entry>bpmn:Task</other:entry>', '<mt:annotation ' ]) {
         expect(before).toContain(foreign);
       }
 
-      const expected = contentOf(plain[action]());
-      const actual = contentOf(extended[action]());
-      expect(actual.slice(0, -1), action).toEqual(expected);
-      expect(actual.at(-1)).toMatch(/:ConceptMap$/);
-      expect(getMappings(extended.element())).toHaveLength(2);
+      const changed = extended[action]();
+      expect(getMappings(changed)).toHaveLength(2);
+      // Only the ConceptMap of this extension names the type of the new element.
+      const expected = action === 'replace'
+        ? before.replace('<code value="bpmn:Task" />', '<code value="bpmn:UserTask" />')
+        : before;
+      expect(extensionXmlOf(await extended.saveXML(), changed.id), action).toBe(expected);
 
       // Nothing on the element itself changed.
       if (action === 'replace') extended.commandStack.undo();
       expect(extensionXmlOf(await extended.saveXML(), 'A')).toBe(before);
+    }
+  });
+
+  it('is what keeps them: bpmn-js alone drops those without a descriptor', async () => {
+    for (const action of [ 'paste', 'replace' ]) {
+      const plain = await open([], FOREIGN + TERMINOLOGY + MAPPED);
+      const { id } = plain[action]();
+      const xml = extensionXmlOf(await plain.saveXML(), id);
+      expect(xml, action).toContain('<mt:annotation ');
+      expect(xml, action).not.toMatch(/ConceptMap|other:setting/);
     }
   });
 });
