@@ -121,9 +121,9 @@ reason, renew its base image with `docker compose build --pull`.
 ```bash
 npm run docs:install        # once: install the site's dependencies
 npm run docs:dev            # live preview
-npm run docs:build          # API reference + generated pages + site build
-npm run docs:types          # type gate for the JSDoc behind the API reference
-npm run docs:gate           # API reference and its coverage gate
+npm run docs:build          # API references + generated pages + site build
+npm run docs:types          # type gate for the JSDoc behind the API references
+npm run docs:gate           # both API references and their coverage gate
 npm run docs:defaults       # regenerate the default-configuration page
 npm run docs:namespace      # regenerate the namespace page
 npm run docs:fhir           # regenerate the published FHIR extensions and code system
@@ -141,12 +141,12 @@ after a change of its source; `npm run validate` checks the first three.
 | Namespace v1 | `npm run docs:namespace` | the moddle descriptor |
 | FHIR extensions and code system of the export | `npm run docs:fhir` | `tools/generate-conformance-resources.mjs`, the URLs the export writes, the BPMN metamodel of bpmn-moddle |
 | Version matrix | `npm run docs:versions` | release tags, lockfile, `docs-site/published-versions.json` |
-| API reference | `npm run docs:api` (TypeDoc) | JSDoc of the public entry point |
+| API reference of the main entry point (`/api/`) and of the other entry points (`/api-entry-points/`) | `npm run docs:api` (TypeDoc) | JSDoc and type declarations of the entry points |
 
 `npm test` parses every Mermaid block of the Markdown files
 (`extension/test/tools/mermaid-blocks.test.js`), because a block with a syntax
 error shows an error box on GitHub. The site build itself is not part of
-`validate`. Every exported symbol needs a
+`validate`. Every symbol exported from an entry point of the package needs a
 JSDoc summary, typed parameters and a `@category`; `npm run docs:gate` fails when
 coverage falls below `tools/api-docs-baseline.json`. After an improvement, record
 the new floor with `node tools/check-api-docs.mjs --update`.
@@ -191,7 +191,8 @@ Without npm: `docker compose up --build --detach --wait` and
 | URL | Content |
 |---|---|
 | <http://localhost:8090/bpmn-extension-fhir-mapping/> | documentation site |
-| <http://localhost:8090/bpmn-extension-fhir-mapping/api/> | API reference |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/api/> | API reference of the main entry point |
+| <http://localhost:8090/bpmn-extension-fhir-mapping/api-entry-points/> | API reference of the other entry points |
 | <http://localhost:8090/bpmn-extension-fhir-mapping/demo/> | demo modeler |
 | <http://localhost:8090/bpmn-extension-fhir-mapping/ns/fhir-mapping/v1/> | namespace documents |
 | <http://localhost:8090/> | redirects to the documentation site |

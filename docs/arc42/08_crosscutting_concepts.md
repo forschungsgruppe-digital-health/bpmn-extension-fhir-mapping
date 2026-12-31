@@ -209,7 +209,7 @@ run fails on drift:
 | Published FHIR conformance resources, `docs-site/public/{StructureDefinition,CodeSystem}/` | URLs the export writes, element types of the configuration | `npm run docs:fhir:check` |
 | Indexes of the core packages in `extension/test/fixtures/fhir/` | the packages in the registry and the scanner | `npm run fhir:fixtures:check` (not part of `verify`, needs the network) |
 | Version matrix | release tags, lockfile, `published-versions.json` | `npm run docs:versions:check` (not part of `verify`) |
-| API reference | JSDoc of `extension/src/index.js` | `npm run docs:gate` (coverage baseline), `npm run docs:types` |
+| API references (main entry point, other entry points) | JSDoc of the entry points of the package and their `.d.ts` files | `npm run docs:gate` (coverage baseline), `npm run docs:types` |
 
 ## Version coupling
 
