@@ -205,8 +205,8 @@ export function addMapping(element, data, ctx) {
  * @returns {FhirMappingData} The mapping after the change.
  * @throws {TypeError} When the element does not carry the mapping or the
  *   result would be invalid. Values loaded from XML that could not be added —
- *   a role, an extension or an element statement — do not block patches that
- *   leave them unchanged.
+ *   a role, a profile, an extension or an element statement — do not block
+ *   patches that leave them unchanged.
  * @category Mappings
  */
 export function updateMapping(element, mappingOrId, data, ctx) {

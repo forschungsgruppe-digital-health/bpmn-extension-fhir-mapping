@@ -152,6 +152,7 @@ describe('addMapping', () => {
     ['a malformed id', { id: 'not valid', resourceType: 'Observation' }, /Invalid mapping id/],
     ['an extension without url', { resourceType: 'Observation', extensions: [{ label: 'x' }] }, /needs a "url"/],
     ['an element mapping without path', { resourceType: 'Observation', elements: [{ value: 'x' }] }, /needs a "path"/],
+    ['a profile with a space', { resourceType: 'Observation', profile: 'not a url' }, /profile URL "not a url" must not contain spaces/],
     ['a path with a space', { resourceType: 'Observation', elements: [{ path: 'Observation. code' }] }, /must not contain spaces/],
     ['a data type that is no name', { resourceType: 'Observation', elements: [{ path: 'Observation.value', valueType: 'a b' }] }, /not the name of a FHIR data type/],
     ['children that are not arrays', { resourceType: 'Observation', elements: 'x' }, /must be an array/]

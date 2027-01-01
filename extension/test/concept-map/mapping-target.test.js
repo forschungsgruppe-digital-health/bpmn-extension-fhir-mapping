@@ -93,6 +93,7 @@ describe('changeMappingData', () => {
     [{ resourceType: 'Observation', elements: [{ path: 'Observation.meta.profile', value: PROFILE }] }, /as the profile of the mapping/],
     [{ resourceType: 'Observation', elements: [{ path: 'Observation.extension.url', value: EXTENSION }] }, /as an extension of the mapping/],
     [{ resourceType: 'Blood Pressure', profile: PROFILE }, /"Blood Pressure" is not the name of a FHIR type/],
+    [{ profile: 'not a url' }, /profile URL "not a url" must not contain spaces/],
     [{ resourceType: 'My-Model', elements: [{ path: 'My-Model.extension.url', value: EXTENSION }] }, /as an extension of the mapping/],
     [{ extensions: [{ url: 'https://example.invalid/a b' }] }, /extension URL .* must not contain spaces/],
     [{ extensions: [{ url: EXTENSION, packageName: 'my package' }] }, /package of the extension .* must not contain spaces/],
@@ -105,14 +106,17 @@ describe('changeMappingData', () => {
   it('changes what the change names, and nothing else', () => {
     // Values as a file can have them; none of them could be added.
     const stored = {
-      id: ' a', resourceType: 'My Type', fhirVersion: '4.0', role: 'reviewer', label: 'L',
+      id: ' a', resourceType: 'My Type', profile: 'not a url', fhirVersion: '4.0', role: 'reviewer', label: 'L',
       extensions: [{ url: EXTENSION }, { url: EXTENSION }, { url: 'a b' }],
       elements: [{ path: 'Observation.value[x]', value: '1' }, { path: 'Observation.component[0].code' }]
     };
     expect(changeMappingData({}, stored)).toEqual(stored);
     expect(changeMappingData({ label: ' New ' }, stored)).toEqual({ ...stored, label: 'New' });
     expect(changeMappingData({ label: '', role: undefined, profile: null }, stored))
-      .toEqual({ ...stored, label: undefined, role: undefined });
+      .toEqual({ ...stored, label: undefined, role: undefined, profile: undefined });
+    expect(changeMappingData({ label: 'New', profile: stored.profile }, stored)).toEqual({ ...stored, label: 'New' });
+    expect(changeMappingData({ profile: PROFILE }, stored)).toEqual({ ...stored, profile: PROFILE });
+    expect(() => changeMappingData({ profile: 'no url either' }, stored)).toThrow(/profile URL "no url either"/);
     expect(changeMappingData({ extensions: undefined, elements: null }, stored)).toEqual({ ...stored, extensions: [], elements: [] });
 
     // Unchanged items of a list stay, whatever their order and that of their keys; new ones are checked.

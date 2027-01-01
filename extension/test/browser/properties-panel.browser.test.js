@@ -164,6 +164,50 @@ describe('the FHIR mapping group in a real modeler', () => {
     ]);
   });
 
+  it('says at the field why a profile is refused, and keeps the stored one', async () => {
+    const original = await exportXML();
+    await openGroup('Task_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    const field = await find('.fm-mapping [id$="-profile"]');
+
+    await userEvent.fill(field, 'not a url');
+    await userEvent.keyboard('{Enter}');
+    const alert = await find('.fm-mapping [role="alert"]');
+    expect(alert.textContent).toBe('The profile URL "not a url" must not contain spaces.');
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    const distance = alert.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    expect(distance).toBeGreaterThanOrEqual(0);
+    expect(distance).toBeLessThan(10);
+    expect(await exportXML()).toBe(original);
+
+    await userEvent.fill(field, 'https://example.invalid/StructureDefinition/p');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => container.querySelector('[role="alert"]')).toBeNull();
+    expect(getMappings(shape('Task_1').businessObject)[0].profile).toBe('https://example.invalid/StructureDefinition/p');
+  });
+
+  it('marks an element path the resource type does not have, and stores it', async () => {
+    const end = shape('End_1');
+    addMapping(end, {
+      resourceType: 'Observation', fhirVersion: '4.0.1', packageName: 'hl7.fhir.r4.core', packageVersion: '4.0.1',
+      elements: [ { path: 'Observation.status', value: 'final' } ]
+    }, { moddle: modeler.get('moddle'), modeling: modeler.get('modeling') });
+    await openGroup('End_1');
+    await userEvent.click(await find('.fm-mapping__edit'));
+    await userEvent.click(await find('.fm-mapping [data-fm-focus="add-element"]'));
+    await userEvent.fill(await find('[id$="-element-path"]'), 'Observation.statsu');
+    await userEvent.fill(await find('[id$="-element-value"]'), 'final');
+    await userEvent.keyboard('{Enter}');
+
+    const warning = await find('.fm-row--element .fm-warning');
+    expect(warning.textContent).toBe('⚠ This path names no element of Observation.');
+    expect(warning.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(warning.closest('.fm-row').querySelector('.fm-code').textContent).toBe('Observation.statsu');
+    expect(container.querySelectorAll('.fm-row--warning')).toHaveLength(1);
+    expect(getMappings(end.businessObject)[0].elements.map(({ path }) => path))
+      .toEqual([ 'Observation.status', 'Observation.statsu' ]);
+  });
+
   it('takes a coded value for an element of a slice and keeps the slice in the stored path', async () => {
     const path = 'Observation.component:systolic.code';
     // The mapping names its FHIR version, so the panel asks the package for the element.

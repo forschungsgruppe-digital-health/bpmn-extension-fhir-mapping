@@ -746,6 +746,41 @@ describe('FHIR mapping properties panel', () => {
       expect(alerts).not.toContain(null);
     });
 
+    it('shows at the field why a profile is refused, and keeps the stored one', async () => {
+      const profile = 'https://example.invalid/fhir/StructureDefinition/one';
+      const { context } = await renderWithMapping({ profile });
+      const before = await xmlOf(context);
+      openEditor();
+      const field = () => screen.getByLabelText('Profile (canonical URL)');
+
+      edit('Profile (canonical URL)', 'not a url');
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe('The profile URL "not a url" must not contain spaces.');
+      expect(alert.closest('.has-error').contains(field())).toBe(true);
+      expect(field().value).toBe(profile);
+      expect(await xmlOf(context)).toBe(before);
+
+      edit('Profile (canonical URL)', `${profile}-2`);
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(mappingsOf(context)[0].profile).toBe(`${profile}-2`);
+    });
+
+    it('shows a stored profile with a space, and edits the mapping', async () => {
+      const context = createContext();
+      await importElement(context, conceptMapXml(`<target id="fm-map-1"><code value="Observation" /><equivalence value="relatedto" />
+        <product><property value="Observation.meta.profile" /><value value="not a url" /></product></target>`));
+      render(h(MappingListEntry, { element: context.element }));
+      openEditor();
+      expect(screen.getByLabelText('Profile (canonical URL)').value).toBe('not a url');
+
+      edit('Label', 'Changed');
+      fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'output' } });
+      expect(mappingsOf(context)[0]).toMatchObject({ profile: 'not a url', label: 'Changed', role: 'output' });
+      edit('Profile (canonical URL)', 'https://example.invalid/fhir/StructureDefinition/one');
+      expect(mappingsOf(context)[0].profile).toBe('https://example.invalid/fhir/StructureDefinition/one');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('shows the reason for another refused edit below the mappings again', async () => {
       const { context } = await renderWithMapping({
         resourceType: undefined, profile: 'https://example.invalid/fhir/StructureDefinition/synthetic-vital-sign'
@@ -1015,6 +1050,23 @@ describe('FHIR mapping properties panel', () => {
       await openElementForm({ data: { resourceType: 'Patient', label: 'Patient' }, name: 'Patient' });
       expect(screen.getByLabelText('Element path').value).toBe('');
       expect(screen.getByLabelText('Element path').placeholder).toMatch(/^Patient\./);
+    });
+
+    it('marks a path the resource type does not have, and stores it all the same', async () => {
+      const paths = [ 'Observation.nonexistent', 'Patient.name', 'status', 'Observation.component.referenceRange', 'Observation.subject.resolve().name' ];
+      const { context, view } = await openElementForm({ data: { elements: paths.map(path => ({ path, value: 'x' })) } });
+      await enter('Element path', 'Observation.statsu');
+      await enter('Value', 'final');
+      await submitElement();
+
+      expect(mappingsOf(context)[0].elements.at(-1)).toEqual({ path: 'Observation.statsu', value: 'final' });
+      const marked = () => [ ...view.container.querySelectorAll('.fm-row--warning') ]
+        .map(row => [ row.querySelector('.fm-code').textContent, row.querySelector('[role="note"]').textContent ]);
+      const text = '⚠ This path names no element of Observation.';
+      await waitFor(() => expect(marked()).toEqual([
+        [ 'Observation.nonexistent', text ], [ 'Patient.name', text ], [ 'Observation.statsu', text ]
+      ]));
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('asks for the value type only where the element leaves it open', async () => {
