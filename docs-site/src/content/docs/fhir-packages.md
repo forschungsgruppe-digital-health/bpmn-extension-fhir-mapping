@@ -16,8 +16,8 @@ import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extensi
 const catalog = createFhirCatalog();                   // loads the core package of FHIR R4
 await catalog.loadPackage('de.basisprofil.r4@1.5.0');  // a further package
 
-// Without a version: the newest stable release. This package offers extensions only,
-// so the catalog needs the kind 'extension' in its configuration.
+// Without a version: the newest stable release. This package offers extensions only;
+// the catalog finds them only if its configuration has the kind 'extension'.
 await catalog.loadPackage({ name: 'hl7.fhir.uv.extensions.r4' });
 ```
 
