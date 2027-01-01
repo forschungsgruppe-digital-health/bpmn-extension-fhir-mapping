@@ -9,6 +9,14 @@ const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
 );
 
+/** The sample of the page "Getting started" that contains a text. */
+function readSample(text) {
+  const page = readFileSync(new URL('../../docs-site/src/content/docs/getting-started.md', import.meta.url), 'utf8');
+  const samples = [ ...page.matchAll(/^```js\n([\s\S]*?)^```/gm) ].map(([ , code ]) => code).filter(code => code.includes(text));
+  expect(samples, text).toHaveLength(1);
+  return samples[0];
+}
+
 describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry points', () => {
   it('exports the moddle descriptor and the package version', async () => {
     const mod = await import('../src/index.js');
@@ -124,7 +132,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
     }
   }, 120000);
 
-  it('type-checks a strict TypeScript consumer of every subpath', () => {
+  it('type-checks a strict TypeScript consumer of every subpath and samples of the documentation', () => {
     const directory = mkdtempSync(join(tmpdir(), 'fdh-fhir-types-'));
     try {
       const scope = join(directory, 'node_modules', '@forschungsgruppe-digital-health');
@@ -134,7 +142,7 @@ describe('@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping – entry
       writeFileSync(join(directory, 'consumer.ts'), `/// <reference types="${name}/vite/client" />
 import { exportFhirXml, EXPORT_EXTENSION_URLS, toFhirId, type ExportWarning, type ExportWarningCode } from '${name}/export';
 import { createFhirCatalog, getFhirReleaseLabel } from '${name}/fhir';
-import { addMapping, exportConceptMap, type FhirMappingData } from '${name}';
+import { addMapping, exportConceptMap, getMappings, type FhirMappingData } from '${name}';
 import { createDefaultFhirMappingModule, type FhirMappingServices } from '${name}/modeler';
 import panelModule, { createFhirMappingModule, createFhirMappingServices, FHIR_MAPPING_ERROR_EVENT, getTerminologyAnnotations } from '${name}/properties-panel';
 import diagramModule, { createFhirMappingDiagramModule, isGeneratedComment, COMMENTS_CHANGED_EVENT } from '${name}/diagram';
@@ -153,14 +161,20 @@ const failed: Promise<string[]> = services.setFhirVersions(['R4', 'R5'])
 const context = { moddle: {} as any, modeling: {} as any };
 const one: FhirMappingData = addMapping({} as any, { resourceType: 'Task', role: 'output' }, context);
 const several: FhirMappingData[] = addMapping({} as any, [{ resourceType: 'Task' }], context);
+const ids: string[] = [addMapping({} as any, { resourceType: 'Task' }, context).id,
+  ...addMapping({} as any, [{ resourceType: 'Task' }], context).map(mapping => mapping.id)];
+// @ts-expect-error a mapping from a file can lack an id
+const stored: string[] = getMappings({} as any).map(mapping => mapping.id);
 const names: string[] = indexes.map(index => index.name).concat(panelModule.__init__, diagramModule.__init__);
 const annotations: Array<{ id: string; text: string }> = getTerminologyAnnotations(undefined);
 const generated: boolean = isGeneratedComment({ $type: 'bpmn:TextAnnotation' });
-export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(), createFhirMappingDiagramModule({ showBadges: false }),
+export const used = [isLoop, misspelt, failed, one, several, ids, stored, createDefaultFhirMappingModule({ fhirVersions: ['R4', 'R5'] }), release, id, services.config.fhirVersion, names, annotations, generated, createFhirMappingModule(), createFhirMappingDiagramModule({ showBadges: false }),
   FHIR_MAPPING_ERROR_EVENT, COMMENTS_CHANGED_EVENT, fhirMappingVitePlugin(),
   exportConceptMap({ $type: 'bpmn:Definitions' }).then(({ xml }) => xml.length),
   exportFhirXml({ $type: 'bpmn:Definitions' }, { catalog: createFhirCatalog(), fhirVersion: 'R4' })];
 `);
+      writeFileSync(join(directory, 'compose.ts'), readSample('createFhirCatalog({ config })'));
+      writeFileSync(join(directory, 'edit.ts'), `declare const modeler: any;\n${readSample('updateMapping(element')}`);
       for (const moduleResolution of [ 'bundler', 'nodenext' ]) {
         const result = spawnSync(process.execPath, [
           fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url)),
@@ -168,7 +182,7 @@ export const used = [isLoop, misspelt, failed, one, several, createDefaultFhirMa
           '--module', moduleResolution === 'bundler' ? 'esnext' : 'nodenext',
           '--moduleResolution', moduleResolution, '--types', 'node',
           '--typeRoots', fileURLToPath(new URL('../../node_modules/@types', import.meta.url)),
-          'consumer.ts'
+          'consumer.ts', 'compose.ts', 'edit.ts'
         ], { cwd: directory, encoding: 'utf8' });
         expect(result.stdout + result.stderr, moduleResolution).toBe('');
         expect(result.status, moduleResolution).toBe(0);

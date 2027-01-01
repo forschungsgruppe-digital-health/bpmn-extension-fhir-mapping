@@ -538,7 +538,7 @@ export declare function addMapping(
   element: DiagramElement,
   data: FhirMappingData,
   ctx: MappingContext
-): FhirMappingData;
+): FhirMappingData & { id: string };
 /**
  * Adds a list of mappings, at least one, in one undo step and only as a whole.
  *
@@ -548,7 +548,7 @@ export declare function addMapping(
   element: DiagramElement,
   data: ReadonlyArray<FhirMappingData>,
   ctx: MappingContext
-): FhirMappingData[];
+): Array<FhirMappingData & { id: string }>;
 /**
  * Changes the given fields and returns the mapping as stored. A field set to `undefined`, `null`
  * or an empty string is removed.

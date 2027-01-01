@@ -111,10 +111,11 @@ register one for that namespace; [XML format](/schema/#bpmn-moddle-without-bpmn-
 The default module is a convenience. Each part is available on its own:
 
 ```js
+import { createMappingConfig } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping';
 import { createFhirMappingModule } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/properties-panel';
 import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
 
-const config = { kinds: ['resource', 'profile'] };
+const config = createMappingConfig({ kinds: ['resource', 'profile'] });
 const catalog = createFhirCatalog({ config });   // or any object with the FhirCatalog contract
 
 createFhirMappingModule({ catalog, config });    // panel group + badge + comments
