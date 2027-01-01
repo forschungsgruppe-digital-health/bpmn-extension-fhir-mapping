@@ -10,8 +10,10 @@ import { useEffect, useRef } from '@bpmn-io/properties-panel/preact/hooks';
  */
 
 // Since 3.56.0 the panel keeps more than errors, and takes all messages with
-// `propertiesPanel.setDiagnostics`. An older one ignores that event.
-const useAllDiagnostics = 'useAllDiagnostics' in propertiesPanel ? propertiesPanel.useAllDiagnostics : undefined;
+// `propertiesPanel.setDiagnostics`. An older one ignores that event. It has no such
+// export either, and some webpack 5 versions stop when the code names a missing export
+// directly: so read it from a copy.
+const { useAllDiagnostics } = { ...propertiesPanel };
 
 const usePanelMessages = useAllDiagnostics || useErrors;
 
