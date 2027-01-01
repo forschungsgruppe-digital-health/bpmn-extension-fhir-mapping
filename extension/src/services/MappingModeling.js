@@ -149,8 +149,8 @@ function exchange(element, bo, { moddle, modeling }, before, after) {
  * @param {DiagramElement} element - bpmn-js diagram element to annotate.
  * @param {Data} data - The mapping, or a list with at least one. Each needs a `resourceType` or a `profile`.
  * @param {MappingContext} ctx - The bpmn-js `moddle` and `modeling` services, and optionally `target`.
- * @returns {Data extends ReadonlyArray<FhirMappingData> ? FhirMappingData[] : FhirMappingData} The
- *   mapping as it is stored, with its id; for a list the mappings in its order.
+ * @returns {Data extends ReadonlyArray<FhirMappingData> ? Array<FhirMappingData & { id: string }> : FhirMappingData & { id: string }}
+ *   The mapping as it is stored, with its id; for a list the mappings in its order.
  * @throws {TypeError} When the data is incomplete, a value cannot be stored,
  *   the element cannot have a role, an id is malformed or already used on the
  *   element.

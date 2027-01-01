@@ -13,10 +13,15 @@ filters, FHIR versions and load state. The design of the loader is recorded in
 ```js
 import { createFhirCatalog } from '@forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/fhir';
 
-const catalog = createFhirCatalog();                               // loads the core package of FHIR R4
-await catalog.loadPackage('de.basisprofil.r4@1.5.0');              // a further package
-await catalog.loadPackage({ name: 'hl7.fhir.uv.extensions.r4' });  // newest stable release
+const catalog = createFhirCatalog();                   // loads the core package of FHIR R4
+await catalog.loadPackage('de.basisprofil.r4@1.5.0');  // a further package
+
+// Without a version: the newest stable release. This package offers extensions only,
+// so the catalog needs the kind 'extension' in its configuration.
+await catalog.loadPackage({ name: 'hl7.fhir.uv.extensions.r4' });
 ```
+
+[FHIR extensions and backports](#fhir-extensions-and-backports) shows that configuration.
 
 The extension contains no FHIR content and no list of resource types. Whatever can be
 selected was found in a package. With the defaults the browser downloads that package from a
