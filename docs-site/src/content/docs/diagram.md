@@ -69,9 +69,11 @@ same way bpmn-extension-medical-terminology marks annotated elements with **MT**
   a white disc with a dark outline keeps its contrast on any background
   ([Accessibility](/properties-panel/#accessibility)).
 - It is shown by default (`showBadges`) and switched independently of the comments.
-- It sits on the top-left corner of a shape and before the middle of a connection. The MT
-  badge sits on the top-right corner and after the middle, so the two do not overlap when
+- It sits outside the top-left corner of a shape and before the middle of a connection. The
+  MT badge sits on the top-right corner and after the middle, so the two do not overlap when
   both extensions are active. On a connection shorter than about 80 px they can touch.
+- On a shape it leaves room for the icon that
+  [bpmn-js-bpmnlint](https://github.com/bpmn-io/bpmn-js-bpmnlint) puts on the same corner.
 
 ## Generated comments
 

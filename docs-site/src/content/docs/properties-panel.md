@@ -229,7 +229,7 @@ what the review found.
 | Focus (2.4.7, 1.4.11) | Buttons and chips show a ring of 2 px in the focus colour of the host, 4.7:1 against the background. The result the arrow keys are on has a bar at its left edge, 4.2:1, besides its tint. Fields and switches have the focus style of the host |
 | Names and roles (1.3.1, 4.1.2) | Every control has an accessible name. The search is a combobox with a listbox. A chip states whether it is pressed (`aria-pressed`). The two switches are labelled checkboxes |
 | Status messages (4.1.3) | The load state, the result of loading a package and the number of results are announced politely (`role="status"`); a package that failed and an error are alerts |
-| Text contrast (1.4.3) | At least 4.5:1 for all text, in every state and under the pointer: 15.5:1 for text, 7.5:1 for secondary text, 5.3:1 for warnings, 4.7:1 for the accent colour of the host |
+| Text contrast (1.4.3) | At least 4.5:1 for all text, in every state and under the pointer: 15.5:1 for text, 7.5:1 for secondary text, 6.7:1 for the example text in an empty field, 5.3:1 for warnings, 4.7:1 for the accent colour of the host |
 | Not by colour alone (1.4.1) | A mapping whose package is not loaded says so in words, a failed package says **failed**, a pressed chip is also bold |
 | Target size (2.5.8) | Every button and chip is at least 24 × 24 px |
 | Forced colours | With a contrast theme of the operating system, a pressed chip has the system's selection colours and the active result a frame, because the browser removes tints and shadows |

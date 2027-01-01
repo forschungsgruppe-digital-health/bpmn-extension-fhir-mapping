@@ -207,7 +207,7 @@ describe('the error entries of the FHIR mapping group', () => {
     await vi.waitFor(() => expect(errors()).toEqual([]));
   });
 
-  // The group sends the errors of a BPMN element with `propertiesPanel.setErrors`.
+  // The group sends the errors of a BPMN element to the properties panel.
   // The panel adapter stops this event and sends one map with the messages of all senders.
   it('of an element are findings of the source "external", and a click leads to the entry', async () => {
     vi.spyOn(modeler.get('canvas'), 'scrollToElement').mockImplementation(() => {});
@@ -230,6 +230,28 @@ describe('the error entries of the FHIR mapping group', () => {
     rows()[0].click();
     await vi.waitFor(() => expect(document.activeElement).toBe(group().querySelector('.fm-search input')));
     expect(group().querySelector('.bio-properties-panel-group-entries.open')).not.toBeNull();
+  });
+
+  it('of an element end when they are solved, also after another source has sent a warning', async () => {
+    vi.spyOn(modeler.get('fhirMappingServices').catalog, 'search').mockRejectedValue(new Error('Synthetic failure'));
+    await select('Task_Assess');
+    await vi.waitFor(() => {
+      button('+ Add mapping')?.click();
+      expect(external()).toHaveLength(1);
+    });
+    const warning = {
+      key: 'host:1', severity: 'warning', message: 'Warning of the host',
+      scope: { type: 'entry', elementId: 'Task_Assess', entryId: 'name' }
+    };
+    diagnostics.set('host', [ warning ]);
+    const isWarned = () => Boolean(panel.querySelector('[data-group-id="group-general"] .bio-properties-panel-dot--warning'));
+    await vi.waitFor(() => expect(isWarned()).toBe(true));
+    expect(external()).toHaveLength(1);
+
+    button('Cancel').click();
+    await vi.waitFor(() => expect(external()).toEqual([]));
+    expect(errors()).toEqual([]);
+    expect(isWarned()).toBe(true);
   });
 
   it('win over a finding at the same entry and leave it in place', async () => {

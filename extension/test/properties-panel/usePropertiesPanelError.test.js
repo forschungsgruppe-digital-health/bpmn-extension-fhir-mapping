@@ -142,6 +142,30 @@ describe('properties panel error integration', () => {
       {}
     ]);
   });
+
+  it('adds its error again when another list comes without it', async () => {
+    const eventBus = createEventBus();
+    const container = createContainer();
+    const localError = 'Synthetic mapping error.';
+    await renderHarness(container, { errors: {}, eventBus, localError });
+    eventBus.fire.mockClear();
+
+    await renderHarness(container, { errors: { name: 'Of another extension.' }, eventBus, localError });
+    expect(eventBus.fire.mock.calls).toEqual([ [ 'propertiesPanel.setErrors', {
+      errors: { name: 'Of another extension.', [FHIR_MAPPING_ENTRY_ID]: localError }
+    } ] ]);
+  });
+
+  it('leaves the error that another list has for the same entry', async () => {
+    const eventBus = createEventBus();
+    const container = createContainer();
+    const localError = 'Synthetic mapping error.';
+    await renderHarness(container, { errors: {}, eventBus, localError });
+    eventBus.fire.mockClear();
+
+    await renderHarness(container, { errors: { [FHIR_MAPPING_ENTRY_ID]: 'Of the host.' }, eventBus, localError });
+    expect(eventBus.fire).not.toHaveBeenCalled();
+  });
 });
 
 function ErrorHarness({ errors, eventBus, localError }) {

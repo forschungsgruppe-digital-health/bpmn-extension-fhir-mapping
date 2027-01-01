@@ -15,6 +15,7 @@ import 'bpmn-js/dist/assets/bpmn-js.css';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import '../../src/properties-panel/properties-panel.css';
 
+import * as propertiesPanel from '@bpmn-io/properties-panel';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -226,6 +227,34 @@ describe('the FHIR mapping group in a real modeler', () => {
     // on a line of its own below the package, and visible
     expect(licence.getBoundingClientRect().top).toBeGreaterThan(item.querySelector('code').getBoundingClientRect().top);
     expect(licence.getBoundingClientRect().width).toBeGreaterThan(0);
+  });
+
+  // A panel before 3.56.0 knows no warnings.
+  it.runIf('useAllDiagnostics' in propertiesPanel)('shares the marks of the groups with another extension', async () => {
+    const warn = () => modeler.get('eventBus').fire('propertiesPanel.setDiagnostics', {
+      diagnostics: { name: [ { severity: 'warning', message: 'Of another extension' } ] }
+    });
+    const mark = (groupId, severity) => {
+      const dot = container.querySelector(`[data-group-id="group-${groupId}"] .bio-properties-panel-dot--${severity}`);
+      return Boolean(dot && dot.getBoundingClientRect().width);
+    };
+    const marks = () => [ mark('general', 'warning'), mark('fhir-mapping', 'error') ];
+    const settle = () => new Promise(resolve => { setTimeout(resolve, 100); });
+
+    await openGroup('Task_1');
+    warn();
+    await expect.poll(marks).toEqual([ true, false ]);
+
+    await userEvent.fill(await find('[data-entry-id="fhir-mapping-packages"] input'), 'synthetic.missing.ig');
+    await userEvent.keyboard('{Enter}');
+    await find('[data-entry-id="fhir-mapping-packages"] .bio-properties-panel-error');
+    // Closed, the group shows the problem only with its mark.
+    await userEvent.click(await find('[data-group-id="group-fhir-mapping"] .bio-properties-panel-group-header'));
+    await expect.poll(marks).toEqual([ true, true ]);
+
+    warn();
+    await settle();
+    expect(marks()).toEqual([ true, true ]);
   });
 
   it('shows the mappings as generated comments and removes them again', async () => {

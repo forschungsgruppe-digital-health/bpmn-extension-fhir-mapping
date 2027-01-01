@@ -83,6 +83,12 @@
   line-height: var(--text-line-height, 21px);
 }
 
+/* An example text can carry information: "latest" is the version that an empty field stands for. */
+.fhir-mapping .bio-properties-panel-input::placeholder {
+  color: var(--fm-muted);
+  opacity: 1;
+}
+
 .fhir-mapping .bio-properties-panel-error {
   margin-top: 4px;
 }

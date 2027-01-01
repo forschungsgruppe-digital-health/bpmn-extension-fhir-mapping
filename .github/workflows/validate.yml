@@ -272,7 +272,7 @@ jobs:
         run: npm test --workspace=extension -- --exclude 'test/tools/**'
 
       # In the Google Chrome of the runner image. Left out are:
-      # - three tests of contrast. The documentation promises enough contrast
+      # - four tests of contrast. The documentation promises enough contrast
       #   only from @bpmn-io/properties-panel 3.53.0 on
       #   (docs-site/src/content/docs/properties-panel.md#accessibility);
       # - the tests with bpmn-js-native-copy-paste, a package that needs
