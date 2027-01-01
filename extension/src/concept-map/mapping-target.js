@@ -130,6 +130,10 @@ export function changeMappingData(change, stored = { extensions: [], elements: [
   if (resourceType && resourceType !== stored.resourceType && !isUriReference(resourceType)) {
     throw new TypeError(`"${resourceType}" is not the name of a FHIR type.`);
   }
+  const { profile = '' } = normalized;
+  if (/\s/.test(profile) && profile !== textOf(stored.profile)) {
+    throw new TypeError(`The profile URL "${profile}" must not contain spaces.`);
+  }
 
   const storedExtensions = stored.extensions || [];
   if (Object.hasOwn(change, 'extensions')) {

@@ -1,6 +1,7 @@
 import { Fragment, h } from '@bpmn-io/properties-panel/preact';
 import { useRef, useState } from '@bpmn-io/properties-panel/preact/hooks';
 import { getStatementValueText } from '../../diagram/generated-comment.js';
+import { lacksElement } from '../../fhir/element-types.js';
 import { addStatement, describeElement } from '../element-statement.js';
 import { fieldLabel } from './fields.js';
 import { useFocusRestore } from './useFocusRestore.js';
@@ -19,7 +20,7 @@ const toMappingPath = ({ path }) => path.replaceAll('[x]', '');
 /**
  * The element-level statements of a mapping: lists and removes them, and adds
  * one with a form. The form suggests what the loaded packages say about the
- * resource type.
+ * resource type, and a path they do not know in it is marked.
  *
  * @param {object} props - Component properties.
  * @param {string} props.id - Id prefix for the controls.
@@ -91,8 +92,9 @@ export function MappingElements(props) {
       mapping.elements.map((statement, index) => {
         const annotation = annotations.find(candidate => candidate.id === statement.annotationRef);
         const dangling = Boolean(statement.annotationRef) && !annotationIds.includes(statement.annotationRef);
+        const unknown = lacksElement(getType, resourceType, statement.path);
         const value = getStatementValueText(statement);
-        return h('li', { class: `fm-row fm-row--element ${dangling ? 'fm-row--warning' : ''}` },
+        return h('li', { class: `fm-row fm-row--element ${dangling || unknown ? 'fm-row--warning' : ''}` },
           h('span', { class: 'fm-row__content' },
             h('code', { class: 'fm-code' }, statement.path),
             // The text children carry the spaces between the inline parts.
@@ -108,6 +110,10 @@ export function MappingElements(props) {
                 value && h(Fragment, null, '= ', h('span', { class: 'fm-row__value' }, value)),
                 statement.valueType && h(Fragment, null, ' ', h('span', { class: 'fm-tag' }, statement.valueType))
               ),
+            unknown && h('span', { class: 'fm-warning', role: 'note' },
+              h('span', { 'aria-hidden': 'true' }, '⚠ '),
+              translate('This path names no element of {type}.', { type: resourceType })
+            ),
             dangling && h('span', { class: 'fm-warning', role: 'note' },
               h('span', { 'aria-hidden': 'true' }, '⚠ '),
               translate(

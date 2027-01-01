@@ -39,6 +39,7 @@ export function MappingDetails(props) {
   const { loadState, revision } = useCatalogState(catalog, eventBus);
   const getType = useTypeLookup(catalog, mapping.resourceType, mapping.fhirVersion, revision);
   const [ localError, setLocalError ] = useState('');
+  const profileFieldId = `${id}-profile`;
   const rootRef = useRef(null);
   const focusAfterRender = useFocusRestore(rootRef);
 
@@ -77,11 +78,13 @@ export function MappingDetails(props) {
       )
     ),
     h(CommitInput, {
-      id: `${id}-profile`,
+      id: profileFieldId,
       label: translate('Profile (canonical URL)'),
       value: mapping.profile,
       placeholder: 'https://example.org/fhir/StructureDefinition/…',
-      onCommit: (value) => apply({ profile: value })
+      error: rejection?.fieldId === profileFieldId ? rejection.message : '',
+      // Without a text it is the mapping that lacks a target; the list says so.
+      onCommit: (value) => apply({ profile: value }, value ? profileFieldId : undefined)
     }),
     h('dl', { class: 'fm-facts' },
       h('dt', null, translate('FHIR version')),

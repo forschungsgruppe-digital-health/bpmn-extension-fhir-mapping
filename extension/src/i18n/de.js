@@ -80,6 +80,7 @@ export default Object.freeze({
   'Element mappings': 'Element-Mappings',
   'annotation': 'Annotation',
   'Annotation "{id}" was not found on this element.': 'Die Annotation „{id}“ wurde an diesem Element nicht gefunden.',
+  'This path names no element of {type}.': 'Dieser Pfad nennt kein Element von {type}.',
   'Remove element mapping {path}': 'Element-Mapping {path} entfernen',
   '+ Add element mapping': '+ Element-Mapping hinzufügen',
   'Add element mapping': 'Element-Mapping hinzufügen',

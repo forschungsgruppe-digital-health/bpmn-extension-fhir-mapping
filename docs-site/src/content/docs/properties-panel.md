@@ -75,7 +75,8 @@ Filters and grouping are state of the panel; nothing of it is stored in the diag
 **Edit** opens a mapping. Every change is one undoable step; a text is applied when you leave
 its field or press Enter.
 
-- **Label** and **profile** (canonical URL).
+- **Label** and **profile** (canonical URL). A profile with spaces is refused, with a message at
+  the field; one that a file already has stays until you change it.
 - **Role**: `input` when the step uses the resource, `output` when it creates or changes it.
   Only activities and events have a role: at a data object the arrow gives the direction, and
   a gateway only reads. A role from a file that is unknown or does not belong there is shown
@@ -89,7 +90,10 @@ its field or press Enter.
   type only when the element allows several or the package does not say. For a `Coding`,
   `CodeableConcept` or `CodeableReference`, enter the value as `system|code`. The annotations of
   [bpmn-extension-medical-terminology](/compatibility/) on the element are offered when there
-  are any; a binding whose annotation no longer exists is marked.
+  are any; a binding whose annotation no longer exists is marked. So is a path that names no
+  element of the resource type, such as `Observation.statsu`: it is stored and exported all the
+  same. Nothing is marked when the package of the type is not loaded, or behind a function such
+  as `resolve()`.
 
 A mapping does not depend on the catalog. Its FHIR version, package or resource type may be
 in no loaded package: it is listed and can be edited all the same. The list marks it with
@@ -207,7 +211,7 @@ Every other member is optional. A catalog without it works; the panel leaves out
 | `getLoadState()`, `subscribe(listener)` | The load state is shown and followed; without them the catalog counts as ready |
 | `retry()` | The **Retry** and **Load FHIR packages** buttons |
 | `fhirVersions`, `setFhirVersions(versions)` | The active FHIR versions, and the buttons that switch them. Without `fhirVersions` the versions of the packages count, and without those the ones of the configuration |
-| `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, and the data types an element allows |
+| `getTypeFacts(type, { fhirVersion })` | Suggestions for element paths, the data types an element allows, and the mark at a path the type does not have |
 
 The members are checked once, where you hand the catalog over: `createFhirMappingModule()`,
 `createFhirMappingServices()` and `setConfig()` throw a `TypeError` (`setConfig()` rejects with it)
