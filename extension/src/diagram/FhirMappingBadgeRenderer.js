@@ -8,9 +8,10 @@ import { getMappedVersionNames, isGeneratedComment } from './generated-comment.j
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const BADGE_TEXT = 'FM';
-// Activities draw their type marker (user, service, … task) just inside the
-// top-left corner; the badge centre moves outwards so the marker stays visible.
-const ACTIVITY_BADGE_OFFSET = -6;
+// Inside the top-left corner, activities draw their type marker (user, service,
+// … task); on it, bpmn-js-bpmnlint puts an icon of 20 px. The centre of the
+// badge is so far outside of the corner that both stay visible.
+const SHAPE_BADGE_OFFSET = -13;
 const CONNECTION_BADGE_OFFSET = 14;
 const CONNECTION_START_CLEARANCE = BADGE_RADIUS + 4;
 const CONNECTION_MARKER_START_CLEARANCE = BADGE_RADIUS + 16;
@@ -39,14 +40,13 @@ const BADGE_RENDER_PRIORITY = 1900;
  *
  * bpmn-extension-medical-terminology draws its `MT` badge (radius 12) centred
  * on the top-right corner of a shape and, on a connection, 14 px *after* the
- * middle of the longest segment. The `FM` badge is centred on the **top-left**
- * corner of a shape (6 px outside of it on activities, so that the task-type
- * marker stays visible) and 14 px *before* the middle of the longest segment
- * of a connection. The two centres are therefore at least a shape width (36 px
- * or more for BPMN shapes) or 28 px apart, more than one badge diameter
- * (24 px), and the badges do not overlap when both extensions are active. On
- * a connection shorter than about 80 px both badges are clamped between the
- * connection ends and can touch. On their own generated comments both
+ * middle of the longest segment. The `FM` badge is centred 13 px outside the
+ * **top-left** corner of a shape and 14 px *before* the middle of the longest
+ * segment of a connection. The two centres are therefore at least a shape
+ * width (36 px or more for BPMN shapes) or 28 px apart, more than one badge
+ * diameter (24 px), and the badges do not overlap when both extensions are
+ * active. On a connection shorter than about 80 px both badges are clamped
+ * between the connection ends and can touch. On their own generated comments both
  * extensions anchor the badge at the comment's top-left corner; these are
  * different shapes.
  *
@@ -145,12 +145,13 @@ FhirMappingBadgeRenderer.prototype._delegateRender = function(eventName, gfx, el
 FhirMappingBadgeRenderer.prototype.drawShape = function(gfx, element, attrs) {
   const shape = this._delegateRender('render.shape', gfx, element, attrs);
 
-  // Shapes and generated comments both carry the badge on the top-left corner.
-  const mappings = getMappings(isGeneratedComment(element.businessObject)
+  // Shapes carry the badge outside the top-left corner, generated comments on it.
+  const isComment = isGeneratedComment(element.businessObject);
+  const mappings = getMappings(isComment
     ? getCommentTarget(element)?.businessObject
     : element.businessObject);
   if (mappings.length) {
-    const offset = is(element, 'bpmn:Activity') ? ACTIVITY_BADGE_OFFSET : 0;
+    const offset = isComment ? 0 : SHAPE_BADGE_OFFSET;
     gfx.appendChild(this._createBadge({ x: offset, y: offset }, mappings));
   }
 

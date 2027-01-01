@@ -94,12 +94,9 @@ describe('FM badge', () => {
     expect(badge('A').textContent).toContain('FM');
     expect(badge('A').getAttribute('role')).toBe('img');
     expect(badge('A').getAttribute('aria-label')).toBe('1 FHIR mapping(s)');
-    // On an activity the centre sits 6 px outside the corner, clear of the task-type marker.
-    expect(badgeCentre(badge('A'))).toEqual({ x: -6, y: -6 });
+    // The centre sits outside the corner, clear of the task-type marker.
+    expect(badgeCentre(badge('A'))).toEqual({ x: -13, y: -13 });
     expect(badge('B')).toBeNull();
-    map('S');
-    expect(badgeCentre(badge('S'))).toEqual({ x: 0, y: 0 });
-    modeler.get('commandStack').undo();
 
     map('A', { resourceType: 'ServiceRequest' });
     expect(badgeCount('A')).toBe('2');
@@ -222,6 +219,20 @@ describe('FM badge', () => {
 
     // No badge on the flow's label or other flows.
     expect(gfx('F2').querySelectorAll('.fm-badge')).toHaveLength(1);
+  });
+
+  it('leaves room for the icon of bpmn-js-bpmnlint', async () => {
+    await createModeler({ xml: PROCESS_DIAGRAM.replace('<bpmn:task id="B"', '<bpmn:exclusiveGateway id="B"') });
+    // An overlay of 20 px, 7 px up and left of the corner (its position in bpmn-js-bpmnlint 0.25.0).
+    const icon = { x: -7 + 10, y: -7 + 10, radius: 10 };
+    for (const id of [ 'S', 'A', 'B' ]) {
+      map(id);
+      const centre = badgeCentre(badge(id));
+      expect(Math.hypot(centre.x - icon.x, centre.y - icon.y), id).toBeGreaterThanOrEqual(BADGE_RADIUS + icon.radius);
+    }
+    // The badge of a generated comment stays on the corner.
+    visibility().setVisible(true);
+    expect(badgeCentre(badge(commentOf('A').id))).toEqual({ x: 0, y: 0 });
   });
 
   it('does not overlap the MT badge of bpmn-extension-medical-terminology', async () => {
