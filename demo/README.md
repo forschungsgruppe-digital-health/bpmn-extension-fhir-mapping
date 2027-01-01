@@ -35,7 +35,8 @@ controls call:
 - **Export ConceptMap (experimental)**: `exportConceptMap()`. The selection under **Export for**
   has no influence.
 - **Open BPMN…**: when a file cannot be shown, for example because it has no diagram layout, the
-  open diagram stays and the message says why.
+  open diagram stays and the message says why. The demo asks before another diagram takes the
+  place of unsaved changes.
 - **Example**: the diagrams of [`examples/valid/`](../examples/valid/README.md), the demo's own
   example for two FHIR versions, or an empty diagram. The referral pathway has mappings of all
   three workflow patterns, FHIR extensions, statements about FHIR elements and an `annotationRef`.
@@ -181,12 +182,13 @@ and add its modules to `additionalModules`.
 | `src/fhir-versions.js` | The FHIR version buttons, the version of the export and the loading bar |
 | `src/fit-diagram.js` | Shows the whole diagram beside the palette |
 | `src/open-diagram.js` | Opens a file, and keeps the open diagram when that fails |
+| `src/unsaved-changes.js` | Asks before unsaved changes are lost |
 | `src/examples/` | The example with two FHIR versions; the conformance checks of the repository cover it |
 | `src/export-dialog.js` | Export preview: warnings, XML, download and copy |
 | `src/diagnostics.js` | The modules, options and stylesheets of bpm-plus-diagnostics, and the findings list |
 | `src/export-findings.js` | Turns the warnings of the export into findings and removes them when the diagram changes |
 | `src/style.css` | Styles of the page; the panel's own styles come from the package |
-| `test/` | Tests of the findings and of opening a file, in a real modeler, and of the built page, in a browser; all without a network |
+| `test/` | Tests of the findings, of opening a file and of unsaved changes, in a real modeler, and of the built page, in a browser; all without a network |
 
 The demo is deployed to GitHub Pages next to the documentation site
 (`BASE_PATH` sets the sub-path; see `vite.config.js`).

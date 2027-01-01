@@ -47,6 +47,7 @@ import { connectExportFindings } from './export-findings.js';
 import { connectFhirVersions, describeVersion } from './fhir-versions.js';
 import { connectDiagramFit } from './fit-diagram.js';
 import { importOrKeepDiagram } from './open-diagram.js';
+import { trackUnsavedChanges } from './unsaved-changes.js';
 import twoFhirVersions from './examples/two-fhir-versions.bpmn?raw';
 import referralPathway from '../../examples/valid/referral-pathway.bpmn?raw';
 import labOrder from '../../examples/valid/lab-order.bpmn?raw';
@@ -116,6 +117,7 @@ const fitDiagram = connectDiagramFit(modeler);
 const versionControls = connectFhirVersions({ services: fhirMapping, eventBus, setStatus });
 const findingsList = mountFindingsList(modeler, $('#findings'));
 const exportFindings = connectExportFindings(modeler);
+const unsaved = trackUnsavedChanges(modeler);
 
 let fileName = 'diagram.bpmn';
 
@@ -125,6 +127,7 @@ let fileName = 'diagram.bpmn';
 async function openDiagram(xml, name) {
   try {
     const { warnings } = xml === undefined ? await modeler.createDiagram() : await importOrKeepDiagram(modeler, xml);
+    unsaved.reset();
     fitDiagram();
     fileName = name;
     setStatus(warnings.length
@@ -145,9 +148,11 @@ async function openDiagram(xml, name) {
 
 const sampleSelect = $('#sample-select');
 const reloadButton = $('#btn-reload-sample');
+let shownSample = '';
 
 /** Show in the list which example is open; without a key, none of them. */
 function showSample(key = '') {
+  shownSample = key;
   sampleSelect.value = key;
   reloadButton.disabled = !key;
 }
@@ -172,26 +177,37 @@ function download(content, name, type = 'application/xml') {
 for (const [ key, sample ] of Object.entries(SAMPLES)) {
   sampleSelect.append(new Option(sample.label, key));
 }
-sampleSelect.addEventListener('change', () => openSample(sampleSelect.value));
-// Choosing the entry the list already shows is no change.
+sampleSelect.addEventListener('change', () => {
+  if (unsaved.mayReplace()) openSample(sampleSelect.value);
+  else showSample(shownSample);
+});
+// Choosing the entry the list already shows is no change. The button says that
+// the changes are lost, so it does not ask.
 reloadButton.addEventListener('click', () => openSample(sampleSelect.value));
 
 $('#btn-open').addEventListener('click', () => $('#file-input').click());
 $('#file-input').addEventListener('change', async (event) => {
   const [ file ] = event.target.files;
   event.target.value = '';
-  if (file && await openDiagram(await file.text(), file.name)) showSample();
+  if (!file || !unsaved.mayReplace()) return;
+  if (await openDiagram(await file.text(), file.name)) showSample();
 });
 
 $('#btn-save').addEventListener('click', async () => {
   try {
     const { xml } = await modeler.saveXML({ format: true });
     download(xml, fileName);
+    unsaved.reset();
     setStatus(`Saved ${fileName}.`);
   } catch (error) {
     console.error('Failed to save the diagram', error);
     setStatus(`Could not save the diagram: ${error.message}`, { error: true });
   }
+});
+
+// Closing or reloading the page; the browser words the question.
+window.addEventListener('beforeunload', (event) => {
+  if (unsaved.exist()) event.preventDefault();
 });
 
 // ─── Badges and generated comments ───────────────────────────

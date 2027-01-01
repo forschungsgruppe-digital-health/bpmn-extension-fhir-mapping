@@ -68,6 +68,9 @@ one that cannot, the group shows no list of mappings.
 | **Findings** below the diagram | Warnings of the export, problems of an opened file and errors of the panel in one list. Click a row to go to its element |
 | Panel → **FHIR mapping** | The mappings of the selected element, the search with its filters, the FHIR versions and the loaded FHIR packages |
 
+The demo asks before unsaved changes are lost: when you open another diagram and when you
+close the page. Only **Reload** does not ask.
+
 ## More
 
 - The example **Two FHIR versions** has one mapping per version on each task. Export it once
