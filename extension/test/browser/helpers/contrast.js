@@ -84,11 +84,16 @@ export function contrastOn(element, colorText, behind = backgroundOf(element.par
   return contrast(seen, behind);
 }
 
-/** Contrast of the text of an element with the background it stands on. */
+/** Whether a field is empty and shows its placeholder. */
+export const showsPlaceholder = (element) => element.matches('input, textarea') && !element.value && Boolean(element.placeholder);
+
+/** Contrast of the text of an element, or of its placeholder, with the background it stands on. */
 export function textContrast(element) {
   const behind = backgroundOf(element).color;
-  const color = parseColor(getComputedStyle(element).color);
-  return contrast(over([ ...color.slice(0, 3), color[3] * opacityOf(element) ], behind), behind);
+  const placeholder = showsPlaceholder(element) && getComputedStyle(element, '::placeholder');
+  const color = parseColor((placeholder || getComputedStyle(element)).color);
+  const opacity = opacityOf(element) * (placeholder ? Number(placeholder.opacity) : 1);
+  return contrast(over([ ...color.slice(0, 3), color[3] * opacity ], behind), behind);
 }
 
 /** Elements inside `root` that show text of their own and are drawn. */

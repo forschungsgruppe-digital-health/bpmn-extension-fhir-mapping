@@ -23,7 +23,7 @@ import { createDefaultFhirMappingModule, FhirMappingModdleDescriptor } from '../
 import { getMappings } from '../../src/services/MappingHelper.js';
 import { addMapping } from '../../src/services/MappingModeling.js';
 import r4CoreIndex from '../fixtures/fhir/hl7.fhir.r4.core-4.0.1.json';
-import { backgroundOf, contrast, contrastOn, parseColor, textContrast, textElements } from './helpers/contrast.js';
+import { backgroundOf, contrast, contrastOn, parseColor, showsPlaceholder, textContrast, textElements } from './helpers/contrast.js';
 import { selectInPanel } from '../helpers/select-in-panel.js';
 
 /** WCAG 1.4.3: text. */
@@ -179,6 +179,24 @@ describe('accessibility of the FHIR mapping group in a real modeler', () => {
     modeler.get('selection').select(shape('End_1'));
     expect((await find('.fm-mapping__unresolved')).textContent).toBe('Package not loaded');
     expect(lowContrast()).toEqual([]);
+  });
+
+  it('gives every example text a contrast of at least 4.5:1, also in a focused field', async () => {
+    await openGroup('Task_1');
+    await userEvent.click(await find('.fm-mapping .fm-mapping__edit'));
+    await openSearch('');
+    const empty = () => [ ...group().querySelectorAll('input') ].filter(drawn).filter(showsPlaceholder);
+    // the search, the package form, and the fields of the open mapping
+    for (const field of [ '.fm-search__input', '[data-entry-id="fhir-mapping-packages"] input', '.fm-mapping input' ]) {
+      expect(empty().some(input => input.matches(field)), field).toBe(true);
+    }
+    expect(lowContrast()).toEqual([]);
+
+    for (const input of empty()) {
+      input.focus();
+      await settle();
+      expect(textContrast(input), describeElement(input)).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 
   it('keeps that contrast under the pointer', async () => {

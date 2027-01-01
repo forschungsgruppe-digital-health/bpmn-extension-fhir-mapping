@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_DIAGRAM } from '../helpers/bpmn-js-dom.js';
 import BpmnModeler from 'bpmn-js/lib/Modeler.js';
+import * as propertiesPanel from '@bpmn-io/properties-panel';
 import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
 import FhirMappingPropertiesPanelModule, {
   FHIR_MAPPING_ERROR_EVENT,
@@ -249,6 +250,10 @@ describe('a problem of the package form', () => {
     ]);
     sentErrors = [];
     modeler.get('eventBus').on('propertiesPanel.setErrors', 5000, ({ errors }) => { sentErrors.push(errors); });
+    // What a panel from 3.56.0 on is told.
+    modeler.get('eventBus').on('propertiesPanel.setDiagnostics', 5000, ({ diagnostics }) => {
+      sentErrors.push(Object.fromEntries(Object.entries(diagnostics).map(([ id, [ { message } ] ]) => [ id, message ])));
+    });
     await select('A');
     await openGroup();
     const input = entry('fhir-mapping-packages').querySelector('input');
@@ -275,6 +280,57 @@ describe('a problem of the package form', () => {
     await select('A');
     await vi.waitFor(() => expect(entry('fhir-mapping-packages')).not.toBeNull());
     expect(message()).toBeUndefined();
+  });
+
+  describe('next to another extension', () => {
+    const isMarked = (groupId, severity) =>
+      Boolean(panel.querySelector(`[data-group-id="group-${groupId}"] .bio-properties-panel-dot--${severity}`));
+    const settle = () => new Promise(resolve => { setTimeout(resolve, 200); });
+    const warnings = { name: [ { severity: 'warning', message: 'Of another extension' } ] };
+    const send = (event, payload) => modeler.get('eventBus').fire(`propertiesPanel.${event}`, payload);
+
+    it('keeps its mark when the other one replaces the list', async () => {
+      await failToLoad();
+      await vi.waitFor(() => expect(isMarked('fhir-mapping', 'error')).toBe(true));
+      for (const message of [ 'First', 'Second' ]) {
+        send('setErrors', { errors: { name: message } });
+        await settle();
+        expect([ isMarked('general', 'error'), isMarked('fhir-mapping', 'error') ]).toEqual([ true, true ]);
+      }
+    });
+
+    // Older panels know errors only.
+    it.runIf('useAllDiagnostics' in propertiesPanel)('keeps the warnings of the other one', async () => {
+      await failToLoad();
+      await vi.waitFor(() => expect(isMarked('fhir-mapping', 'error')).toBe(true));
+      send('setDiagnostics', { diagnostics: warnings });
+      await settle();
+      expect([ isMarked('general', 'warning'), isMarked('fhir-mapping', 'error') ]).toEqual([ true, true ]);
+
+      catalog.loadPackage.mockResolvedValueOnce(ARRIVED);
+      button('Load package').click();
+      await vi.waitFor(() => expect(isMarked('fhir-mapping', 'error')).toBe(false));
+      expect(isMarked('general', 'warning')).toBe(true);
+
+      button('Load package').click();
+      await vi.waitFor(() => expect(isMarked('fhir-mapping', 'error')).toBe(true));
+      expect(isMarked('general', 'warning')).toBe(true);
+    });
+
+    it('does not answer without end when the other one removes the error each time', async () => {
+      await failToLoad();
+      let lists = 0;
+      modeler.get('eventBus').on([ 'propertiesPanel.setErrors', 'propertiesPanel.setDiagnostics' ], 500, event => {
+        lists += 1;
+        if (!event.isAnswer) send('setErrors', { errors: { name: 'Answer' }, isAnswer: true });
+      });
+      send('setErrors', { errors: {} });
+      await settle();
+      const before = lists;
+      await settle();
+      expect(lists).toBe(before);
+      expect(lists).toBeLessThan(10);
+    });
   });
 
   it('is a finding of the application when the editor has a findings layer', async () => {
