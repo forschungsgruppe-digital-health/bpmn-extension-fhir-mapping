@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.0-rc.2](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/compare/fhir-mapping-v0.1.0-rc.1...fhir-mapping-v0.1.0-rc.2) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* raise the minimum bpmn.io versions and test the packed package ([#247](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/247))
+
+### Bug Fixes
+
+* **export:** keep the code system of element mappings for a slice ([#239](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/239)) ([930eabe](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/commit/930eabe46be058c9cbe5e7d7e13070f46efcf7c0))
+* keep extension data of other tools on copy and change of type ([#241](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/241)) ([930eabe](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/commit/930eabe46be058c9cbe5e7d7e13070f46efcf7c0))
+* **panel:** edit the FHIR mappings of a process at its pool ([#240](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/240)) ([930eabe](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/commit/930eabe46be058c9cbe5e7d7e13070f46efcf7c0))
+* raise the minimum bpmn.io versions and test the packed package ([#247](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/issues/247)) ([930eabe](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/commit/930eabe46be058c9cbe5e7d7e13070f46efcf7c0))
+
+
+### Miscellaneous
+
+* release 0.1.0-rc.2 ([930eabe](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/commit/930eabe46be058c9cbe5e7d7e13070f46efcf7c0))
+
 ## [0.1.0-rc.1](https://github.com/forschungsgruppe-digital-health/bpmn-extension-fhir-mapping/compare/fhir-mapping-v0.1.0...fhir-mapping-v0.1.0-rc.1) (2026-12-26)
 
 
